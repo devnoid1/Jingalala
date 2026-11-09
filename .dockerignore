@@ -1,0 +1,62 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Git & IDE
+.git
+.gitignore
+.idea
+.vscode
+.DS_Store
+
+# Test & coverage
+.pytest_cache
+.coverage
+htmlcov/
+.hypothesis/
+
+# Node & Frontend / Electron local builds
+node_modules/
+frontend/node_modules/
+frontend/dist/
+sidekick-desktop/node_modules/
+sidekick-desktop/dist/
+
+# Local databases & logs
+*.log
+celerybeat-schedule*
+*.sqlite3
+infra/synology/docker_images/
+
+# ── Secrets and personal data: never bake into an image (CLAUDE.md section 1) ──
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+data/
+config/profile.yml
+*.db
+*.db-shm
+*.db-wal
+logs/
+.claude/
+.kiro/
+# Not part of the API image
+jobify/
+frontend/
+extension/
+sidekick-desktop/
+docs/
+tests/
+scripts/dev/
+infra/
+create_*_resume_pdf.py

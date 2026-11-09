@@ -1,12 +1,187 @@
-node_modules/
+# ===============================
+# Python Bytecode
+# ===============================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ===============================
+# C Extensions
+# ===============================
+*.so
+
+# ===============================
+# Distribution / Packaging
+# ===============================
+.Python
 build/
+develop-eggs/
 dist/
-coverage/
-.DS_Store
-*.log
-.env*
+sidekick-desktop/node_modules/
+sidekick-desktop/dist/
+downloads/
+
+eggs/
+.eggs/
+lib/
+# Python packaging only; Jobify keeps source in jobify/src/lib/
+!jobify/src/lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ===============================
+# Virtual Environments
+# ===============================
+venv/
+env/
+ENV/
+.venv/
+.python-version
+
+# ===============================
+# Environment Variables
+# ===============================
+.env
+.env.*
 !.env.example
-.vercel
-*.tsbuildinfo
-.vscode/*
-!.vscode/extensions.json
+!.env.production.example
+*.env
+
+# ===============================
+# Logs
+# ===============================
+*.log
+logs/
+log/
+
+# ===============================
+# Testing / Coverage
+# ===============================
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+pytest_cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# ===============================
+# Type Checkers
+# ===============================
+.mypy_cache/
+.pyre/
+.pytype/
+
+# ===============================
+# Jupyter Notebook
+# ===============================
+.ipynb_checkpoints
+
+# ===============================
+# IDE / Editor Files
+# ===============================
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ===============================
+# macOS
+# ===============================
+.DS_Store
+
+# ===============================
+# Docker
+# ===============================
+*.pid
+*.seed
+docker-compose.override.yml
+
+# ===============================
+# Database Files
+# ===============================
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# ===============================
+# FastAPI / Uvicorn
+# ===============================
+*.reload
+
+# ===============================
+# Misc
+# ===============================
+tmp/
+temp/
+*.swp
+*.bak
+
+# ===============================
+# Documentation / Reports (temporary)
+# ===============================
+PIPELINE_STATUS_REPORT.md
+FIXES_COMPLETED.md
+FINAL_STATUS.md
+*_STATUS*.md
+*_REPORT*.md
+
+# ===============================
+# Generated / runtime files
+# ===============================
+data/resume_v*.pdf
+data/workday_resumes/
+scratch/
+data/applications.md
+data/resume.txt
+data/resume_*.txt
+data/resume.pdf
+data/outreach_queue.json
+celerybeat-schedule
+celerybeat.pid
+
+
+# ===============================
+# Virtual Environments (project-local)
+# ===============================
+job311/
+
+# ===============================
+# Playwright
+# ===============================
+**/playwright/driver/
+# ===============================
+# Configuration Files
+# ===============================
+config/*
+# profile.yml is personal data: kept local, never committed
+!config/profile.example.yml
+!config/target_companies.example.yml
+.blackboxcli/
+.env
+.env
+infra/synology/docker_images
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Jobify Frontend external repo
+Jobify-frontend/
+data/sample_*_founders.json
+
+# Personal one-off scripts (hardcoded candidate data; never commit)
+create_*_resume_pdf.py
