@@ -37,10 +37,12 @@ router = APIRouter(prefix="/api/billing", tags=["Stripe Billing & Subscriptions"
 # --- Schemas ---
 
 class SpendCreditsRequest(BaseModel):
-    amount: int = Field(..., gt=0, description="Credits to deduct")
-    action: str = Field(..., description="Action name e.g. ai_chat, founder_unlock")
-    reference_id: Optional[str] = Field(None, description="Optional target ID e.g. company or job id")
-    notes: Optional[str] = Field(None, description="Optional transaction notes")
+    # Limits mirror credit_transactions.action String(100) / reference_id String(255): Postgres
+    # enforces them (SQLite does not), so longer input used to surface as a 500, not a 422.
+    amount: int = Field(..., gt=0, le=100_000, description="Credits to deduct")
+    action: str = Field(..., min_length=1, max_length=100, description="Action name e.g. ai_chat, founder_unlock")
+    reference_id: Optional[str] = Field(None, max_length=255, description="Optional target ID e.g. company or job id")
+    notes: Optional[str] = Field(None, max_length=1000, description="Optional transaction notes")
 
 
 class CheckoutSessionRequest(BaseModel):
