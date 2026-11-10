@@ -17,7 +17,7 @@ export const useApp = () => useContext(Ctx);
  * Otherwise both stay in localStorage as before.
  */
 export function AppProvider({ children }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { user: clerkUser, isLoaded, isSignedIn } = useUser();
   const { signOut } = useClerk();
   const { getToken } = useAuth();
@@ -48,6 +48,24 @@ export function AppProvider({ children }) {
     setToasts((t) => [...t, { id, message, tone }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
   }, []);
+
+  // Back from hosted checkout (?checkout=success): the signed webhook grants the plan, which can land a
+  // few seconds after the redirect, so poll the server (never trust the redirect itself).
+  useEffect(() => {
+    if (!live || !isSignedIn || new URLSearchParams(search).get("checkout") !== "success") return undefined;
+    let tries = 0;
+    let stopped = false;
+    const tick = async () => {
+      const sub = await refreshSubscription();
+      if (stopped) return;
+      if (sub?.plan === "pro") return toast("Payment received. Your Pro plan is active.");
+      if (++tries < 12) setTimeout(tick, 2500);
+      else toast("Your payment is still processing. Your plan and credits will appear shortly.");
+    };
+    tick();
+    return () => { stopped = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, isSignedIn, search]);
 
   const value = useMemo(
     () => ({

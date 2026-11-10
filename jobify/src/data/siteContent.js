@@ -2,6 +2,8 @@
  * Centralized Site Content & Copy for Jobify
  * Adheres to Aarivi information architecture and section requirements.
  */
+import { PLANS } from "./plans.js";
+import { env, hasApi } from "../config/env.js";
 
 export const SUPPORT_EMAIL = "support@jobify.app";
 
@@ -212,50 +214,27 @@ export const SITE_CONTENT = {
     eyebrow: "SIMPLE PRICING",
     heading: "Choose the right plan for your job search.",
     description: "Start with the essentials and choose more support as your needs grow.",
-    monthlyYearlyDiscount: "Save 20% on Annual",
-    plans: [
-      {
-        id: "free",
-        name: "Free",
-        badge: "STARTER",
-        description: "Everything you need to kickstart your organized job search.",
-        monthlyPrice: 0,
-        yearlyPrice: 0,
-        period: "forever",
-        ctaLabel: "Get Started Free",
-        ctaHref: "/signup",
-        isPopular: false,
-        features: [
-          "Job discovery & smart filters",
-          "Basic application tracking (up to 15 active jobs)",
-          "Single resume profile storage",
-          "Application status updates",
-          "Web browser access",
-        ],
-      },
-      {
-        id: "pro",
-        name: "Pro",
-        badge: "RECOMMENDED",
-        description: "Unlimited tracking and preparation tools for active job seekers.",
-        monthlyPrice: 9,
-        yearlyPrice: 7, // $7/mo billed annually
-        period: "per month",
-        ctaLabel: "Start Pro Plan",
-        ctaHref: "/signup?plan=pro",
-        isPopular: true,
-        features: [
-          "Unlimited saved jobs & applications",
-          "Advanced interview calendar & reminders",
-          "Multiple resume & cover letter versions",
-          "Application timeline & notes history",
-          "Priority customer support",
-          "Export applications to CSV",
-        ],
-      },
-    ],
-    disclaimer:
-      "Prices shown are illustrative for the preview version. Free tier available upon signup.",
+    monthlyYearlyDiscount: "2 months free on annual",
+    // Derived from data/plans.js so the home page, /plans and checkout can never disagree on price.
+    plans: PLANS.map((p) => ({
+      id: p.id,
+      name: p.name,
+      badge: p.id === "pro" ? "RECOMMENDED" : "STARTER",
+      description: p.description,
+      monthlyPrice: p.monthly,
+      yearlyPrice: p.yearly ? Math.round((p.yearly / 12) * 100) / 100 : 0, // per month, billed yearly
+      yearlyTotal: p.yearly,
+      period: p.monthly === 0 ? "forever" : "per month",
+      ctaLabel: p.id === "free" ? "Get started free" : "Start Pro",
+      ctaHref: p.id === "free" ? "/signup?plan=free" : "/signup?plan=pro",
+      isPopular: p.id === "pro",
+      features: p.features,
+    })),
+    disclaimer: !hasApi
+      ? "Prices shown are illustrative for the preview version. Free tier available upon signup."
+      : env.paymentsLive
+        ? "Prices in USD; taxes are added at checkout. Cancel any time."
+        : "Payments are in test mode right now: no real charge is made.",
   },
 
   testimonials: {

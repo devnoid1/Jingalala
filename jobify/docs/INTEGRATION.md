@@ -31,7 +31,7 @@ Send the Clerk session token (`getToken()`) as `Authorization: Bearer <jwt>` to 
 ## Subscription and entitlements
 
 ```ts
-Subscription = { plan: "basic" | "pro" | null; interval: "monthly" | "yearly";
+Subscription = { plan: "pro" | null;  // null = Free interval: "monthly" | "yearly";
                  status: "none" | "pending_backend" | "demo" | "active" | "past_due" | "cancelled";
                  creditsRemaining: number; renewsAt?: string }
 ```

@@ -330,7 +330,7 @@ Possible, but you would then rebuild: Google login, password reset, email verifi
 
 | Source | Plans |
 |---|---|
-| Frontend `src/data/plans.js` (demo) | Basic $5 (500 credits), Pro $8 (1,500 credits). Placeholder values, not confirmed pricing |
+| Frontend `src/data/plans.js` | Free (50 signup credits) + Pro $4/month or $40/year (1,500 credits). Single source for /plans, the home page pricing and checkout; `tests/test_billing_catalog.py` fails if the backend catalog drifts |
 | Backend `billing_service.py` | free $0 (50 credits), starter $29 (300), pro $59 (1,000), unlimited $99 (9,999), credit packs 100 and 300 |
 | Marketing site (`siteContent.js`) | Free and Pro, monthly/annual (Save 20%) |
 

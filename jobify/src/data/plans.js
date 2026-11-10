@@ -1,46 +1,54 @@
 /**
- * Central plan + entitlement configuration (confirmed pricing, 2026-11-09).
+ * Central plan + entitlement configuration: Free + Pro $4/month (2026-11-10; Basic was retired).
+ * The home-page pricing section and /plans both derive from this list.
  * The backend mirrors id/monthly/yearly/credits in src/services/billing_service.py PLANS and
  * is authoritative for charging and credit grants; tests/test_billing_catalog.py fails if the
  * two drift. Frontend flags are UX hints only; the backend enforces entitlements.
  */
 export const PLANS = [
   {
-    id: "basic",
-    name: "Basic",
-    description: "Everything you need to run a focused job search.",
-    monthly: 5,
-    yearly: 50,
-    listMonthly: 10,
-    badge: "50% off",
+    id: "free",
+    name: "Free",
+    description: "Try Jobify with a starter balance of AI credits.",
+    monthly: 0,
+    yearly: 0,
+    listMonthly: 0,
+    badge: null,
     highlight: null,
-    credits: 500,
+    credits: 50, // one-time signup credits (backend default_signup_credits); not a sold plan
     features: [
+      "50 AI credits to get started",
       "Browse startup jobs",
-      "500 AI credits every month",
       "Track every application on one board",
       "Resume and portfolio builder",
-      "Portfolio chatbot",
-      "Cold email drafts to startup founders",
     ],
     limits: ["No HR outreach at large companies"],
-    cta: "Continue with Basic",
+    cta: "Start for free",
   },
   {
     id: "pro",
     name: "Pro",
-    description: "More credits and wider outreach.",
-    monthly: 8,
-    yearly: 80,
+    description: "Everything you need to run a focused job search, with room to do more outreach.",
+    monthly: 4,
+    yearly: 40,
     listMonthly: 20,
-    badge: "60% off",
+    badge: "80% off",
     highlight: "Limited offer",
     credits: 1500,
-    features: ["Everything in Basic, plus", "1,500 AI credits every month", "Outreach to HR teams at larger companies"],
+    features: [
+      "1,500 AI credits every month",
+      "Everything in Free",
+      "Company dossiers",
+      "Cold email drafts to startup founders",
+      "Outreach to HR teams at larger companies",
+    ],
     limits: [],
     cta: "Continue with Pro",
   },
 ];
+
+/** Plans that can be bought (the backend sells these; "free" is the no-subscription state). */
+export const PAID_PLANS = PLANS.filter((p) => p.monthly > 0);
 
 export const getPlan = (id) => PLANS.find((p) => p.id === id) || PLANS[0];
 

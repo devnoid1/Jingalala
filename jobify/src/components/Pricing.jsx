@@ -66,7 +66,7 @@ export default function Pricing() {
           >
             Annual billing
             <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">
-              Save 20%
+              2 months free
             </span>
           </span>
         </div>
@@ -135,7 +135,7 @@ export default function Pricing() {
                         plan.isPopular ? "text-white" : "text-[#161616]"
                       )}
                     >
-                      ${price}
+                      ${Number.isInteger(price) ? price : price.toFixed(2)}
                     </span>
                     <span
                       className={cn(
@@ -148,7 +148,7 @@ export default function Pricing() {
                   </div>
                   {isYearly && plan.id !== "free" && (
                     <div className="text-[11.5px] text-[#4ADE80] font-body mt-1">
-                      Billed annually ($84/year)
+                      Billed annually (${plan.yearlyTotal}/year)
                     </div>
                   )}
                 </div>
