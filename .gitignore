@@ -188,3 +188,6 @@ create_*_resume_pdf.py
 
 # Staged backend bundle for the Vercel API project (infra/vercel-api/deploy.ps1)
 .vercel-api/
+
+# Vercel CLI project link (created by `vercel link`)
+.vercel
