@@ -547,11 +547,17 @@ async def lifespan(app: FastAPI):
         try:
             dry_run = os.getenv("OUTREACH_DRY_RUN", "false").lower() == "true"
             state.outreach_orchestrator = OutreachOrchestrator(dry_run=dry_run)
-            await state.outreach_orchestrator.start_background_tasks()
-            log.info(
-                "✅ OutreachOrchestrator ready — single send path + "
-                "reply detection + follow-up scheduling (dry_run=%s)", dry_run
-            )
+            if settings.background_tasks_enabled:
+                await state.outreach_orchestrator.start_background_tasks()
+                log.info(
+                    "✅ OutreachOrchestrator ready — single send path + "
+                    "reply detection + follow-up scheduling (dry_run=%s)", dry_run
+                )
+            else:
+                log.info(
+                    "OutreachOrchestrator ready — send path only; reply detection and follow-up "
+                    "scheduling are off in this process (serverless / RUN_BACKGROUND_TASKS=false)"
+                )
         except Exception as exc:
             log.warning("⚠️  OutreachOrchestrator unavailable: %s", exc)
             state.outreach_orchestrator = None
@@ -617,16 +623,19 @@ async def lifespan(app: FastAPI):
             log.warning("⚠️  AsyncJobPipeline unavailable: %s", exc)
             state.async_pipeline = None
 
-    # Godfather Telegram Bot & 24x7 Autonomous Engine
-    try:
-        from src.telegram_bot.godfather_bot import GodfatherBot
-        from src.telegram_bot.godfather_daemon import GodfatherDaemon
-        state.godfather_bot = GodfatherBot()
-        state.godfather_daemon = GodfatherDaemon(bot=state.godfather_bot)
-        await state.godfather_daemon.start()
-        log.info("👑 Godfather 24x7 Sovereign Autonomous Engine & Bot initialized")
-    except Exception as exc:
-        log.warning("⚠️  Godfather Daemon failed to boot: %s", exc)
+    # Godfather Telegram Bot & 24x7 Autonomous Engine (a long-lived loop: never in serverless)
+    if settings.background_tasks_enabled:
+        try:
+            from src.telegram_bot.godfather_bot import GodfatherBot
+            from src.telegram_bot.godfather_daemon import GodfatherDaemon
+            state.godfather_bot = GodfatherBot()
+            state.godfather_daemon = GodfatherDaemon(bot=state.godfather_bot)
+            await state.godfather_daemon.start()
+            log.info("👑 Godfather 24x7 Sovereign Autonomous Engine & Bot initialized")
+        except Exception as exc:
+            log.warning("⚠️  Godfather Daemon failed to boot: %s", exc)
+    else:
+        log.info("Godfather daemon not started (serverless / RUN_BACKGROUND_TASKS=false)")
 
     _state = state
     log.info("🟢 Server ready")
