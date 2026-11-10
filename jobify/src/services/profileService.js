@@ -5,6 +5,8 @@ import { api, isLive } from "../lib/apiClient.js";
  * Matching profile: what Match % on Jobs is computed from. Backend: GET/PUT /me/profile.
  *   get()          -> Profile
  *   save(profile)  -> Profile   (server trims, de-duplicates and validates)
+ *   importResume(file) -> { skills, targetRoles, yearsOfExperience, locations, notes }  a SUGGESTION to review;
+ *                         nothing is saved or stored server-side (POST /me/profile/resume)
  * Profile = { skills: string[], targetRoles: string[], yearsOfExperience: number | null,
  *             locations: string[], complete: boolean }
  */
@@ -18,15 +20,24 @@ const mock = {
     writeStore("profile", clean);
     return withComplete(clean);
   },
+  async importResume() {
+    return { skills: [], targetRoles: [], yearsOfExperience: null, locations: [], notes: ["Resume import works in the signed-in app."] };
+  },
 };
 
 const live = {
   get: () => api("/me/profile"),
   save: ({ skills, targetRoles, yearsOfExperience, locations }) =>
     api("/me/profile", { method: "PUT", body: { skills, targetRoles, yearsOfExperience, locations } }),
+  importResume: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api("/me/profile/resume", { method: "POST", body: form, timeout: 30000 });
+  },
 };
 
 export const profileService = {
   get: () => (isLive() ? live : mock).get(),
   save: (p) => (isLive() ? live : mock).save(p),
+  importResume: (file) => (isLive() ? live : mock).importResume(file),
 };

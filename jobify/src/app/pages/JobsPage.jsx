@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Search, SlidersHorizontal, Briefcase, Bookmark, BookmarkCheck, MapPin, X, Sparkles } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Search, SlidersHorizontal, Briefcase, Bookmark, BookmarkCheck, MapPin, X, Sparkles, Upload } from "lucide-react";
 import { jobService } from "../../services/jobService.js";
 import { applicationService } from "../../services/applicationService.js";
 import { profileService } from "../../services/profileService.js";
@@ -30,6 +30,12 @@ const Chip = ({ active, onClick, children }) => (
 
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 const splitList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+// Merge a resume suggestion into the draft without losing what the user already typed (de-duplicated, case-insensitive).
+const mergeList = (current, suggested) => {
+  const seen = new Set(); const out = [];
+  [...splitList(current), ...suggested].forEach((x) => { const k = x.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(x); } });
+  return out.join(", ");
+};
 const toDraft = (p) => ({ skills: p.skills.join(", "), targetRoles: p.targetRoles.join(", "), locations: p.locations.join(", "), years: p.yearsOfExperience ?? "" });
 
 export default function JobsPage() {
@@ -50,9 +56,28 @@ export default function JobsPage() {
   const [profile, setProfile] = useState(null);
   const [profileDraft, setProfileDraft] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importNotes, setImportNotes] = useState([]);
+  const resumeInput = useRef(null);
   const [reload, setReload] = useState(0);
   useEffect(() => { if (live) profileService.get().then(setProfile).catch(() => {}); }, [live]);
-  const openProfile = () => setProfileDraft(toDraft(profile || { skills: [], targetRoles: [], locations: [], yearsOfExperience: null }));
+  const importResume = async (file) => {
+    if (!file) return;
+    setImporting(true); setImportNotes([]);
+    try {
+      const s = await profileService.importResume(file);
+      setProfileDraft((d) => ({ ...d, skills: mergeList(d.skills, s.skills), targetRoles: mergeList(d.targetRoles, s.targetRoles),
+        locations: mergeList(d.locations, s.locations), years: d.years === "" && s.yearsOfExperience != null ? String(s.yearsOfExperience) : d.years }));
+      setImportNotes(s.notes || []);
+      toast("Filled in from your resume. Review it, then save.");
+    } catch (e) {
+      toast(e?.message || "Couldn't read that file.", "error");
+    } finally {
+      setImporting(false);
+      if (resumeInput.current) resumeInput.current.value = "";
+    }
+  };
+  const openProfile = () => { setImportNotes([]); setProfileDraft(toDraft(profile || { skills: [], targetRoles: [], locations: [], yearsOfExperience: null })); };
   const saveProfile = async () => {
     setSavingProfile(true);
     try {
@@ -203,6 +228,14 @@ export default function JobsPage() {
         {profileDraft && (
           <div className="flex flex-col gap-5">
             <p className="text-[13px] text-[#707070]">Used only to estimate Match % on jobs. Separate items with commas.</p>
+            <div className="rounded-xl border border-dashed border-[#D6D6D6] p-3">
+              <input ref={resumeInput} type="file" accept=".pdf,.docx,.txt" className="sr-only" aria-label="Resume file" onChange={(e) => importResume(e.target.files?.[0])} />
+              <Button variant="outline" size="sm" onClick={() => resumeInput.current?.click()} disabled={importing}>
+                <Upload className="w-3.5 h-3.5" />{importing ? "Reading your resume…" : "Import from resume"}
+              </Button>
+              <p className="mt-2 text-[12px] text-[#888]">PDF, DOCX or TXT, up to 1.5 MB. We read it once to suggest fields below and don't keep the file or its text.</p>
+              {importNotes.length > 0 && <ul className="mt-2 text-[12px] text-[#626262] list-disc pl-4 space-y-0.5">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
+            </div>
             <Field label="Skills" htmlFor="pf-skills" hint="e.g. Python, FastAPI, PostgreSQL">
               <Input id="pf-skills" value={profileDraft.skills} onChange={(e) => setProfileDraft({ ...profileDraft, skills: e.target.value })} />
             </Field>
