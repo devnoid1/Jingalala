@@ -121,3 +121,19 @@ def test_vercel_builds_only_the_frontend():
     assert "/*" in ignore and "!/jobify" in ignore and "!/vercel.json" in ignore
     assert not any(line.lstrip("!").strip("/") in {"main.py", "requirements.txt", "src", "data"}
                    for line in ignore if line.startswith("!"))
+
+
+def test_csp_connect_src_allows_the_api_and_clerk():
+    """The CSP is report-only today; when it is enforced, every API call and the chat SSE stream is a
+    fetch() to the API origin, so connect-src must already allow it (and Clerk), and stay https-only."""
+    import json
+
+    repo = Path(__file__).resolve().parents[1]
+    cfg = json.loads((repo / "jobify" / "vercel.json").read_text(encoding="utf-8"))
+    csp = next(h["value"] for block in cfg["headers"] for h in block["headers"]
+               if h["key"].lower().startswith("content-security-policy"))
+    connect = next(d for d in csp.split(";") if d.strip().startswith("connect-src")).split()[1:]
+    assert "'self'" in connect
+    assert "https://jobify-api.vercel.app" in connect          # VITE_API_BASE_URL origin
+    assert "https://*.clerk.accounts.dev" in connect           # Clerk dev instance
+    assert "*" not in connect and not any(t.startswith("http:") for t in connect)
