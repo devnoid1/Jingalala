@@ -378,3 +378,18 @@ def test_clerk_webhook_gdpr_cascade_purge(client, clerk_test_db):
     assert clerk_test_db.query(CandidateProfile).filter(CandidateProfile.id == profile.id).first() is None
     assert clerk_test_db.query(CandidateExperience).filter(CandidateExperience.profile_id == profile.id).count() == 0
     assert clerk_test_db.query(CandidateProject).filter(CandidateProject.profile_id == profile.id).count() == 0
+
+
+def test_webhook_signup_asks_for_jobs_for_the_new_user(client, clerk_test_db, monkeypatch):
+    """A user created through the Clerk webhook gets the one-time fresh-jobs nudge, keyed by their own id.
+    (The call used an undefined name inside a try/except, so it silently never ran.)"""
+    from src.services import catalog_fetch
+
+    seen = []
+    monkeypatch.setattr(catalog_fetch, "request_fetch", lambda db, **kw: seen.append(kw) or {})
+    payload = {"type": "user.created", "data": {"id": "user_signup_fetch", "email_addresses": [{"id": "e1", "email_address": "fetch@example.com"}],
+                                                 "primary_email_address_id": "e1", "first_name": "Fetch", "last_name": "Me"}}
+    headers, body = create_svix_headers(payload)
+    assert client.post("/api/auth/webhook/clerk", content=body, headers=headers).status_code == 200
+    created = clerk_test_db.query(User).filter(User.clerk_user_id == "user_signup_fetch").one()
+    assert seen == [{"user_id": created.id, "reason": "signup"}]

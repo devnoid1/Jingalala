@@ -328,7 +328,7 @@ async def clerk_webhook_handler(request: Request, db: Session = Depends(get_db))
             try:
                 from src.services import catalog_fetch
 
-                catalog_fetch.request_fetch(db, user_id=user.id, reason="signup")
+                catalog_fetch.request_fetch(db, user_id=new_user.id, reason="signup")
             except Exception:  # noqa: BLE001 - signup must never fail because of a job-fetch hint
                 log.warning("signup job-fetch trigger failed", exc_info=True)
             return {"status": "created", "user_id": new_user.id, "clerk_user_id": clerk_user_id}
