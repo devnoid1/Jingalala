@@ -1,7 +1,9 @@
-"""Vercel serverless entrypoint for the Jobify FastAPI backend.
+"""Vercel serverless entrypoint for the Jobify FastAPI backend (project-root index.py).
 
-Vercel serves the ASGI ``app`` exported here. The repo's ``main.py`` is staged as ``jobify_app.py``
-at the bundle root (see ``infra/vercel-api/deploy.ps1``), so the root is put on ``sys.path``.
+Vercel auto-detects a root-level ``index.py`` that exports an ASGI ``app`` and serves it on every path with
+the original request path intact. (A vercel.json rewrite to /api/index does NOT work: the app then sees
+"/api/index" for every request and every route 404s.) The repo's ``main.py`` is staged as ``jobify_app.py``
+(see ``infra/vercel-api/deploy.ps1``), so Vercel does not pick it up instead of this shim.
 
 Serverless limits: no Celery worker/beat and no durable local disk. Scheduled work runs on the
 GCP worker VM (infra/gcp). The deployment bundle is read-only, but several modules create
@@ -13,7 +15,7 @@ Anything written there is ephemeral by design; durable state lives in Postgres/R
 import os
 import sys
 
-_BUNDLE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_BUNDLE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _BUNDLE)
 
 _WORKDIR = "/tmp/jobify"

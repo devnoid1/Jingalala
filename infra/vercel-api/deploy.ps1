@@ -42,8 +42,9 @@ foreach ($f in "profile.example.yml", "target_companies.example.yml", "boolean_q
 }
 
 # Vercel entrypoint + config (Python pinned to 3.12: psycopg2-binary 2.9.9 has no 3.14 wheel).
-New-Item -ItemType Directory -Force (Join-Path $stage "api") | Out-Null
-Copy-Item (Join-Path $src "api\index.py") (Join-Path $stage "api\index.py") -Force
+# Entrypoint at the project root (zero-config FastAPI detection keeps the original request path).
+if (Test-Path (Join-Path $stage "api")) { Remove-Item (Join-Path $stage "api") -Recurse -Force }
+Copy-Item (Join-Path $src "index.py") (Join-Path $stage "index.py") -Force
 Copy-Item (Join-Path $src "vercel.json")  $stage -Force
 Set-Content -Path (Join-Path $stage ".python-version") -Value "3.12" -Encoding ascii
 
