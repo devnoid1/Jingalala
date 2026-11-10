@@ -22,6 +22,7 @@ from src.services.billing_service import (
     create_checkout_session,
     create_customer_portal_session,
     apply_purchase,
+    process_dodo_event,
     verify_dodo_signature,
     verify_webhook_signature,
     process_webhook_event,
@@ -46,7 +47,7 @@ class SpendCreditsRequest(BaseModel):
 
 
 class CheckoutSessionRequest(BaseModel):
-    target: str = Field(..., description="Plan ('basic', 'pro') or credit pack ('pack_100')")
+    target: str = Field(..., description="Plan ('pro') or credit pack ('pack_100')")
     interval: str = Field("month", pattern="^(month|year)$", description="Billing interval for plans")
     success_url: Optional[str] = Field(None, description="Redirect URL upon successful payment")
     cancel_url: Optional[str] = Field(None, description="Redirect URL if customer cancels checkout")
@@ -190,8 +191,9 @@ async def dodo_webhook(
     db: Session = Depends(get_db),
 ):
     """
-    Public webhook receiver for asynchronous Dodo Payments events (UPI & Cards).
-    Activates user Pro subscription (1,000 credits) or adds credit top-ups on successful payments.
+    Public receiver for Dodo Payments events (Standard Webhooks, signature required).
+    Credits are granted only on payment.succeeded, once per payment id; subscription.* events update
+    the user's plan state (billing_service.process_dodo_event). Unknown events are acknowledged.
     """
     payload_bytes = await request.body()
     # Public route: without a valid signature anyone could grant any user a paid plan.
@@ -199,33 +201,21 @@ async def dodo_webhook(
         log.warning("Invalid or unsigned Dodo webhook rejected")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid webhook signature")
     try:
-        event_data = json.loads(payload_bytes.decode("utf-8"))
+        event = json.loads(payload_bytes.decode("utf-8"))
     except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Malformed JSON payload",
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Malformed JSON payload") from exc
+    if not isinstance(event, dict):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Malformed JSON payload")
 
-    data = event_data.get("data", event_data)
-    metadata = data.get("metadata", {})
-    user_id_str = metadata.get("user_id")
-
-    if user_id_str:
-        try:
-            user = db.query(User).filter(User.id == int(user_id_str)).first()
-            if user:
-                # Same grant logic as Stripe (billing_service.apply_purchase). This handler used
-                # to activate "pro" with 1,000 credits for any subscription, including Basic.
-                result = apply_purchase(
-                    db, user, metadata.get("target", ""), metadata.get("type", "subscription"),
-                    interval=metadata.get("interval", "month"), reference_id=data.get("payment_id") or data.get("id"),
-                    provider="Dodo",
-                )
-                log.info("Dodo webhook for user %s: %s", user.id, result)
-                return {"received": True, "status": "processed" if result["status"] == "success" else "ignored",
-                        "user_id": user.id, **{k: v for k, v in result.items() if k != "status"}}
-        except Exception as exc:
-            log.error(f"Error processing Dodo webhook for user {user_id_str}: {exc}")
-
-    return {"received": True, "status": "ignored"}
+    event_type = str(event.get("type") or "")
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    try:
+        result = process_dodo_event(db, event_type, data, webhook_id=request.headers.get("webhook-id"))
+    except Exception as exc:
+        # 5xx on purpose: Dodo retries, and the per-payment idempotency key makes a retry safe.
+        db.rollback()
+        log.error("Dodo webhook %s failed: %s", event_type, exc, exc_info=True)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Webhook processing failed") from exc
+    log.info("Dodo webhook %s -> %s", event_type, result.get("status"))
+    return {"received": True, **result}
 

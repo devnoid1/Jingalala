@@ -63,9 +63,10 @@ def test_plans_catalog_structure():
     catalog = get_plans_catalog()
     assert {p["id"] for p in catalog["plans"]} == set(PLANS)
     assert {p["id"] for p in catalog["credit_packs"]} == set(CREDIT_PACKS)
-    assert set(PLANS) == {"basic", "pro"}  # Jobify plans.js; "free" = no subscription
+    assert set(PLANS) == {"pro"}  # one paid plan ($4); "free" = no subscription; Basic was retired
+    assert PLANS["pro"]["monthly"] == 4 and PLANS["pro"]["yearly"] == 40
     assert all(p["credits"] > 0 for p in catalog["plans"] + catalog["credit_packs"])
-    assert len(catalog["plans"]) >= 2 and catalog["credit_packs"]
+    assert len(catalog["plans"]) == 1 and catalog["credit_packs"]
 
 
 def test_create_checkout_session_mock_mode(billing_db_session):
@@ -306,24 +307,28 @@ def test_fastapi_billing_endpoints(billing_db_session):
 
 
 def test_apply_purchase_grants_exactly_what_was_bought(billing_db_session):
-    """Basic stays Basic (it used to be upgraded to Pro); yearly grants 12 months of credits;
-    retired tier names resolve to their successor; unknown targets grant nothing."""
+    """Pro monthly grants one month of credits, yearly grants 12; unknown targets grant nothing."""
     from src.services.billing_service import apply_purchase, credits_for
 
     user = User(email="grant@example.com", hashed_password=hash_password("pw"), credits_balance=0, is_active=True)
     billing_db_session.add(user)
     billing_db_session.commit()
 
-    res = apply_purchase(billing_db_session, user, "basic", "subscription")
-    assert res["tier"] == "basic" and user.subscription_tier == "basic"
-    assert user.credits_balance == PLANS["basic"]["credits"]
+    res = apply_purchase(billing_db_session, user, "pro", "subscription")
+    assert res["tier"] == "pro" and user.subscription_tier == "pro"
+    assert user.credits_balance == PLANS["pro"]["credits"]
 
     before = user.credits_balance
     apply_purchase(billing_db_session, user, "pro", "subscription", interval="year")
-    assert user.subscription_tier == "pro"
     assert user.credits_balance - before == credits_for("pro", "year") == 12 * PLANS["pro"]["credits"]
 
-    assert apply_purchase(billing_db_session, user, "starter", "subscription")["tier"] == "basic"
+    # A payment for a retired plan (a checkout opened before Basic was retired) has already happened,
+    # so it resolves to Pro rather than leaving a paying customer with nothing. Checkout itself rejects
+    # retired names (test_billing_catalog), so nobody can START a purchase of one.
+    before = user.credits_balance
+    assert apply_purchase(billing_db_session, user, "basic", "subscription")["tier"] == "pro"
+    assert user.credits_balance - before == PLANS["pro"]["credits"]
+
     before = user.credits_balance
     assert apply_purchase(billing_db_session, user, "gold", "subscription")["status"] == "ignored"
     assert user.credits_balance == before

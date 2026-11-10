@@ -22,6 +22,7 @@ class User(Base):
     is_superuser = Column(Boolean, default=False)
     stripe_customer_id = Column(String(255), nullable=True)
     stripe_subscription_id = Column(String(255), nullable=True)
+    dodo_subscription_id = Column(String(255), nullable=True, index=True)  # resolves renewal payments that carry no metadata
     subscription_status = Column(String(50), default="active")  # active, past_due, canceled
     current_period_end = Column(DateTime, nullable=True)
     
@@ -49,6 +50,23 @@ class CreditTransaction(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     user = relationship("User", back_populates="credit_transactions")
+
+class PaymentEvent(Base):
+    """One row per payment-provider event that granted or changed something (idempotency).
+
+    Providers retry webhooks and send several events per purchase; the unique (provider, event_key)
+    makes "grant credits for payment X" happen at most once, even under concurrent deliveries.
+    """
+    __tablename__ = "payment_events"
+    __table_args__ = (UniqueConstraint("provider", "event_key", name="uq_payment_events_provider_key"),)
+
+    id = Column(Integer, primary_key=True)
+    provider = Column(String(32), nullable=False)
+    event_key = Column(String(255), nullable=False)      # e.g. "payment:pay_123" (what was granted for)
+    event_type = Column(String(100), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 
 class Job(Base):
     __tablename__ = "jobs"

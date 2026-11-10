@@ -265,6 +265,9 @@ class Settings(BaseSettings):
     dodo_payments_api_key: Optional[str] = None
     dodo_payments_webhook_secret: Optional[str] = None
     dodo_payments_environment: str = "test_mode"  # "test_mode" | "live_mode"
+    # Dodo product ids (dashboard -> Products) for the one paid plan. Monthly and yearly are separate Dodo products.
+    dodo_product_pro_monthly: Optional[str] = None
+    dodo_product_pro_yearly: Optional[str] = None
     billing_provider: str = "dodo"  # "dodo" | "stripe" | "mock"
 
     frontend_url: str = "http://localhost:5173"

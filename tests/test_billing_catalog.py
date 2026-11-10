@@ -3,10 +3,10 @@ import re
 Unit & Integration Tests for Canonical 2-Tier Billing Catalog (Priority 2) & Dodo Payments.
 Verifies that:
 1. GET /api/billing/plans is public and acts as the single source of truth.
-2. Catalog returns exactly 2 plans: Free ($0 / ₹0) and Pro ($3 / ₹249).
+2. The sold catalog is one plan, Pro ($4/month or $40/year); Free is the no-subscription state.
 3. Credit allowances (50 for free, 1,000 for pro) and pack_100 ($1 / ₹89) are returned.
 4. Both USD and INR currencies are supported in catalog metadata.
-5. POST /api/billing/create-checkout-session supports Pro, Pack_100, and aliases ('starter', 'basic' -> 'pro').
+5. POST /api/billing/create-checkout-session supports Pro (both intervals) and pack_100; retired Basic/Starter are rejected (400).
 6. POST /api/billing/webhook/dodo processes asynchronous payments and credits user balance.
 """
 
@@ -85,12 +85,16 @@ def test_public_billing_catalog_structure(client):
     assert data["supported_currencies"] == ["USD", "INR"]
     assert data["intervals"] == ["month", "year"]
 
-    # Served catalog == Jobify jobify/src/data/plans.js (the frontend is the pricing spec).
+    # Served catalog == Jobify jobify/src/data/plans.js (the frontend is the pricing spec). "free" is the
+    # no-subscription state: not sold, so not served; its credits are the backend's signup grant.
     served = {p["id"]: p for p in data["plans"]}
-    assert served.keys() == JOBIFY_PLANS.keys()
-    for plan_id, expected in JOBIFY_PLANS.items():
+    sold = {k: v for k, v in JOBIFY_PLANS.items() if k != "free"}
+    assert served.keys() == sold.keys() == {"pro"}
+    for plan_id, expected in sold.items():
         for field in ("monthly", "yearly", "credits"):
             assert served[plan_id][field] == expected[field], (plan_id, field)
+    assert served["pro"]["monthly"] == 4 and served["pro"]["yearly"] == 40
+    assert JOBIFY_PLANS["free"]["credits"] == settings.default_signup_credits
 
     pack = {p["id"]: p for p in data["credit_packs"]}["pack_100"]
     assert pack["price_usd"] == 1 and pack["credits"] == 100
@@ -148,21 +152,18 @@ def test_create_checkout_session_pro_and_aliases(client, billing_db):
     assert data_pro["provider"] == "dodo"
     assert "target=pro" in data_pro["checkout_url"]
 
-    # Basic is its own plan (it used to be silently upgraded to Pro and charged as Pro)
-    resp_basic = client.post("/api/billing/create-checkout-session", json={"target": "basic"}, headers=headers)
-    assert resp_basic.status_code == 200
-    assert "target=basic" in resp_basic.json()["checkout_url"]
+    # Basic and Starter were retired: reject them. Never remap silently (the buyer would be charged
+    # for a plan they did not pick).
+    for retired in ("basic", "starter"):
+        res = client.post("/api/billing/create-checkout-session", json={"target": retired}, headers=headers)
+        assert res.status_code == 400, retired
+        assert "no longer offered" in res.json()["detail"]
 
     # Yearly interval accepted; unknown interval rejected
     assert client.post("/api/billing/create-checkout-session", json={"target": "pro", "interval": "year"},
                        headers=headers).status_code == 200
     assert client.post("/api/billing/create-checkout-session", json={"target": "pro", "interval": "week"},
                        headers=headers).status_code == 422
-
-    # Retired tier name 'starter' maps to its successor, Basic
-    resp_starter = client.post("/api/billing/create-checkout-session", json={"target": "starter"}, headers=headers)
-    assert resp_starter.status_code == 200
-    assert "target=basic" in resp_starter.json()["checkout_url"]
 
     # Top-up pack checkout
     resp_pack = client.post("/api/billing/create-checkout-session", json={"target": "pack_100"}, headers=headers)

@@ -32,9 +32,10 @@ router = APIRouter(prefix="/api", tags=["Jobify"])
 MAX_SCAN_ROWS = 2000
 
 # subscription_tier values (billing_service) -> Jobify plan ids (jobify/src/data/plans.js)
-PLAN_BY_TIER = {"basic": "basic", "starter": "basic", "pro": "pro", "unlimited": "pro"}
+# Basic was retired (Free + Pro only); legacy tier names resolve to Pro.
+PLAN_BY_TIER = {"basic": "pro", "starter": "pro", "pro": "pro", "unlimited": "pro"}
 STATUS_BY_SUB = {"active": "active", "trialing": "active", "past_due": "past_due",
-                 "canceled": "cancelled", "cancelled": "cancelled"}
+                 "canceled": "cancelled", "cancelled": "cancelled", "expired": "cancelled"}
 
 
 # --- me ------------------------------------------------------------------------
