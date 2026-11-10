@@ -107,6 +107,29 @@ def test_action_queue_excludes_closed_and_deduplicates_job_state(clerk_auth):
         _cleanup([job_id, closed_id])
 
 
+def test_action_queue_current_application_is_deterministic_on_timestamp_tie(clerk_auth):
+    """Rows written in the same clock tick share updated_at. The newest row (highest id) must win
+    every time; the old ORDER BY updated_at alone left it to the database (~1 in 10 runs flipped)."""
+    from datetime import datetime
+
+    init_db()
+    client, headers, uid = _signed_in(clerk_auth)
+    tick = datetime(2026, 11, 10, 12, 0, 0)
+    with SessionLocal() as db:
+        job = _job(db, "tie", title="Tie Engineer", company="Tie Co")
+        db.add(Application(job_id=job.id, status="saved", match_score=50, user_id=uid, created_at=tick, updated_at=tick))
+        db.add(Application(job_id=job.id, status="applied", match_score=60, user_id=uid, created_at=tick, updated_at=tick))
+        db.commit()
+        job_id = job.id
+    try:
+        for _ in range(5):  # repeated reads must agree
+            rows = client.get("/api/action-queue?limit=100", headers=headers).json()["actions"]
+            ours = [x for x in rows if x["job_id"] == job_id]
+            assert len(ours) == 1 and ours[0]["stage"] == "applied"
+    finally:
+        _cleanup([job_id])
+
+
 def test_action_queue_hides_other_users_applications(clerk_auth):
     """Tenant isolation: user B never sees user A's opportunities."""
     init_db()

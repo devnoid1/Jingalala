@@ -2443,7 +2443,9 @@ async def get_action_queue(
             apps_query = db.query(Application).join(Job)
             if not current_user.is_superuser:
                 apps_query = apps_query.filter(Application.user_id == current_user.id)
-            applications = apps_query.order_by(Application.updated_at.desc()).all()
+            # id is the tiebreaker: rows written in the same clock tick share updated_at, and without it
+            # which one counts as "current" for the job was undefined (newest row = highest id).
+            applications = apps_query.order_by(Application.updated_at.desc(), Application.id.desc()).all()
             current_by_job = {}
             for application in applications:
                 if application.job_id not in current_by_job:
