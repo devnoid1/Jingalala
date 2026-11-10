@@ -177,6 +177,7 @@ class Settings(BaseSettings):
     ondemand_max_queries: int = 5            # searches one trigger may start
     ondemand_profile_cooldown_minutes: int = 60   # per user, for the role-change trigger
     ondemand_exclude_sources: str = "theirstack,jsearch,firecrawl"   # pay-per-use / quota-billed: scheduled refresh only
+    resume_import_per_hour: int = 20         # POST /api/me/profile/resume per user (local parse; abuse guard)
     # Jobify chat (src/jobify/services/chat_providers.py). Comma-separated fallback chain, tried in
     # order until one starts replying, e.g. "ollama" (dev) or "openrouter,hf". "echo" = stub.
     chat_provider: str = "echo"
