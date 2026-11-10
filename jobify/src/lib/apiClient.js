@@ -50,11 +50,11 @@ export async function api(path, { method = "GET", query, body, signal, timeout =
       signal: timer.signal,
       headers: {
         Accept: "application/json",
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(body !== undefined && !(body instanceof FormData) && { "Content-Type": "application/json" }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (res.status === 204) return null;
     const data = await res.json().catch(() => null);
