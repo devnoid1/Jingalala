@@ -132,10 +132,22 @@ class Settings(BaseSettings):
     max_inbound_email_bytes: int = 25_000_000
     legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Clerk is the login)
     legacy_routes_enabled: bool = False          # production: non-product (legacy main.py) routes for non-admins
+    # Long-lived in-process engines started by the API lifespan (outreach follow-up/reply scheduler,
+    # Godfather 24x7 daemon). None = auto: on, except on serverless (Vercel sets VERCEL=1) where every
+    # instance is short-lived and the Celery worker VM owns scheduled work. RUN_BACKGROUND_TASKS=true|false forces it.
+    run_background_tasks: Optional[bool] = None
 
     @property
     def is_production(self) -> bool:
         return self.env.lower() == "production"
+
+    @property
+    def background_tasks_enabled(self) -> bool:
+        if self.run_background_tasks is not None:
+            return self.run_background_tasks
+        import os
+
+        return not os.getenv("VERCEL")
 
     @property
     def api_docs_enabled(self) -> bool:
