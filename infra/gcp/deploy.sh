@@ -14,6 +14,9 @@
 set -euo pipefail
 
 APP_DIR="${JOBIFY_DIR:-/opt/jobify}"
+# api (default) = nginx + API + worker + beat; worker = worker + beat only (API runs on Vercel).
+ROLE="${JOBIFY_ROLE:-$(cat /etc/jobify-role 2>/dev/null || echo api)}"
+export JOBIFY_ROLE="$ROLE"   # read by infra/gcp/ecosystem.config.js
 REF="${1:-origin/main}"
 STATE="$APP_DIR/.deploy"
 ROLLING_BACK="${JOBIFY_ROLLING_BACK:-0}"
@@ -36,7 +39,7 @@ rollback() {
   fi
   echo "!! deploy of ${TARGET:-$REF} failed (exit $code): rolling back to $PREV"
   flock -u 9
-  JOBIFY_ROLLING_BACK=1 bash "$APP_DIR/infra/gcp/deploy.sh" "$PREV" || echo "!! ROLLBACK FAILED: fix by hand (pm2 logs jobify-api)"
+  JOBIFY_ROLLING_BACK=1 bash "$APP_DIR/infra/gcp/deploy.sh" "$PREV" || echo "!! ROLLBACK FAILED: fix by hand (pm2 logs)"
   exit "$code"
 }
 trap rollback ERR
@@ -52,18 +55,25 @@ echo "== backend dependencies"
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r requirements.txt
 
-echo "== frontend build (VITE_* values are baked in at build time)"
-set -a; [ -f jobify/.env.production ] && . jobify/.env.production; set +a
-( cd jobify && npm ci --no-audit --no-fund && npm run build )
+if [ "$ROLE" = "api" ]; then
+  echo "== frontend build (VITE_* values are baked in at build time)"
+  set -a; [ -f jobify/.env.production ] && . jobify/.env.production; set +a
+  ( cd jobify && npm ci --no-audit --no-fund && npm run build )
+fi
 
 echo "== database migrations"
 .venv/bin/alembic upgrade head
 
-echo "== production settings check (API refuses to start if unsafe)"
-ENV=production .venv/bin/python -c "import main" >/dev/null
+if [ "$ROLE" = "api" ]; then
+  echo "== production settings check (API refuses to start if unsafe)"
+  ENV=production .venv/bin/python -c "import main" >/dev/null
+else
+  echo "== worker import check (Celery app + task modules; API-only settings not required)"
+  ENV=production .venv/bin/python -c "import src.tasks" >/dev/null
+fi
 
 echo "== processes"
-if pm2 describe jobify-api >/dev/null 2>&1; then
+if pm2 describe jobify-beat >/dev/null 2>&1; then
   pm2 reload infra/gcp/ecosystem.config.js --update-env
 else
   pm2 start infra/gcp/ecosystem.config.js
@@ -73,10 +83,16 @@ pm2 save
 echo "== health"
 ready=0
 for _ in $(seq 1 30); do
-  if curl -fsS http://127.0.0.1:8000/readyz >/dev/null; then ready=1; break; fi
+  if [ "$ROLE" = "api" ]; then
+    curl -fsS http://127.0.0.1:8000/readyz >/dev/null && { ready=1; break; }
+  else
+    # Worker role has no HTTP port: healthy = worker and the single beat both online in PM2.
+    states="$(pm2 jlist | python3 -c 'import json,sys; print(" ".join(x["name"]+"="+x["pm2_env"]["status"] for x in json.load(sys.stdin)))')"
+    case "$states" in *jobify-worker=online*jobify-beat=online*|*jobify-beat=online*jobify-worker=online*) ready=1; break;; esac
+  fi
   sleep 2
 done
-[ "$ready" = 1 ] || { echo "!! /readyz did not turn ready (pm2 logs jobify-api --lines 100)"; false; }
+[ "$ready" = 1 ] || { echo "!! not healthy (pm2 logs --lines 100)"; false; }
 
 if [ "$PREV" != "$TARGET" ]; then echo "$PREV" > "$STATE/previous"; fi
 echo "$TARGET" > "$STATE/current"

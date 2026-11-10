@@ -64,17 +64,31 @@ def _configure_worker_logging(**_kwargs) -> None:
     init_sentry(settings.sentry_dsn, settings.env)
 
 # ── Redis health check ────────────────────────────────────────────────────────
+def _redacted_redis_url(url: str) -> str:
+    """URL with the password (hosted Redis tokens live there) replaced, safe to log."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    if parts.password is None:
+        return url
+    host = parts.hostname or ""
+    port = f":{parts.port}" if parts.port else ""
+    user = f"{parts.username}:" if parts.username else ":"
+    return parts._replace(netloc=f"{user}***@{host}{port}").geturl()
+
+
 def _check_redis():
     """Verify Redis is reachable before starting workers."""
     import redis as _redis
+    safe_url = _redacted_redis_url(settings.redis_url)
     try:
         r = _redis.from_url(settings.redis_url, socket_connect_timeout=5)
         r.ping()
-        log.info("✅ Redis connection healthy: %s", settings.redis_url)
+        log.info("✅ Redis connection healthy: %s", safe_url)
     except (_redis.ConnectionError, _redis.TimeoutError) as e:
         log.warning(
             "⚠️  Redis not reachable at %s: %s — tasks will retry on startup",
-            settings.redis_url, e,
+            safe_url, e,
         )
 
 _check_redis()
