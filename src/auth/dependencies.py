@@ -82,10 +82,9 @@ def is_public_path(path: str, method: str = "GET") -> bool:
         if segment and "/" not in segment and segment not in _PORTFOLIO_PRIVATE_SEGMENTS:
             return True
 
-    # Public startups.gallery exploration & status endpoints
-    if method == "GET" and path.startswith("/api/startups-gallery"):
-        return True
-
+    # /api/startups-gallery/* is deliberately NOT public: /founders returns mined contact emails and
+    # public paths skip enforce_route_policy, so it would be readable by anyone, bypassing the
+    # credit-gated Founders unlock. It needs a login, and production returns 404 for non-admins.
     return False
 
 

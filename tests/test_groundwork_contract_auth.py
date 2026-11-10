@@ -65,6 +65,27 @@ def test_global_auth_blocks_anonymous_non_public_route(clerk_auth):
     assert client.get("/api/health").status_code != 401
 
 
+def test_startups_gallery_is_not_public(clerk_auth, monkeypatch):
+    """/api/startups-gallery/founders returns mined contact emails. It was on the public allow-list
+    (and public paths skip the production route policy), so anonymous callers could read it."""
+    from main import app
+    from src.auth.dependencies import is_public_path
+
+    paths = ("/api/startups-gallery/founders", "/api/startups-gallery/companies",
+             "/api/startups-gallery/categories", "/api/startups-gallery/status")
+    assert not any(is_public_path(p, "GET") for p in paths)
+
+    client = TestClient(app)
+    for p in paths:
+        assert client.get(p).status_code == 401, p
+
+    # Logged-in customers still cannot reach it in production (legacy route -> 404, admins only).
+    monkeypatch.setattr(settings, "env", "production")
+    monkeypatch.setattr(settings, "legacy_routes_enabled", False)
+    res = client.get("/api/startups-gallery/founders", headers=clerk_auth.headers("user_gal", "gal@example.com"))
+    assert res.status_code == 404
+
+
 # --- error / list contract ---------------------------------------------------
 
 @pytest.fixture
