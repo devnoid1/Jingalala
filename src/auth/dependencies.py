@@ -273,6 +273,13 @@ def get_current_user(
             db.commit()
             db.refresh(user)
             log.info(f"Auto-provisioned new Clerk user {clerk_user_id} ({user_email}) with {initial_credits} credits")
+            # A new user's Jobs page shouldn't start empty: nudge the worker once (bounded, never raises).
+            try:
+                from src.services import catalog_fetch
+
+                catalog_fetch.request_fetch(db, user_id=user.id, reason="signup")
+            except Exception:  # noqa: BLE001 - signup must never fail because of a job-fetch hint
+                log.warning("signup job-fetch trigger failed", exc_info=True)
 
         if not user.is_active:
             raise HTTPException(
