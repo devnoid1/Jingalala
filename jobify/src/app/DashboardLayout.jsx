@@ -121,7 +121,7 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
 }
 
 export default function DashboardLayout() {
-  const { mode, base, authLoaded, isSignedIn, plan } = useApp();
+  const { mode, base, authLoaded, isSignedIn, plan, credits } = useApp();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
