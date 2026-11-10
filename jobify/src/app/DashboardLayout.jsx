@@ -4,6 +4,7 @@ import { MessageCircle, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, 
 import { useApp } from "./AppProvider.jsx";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
+import { env } from "../config/env.js";
 import Logo from "../components/Logo.jsx";
 
 const CAREER = [
@@ -165,7 +166,8 @@ export default function DashboardLayout() {
         )}
         {mode === "app" && !plan && (
           <div className="shrink-0 bg-[#E6F0FD] text-[#1B66C0] text-[12px] px-4 py-1.5 text-center">
-            You don't have a plan yet, so AI credits are 0. <Link to="/plans" className="underline font-medium">Choose a plan</Link> (simulated checkout) or <Link to="/demo/chat" className="underline font-medium">try the demo</Link>.
+            {credits > 0 ? `You're on the free plan with ${credits} AI credits.` : "You're out of AI credits."}{" "}
+            <Link to="/plans" className="underline font-medium">Choose a plan</Link>{env.paymentsLive ? "" : " (simulated checkout)"} for more, or <Link to="/demo/chat" className="underline font-medium">try the demo</Link>.
           </div>
         )}
         <main id="dash-main" className="flex-1 min-h-0 overflow-y-auto">

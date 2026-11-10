@@ -16,6 +16,7 @@ No profile -> 0 (the frontend has no onboarding yet; see CLAUDE.md §9 Phase 1).
 
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 from collections.abc import Callable, Iterable
@@ -138,9 +139,34 @@ def job_posted_days_ago(job: Job, now: datetime | None = None) -> int:
     return max(0, (now - ref.replace(tzinfo=None)).days)
 
 
+_BLOCK_CLOSE = re.compile(r"</(?:p|div|h[1-6]|ul|ol|tr)\s*>|<br\s*/?>", re.I)
+_LI_OPEN = re.compile(r"<li[^>]*>", re.I)
+_TAG = re.compile(r"<[^>]{1,200}>")
+
+
+def clean_description(raw: str | None) -> str:
+    """Plain text for a provider description. Many feeds ship HTML, often escaped once or twice
+    (`&lt;p&gt;`): decode entities until stable, turn list items into "- " lines and block ends into
+    newlines, then drop the tags. Plain-text descriptions pass through unchanged."""
+    text = raw or ""
+    for _ in range(3):
+        decoded = _html.unescape(text)
+        if decoded == text:
+            break
+        text = decoded
+    if "<" in text:
+        text = _LI_OPEN.sub("\n- ", text)
+        text = _BLOCK_CLOSE.sub("\n", text)
+        text = _TAG.sub("", text)
+        text = _html.unescape(text)
+    text = re.sub(r"[ \t\u00a0]+", " ", text)
+    text = re.sub(r" ?\n ?", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
 def job_responsibilities(job: Job, limit: int = 6) -> list[str]:
     out = []
-    for line in (job.description or "").splitlines():
+    for line in clean_description(job.description).splitlines():
         m = _BULLET.match(line)
         if m:
             out.append(m.group(1).strip())
@@ -240,7 +266,7 @@ def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None) 
         "workMode": job_work_mode(job),
         "type": job_type(job),
         "postedDaysAgo": job_posted_days_ago(job),
-        "description": job.description or "",
+        "description": clean_description(job.description),
         "responsibilities": job_responsibilities(job),
         "url": job.url or "",
     }
