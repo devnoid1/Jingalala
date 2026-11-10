@@ -12,10 +12,21 @@
 # rotation), Redis (local; or point REDIS_URL at Memorystore and skip it). Postgres is NOT
 # installed: use Cloud SQL (private IP) and put its URL in /opt/jobify/.env as DATABASE_URL.
 # Re-running is safe. After this, fill /opt/jobify/.env and run infra/gcp/deploy.sh.
+#
+# WORKER-ONLY VM (API on Vercel, background jobs here): run with JOBIFY_ROLE=worker, no domain:
+#   sudo JOBIFY_ROLE=worker bash infra/gcp/setup_vm.sh git@github.com:devnoid1/Jobify.git - ["<CI public key>"]
+# That installs only Python, Node (for PM2) and PM2, skips nginx/certbot/local Redis/frontend,
+# opens SSH only, and runs just jobify-worker + the single jobify-beat against the managed
+# DATABASE_URL (Neon) and REDIS_URL (Upstash) in /opt/jobify/.env. The role is stored in
+# /etc/jobify-role so deploy.sh and the CI forced command pick it up.
 set -euo pipefail
 
-REPO_URL="${1:?usage: setup_vm.sh <git repo url> <domain>}"
-DOMAIN="${2:?usage: setup_vm.sh <git repo url> <domain>}"
+ROLE="${JOBIFY_ROLE:-api}"   # api (default: nginx + API + worker + beat) | worker (worker + beat only)
+case "$ROLE" in api|worker) ;; *) echo "JOBIFY_ROLE must be api or worker"; exit 2;; esac
+REPO_URL="${1:?usage: setup_vm.sh <git repo url> <domain|-> [CI public key]}"
+DOMAIN="${2:-}"
+[ "$DOMAIN" = "-" ] && DOMAIN=""
+if [ "$ROLE" = "api" ] && [ -z "$DOMAIN" ]; then echo "api role needs a domain (use JOBIFY_ROLE=worker for a worker-only VM)"; exit 2; fi
 CI_PUBKEY="${3:-}"
 APP_USER=jobify
 APP_DIR=/opt/jobify
@@ -25,7 +36,11 @@ echo "== system packages"
 apt-get update -y
 apt-get install -y --no-install-recommends \
   python3.12 python3.12-venv python3-pip build-essential libpq-dev \
-  nginx certbot python3-certbot-nginx redis-server git curl ca-certificates ufw
+  git curl ca-certificates ufw
+if [ "$ROLE" = "api" ]; then
+  apt-get install -y --no-install-recommends nginx certbot python3-certbot-nginx redis-server
+fi
+echo "$ROLE" > /etc/jobify-role && chmod 644 /etc/jobify-role
 
 echo "== Node 22 + PM2"
 if ! command -v node >/dev/null || ! node -v | grep -q '^v22'; then
@@ -62,6 +77,7 @@ if [ ! -f "$APP_DIR/.env" ]; then
   echo "!! Fill in $APP_DIR/.env (DATABASE_URL, CLERK_*, TOKEN_ENCRYPTION_KEY, ...) before deploying."
 fi
 
+if [ "$ROLE" = "api" ]; then
 echo "== redis (local, loopback only)"
 sed -i 's/^#\?\s*bind .*/bind 127.0.0.1 ::1/' /etc/redis/redis.conf
 systemctl enable --now redis-server
@@ -103,6 +119,11 @@ echo "== firewall: only SSH + HTTP(S) reach the VM (API/Redis/Flower bind to loo
 ufw allow OpenSSH
 ufw allow 'Nginx Full'
 ufw --force enable
+else
+echo "== firewall (worker role): SSH only; the worker makes outbound connections only"
+ufw allow OpenSSH
+ufw --force enable
+fi
 
 echo "== PM2 boot service + log rotation for $APP_USER"
 env PATH="$PATH" pm2 startup systemd -u "$APP_USER" --hp "/home/$APP_USER" >/dev/null
@@ -121,4 +142,4 @@ if [ -n "$CI_PUBKEY" ]; then
   echo "   CI key pinned to jobify-ci-deploy"
 fi
 
-echo "Done. Next: edit $APP_DIR/.env, then: sudo -u $APP_USER bash $APP_DIR/infra/gcp/deploy.sh"
+echo "Done ($ROLE role). Next: edit $APP_DIR/.env, then: sudo -u $APP_USER bash $APP_DIR/infra/gcp/deploy.sh"

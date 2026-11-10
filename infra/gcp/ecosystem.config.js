@@ -30,9 +30,13 @@ const common = {
   },
 };
 
+// JOBIFY_ROLE=worker (set by deploy.sh from /etc/jobify-role): worker + beat only; the API is
+// served elsewhere (Vercel). Default "api" runs all three.
+const ROLE = process.env.JOBIFY_ROLE || "api";
+
 module.exports = {
   apps: [
-    {
+    ...(ROLE === "worker" ? [] : [{
       ...common,
       name: "jobify-api",
       script: `${VENV}/uvicorn`,
@@ -42,7 +46,7 @@ module.exports = {
       max_memory_restart: "1500M",
       out_file: `${LOG_DIR}/api.out.log`,
       error_file: `${LOG_DIR}/api.err.log`,
-    },
+    }]),
     {
       ...common,
       name: "jobify-worker",
