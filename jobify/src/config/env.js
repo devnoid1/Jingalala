@@ -10,6 +10,9 @@ export const env = Object.freeze({
   newsletterEndpoint: import.meta.env.VITE_NEWSLETTER_ENDPOINT || "",
   supportEmail: import.meta.env.VITE_SUPPORT_EMAIL || "",
   isProd: import.meta.env.PROD,
+  // Set VITE_PAYMENTS_LIVE=true only when the payment provider is in live mode. Until then the UI says
+  // payments are in test mode (no real charge).
+  paymentsLive: import.meta.env.VITE_PAYMENTS_LIVE === "true",
 });
 
 /** True when a backend is configured. Services use mocks when this is false. */

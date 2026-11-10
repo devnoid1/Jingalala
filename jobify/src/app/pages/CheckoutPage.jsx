@@ -1,22 +1,83 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useUser } from "@clerk/react";
 import { ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { CURRENCIES, DISCOUNT_CODES, GST_RATE, formatMoney, getPlan } from "../../data/plans.js";
+import { env, hasApi } from "../../config/env.js";
+import { billingService } from "../../services/billingService.js";
 import { useApp } from "../AppProvider.jsx";
 import { Button, Field, Input, Select } from "../ui.jsx";
 
 const COUNTRIES = ["India", "United States", "United Kingdom", "Germany", "Singapore", "Canada", "Australia"];
 
 /**
- * Checkout PREVIEW. No payment provider is connected and no card data is collected.
- * Backend handoff: POST the order summary below, receive a hosted-checkout URL, redirect.
+ * Two checkouts. Live builds (VITE_API_BASE_URL set): LiveCheckout asks the backend for a hosted
+ * checkout session and redirects; the provider collects payment details and the signed webhook grants
+ * the plan. Demo builds: DemoCheckout is a simulation (no provider, no card data).
  */
 export default function CheckoutPage() {
+  return hasApi ? <LiveCheckout /> : <DemoCheckout />;
+}
+
+function LiveCheckout() {
+  const { pathname, search } = useLocation();
+  const [params] = useSearchParams();
+  const { isLoaded, isSignedIn, user } = useUser();
+  const { subscription } = useApp();
+  const plan = getPlan("pro");
+  const yearly = params.get("interval") === "yearly";
+  const [state, setState] = useState("form"); // form | redirecting
+  const [error, setError] = useState("");
+  useEffect(() => { document.title = "Checkout · Jobify"; }, []);
+
+  if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
+  if (params.get("plan") !== "pro") return <Navigate to="/plans" replace />;
+
+  const alreadyPro = subscription?.plan === "pro" && subscription?.status === "active";
+  const total = yearly ? plan.yearly : plan.monthly;
+
+  const go = async () => {
+    setError("");
+    setState("redirecting");
+    try {
+      const { checkoutUrl } = await billingService.createCheckout({ plan: plan.id, interval: yearly ? "yearly" : "monthly" });
+      if (!checkoutUrl) throw new Error("The payment provider did not return a checkout page.");
+      window.location.assign(checkoutUrl);
+    } catch (e) {
+      setError(e?.message || "Could not start checkout. Please try again.");
+      setState("form");
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] p-6 font-body">
+      <div className="w-full max-w-[460px] bg-white border border-[#E7E7E7] rounded-2xl p-7">
+        <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-[#444]"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jobify</span></Link>
+        <h1 className="mt-6 text-[18px] font-semibold">Jobify {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
+        <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
+        <div className="mt-6 flex justify-between items-baseline border-t border-[#E7E7E7] pt-4">
+          <span className="text-[13px] text-[#626262]">Due today</span>
+          <span className="text-[20px] font-semibold">{formatMoney(total)}<span className="text-[12px] text-[#888] font-normal"> / {yearly ? "year" : "month"}</span></span>
+        </div>
+        <p className="mt-1 text-[11.5px] text-[#888]">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || "your account email"}.</p>
+        {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-[#FFF7E6] border border-[#F3DFAE] text-[#7A5A00] px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
+        {alreadyPro && <p role="status" className="mt-3 text-[12.5px] text-[#13A875]">You are already on Pro.</p>}
+        {error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{error}</p>}
+        <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || alreadyPro}>
+          {state === "redirecting" ? <><Loader2 className="w-4 h-4 animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
+        </Button>
+        <p className="mt-3 text-[11.5px] text-[#888] text-center">You will pay on our payment partner's hosted page. We never see or store card details.</p>
+      </div>
+    </div>
+  );
+}
+
+/** Checkout PREVIEW for demo builds. No payment provider is connected and no card data is collected. */
+function DemoCheckout() {
   const nav = useNavigate();
   const { isLoaded, isSignedIn, user } = useUser();
   const { subscription, setSubscription, toast } = useApp();
-  const plan = getPlan(subscription.plan || "basic");
+  const plan = getPlan("pro");
   const yearly = subscription.interval === "yearly";
   const [currency, setCurrency] = useState("INR");
   const [code, setCode] = useState("");
