@@ -246,6 +246,17 @@ def scrape_catalog_query(query: str, ondemand: bool = False) -> dict:
         return {"query": query, "stored": 0, "error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
+@app.task(name="src.tasks.find_job_contacts", time_limit=150, soft_time_limit=120)
+def find_job_contacts(lookup_id: int) -> dict:
+    """Jobify paid contact lookup for one (user, job): curated founders + the company's own public leadership
+    page. Never raises; failures refund the credits (src/jobify/services/contact_lookup.py)."""
+    from src.database import SessionLocal
+    from src.jobify.services import contact_lookup
+
+    with SessionLocal() as db:
+        return _run(contact_lookup.run_lookup(db, lookup_id))
+
+
 @app.task(name="src.tasks.catalog_refresh_done")
 def catalog_refresh_done(results: list[dict], run_id: int | None = None) -> dict:
     """Chord callback: log one summary line and close the CatalogRefreshRun row, so a
