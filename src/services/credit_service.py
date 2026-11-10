@@ -27,6 +27,7 @@ CREDIT_COSTS = {
     # Jobify (jobify/src/app/pages/ChatPage.jsx CREDIT_COST, mocks/founders.js UNLOCK_COST)
     "chat_message": 5,
     "founder_unlock": 5,
+    "contact_lookup": 5,   # find the founder / CTO / engineering manager for one job; refunded when nothing is found
 }
 
 
