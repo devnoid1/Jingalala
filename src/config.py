@@ -191,12 +191,17 @@ class Settings(BaseSettings):
     chat_reasoning: bool = False
     chat_reasoning_max_tokens: int = 4096
     chat_max_tokens: int = 1024
+    tailor_max_tokens: int = 6000            # a whole tailored resume as JSON (chat replies are far shorter)
+    tailor_temperature: float = 0.2          # structured output: stay close to the profile
     chat_temperature: float = 0.4
     chat_timeout_s: float = 60.0  # max wait for the next chunk
     chat_ollama_base_url: str = "http://localhost:11434/v1"
     chat_ollama_model: str = "qwen3:8b"
     openrouter_api_key: Optional[str] = None
-    chat_openrouter_model: str = ""  # e.g. a ":free" Qwen/Kimi id from openrouter.ai/models
+    # Free model with JSON/structured-output support and a 1M context (checked against openrouter.ai/api/v1/models
+    # on 2026-11-10); OpenRouter tries the fallbacks in order when it is rate-limited or down.
+    chat_openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    chat_openrouter_fallbacks: str = "google/gemma-4-31b-it:free"
     hf_token: Optional[str] = None
     chat_hf_model: str = ""  # Hugging Face router model id
     # Any other OpenAI-compatible API (Alibaba Qwen, Moonshot Kimi, MiniMax, NVIDIA NIM...)

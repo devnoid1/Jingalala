@@ -21,8 +21,9 @@ import json
 import logging
 import re
 import socket
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
@@ -294,7 +295,7 @@ def extract_leaders(html: str, page_url: str) -> list[Leader]:
             if name and cls and name.lower() not in found:
                 card = el.parent or el
                 found[name.lower()] = Leader(name, cls[0], cls[1], page_url, _linkedin_in(card), _mailto_in(card), "page")
-    return sorted(found.values(), key=lambda l: (l.rank, l.name))
+    return sorted(found.values(), key=lambda p: (p.rank, p.name))
 
 
 async def find_leaders(company: str, known_domain: str | None = None) -> SiteResult:
@@ -320,5 +321,5 @@ async def find_leaders(company: str, known_domain: str | None = None) -> SiteRes
                 continue
             for lead in extract_leaders(got[1], got[0]):
                 leaders.setdefault(lead.name.lower(), lead)
-        out = sorted(leaders.values(), key=lambda l: (l.rank, l.name))
+        out = sorted(leaders.values(), key=lambda p: (p.rank, p.name))
         return SiteResult(domain, out, None if out else "No leadership titles are published on the company's site.")

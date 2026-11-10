@@ -1,0 +1,129 @@
+import { readStore, writeStore, wait } from "../lib/storage.js";
+import { api, isLive } from "../lib/apiClient.js";
+
+/**
+ * ResumeService contract (a tailored resume per job, written only from the user's own profile).
+ *   getProfile()            -> { profile, source: "saved" | "bootstrap", usable, costs }
+ *   saveProfile(profile)    -> { profile, source, usable, costs }
+ *   importResume(file)      -> Task            (AI reads the file into the profile; replaces it; costs credits)
+ *   getTask(id)             -> Task
+ *   get(jobId)              -> State           { status: none|queued|running|done|failed, task, resume?, costs }
+ *   write(jobId, regen?)    -> State           (costs credits once per job; the server refunds on failure)
+ *   refine(jobId, request)  -> State           (costs credits; refunded when declined or nothing changes)
+ *   editUnit(jobId, id, text) -> resume        (free; the server re-checks facts)
+ *   undo(jobId)             -> resume
+ * resume = { extracted, match: { items[], emphasise[], gaps[] } | null, canUndo, lastReply,
+ *            units: [{ id, label, text, sources?: (number|null)[], repaired?: number, weak?: string[], unverified?: string[] }] }
+ *   sources[i] = index of the profile bullet line i was written from; repaired = lines put back to the profile's wording;
+ *   weak = lines that say more than their source; unverified = claims the profile doesn't back (only on your own edits).
+ * Task  = { id, kind, status, creditsCharged, refunded, reply?, error? }
+ * Live: /me/resume-profile, /me/resume-tasks/:id, /jobs/:id/resume[/refine|/undo|/units/:unit].
+ * /demo or no API: fictional fixtures, the API is never called, nothing is sent anywhere.
+ */
+const COSTS = { import: 5, tailor: 10, refine: 2 };
+
+const DEMO_PROFILE = {
+  basics: { name: "Jane Doe", headline: "Backend engineer", email: "jane@example.com", phone: "", city: "Pune", country: "India", linkedin: "", website: "", summary: "Builds fast, reliable APIs." },
+  skills: [{ id: "s1", name: "Python", group: "" }, { id: "s2", name: "FastAPI", group: "" }, { id: "s3", name: "PostgreSQL", group: "" }],
+  languages: [{ name: "English", level: "Fluent" }],
+  experience: [{ id: "e1", role: "Backend Engineer", company: "Northwind Logistics", location: "Pune", start: "Jan 2020", end: "", current: true, volunteering: false, bullets: ["Cut API latency by 40% across 12 services", "Led a team of 4 engineers"], skill_ids: ["s1", "s2"] }],
+  projects: [],
+  education: [{ id: "d1", degree: "B.Tech Computer Science", school: "Pune University", start: "2015", end: "2019", notes: "" }],
+  certifications: [],
+  highlights: [],
+};
+
+const demoResume = (job) => ({
+  extracted: { title: `${job?.title || "Role"} · ${job?.company || "Company"}`, role: job?.title || null, company: job?.company || null, requirements: [] },
+  match: { items: [
+    { requirement: "Strong Python", result: "covered", skill: "Python", experienceIds: ["e1"], note: "Shown in: Northwind Logistics role", evidence: [{ where: "Northwind Logistics role", quote: "Cut API latency by 40% across 12 services" }] },
+    { requirement: "3+ years of backend experience", result: "covered", skill: null, experienceIds: [], note: "1 role in your profile (about 6 years)" },
+    { requirement: "Kubernetes", result: "gap", skill: null, experienceIds: [], note: "Not in your profile yet", evidence: [] },
+  ] },
+  units: [
+    { id: "summary", label: "Summary", text: "Backend engineer who cut API latency by 40% across 12 services, working in Python and FastAPI." },
+    { id: "experience:e1", label: "Northwind Logistics role", text: "Cut API latency by 40% across 12 services\nLed a team of 4 engineers", sources: [0, 1] },
+    { id: "skills", label: "Skills", text: "Python · FastAPI · PostgreSQL" },
+    { id: "education:d1", label: "B.Tech Computer Science", text: "" },
+    { id: "languages", label: "Languages", text: "English (Fluent)" },
+  ],
+  canUndo: false,
+  lastReply: null,
+});
+
+const mock = {
+  costs: COSTS,
+  async getProfile() {
+    await wait(150);
+    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS };
+  },
+  async saveProfile(profile) {
+    writeStore("resume:profile", profile);
+    return { profile, source: "saved", usable: true, costs: COSTS };
+  },
+  async importResume() {
+    await wait(600);
+    return { id: 0, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false, reply: "Demo: nothing is read in the demo workspace." };
+  },
+  async getTask(id) { return { id, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false }; },
+  async get(jobId) { return readStore(`resume:${jobId}`, { status: "none", jobId, costs: COSTS, resume: null, task: null }); },
+  async write(jobId, _regen, job) {
+    await wait(900);
+    const state = { status: "done", jobId, costs: COSTS, task: { id: 0, kind: "tailor", status: "done", creditsCharged: COSTS.tailor, refunded: false }, resume: demoResume(job) };
+    writeStore(`resume:${jobId}`, state);
+    return state;
+  },
+  async refine(jobId) {
+    await wait(700);
+    const state = readStore(`resume:${jobId}`, null);
+    if (!state?.resume) throw new Error("Write the resume first");
+    const next = { ...state, resume: { ...state.resume, lastReply: "Demo: refining needs the live app." } };
+    writeStore(`resume:${jobId}`, next);
+    return next;
+  },
+  async editUnit(jobId, unitId, text) {
+    const state = readStore(`resume:${jobId}`, null);
+    const resume = { ...state.resume, canUndo: true, prev: state.resume.units, units: state.resume.units.map((u) => (u.id === unitId ? { ...u, text } : u)) };
+    writeStore(`resume:${jobId}`, { ...state, resume });
+    return resume;
+  },
+  async undo(jobId) {
+    const state = readStore(`resume:${jobId}`, null);
+    const resume = { ...state.resume, canUndo: false, units: state.resume.prev || state.resume.units };
+    writeStore(`resume:${jobId}`, { ...state, resume });
+    return resume;
+  },
+};
+
+const enc = (id) => encodeURIComponent(id);
+const live = {
+  costs: COSTS,
+  getProfile: () => api("/me/resume-profile"),
+  saveProfile: (profile) => api("/me/resume-profile", { method: "PUT", body: profile }),
+  importResume(file) {
+    const form = new FormData();
+    form.append("file", file);
+    return api("/me/resume-profile/import", { method: "POST", body: form, timeout: 30000 });
+  },
+  getTask: (id) => api(`/me/resume-tasks/${enc(id)}`),
+  get: (jobId) => api(`/jobs/${enc(jobId)}/resume`),
+  write: (jobId, regen) => api(`/jobs/${enc(jobId)}/resume`, { method: "POST", query: regen ? { regenerate: true } : undefined, timeout: 30000 }),
+  refine: (jobId, request) => api(`/jobs/${enc(jobId)}/resume/refine`, { method: "POST", body: { request }, timeout: 30000 }),
+  editUnit: (jobId, unitId, text) => api(`/jobs/${enc(jobId)}/resume/units/${encodeURI(unitId)}`, { method: "PATCH", body: { text } }),
+  undo: (jobId) => api(`/jobs/${enc(jobId)}/resume/undo`, { method: "POST" }),
+};
+
+const impl = () => (isLive() ? live : mock);
+
+export const resumeService = {
+  costs: COSTS,
+  getProfile: () => impl().getProfile(),
+  saveProfile: (p) => impl().saveProfile(p),
+  importResume: (f) => impl().importResume(f),
+  getTask: (id) => impl().getTask(id),
+  get: (jobId) => impl().get(jobId),
+  write: (jobId, regen, job) => impl().write(jobId, regen, job),
+  refine: (jobId, request) => impl().refine(jobId, request),
+  editUnit: (jobId, unitId, text) => impl().editUnit(jobId, unitId, text),
+  undo: (jobId) => impl().undo(jobId),
+};

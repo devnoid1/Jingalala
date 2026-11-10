@@ -257,6 +257,17 @@ def find_job_contacts(lookup_id: int) -> dict:
         return _run(contact_lookup.run_lookup(db, lookup_id))
 
 
+@app.task(name="src.tasks.run_resume_task", time_limit=420, soft_time_limit=390)
+def run_resume_task(task_id: int) -> dict:
+    """Jobify paid resume run (import / tailor / refine). A tailor makes three model calls, so the limit is
+    generous; failures refund the credits (src/jobify/services/resume_studio.py)."""
+    from src.database import SessionLocal
+    from src.jobify.services import resume_studio
+
+    with SessionLocal() as db:
+        return _run(resume_studio.run_task(db, task_id))
+
+
 @app.task(name="src.tasks.catalog_refresh_done")
 def catalog_refresh_done(results: list[dict], run_id: int | None = None) -> dict:
     """Chord callback: log one summary line and close the CatalogRefreshRun row, so a

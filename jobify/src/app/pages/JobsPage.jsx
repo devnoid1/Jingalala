@@ -9,6 +9,7 @@ import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Pagination, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
 import ContactFinder from "../ContactFinder.jsx";
+import { Link } from "react-router-dom";
 
 const PAGE_SIZE = 20;
 const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
@@ -40,7 +41,7 @@ const mergeList = (current, suggested) => {
 const toDraft = (p) => ({ skills: p.skills.join(", "), targetRoles: p.targetRoles.join(", "), locations: p.locations.join(", "), years: p.yearsOfExperience ?? "" });
 
 export default function JobsPage() {
-  const { toast, mode } = useApp();
+  const { toast, mode, base } = useApp();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filters, setFilters] = useState(EMPTY);
@@ -291,6 +292,11 @@ export default function JobsPage() {
             <div className="flex flex-wrap gap-1.5">{detail.skills.map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}</div>
             <p className="leading-relaxed text-[#444] whitespace-pre-line">{detail.description}</p>
             <div><h3 className="text-[12.5px] font-semibold mb-1">Responsibilities</h3><ul className="list-disc pl-5 text-[#444] space-y-0.5">{detail.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></div>
+            <section aria-label="Tailored resume" className="rounded-xl border border-[#E7E7E7] p-4">
+              <h3 className="text-[13px] font-semibold">Tailored resume</h3>
+              <p className="mt-1.5 text-[12.5px] text-[#626262]">A resume written for this job from your own profile. Nothing is invented, and anything it can't back is flagged for you to check.</p>
+              <Link to={`${base}/resume/${detail.id}`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-[#141414] text-white text-[12.5px] font-medium hover:bg-[#2A2A2A]">Write a tailored resume</Link>
+            </section>
             <ContactFinder job={detail} />
             <p className="text-[11.5px] text-[#888] flex items-start gap-1"><X className="w-3 h-3 mt-0.5 hidden" />{mode === "demo" ? "Demo listing. " : ""}"Mark as applied" only records it in Jobify; nothing is submitted to {detail.company}.</p>
           </div>

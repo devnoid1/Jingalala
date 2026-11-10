@@ -19,8 +19,9 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import func
@@ -58,7 +59,7 @@ async def domain_has_mx(domain: str) -> bool:
 
         try:
             return bool(list(dns.resolver.resolve(domain, "MX", lifetime=4)))
-        except Exception:  # noqa: BLE001 - NXDOMAIN, no answer, timeout: all mean "don't guess emails here"
+        except Exception:
             return False
 
     return await asyncio.to_thread(_lookup)
@@ -147,7 +148,7 @@ async def build_contacts(db: Session, job: Job, *, leaders_fn: LeadersFn | None 
     if len(contacts) < MAX_CONTACTS:
         try:
             site = await asyncio.wait_for(leaders_fn(company, domain), timeout=60)
-        except Exception as exc:  # noqa: BLE001 - the site step is best effort; curated results still count
+        except Exception as exc:
             log.info("site leaders failed for %r: %s", company, exc)
             site = site_leaders.SiteResult()
         domain = domain or site.domain
@@ -164,34 +165,34 @@ async def build_contacts(db: Session, job: Job, *, leaders_fn: LeadersFn | None 
 
 # ── persistence + billing ────────────────────────────────────────────────────
 
-def _out(l: ContactLookup) -> dict[str, Any]:
-    out: dict[str, Any] = {"id": l.id, "jobId": l.job_id, "status": l.status, "creditCost": cost(),
-                           "creditsCharged": l.credits_charged, "refunded": bool(l.credits_refunded)}
-    if l.status == "done":
-        out["contacts"] = json.loads(l.result or "[]")
-    if l.status == "failed":
-        out["error"] = l.error or "The lookup didn't complete."
+def _out(row: ContactLookup) -> dict[str, Any]:
+    out: dict[str, Any] = {"id": row.id, "jobId": row.job_id, "status": row.status, "creditCost": cost(),
+                           "creditsCharged": row.credits_charged, "refunded": bool(row.credits_refunded)}
+    if row.status == "done":
+        out["contacts"] = json.loads(row.result or "[]")
+    if row.status == "failed":
+        out["error"] = row.error or "The lookup didn't complete."
     return out
 
 
-def _refund(db: Session, l: ContactLookup, why: str) -> None:
+def _refund(db: Session, row: ContactLookup, why: str) -> None:
     """Give the credits back once. The flag is set in the same transaction as the credit, so a retry can't double-refund."""
-    if l.credits_charged > 0 and not l.credits_refunded:
-        l.credits_refunded = True
-        add_credits(db, l.user_id, l.credits_charged, action="contact_lookup_refund", reference_id=str(l.id), notes=why[:200])
+    if row.credits_charged > 0 and not row.credits_refunded:
+        row.credits_refunded = True
+        add_credits(db, row.user_id, row.credits_charged, action="contact_lookup_refund", reference_id=str(row.id), notes=why[:200])
     db.commit()
 
 
-def _reap_if_stale(db: Session, l: ContactLookup | None) -> None:
-    if l and l.status in ACTIVE and datetime.utcnow() - (l.started_at or l.created_at) > STALE_AFTER:
-        l.status, l.error, l.finished_at = "failed", "The lookup timed out. Your credits were refunded.", datetime.utcnow()
-        _refund(db, l, "lookup timed out")
+def _reap_if_stale(db: Session, row: ContactLookup | None) -> None:
+    if row and row.status in ACTIVE and datetime.utcnow() - (row.started_at or row.created_at) > STALE_AFTER:
+        row.status, row.error, row.finished_at = "failed", "The lookup timed out. Your credits were refunded.", datetime.utcnow()
+        _refund(db, row, "lookup timed out")
 
 
 def get_state(db: Session, user: User, job_id: int) -> dict[str, Any]:
-    l = db.query(ContactLookup).filter_by(user_id=user.id, job_id=job_id).first()
-    _reap_if_stale(db, l)
-    return _out(l) if l else {"status": "none", "jobId": job_id, "creditCost": cost()}
+    row = db.query(ContactLookup).filter_by(user_id=user.id, job_id=job_id).first()
+    _reap_if_stale(db, row)
+    return _out(row) if row else {"status": "none", "jobId": job_id, "creditCost": cost()}
 
 
 def start_lookup(db: Session, user: User, job_id: int) -> dict[str, Any]:
@@ -233,24 +234,24 @@ def start_lookup(db: Session, user: User, job_id: int) -> dict[str, Any]:
 
 async def run_lookup(db: Session, lookup_id: int, *, leaders_fn: LeadersFn | None = None, mx_fn: MxFn | None = None) -> dict[str, Any]:
     """Worker side. Never raises: any failure ends as 'failed' with the credits refunded."""
-    l = db.get(ContactLookup, lookup_id)
-    if l is None or l.status == "done":
-        return {"status": "missing" if l is None else "done"}
-    l.status, l.started_at = "running", datetime.utcnow()
+    row = db.get(ContactLookup, lookup_id)
+    if row is None or row.status == "done":
+        return {"status": "missing" if row is None else "done"}
+    row.status, row.started_at = "running", datetime.utcnow()
     db.commit()
     try:
-        job = db.get(Job, l.job_id)
+        job = db.get(Job, row.job_id)
         contacts = await build_contacts(db, job, leaders_fn=leaders_fn, mx_fn=mx_fn) if job else []
-        l.status, l.result, l.finished_at = "done", json.dumps(contacts), datetime.utcnow()
+        row.status, row.result, row.finished_at = "done", json.dumps(contacts), datetime.utcnow()
         if not contacts:
-            _refund(db, l, "no contacts found")
+            _refund(db, row, "no contacts found")
         else:
             db.commit()
-        return {"status": "done", "contacts": len(contacts), "refunded": bool(l.credits_refunded)}
-    except Exception as exc:  # noqa: BLE001
+        return {"status": "done", "contacts": len(contacts), "refunded": bool(row.credits_refunded)}
+    except Exception as exc:
         log.error("contact lookup %s failed: %s", lookup_id, exc, exc_info=True)
         db.rollback()
-        l = db.get(ContactLookup, lookup_id)
-        l.status, l.error, l.finished_at = "failed", "The lookup didn't complete. Your credits were refunded.", datetime.utcnow()
-        _refund(db, l, f"failed: {type(exc).__name__}")
+        row = db.get(ContactLookup, lookup_id)
+        row.status, row.error, row.finished_at = "failed", "The lookup didn't complete. Your credits were refunded.", datetime.utcnow()
+        _refund(db, row, f"failed: {type(exc).__name__}")
         return {"status": "failed", "refunded": True}

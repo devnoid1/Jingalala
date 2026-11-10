@@ -22,7 +22,7 @@ function AuthUnavailable({ reason }) {
       </p>
       <div className="mt-4 flex flex-col gap-2">
         {reason !== "config" && <Button onClick={() => window.location.reload()}>Try again</Button>}
-        <Link to="/demo/chat" className="inline-flex items-center justify-center h-9 rounded-lg border border-[#E7E7E7] text-[13px] font-medium hover:bg-[#F4F4F4]">Try the demo workspace</Link>
+        <Link to="/demo/resume" className="inline-flex items-center justify-center h-9 rounded-lg border border-[#E7E7E7] text-[13px] font-medium hover:bg-[#F4F4F4]">Try the demo workspace</Link>
       </div>
     </div>
   );
@@ -52,8 +52,8 @@ export default function SignInPage() {
   const [params, setParams] = useSearchParams();
   const { isLoaded, isSignedIn } = useUser();
   const mode = params.get("mode") === "signup" ? "signup" : "signin";
-  const raw = params.get("redirect_to") || "/app/chat";
-  const redirect = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/app/chat"; // same-origin paths only
+  const raw = params.get("redirect_to") || "/app/resume";
+  const redirect = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/app/resume"; // same-origin paths only
 
   useEffect(() => { document.title = `${mode === "signup" ? "Sign up" : "Sign in"} · Jobify`; }, [mode]);
   if (isLoaded && isSignedIn) return <Navigate to={redirect} replace />;
@@ -93,7 +93,7 @@ export default function SignInPage() {
           {mode === "signup" ? "Already have an account? Switch to Sign in above." : "New here? Choose Sign up above, or continue with Google; your account is created automatically."}
         </p>
         <div className="text-[12.5px] text-[#444] flex gap-4">
-          <Link to="/demo/chat" className="underline">Try the demo workspace</Link>
+          <Link to="/demo/resume" className="underline">Try the demo workspace</Link>
           <Link to="/" className="underline">Back to home</Link>
         </div>
       </main>

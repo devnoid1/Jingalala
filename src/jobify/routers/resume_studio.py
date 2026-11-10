@@ -1,0 +1,84 @@
+"""Resume studio endpoints: the structured profile, and a resume written for one job. Thin; logic in
+src/jobify/services/resume_studio.py.
+
+AI runs (import, tailor, refine) are charged up front, queued for the worker and polled; credits come back when a
+run fails or produces nothing. Nothing here sends or applies anywhere (CLAUDE.md section 1).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Body, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from src.api.deps import CURRENT_USER, DB_SESSION
+from src.jobify.routers.resume import _within_limit
+from src.jobify.services import resume_import, resume_studio
+from src.models import User
+
+_FILE = File(...)
+router = APIRouter(prefix="/api", tags=["Jobify"])
+
+
+class RefineBody(BaseModel):
+    request: str = Field(max_length=1000)
+
+
+class UnitBody(BaseModel):
+    text: str = Field(max_length=4000)
+
+
+@router.get("/me/resume-profile")
+def get_profile(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    profile, source = resume_studio.get_profile(db, user)
+    return resume_studio.profile_out(profile, source)
+
+
+@router.put("/me/resume-profile")
+def put_profile(data: dict[str, Any] = Body(...), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.profile_out(resume_studio.save_profile(db, user, data), "saved")
+
+
+@router.post("/me/resume-profile/import", status_code=202)
+async def import_resume(file: UploadFile = _FILE, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """Read an uploaded resume into the profile with AI (replaces the saved profile when it finishes)."""
+    if not _within_limit(user.id):
+        raise HTTPException(status_code=429, detail="Too many resume imports. Try again in a little while.")
+    data = await file.read(resume_import.MAX_BYTES + 1)
+    try:
+        text, _pages = resume_import.extract_text(file.filename or "", data)
+    except resume_import.ResumeError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return resume_studio.start_import(db, user, text)
+
+
+@router.get("/me/resume-tasks/{task_id:int}")
+def get_task(task_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.get_task(db, user, task_id)
+
+
+@router.get("/jobs/{job_id:int}/resume")
+def get_resume(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.get_state(db, user, job_id)
+
+
+@router.post("/jobs/{job_id:int}/resume", status_code=202)
+def write_resume(job_id: int, regenerate: bool = False, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.start_tailor(db, user, job_id, regenerate=regenerate)
+
+
+@router.post("/jobs/{job_id:int}/resume/refine", status_code=202)
+def refine_resume(job_id: int, body: RefineBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.start_refine(db, user, job_id, body.request)
+
+
+@router.patch("/jobs/{job_id:int}/resume/units/{unit_id:path}")
+def edit_unit(job_id: int, unit_id: str, body: UnitBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.edit_unit(db, user, job_id, unit_id, body.text)
+
+
+@router.post("/jobs/{job_id:int}/resume/undo")
+def undo_resume(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.undo(db, user, job_id)

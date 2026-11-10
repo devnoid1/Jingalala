@@ -27,7 +27,7 @@ export const SITE_CONTENT = {
     },
     secondaryCta: {
       label: "Watch Demo",
-      href: "/demo/chat",
+      href: "/demo/resume",
     },
     // Illustrative demo application records for realistic dashboard preview
     demoApplications: [

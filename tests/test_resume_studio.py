@@ -1,0 +1,432 @@
+"""Resume studio: profile storage, paid import/tailor/refine runs (charge, refund, idempotency), edit/undo, API."""
+import asyncio
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from src.database import get_db
+from src.jobify.services import resume_studio as rs
+from src.jobify.services.tailoring import intake, revise
+from src.jobify.services.tailoring import llm as llm_mod
+from src.jobify.services.tailoring import pipeline as pl
+from src.models import Base, CreditTransaction, Job, ResumeProfile, ResumeTask, TailoredResume, User
+from src.services import catalog_fetch, task_dispatch
+
+
+def run(c):
+    return asyncio.run(c)
+
+
+PROFILE = {
+    "basics": {"name": "Jane Doe", "headline": "Backend engineer", "city": "Pune", "country": "India", "email": "jane@example.com"},
+    "skills": [{"id": "s1", "name": "Python"}, {"id": "s2", "name": "FastAPI"}],
+    "experience": [{"id": "e1", "role": "Backend Engineer", "company": "Northwind", "start": "Jan 2020", "current": True,
+                    "bullets": ["Cut API latency by 40%", "Led a team of 4"], "skill_ids": ["s1", "s2"]}],
+}
+
+EXTRACTED = pl.Extracted(role="Backend Engineer", company="Initech",
+                         requirements=[pl.Requirement(text="Python", kind="skill", skill="Python")])
+
+
+class FakeLLM:
+    """Answers by schema type; records what it was asked."""
+
+    def __init__(self, by_schema):
+        self.by_schema, self.calls = by_schema, []
+
+    async def complete(self, system, user, schema):
+        self.calls.append(schema.__name__)
+        a = self.by_schema[schema]
+        if isinstance(a, Exception):
+            raise a
+        return a if isinstance(a, schema) else schema.model_validate(a)
+
+
+def tailor_llm(summary="Backend engineer who cut API latency by 40% using Python.", retry=""):
+    return FakeLLM({
+        pl.Extracted: EXTRACTED,
+        pl._Picks: {"matches": []},
+        pl.Draft: {"summary": summary, "skills": ["Python", "FastAPI"],
+                   "roles": [{"id": "e1", "bullets": [{"text": "Cut API latency by 40%", "source": 0}, {"text": "Led a team of 4", "source": 1}]}]},
+        pl._Summary: {"summary": retry},
+    })
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(bind=engine)
+    s = sessionmaker(bind=engine)()
+    yield s
+    s.close()
+    engine.dispose()
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    calls = []
+    monkeypatch.setattr(task_dispatch, "send", lambda name, args=(), **kw: calls.append((name, list(args))) or True)
+    monkeypatch.setattr(catalog_fetch, "request_fetch", lambda db, **kw: {})
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: True)
+    return calls
+
+
+def user(db, credits=100, email=None):
+    u = User(email=email or f"u-{uuid.uuid4().hex[:8]}@example.com", hashed_password="x", credits_balance=credits, is_active=True)
+    db.add(u)
+    db.commit()
+    return u
+
+
+def job(db, title="Backend Engineer", company="Initech", description="We need Python. Build APIs."):
+    j = Job(job_id=f"j-{uuid.uuid4().hex}", title=title, company=company, description=description, url="https://x")
+    db.add(j)
+    db.commit()
+    return j
+
+
+def balance(db, u):
+    db.refresh(u)
+    return u.credits_balance
+
+
+# ---- profile ---------------------------------------------------------------------------------------------
+
+def test_save_and_read_back_a_profile(db):
+    u = user(db)
+    saved = rs.save_profile(db, u, PROFILE)
+    assert saved.usable()
+    again, source = rs.get_profile(db, u)
+    assert source == "saved" and again.basics.name == "Jane Doe" and again.experience[0].bullets[0] == "Cut API latency by 40%"
+
+
+def test_missing_and_duplicate_ids_are_repaired_and_bullets_trimmed(db):
+    u = user(db)
+    data = {**PROFILE, "experience": [{"id": "", "role": "A", "bullets": ["  x  ", " "]}, {"id": "", "role": "B"}]}
+    saved = rs.save_profile(db, u, data)
+    ids = [e.id for e in saved.experience]
+    assert all(ids) and len(set(ids)) == 2 and saved.experience[0].bullets == ["x"]
+
+
+@pytest.mark.parametrize("data,status", [
+    ({"skills": [{"id": str(i), "name": f"s{i}"} for i in range(201)]}, 422),
+    ({"experience": [{"id": "e", "bullets": ["b"] * 16}]}, 422),
+    ({"basics": "not an object"}, 422),
+    ({"basics": {"summary": "x" * 200_000}}, 413),
+])
+def test_invalid_or_oversized_profiles_are_rejected(db, data, status):
+    with pytest.raises(Exception) as e:
+        rs.save_profile(db, user(db), data)
+    assert e.value.status_code == status
+
+
+def test_bootstrap_uses_what_jobify_already_knows(db):
+    from src.models import CandidateExperience, CandidateProfile
+
+    u = user(db)
+    cp = CandidateProfile(user_identifier=f"user_{u.id}", full_name="Jane Doe", email="jane@example.com", headline="Engineer",
+                          skills=json.dumps(["Python", "Go"]), location="Pune")
+    db.add(cp)
+    db.flush()
+    db.add(CandidateExperience(profile_id=cp.id, company="Northwind", title="Dev", start_date="Jan 2020", is_current=True,
+                               achievements=json.dumps(["Shipped X"]), technologies=json.dumps(["python"])))
+    db.commit()
+    p, source = rs.get_profile(db, u)
+    assert source == "bootstrap" and p.basics.name == "Jane Doe" and [s.name for s in p.skills] == ["Python", "Go"]
+    assert p.experience[0].bullets == ["Shipped X"] and p.experience[0].skill_ids == ["s1"] and p.experience[0].current
+
+
+# ---- tailor: charging and running ------------------------------------------------------------------------
+
+def test_tailor_needs_a_usable_profile_a_model_and_credits_in_that_order(db, sent, monkeypatch):
+    u, j = user(db, credits=3), job(db)
+    with pytest.raises(Exception) as e:
+        rs.start_tailor(db, u, j.id)
+    assert e.value.status_code == 422                                           # no profile yet
+    rs.save_profile(db, u, PROFILE)
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
+    with pytest.raises(Exception) as e:
+        rs.start_tailor(db, u, j.id)
+    assert e.value.status_code == 503 and balance(db, u) == 3                   # refused before charging
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: True)
+    with pytest.raises(Exception) as e:
+        rs.start_tailor(db, u, j.id)
+    assert e.value.status_code == 402 and db.query(ResumeTask).count() == 0 and sent == []
+
+
+def test_tailor_charges_once_queues_and_is_idempotent_while_running(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    first = rs.start_tailor(db, u, j.id)
+    assert first["status"] == "queued" and balance(db, u) == 90 and sent == [("src.tasks.run_resume_task", [first["task"]["id"]])]
+    again = rs.start_tailor(db, u, j.id)
+    assert again["task"]["id"] == first["task"]["id"] and balance(db, u) == 90 and len(sent) == 1
+
+
+def test_a_finished_tailor_stores_the_resume_and_further_requests_are_free(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    tid = rs.start_tailor(db, u, j.id)["task"]["id"]
+    out = run(rs.run_task(db, tid, llm=tailor_llm()))
+    assert out == {"status": "done", "refunded": False}
+    state = rs.get_state(db, u, j.id)
+    assert state["status"] == "done" and balance(db, u) == 90
+    units = {x["id"]: x for x in state["resume"]["units"]}
+    assert units["summary"]["text"].startswith("Backend engineer") and "unverified" not in units["summary"]
+    assert units["skills"]["text"] == "Python · FastAPI"
+    assert state["resume"]["match"]["items"][0]["result"] == "covered"
+    assert rs.start_tailor(db, u, j.id)["status"] == "done" and balance(db, u) == 90     # no second charge
+
+
+def test_invented_facts_in_the_model_answer_never_reach_the_finished_resume(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    tid = rs.start_tailor(db, u, j.id)["task"]["id"]
+    run(rs.run_task(db, tid, llm=tailor_llm("Led engineering at Google and grew revenue by 250%.", retry="Ten years at Stripe.")))
+    summary = {x["id"]: x for x in rs.get_state(db, u, j.id)["resume"]["units"]}["summary"]
+    assert "Google" not in summary["text"] and "Stripe" not in summary["text"] and "250" not in summary["text"]
+    assert summary["text"].startswith("Backend engineer") and "unverified" not in summary
+
+
+def test_model_failure_refunds_exactly_once(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    tid = rs.start_tailor(db, u, j.id)["task"]["id"]
+    out = run(rs.run_task(db, tid, llm=FakeLLM({pl.Extracted: llm_mod.LLMBadOutputError("junk")})))
+    assert out["status"] == "failed" and balance(db, u) == 100
+    state = rs.get_state(db, u, j.id)
+    assert state["status"] == "failed" and "refunded" in state["task"]["error"]
+    run(rs.run_task(db, tid, llm=tailor_llm()))                                 # a retried task must not run or refund again
+    assert balance(db, u) == 100 and db.query(CreditTransaction).filter_by(user_id=u.id, action="resume_tailor_refund").count() == 1
+    assert rs.start_tailor(db, u, j.id)["status"] == "queued" and balance(db, u) == 90    # the user may try again
+
+
+def test_regenerate_charges_again_keeps_history_and_replaces_the_resume(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    run(rs.run_task(db, rs.start_tailor(db, u, j.id)["task"]["id"], llm=tailor_llm("First version.")))
+    rs.start_tailor(db, u, j.id, regenerate=True)
+    assert balance(db, u) == 80
+    run(rs.run_task(db, db.query(ResumeTask).order_by(ResumeTask.id.desc()).first().id, llm=tailor_llm("Second version.")))
+    state = rs.get_state(db, u, j.id)
+    assert {x["id"]: x["text"] for x in state["resume"]["units"]}["summary"] == "Second version."
+    assert state["resume"]["canUndo"]
+    assert {x["id"]: x["text"] for x in rs.undo(db, u, j.id)["units"]}["summary"] == "First version."
+
+
+def test_a_stuck_run_is_failed_and_refunded_when_next_read(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    tid = rs.start_tailor(db, u, j.id)["task"]["id"]
+    db.get(ResumeTask, tid).created_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=30)
+    db.commit()
+    assert rs.get_state(db, u, j.id)["status"] == "failed" and balance(db, u) == 100
+
+
+def test_too_many_active_runs_is_a_429(db, sent):
+    u = user(db)
+    rs.save_profile(db, u, PROFILE)
+    for _ in range(rs.MAX_ACTIVE_PER_USER):
+        rs.start_tailor(db, u, job(db).id)
+    with pytest.raises(Exception) as e:
+        rs.start_tailor(db, u, job(db).id)
+    assert e.value.status_code == 429
+
+
+def test_queue_failure_refunds_and_reports_503(db, monkeypatch):
+    monkeypatch.setattr(task_dispatch, "send", lambda *a, **k: False)
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: True)
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    with pytest.raises(Exception) as e:
+        rs.start_tailor(db, u, j.id)
+    assert e.value.status_code == 503 and balance(db, u) == 100
+
+
+# ---- refine, edit, undo ----------------------------------------------------------------------------------
+
+def written(db, sent):
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    run(rs.run_task(db, rs.start_tailor(db, u, j.id)["task"]["id"], llm=tailor_llm()))
+    sent.clear()
+    return u, j
+
+
+def refine_llm(**answer):
+    return FakeLLM({revise._Answer: answer})
+
+
+def run_last(db, llm):
+    return run(rs.run_task(db, db.query(ResumeTask).order_by(ResumeTask.id.desc()).first().id, llm=llm))
+
+
+def test_refine_that_changes_something_keeps_the_charge_and_is_undoable(db, sent):
+    u, j = written(db, sent)
+    state = rs.start_refine(db, u, j.id, "make the summary shorter")
+    assert state["status"] == "queued" and balance(db, u) == 88                 # 100 - 10 tailor - 2 refine
+    out = run_last(db, refine_llm(reply="Shortened.", edits=[{"unitId": "summary", "text": "Python backend engineer."}]))
+    assert out == {"status": "done", "refunded": False}
+    state = rs.get_state(db, u, j.id)
+    assert {x["id"]: x["text"] for x in state["resume"]["units"]}["summary"] == "Python backend engineer."
+    assert state["resume"]["lastReply"] == "Shortened." and balance(db, u) == 88
+    undone = rs.undo(db, u, j.id)
+    assert {x["id"]: x["text"] for x in undone["units"]}["summary"].startswith("Backend engineer who cut")
+
+
+def test_a_declined_or_no_op_refine_is_refunded(db, sent):
+    u, j = written(db, sent)
+    rs.start_refine(db, u, j.id, "say I know Kubernetes")
+    out = run_last(db, refine_llm(reply="Add Kubernetes to your profile first.", declined=True))
+    assert out["refunded"] is True and balance(db, u) == 90
+    state = rs.get_state(db, u, j.id)
+    assert state["resume"]["lastReply"].startswith("Add Kubernetes") and state["task"]["refunded"]
+
+
+def test_refine_validates_the_request_and_needs_an_existing_resume(db, sent):
+    u, j = user(db), job(db)
+    with pytest.raises(Exception) as e:
+        rs.start_refine(db, u, j.id, "shorter please")
+    assert e.value.status_code == 404
+    u2, j2 = written(db, sent)
+    for bad in ("", "  ", "x" * 1001):
+        with pytest.raises(Exception) as e:
+            rs.start_refine(db, u2, j2.id, bad)
+        assert e.value.status_code == 422
+
+
+def test_a_users_own_edit_is_free_guarded_and_undoable(db, sent):
+    u, j = written(db, sent)
+    out = rs.edit_unit(db, u, j.id, "summary", "Engineer at Stripe handling 9 regions.")
+    summary = {x["id"]: x for x in out["units"]}["summary"]
+    assert summary["text"].startswith("Engineer at Stripe") and {"Stripe", "9"} <= set(summary["unverified"])
+    assert balance(db, u) == 90
+    clean = rs.edit_unit(db, u, j.id, "summary", "Python backend engineer.")
+    assert "unverified" not in {x["id"]: x for x in clean["units"]}["summary"]
+    with pytest.raises(Exception) as e:
+        rs.edit_unit(db, u, j.id, "nope", "x")
+    assert e.value.status_code == 404
+    assert {x["id"]: x["text"] for x in rs.undo(db, u, j.id)["units"]}["summary"].startswith("Engineer at Stripe")
+
+
+def test_undo_with_nothing_to_undo_is_a_409(db, sent):
+    u, j = written(db, sent)
+    with pytest.raises(Exception) as e:
+        rs.undo(db, u, j.id)
+    assert e.value.status_code == 409
+
+
+# ---- import ----------------------------------------------------------------------------------------------
+
+RESUME = ("Jane Doe\nBackend Engineer | Pune, India | jane@example.com\nExperience\n"
+          "Northwind Logistics - Backend Engineer, Jan 2020 - Present\n- Cut API latency by 40% across 12 services\n"
+          "Skills: Python, FastAPI\n" + "padding " * 10)
+
+
+def test_import_replaces_the_profile_with_what_the_resume_said_and_clears_the_text(db, sent):
+    u = user(db)
+    task = rs.start_import(db, u, RESUME)
+    assert balance(db, u) == 95 and sent[0][0] == "src.tasks.run_resume_task"
+    answer = {"basics": {"name": "Jane Doe", "email": "jane@example.com"}, "skills": ["Python", "FastAPI", "Kubernetes"],
+              "experience": [{"role": "Backend Engineer", "company": "Northwind Logistics", "start": "Jan 2020", "current": True,
+                              "bullets": ["Cut API latency by 40% across 12 services", "Invented a time machine"]},
+                             {"role": "CTO", "company": "Google"}]}
+    out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.Proposal: answer})))
+    assert out == {"status": "done", "refunded": False}
+    p, source = rs.get_profile(db, u)
+    assert source == "saved" and [e.company for e in p.experience] == ["Northwind Logistics"]
+    assert p.experience[0].bullets == ["Cut API latency by 40% across 12 services"] and [s.name for s in p.skills] == ["Python", "FastAPI"]
+    done = db.get(ResumeTask, task["id"])
+    assert done.payload is None and "1 roles" in done.reply                      # the resume text isn't kept
+
+
+def test_an_import_that_finds_nothing_is_refunded_and_leaves_the_profile_alone(db, sent):
+    u = user(db)
+    rs.save_profile(db, u, PROFILE)
+    task = rs.start_import(db, u, RESUME)
+    out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Somebody Else"}}})))
+    assert out["refunded"] is True and balance(db, u) == 100
+    assert rs.get_profile(db, u)[0].basics.name == "Jane Doe"
+
+
+def test_import_rejects_tiny_text_before_charging(db, sent):
+    u = user(db)
+    with pytest.raises(Exception) as e:
+        rs.start_import(db, u, "too short")
+    assert e.value.status_code == 422 and balance(db, u) == 100
+
+
+# ---- API -------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def client(db, clerk_auth, sent):
+    from main import app
+
+    app.dependency_overrides[get_db] = lambda: db
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_db, None)
+
+
+def test_every_route_needs_a_login(client, db):
+    j = job(db)
+    for method, path in (("get", "/api/me/resume-profile"), ("put", "/api/me/resume-profile"),
+                         ("get", f"/api/jobs/{j.id}/resume"), ("post", f"/api/jobs/{j.id}/resume"),
+                         ("post", f"/api/jobs/{j.id}/resume/refine"), ("post", f"/api/jobs/{j.id}/resume/undo"),
+                         ("patch", f"/api/jobs/{j.id}/resume/units/summary"), ("get", "/api/me/resume-tasks/1")):
+        assert getattr(client, method)(path).status_code == 401, (method, path)
+
+
+def test_api_flow_validation_and_isolation(client, db, clerk_auth):
+    j = job(db)
+    a = clerk_auth.headers("user_ra", "ra@example.com")
+    b = clerk_auth.headers("user_rb", "rb@example.com")
+    got = client.get("/api/me/resume-profile", headers=a).json()
+    assert got["source"] == "bootstrap" and got["usable"] is False and got["costs"] == {"import": 5, "tailor": 10, "refine": 2}
+
+    assert client.post(f"/api/jobs/{j.id}/resume", headers=a).status_code == 422             # profile not usable yet
+    assert client.put("/api/me/resume-profile", headers=a, json=PROFILE).json()["usable"] is True
+    res = client.post(f"/api/jobs/{j.id}/resume", headers=a)
+    assert res.status_code == 202 and res.json()["status"] == "queued"
+    assert client.get(f"/api/jobs/{j.id}/resume", headers=a).json()["status"] == "queued"
+    assert client.get(f"/api/jobs/{j.id}/resume", headers=b).json()["status"] == "none"       # B can't see A's run
+    tid = res.json()["task"]["id"]
+    assert client.get(f"/api/me/resume-tasks/{tid}", headers=a).status_code == 200
+    assert client.get(f"/api/me/resume-tasks/{tid}", headers=b).status_code == 404
+
+    assert client.post("/api/jobs/987654/resume", headers=a).status_code in (404, 409, 422)
+    assert client.post(f"/api/jobs/{j.id}/resume/refine", headers=a, json={"request": "ok"}).status_code in (404, 422)
+    assert client.put("/api/me/resume-profile", headers=b, json={"skills": [{"id": str(i), "name": "x"} for i in range(500)]}).status_code == 422
+
+
+def test_api_402_when_out_of_credits(client, db, clerk_auth):
+    j = job(db)
+    h = clerk_auth.headers("user_rp", "rp@example.com")
+    client.put("/api/me/resume-profile", headers=h, json=PROFILE)
+    u = db.query(User).filter_by(clerk_user_id="user_rp").one()
+    u.credits_balance = 1
+    db.commit()
+    res = client.post(f"/api/jobs/{j.id}/resume", headers=h)
+    assert res.status_code == 402 and res.json()["error"]["code"] == "CREDITS_REQUIRED"
+
+
+def test_api_import_uploads_a_text_file_and_queues_it(client, db, clerk_auth):
+    h = clerk_auth.headers("user_ri", "ri@example.com")
+    res = client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", RESUME.encode(), "text/plain")})
+    assert res.status_code == 202 and res.json()["kind"] == "import" and res.json()["creditsCharged"] == 5
+    assert db.query(ResumeProfile).count() == 0                                              # nothing stored until the worker finishes
+    assert client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", b"hi", "text/plain")}).status_code == 422
+
+
+def test_models_report_unavailable_before_any_charge(client, db, clerk_auth, monkeypatch):
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
+    j = job(db)
+    h = clerk_auth.headers("user_rm", "rm@example.com")
+    client.put("/api/me/resume-profile", headers=h, json=PROFILE)
+    assert client.post(f"/api/jobs/{j.id}/resume", headers=h).status_code == 503
+    assert db.query(TailoredResume).count() == 0 and db.query(ResumeTask).count() == 0

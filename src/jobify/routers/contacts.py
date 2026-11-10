@@ -9,11 +9,11 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter
+from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.jobify.services import contact_lookup
 from src.models import User
-from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/jobs", tags=["Jobify"])
 

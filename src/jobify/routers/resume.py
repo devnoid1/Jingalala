@@ -19,6 +19,7 @@ from src.jobify.services import resume_import
 from src.models import User
 
 log = logging.getLogger(__name__)
+_FILE = File(...)
 router = APIRouter(prefix="/api/me/profile", tags=["Jobify"])
 
 
@@ -33,13 +34,13 @@ def _within_limit(user_id: int) -> bool:
         if count == 1:
             r.expire(key, 3700)
         return int(count) <= settings.resume_import_per_hour
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("resume import limiter unavailable (%s): allowing", exc)
         return True
 
 
 @router.post("/resume")
-async def import_resume(file: UploadFile = File(...), user: User = CURRENT_USER) -> dict[str, Any]:
+async def import_resume(file: UploadFile = _FILE, user: User = CURRENT_USER) -> dict[str, Any]:
     if not _within_limit(user.id):
         raise HTTPException(status_code=429, detail="Too many resume imports. Try again in a little while.")
     data = await file.read(resume_import.MAX_BYTES + 1)         # never buffer more than the cap

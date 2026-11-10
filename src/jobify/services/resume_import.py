@@ -72,7 +72,7 @@ def _pdf_text(data: bytes) -> tuple[str, int]:
         text = "\n".join((p.extract_text() or "") for p in pages)
     except ResumeError:
         raise
-    except Exception as exc:  # noqa: BLE001 - malformed/hostile PDFs must not become a 500
+    except Exception as exc:
         raise ResumeError("We couldn't read that PDF.") from exc
     text = text[:MAX_TEXT_CHARS]
     if len(text.strip()) < 40:
@@ -92,7 +92,7 @@ def _docx_text(data: bytes) -> str:
             xml = zf.read(info).decode("utf-8", errors="replace")
     except ResumeError:
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise ResumeError("We couldn't read that document.") from exc
     xml = re.sub(r"</w:p>|<w:br\s*/?>|<w:tab\s*/?>", "\n", xml)
     runs = re.sub(r"<[^>]+>", "", xml)
@@ -146,6 +146,11 @@ _SKILL_LISTED_RES = {
     name: re.compile(r"(?:^|[,;|/•·(:])[ \t]*" + re.escape(word) + r"[ \t]*(?=[,;|/•·)]|$)", re.M)
     for name, word in _SKILLS_LISTED.items()
 }
+
+# Public aliases: the tailoring package reads claims against the same vocabulary.
+SKILL_VOCABULARY = _SKILLS
+SKILL_PATTERNS = _SKILL_RES
+SKILL_LISTED_PATTERNS = _SKILL_LISTED_RES
 
 _TITLES = (
     "Software Engineer", "Software Developer", "Backend Engineer", "Backend Developer", "Frontend Engineer",
