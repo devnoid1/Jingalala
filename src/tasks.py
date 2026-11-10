@@ -94,10 +94,20 @@ def _check_redis():
 _check_redis()
 
 # ── Celery app ────────────────────────────────────────────────────────────────
+# Hosted Redis (Upstash, Memorystore with TLS, ...) is a rediss:// URL. Celery refuses those unless
+# ssl_cert_reqs is set for the broker AND the result backend, so one REDIS_URL works everywhere.
+_redis_ssl: dict = {}
+if settings.redis_url.startswith("rediss://"):
+    import ssl as _ssl
+
+    _redis_ssl = {"ssl_cert_reqs": _ssl.CERT_REQUIRED}
+
 app = Celery(
     "nexus",
     broker=settings.redis_url,
     backend=settings.redis_url,
+    broker_use_ssl=_redis_ssl or None,
+    redis_backend_use_ssl=_redis_ssl or None,
 )
 
 app.conf.update(

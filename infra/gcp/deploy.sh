@@ -86,9 +86,15 @@ for _ in $(seq 1 30); do
   if [ "$ROLE" = "api" ]; then
     curl -fsS http://127.0.0.1:8000/readyz >/dev/null && { ready=1; break; }
   else
-    # Worker role has no HTTP port: healthy = worker and the single beat both online in PM2.
-    states="$(pm2 jlist | python3 -c 'import json,sys; print(" ".join(x["name"]+"="+x["pm2_env"]["status"] for x in json.load(sys.stdin)))')"
-    case "$states" in *jobify-worker=online*jobify-beat=online*|*jobify-beat=online*jobify-worker=online*) ready=1; break;; esac
+    # Worker role has no HTTP port: healthy = worker and the single beat both online AND stable.
+    # "Online for 1s" is not enough: a crash loop restarts every few seconds, so require 15s of
+    # uninterrupted uptime (pm_uptime resets on each restart).
+    ok="$(pm2 jlist | python3 -c 'import json,sys,time
+now=time.time()*1000
+p={x["name"]:x["pm2_env"] for x in json.load(sys.stdin)}
+ok=all(n in p and p[n]["status"]=="online" and now-p[n]["pm_uptime"]>15000 for n in ("jobify-worker","jobify-beat"))
+print(int(ok))')"
+    if [ "$ok" = 1 ]; then ready=1; break; fi
   fi
   sleep 2
 done
