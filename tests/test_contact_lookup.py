@@ -64,7 +64,7 @@ def test_leaders_are_ranked_cto_before_founder_before_ceo():
 
 @pytest.mark.parametrize("text,ok", [("Jane O'Neil", True), ("Anne-Marie Cole", True), ("Meet The Team", False),
                                      ("Chief Technology Officer", False), ("jane doe", False), ("J", False),
-                                     ("Our Founders", False), ("Jane123 Doe", False), ("", False)])
+                                     ("Our Founders", False), ("Tuomas Artman Co-founder", False), ("Jane Doe CTO", False), ("Mary-Jane Watson", True), ("Jane123 Doe", False), ("", False)])
 def test_valid_name(text, ok):
     assert (sl.valid_name(text) is not None) is ok
 
@@ -72,7 +72,7 @@ def test_valid_name(text, ok):
 # ============================================================================= site_leaders: domain verification
 
 def test_candidate_domains_skip_ambiguous_short_names():
-    assert sl.candidate_domains("Acme Robotics Inc") == ["acmerobotics.com", "acmerobotics.io", "acmerobotics.ai", "acmerobotics.co"]
+    assert sl.candidate_domains("Acme Robotics Inc") == [f"acmerobotics.{t}" for t in ("com", "io", "ai", "co", "app", "dev")] + ["acmeroboticshq.com"]
     assert sl.candidate_domains("IBM") == [] and sl.candidate_domains("") == []
 
 

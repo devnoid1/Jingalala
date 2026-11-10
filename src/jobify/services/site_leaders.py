@@ -36,7 +36,7 @@ MAX_BYTES = 400_000
 TIMEOUT = 6.0
 MAX_REDIRECTS = 3
 PAGES = ("/team", "/about", "/about-us", "/leadership", "/company", "/people", "/about/team")
-TLDS = ("com", "io", "ai", "co")
+TLDS = ("com", "io", "ai", "co", "app", "dev")
 
 # (rank, regex). Lower rank = more relevant to a candidate asking about an engineering role.
 _TITLES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -56,7 +56,7 @@ _NOT_NAME = {
     "our", "team", "meet", "the", "about", "leadership", "company", "chief", "officer", "engineering", "manager", "director",
     "head", "founder", "founders", "executive", "management", "board", "advisors", "investors", "careers", "contact", "us",
     "we", "join", "read", "more", "learn", "view", "profile", "linkedin", "twitter", "vice", "president", "technology",
-    "technical", "product", "design", "people", "culture", "values", "mission", "story", "press", "blog", "jobs", "open",
+    "technical", "product", "design", "people", "co", "cofounder", "ceo", "cto", "coo", "cfo", "cpo", "vp", "former", "interim", "culture", "values", "mission", "story", "press", "blog", "jobs", "open",
 }
 _LINKEDIN = re.compile(r"^https?://([a-z]{2,3}\.)?linkedin\.com/in/[\w\-%.]+/?$", re.I)
 
@@ -167,7 +167,9 @@ def _squash(text: str) -> str:
 
 def candidate_domains(company: str) -> list[str]:
     slug = _squash(company)
-    return [f"{slug}.{t}" for t in TLDS] if 4 <= len(slug) <= 30 else []     # very short names are too ambiguous to guess
+    if not 4 <= len(slug) <= 30:                                                # very short names are too ambiguous to guess
+        return []
+    return [f"{slug}.{t}" for t in TLDS] + [f"{slug}hq.com"]                    # e.g. datadoghq.com; each is verified before use
 
 
 def homepage_names_company(html: str, company: str) -> bool:
@@ -210,7 +212,7 @@ def valid_name(text: str) -> str | None:
     text = " ".join((text or "").replace("’", "'").split())
     if not _NAME.fullmatch(text):
         return None
-    if any(tok.lower().strip(".") in _NOT_NAME for tok in text.split()):
+    if any(part in _NOT_NAME for tok in text.split() for part in tok.lower().strip(".").split("-")):
         return None
     return text
 
