@@ -6,6 +6,7 @@ import { PLANS, formatMoney, yearlySavings } from "../../data/plans.js";
 import { useApp } from "../AppProvider.jsx";
 import { Badge, Button } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
+import { hasApi } from "../../config/env.js";
 
 /** Plan selection. Plans come from data/plans.js; selection persists locally until the backend owns subscriptions. */
 export default function PlansPage() {
@@ -66,7 +67,11 @@ export default function PlansPage() {
             );
           })}
         </div>
-        <p className="mt-6 text-[12px] text-[#888]">Prices shown are demo placeholders. No payment is taken in this build.</p>
+        <p className="mt-6 text-[12px] text-[#888]">
+          {hasApi
+            ? "Payments are not open yet, so choosing a plan does not charge you."
+            : "Prices shown are demo placeholders. No payment is taken in this build."}
+        </p>
       </main>
     </div>
   );

@@ -16,9 +16,9 @@ export const PLANS = [
     highlight: null,
     credits: 500,
     features: [
-      "Browse startup jobs (demo catalogue)",
+      "Browse startup jobs",
       "500 AI credits every month",
-      "Application tracking from Gmail (simulated)",
+      "Track every application on one board",
       "Resume and portfolio builder",
       "Portfolio chatbot",
       "Cold email drafts to startup founders",
