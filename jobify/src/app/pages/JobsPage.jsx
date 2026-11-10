@@ -8,6 +8,7 @@ import { JOB_FILTER_OPTIONS as OPT } from "../../mocks/jobs.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Pagination, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
+import ContactFinder from "../ContactFinder.jsx";
 
 const PAGE_SIZE = 20;
 const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
@@ -290,6 +291,7 @@ export default function JobsPage() {
             <div className="flex flex-wrap gap-1.5">{detail.skills.map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}</div>
             <p className="leading-relaxed text-[#444]">{detail.description}</p>
             <div><h3 className="text-[12.5px] font-semibold mb-1">Responsibilities</h3><ul className="list-disc pl-5 text-[#444] space-y-0.5">{detail.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></div>
+            <ContactFinder job={detail} />
             <p className="text-[11.5px] text-[#888] flex items-start gap-1"><X className="w-3 h-3 mt-0.5 hidden" />Demo listing. "Mark as applied" only records it in Jobify; nothing is submitted to {detail.company}.</p>
           </div>
         )}
