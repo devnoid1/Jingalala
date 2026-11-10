@@ -166,6 +166,17 @@ class Settings(BaseSettings):
     catalog_queries: str = ""
     # GET /api/admin/catalog-runs reports stale when no run succeeded within this window.
     catalog_stale_after_hours: int = 26
+    # The scheduled refresh also searches the most common saved target roles (src/services/catalog_fetch.py):
+    # cost scales with distinct roles, not users. Hard caps keep it bounded.
+    catalog_profile_roles_max: int = 15      # distinct saved target roles added to each scheduled refresh
+    catalog_max_queries: int = 40            # ceiling on queries per refresh (configured + role-driven)
+    catalog_query_cooldown_hours: int = 12   # one search per query per window, shared by every user and trigger
+    # One-time fresh-jobs fetch for a new user (and again when their target roles change). Runs on the worker,
+    # never in the request, only on free-tier sources, and is bounded by the cooldowns/caps here.
+    ondemand_fetch_enabled: bool = True
+    ondemand_max_queries: int = 5            # searches one trigger may start
+    ondemand_profile_cooldown_minutes: int = 60   # per user, for the role-change trigger
+    ondemand_exclude_sources: str = "theirstack,jsearch,firecrawl"   # pay-per-use / quota-billed: scheduled refresh only
     # Jobify chat (src/jobify/services/chat_providers.py). Comma-separated fallback chain, tried in
     # order until one starts replying, e.g. "ollama" (dev) or "openrouter,hf". "echo" = stub.
     chat_provider: str = "echo"

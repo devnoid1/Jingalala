@@ -111,12 +111,18 @@ def put_profile(body: MatchProfile, user: User = CURRENT_USER, db: Session = DB_
         profile = CandidateProfile(user_identifier=user.clerk_user_id or f"user_{user.id}",
                                    full_name=user.full_name or user.email, email=user.email)
         db.add(profile)
+    previous_roles = {r.lower() for r in jj._json_list(profile.target_roles)}
     profile.skills = json.dumps(body.skills)
     profile.target_roles = json.dumps(body.targetRoles)
     profile.years_of_experience = body.yearsOfExperience
     profile.target_locations = json.dumps(body.locations)
     db.commit()
     db.refresh(profile)
+    added = [r for r in body.targetRoles if r.lower() not in previous_roles]
+    if added:  # new target roles: ask the worker for fresh jobs for just those (cooldown + caps inside)
+        from src.services import catalog_fetch
+
+        catalog_fetch.request_fetch(db, user_id=user.id, roles=added, reason="roles")
     return _profile_out(profile)
 
 

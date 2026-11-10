@@ -96,11 +96,9 @@ _check_redis()
 # ── Celery app ────────────────────────────────────────────────────────────────
 # Hosted Redis (Upstash, Memorystore with TLS, ...) is a rediss:// URL. Celery refuses those unless
 # ssl_cert_reqs is set for the broker AND the result backend, so one REDIS_URL works everywhere.
-_redis_ssl: dict = {}
-if settings.redis_url.startswith("rediss://"):
-    import ssl as _ssl
+from src.services.task_dispatch import redis_ssl_options  # noqa: E402  (one TLS rule for worker and API producer)
 
-    _redis_ssl = {"ssl_cert_reqs": _ssl.CERT_REQUIRED}
+_redis_ssl = redis_ssl_options(settings.redis_url)
 
 app = Celery(
     "nexus",
@@ -214,25 +212,34 @@ def scrape_query(self, query: str) -> int:
         raise self.retry(exc=exc)
 
 
-def _scrape(query: str) -> int:
-    """Fetch every enabled job source for one query and store new jobs (src/job_sources)."""
+def _scrape(query: str, ondemand: bool = False) -> int:
+    """Fetch every enabled job source for one query and store new jobs (src/job_sources).
+
+    ondemand=True (a new user / new target role) skips pay-per-use and quota-billed sources
+    (settings.ondemand_exclude_sources); only the scheduled refresh may spend those.
+    """
     from src.database import SessionLocal
     from src.job_sources import fetch_and_store
+    from src.job_sources.registry import enabled_sources
 
+    sources = None
+    if ondemand:
+        skip = {n.strip().lower() for n in settings.ondemand_exclude_sources.split(",") if n.strip()}
+        sources = [src for src in enabled_sources() if src.name not in skip]
     with SessionLocal() as db:
-        stored, _report = _run(fetch_and_store(db, query))
+        stored, _report = _run(fetch_and_store(db, query, sources))
     return stored
 
 
 # ── Shared Jobify job catalog (scheduled twice daily) ─────────────────────────
 
 @app.task(name="src.tasks.scrape_catalog_query", time_limit=900, soft_time_limit=840)
-def scrape_catalog_query(query: str) -> dict:
+def scrape_catalog_query(query: str, ondemand: bool = False) -> dict:
     """One catalog search. Never raises, so one failing query or source can't stop the
     chord callback from running and the rest of the refresh is still recorded."""
     try:
-        stored = _scrape(query)
-        log.info("[catalog] query='%s' → %d new jobs", query, stored)
+        stored = _scrape(query, True) if ondemand else _scrape(query)   # scheduled path unchanged
+        log.info("[catalog] query='%s'%s → %d new jobs", query, " (on-demand)" if ondemand else "", stored)
         return {"query": query, "stored": stored, "error": None}
     except Exception as exc:  # noqa: BLE001 - reported in the run summary instead
         log.error("[catalog] query='%s' failed: %s", query, exc, exc_info=True)
@@ -270,6 +277,17 @@ def refresh_job_catalog() -> str:
     """Beat entry point (twice daily): scrape every catalog query in parallel into the
     shared Job table. Scrape and store only: no scoring, contact lookup, or email."""
     queries = catalog_queries()
+    try:  # the roles people actually saved, capped (src/services/catalog_fetch.py); failure just means configured queries only
+        from src.database import SessionLocal as _SL
+        from src.services import catalog_fetch
+
+        with _SL() as _db:
+            extra = catalog_fetch.top_profile_roles(_db)
+        queries = catalog_fetch.merge_queries(queries, extra)
+        catalog_fetch.mark_fresh(queries)   # on-demand triggers won't repeat what this run is about to search
+        log.info("[catalog] +%d role-driven queries from saved profiles", max(0, len(queries) - len(catalog_queries())))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("[catalog] could not add profile-driven queries: %s", exc)
     log.info("[catalog] refresh starting: %d queries", len(queries))
     run_id = None
     try:

@@ -324,6 +324,13 @@ async def clerk_webhook_handler(request: Request, db: Session = Depends(get_db))
             db.add(welcome_tx)
             db.commit()
             log.info(f"Clerk webhook: created user {clerk_user_id} ({user_email})")
+            # A new user's Jobs page shouldn't start empty: nudge the worker once (bounded, never raises).
+            try:
+                from src.services import catalog_fetch
+
+                catalog_fetch.request_fetch(db, user_id=user.id, reason="signup")
+            except Exception:  # noqa: BLE001 - signup must never fail because of a job-fetch hint
+                log.warning("signup job-fetch trigger failed", exc_info=True)
             return {"status": "created", "user_id": new_user.id, "clerk_user_id": clerk_user_id}
 
         return {"status": "already_exists", "user_id": existing.id}
