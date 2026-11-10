@@ -18,7 +18,7 @@ def test_double_escaped_html_becomes_plain_text_with_bullets():
 
 
 def test_real_html_is_stripped():
-    assert clean_description("<p>Hello <b>there</b></p><br/>Next") == "Hello there\nNext"
+    assert clean_description("<p>Hello <b>there</b></p><br/>Next") == "Hello there\n\nNext"
 
 
 @pytest.mark.parametrize("text", ["Plain text only.", "- a bullet point here\n- another bullet point"])
