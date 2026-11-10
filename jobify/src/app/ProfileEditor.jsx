@@ -1,0 +1,250 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Plus, Trash2, Upload, Loader2 } from "lucide-react";
+import { resumeService } from "../services/resumeService.js";
+import { useApp } from "./AppProvider.jsx";
+import { Button, ConfirmDialog, Dialog, Field, Input, Textarea } from "./ui.jsx";
+
+const newId = (p) => `${p}${Math.random().toString(36).slice(2, 8)}`;
+const lines = (t) => (t || "").split("\n").map((l) => l.trim()).filter(Boolean);
+const POLL_MS = 3000;
+const POLL_MAX = 120; // ~6 min; the server fails and refunds a stuck run on its own
+
+const blank = {
+  role: () => ({ id: newId("e"), role: "", company: "", location: "", start: "", end: "", current: false, volunteering: false, bullets: [], skill_ids: [] }),
+  project: () => ({ id: newId("p"), name: "", link: "", start: "", end: "", bullets: [], skill_ids: [] }),
+  education: () => ({ id: newId("d"), degree: "", school: "", start: "", end: "", notes: "" }),
+  cert: () => ({ id: newId("c"), name: "", issuer: "", year: "" }),
+};
+
+function Group({ title, hint, onAdd, addLabel, children }) {
+  return (
+    <section className="border-t border-[#EEE] pt-4">
+      <div className="flex items-center gap-2 mb-2">
+        <h3 className="text-[13px] font-semibold">{title}</h3>
+        {onAdd && <Button size="sm" variant="outline" className="ml-auto" onClick={onAdd}><Plus className="w-3.5 h-3.5" />{addLabel}</Button>}
+      </div>
+      {hint && <p className="text-[11.5px] text-[#888] mb-2">{hint}</p>}
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
+  );
+}
+
+function Card({ onRemove, label, children }) {
+  return (
+    <div className="rounded-lg border border-[#E7E7E7] p-3 flex flex-col gap-2">
+      {children}
+      <button type="button" onClick={onRemove} className="self-end inline-flex items-center gap-1 text-[12px] text-[#DC4C5C]" aria-label={`Remove ${label}`}>
+        <Trash2 className="w-3.5 h-3.5" />Remove
+      </button>
+    </div>
+  );
+}
+
+/** Names <-> ids so a role can say which skills it used. Unknown names become new skills. */
+function skillsByNames(profile, names) {
+  const skills = [...profile.skills];
+  const ids = [];
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    let hit = skills.find((s) => s.name.toLowerCase() === name.toLowerCase());
+    if (!hit) { hit = { id: newId("s"), name, group: "" }; skills.push(hit); }
+    if (!ids.includes(hit.id)) ids.push(hit.id);
+  }
+  return { skills, ids };
+}
+
+export default function ProfileEditor({ open, onClose, onSaved }) {
+  const { credits, plan, toast, spendCredits } = useApp();
+  const [data, setData] = useState(null);
+  const [costs, setCosts] = useState(resumeService.costs);
+  const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [confirmFile, setConfirmFile] = useState(null);
+  const [skillsText, setSkillsText] = useState("");
+  const [langText, setLangText] = useState("");
+  const fileRef = useRef(null);
+  const alive = useRef(true);
+
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => {
+    if (!open) return;
+    setData(null);
+    resumeService.getProfile().then((r) => { if (alive.current) { setData(r.profile); setCosts(r.costs || resumeService.costs); syncText(r.profile); } })
+      .catch((e) => toast(e?.message || "Couldn't load your profile.", "error"));
+  }, [open, toast]);
+
+  const syncText = (p) => {
+    setSkillsText(p.skills.map((x) => x.name).join(", "));
+    setLangText(p.languages.map((l) => (l.level ? `${l.name}: ${l.level}` : l.name)).join("\n"));
+  };
+  const applySkills = (text) => {
+    const names = text.split(",").map((n) => n.trim()).filter(Boolean);
+    const skills = names.map((n) => data.skills.find((x) => x.name.toLowerCase() === n.toLowerCase()) || { id: newId("s"), name: n, group: "" });
+    const keep = new Set(skills.map((x) => x.id));
+    setData((d) => ({ ...d, skills,
+      experience: d.experience.map((x) => ({ ...x, skill_ids: x.skill_ids.filter((i) => keep.has(i)) })),
+      projects: d.projects.map((x) => ({ ...x, skill_ids: x.skill_ids.filter((i) => keep.has(i)) })) }));
+    setSkillsText(skills.map((x) => x.name).join(", "));
+  };
+  const applyLanguages = (text) => {
+    const languages = text.split("\n").filter((l) => l.trim()).map((l) => { const [name, ...rest] = l.split(":"); return { name: name.trim(), level: rest.join(":").trim() }; });
+    setData((d) => ({ ...d, languages }));
+  };
+  const set = (path, value) => setData((d) => ({ ...d, [path]: value }));
+  const setBasics = (k, v) => setData((d) => ({ ...d, basics: { ...d.basics, [k]: v } }));
+  const patch = (group, id, fields) => setData((d) => ({ ...d, [group]: d[group].map((x) => (x.id === id ? { ...x, ...fields } : x)) }));
+  const remove = (group, id) => setData((d) => ({ ...d, [group]: d[group].filter((x) => x.id !== id) }));
+  const add = (group, make) => setData((d) => ({ ...d, [group]: [...d[group], make()] }));
+  const namesOf = (item) => (item.skill_ids || []).map((id) => data.skills.find((s) => s.id === id)?.name).filter(Boolean).join(", ");
+  const setUsedSkills = (group, item, text) => {
+    const { skills, ids } = skillsByNames(data, text.split(","));
+    setData((d) => ({ ...d, skills, [group]: d[group].map((x) => (x.id === item.id ? { ...x, skill_ids: ids } : x)) }));
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const r = await resumeService.saveProfile(data);
+      toast("Resume profile saved.");
+      onSaved?.(r);
+      onClose();
+    } catch (e) {
+      toast(e?.message || "Couldn't save your profile.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const runImport = async (file) => {
+    setConfirmFile(null);
+    if (credits < costs.import) return toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
+    setImporting(true);
+    try {
+      let task = await resumeService.importResume(file);
+      spendCredits(costs.import);
+      for (let i = 0; i < POLL_MAX && alive.current && (task.status === "queued" || task.status === "running"); i++) {
+        await new Promise((r) => setTimeout(r, POLL_MS));
+        task = await resumeService.getTask(task.id);
+      }
+      if (!alive.current) return;
+      if (task.status === "done" && !task.refunded) {
+        const r = await resumeService.getProfile();
+        setData(r.profile);
+        syncText(r.profile);
+        onSaved?.(r);
+        toast(task.reply || "Your resume was read into the profile. Check it, then save.");
+      } else {
+        spendCredits(0);
+        toast(task.error || "We couldn't read facts from that file. Your credits were refunded.", "error");
+      }
+    } catch (e) {
+      if (e?.status === 402) toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
+      else toast(e?.message || "Couldn't read that file. You weren't charged.", "error");
+    } finally {
+      if (alive.current) setImporting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} title="Resume profile" side width={640}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={!data || saving}>{saving ? "Saving…" : "Save profile"}</Button></>}>
+      {!data ? <p className="text-[13px] text-[#888]">Loading…</p> : (
+        <div className="flex flex-col gap-5 text-[13px]">
+          <p className="text-[12px] text-[#626262]">Every resume is written only from what's here: nothing is added that isn't in this profile. Keep it accurate.</p>
+
+          <div className="rounded-lg bg-[#F7F7F7] p-3 flex flex-wrap items-center gap-3">
+            <p className="text-[12.5px] flex-1 min-w-[200px]">Start from a resume file (PDF, Word or text). AI reads it into this profile and drops anything the file doesn't say.</p>
+            <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" aria-label="Choose a resume file"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setConfirmFile(f); }} />
+            <Button size="sm" variant="outline" disabled={importing} onClick={() => fileRef.current?.click()}>
+              {importing ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />Read from file · {costs.import} credits</>}
+            </Button>
+          </div>
+
+          <Group title="About you">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[["name", "Full name"], ["headline", "Headline"], ["email", "Email"], ["phone", "Phone"], ["city", "City"], ["country", "Country"], ["linkedin", "LinkedIn"], ["website", "Website"]].map(([k, label]) => (
+                <Field key={k} label={label}><Input value={data.basics[k] || ""} onChange={(e) => setBasics(k, e.target.value)} /></Field>
+              ))}
+            </div>
+            <Field label="Summary"><Textarea value={data.basics.summary || ""} onChange={(e) => setBasics("summary", e.target.value)} /></Field>
+          </Group>
+
+          <Group title="Skills" hint="Comma separated. Resumes only ever list skills from here.">
+            <Textarea aria-label="Skills" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} onBlur={(e) => applySkills(e.target.value)} />
+          </Group>
+
+          <Group title="Experience" hint="Bullets: one achievement per line. Real numbers help, and only what's true." onAdd={() => add("experience", blank.role)} addLabel="Add role">
+            {data.experience.map((x) => (
+              <Card key={x.id} label={x.role || "role"} onRemove={() => remove("experience", x.id)}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Field label="Role"><Input value={x.role} onChange={(e) => patch("experience", x.id, { role: e.target.value })} /></Field>
+                  <Field label="Company"><Input value={x.company} onChange={(e) => patch("experience", x.id, { company: e.target.value })} /></Field>
+                  <Field label="Start"><Input placeholder="Jan 2022" value={x.start} onChange={(e) => patch("experience", x.id, { start: e.target.value })} /></Field>
+                  <Field label="End"><Input placeholder="Dec 2024" disabled={x.current} value={x.current ? "" : x.end} onChange={(e) => patch("experience", x.id, { end: e.target.value })} /></Field>
+                </div>
+                <div className="flex flex-wrap gap-4 text-[12.5px]">
+                  <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={x.current} onChange={(e) => patch("experience", x.id, { current: e.target.checked })} />Current role</label>
+                  <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={x.volunteering} onChange={(e) => patch("experience", x.id, { volunteering: e.target.checked })} />Volunteering</label>
+                </div>
+                <Field label="Bullets (one per line)"><Textarea value={x.bullets.join("\n")} onChange={(e) => patch("experience", x.id, { bullets: e.target.value.split("\n") })} onBlur={() => patch("experience", x.id, { bullets: lines(x.bullets.join("\n")) })} /></Field>
+                <Field label="Skills used (comma separated)"><Input defaultValue={namesOf(x)} key={`${x.id}-${data.skills.length}`} onBlur={(e) => setUsedSkills("experience", x, e.target.value)} /></Field>
+              </Card>
+            ))}
+          </Group>
+
+          <Group title="Projects" onAdd={() => add("projects", blank.project)} addLabel="Add project">
+            {data.projects.map((x) => (
+              <Card key={x.id} label={x.name || "project"} onRemove={() => remove("projects", x.id)}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Field label="Name"><Input value={x.name} onChange={(e) => patch("projects", x.id, { name: e.target.value })} /></Field>
+                  <Field label="Link"><Input value={x.link} onChange={(e) => patch("projects", x.id, { link: e.target.value })} /></Field>
+                </div>
+                <Field label="Bullets (one per line)"><Textarea value={x.bullets.join("\n")} onChange={(e) => patch("projects", x.id, { bullets: e.target.value.split("\n") })} onBlur={() => patch("projects", x.id, { bullets: lines(x.bullets.join("\n")) })} /></Field>
+                <Field label="Skills used (comma separated)"><Input defaultValue={namesOf(x)} key={`${x.id}-${data.skills.length}`} onBlur={(e) => setUsedSkills("projects", x, e.target.value)} /></Field>
+              </Card>
+            ))}
+          </Group>
+
+          <Group title="Education" onAdd={() => add("education", blank.education)} addLabel="Add education">
+            {data.education.map((x) => (
+              <Card key={x.id} label={x.degree || "education"} onRemove={() => remove("education", x.id)}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Field label="Degree"><Input value={x.degree} onChange={(e) => patch("education", x.id, { degree: e.target.value })} /></Field>
+                  <Field label="School"><Input value={x.school} onChange={(e) => patch("education", x.id, { school: e.target.value })} /></Field>
+                  <Field label="Start"><Input value={x.start} onChange={(e) => patch("education", x.id, { start: e.target.value })} /></Field>
+                  <Field label="End"><Input value={x.end} onChange={(e) => patch("education", x.id, { end: e.target.value })} /></Field>
+                </div>
+                <Field label="Notes"><Input value={x.notes} onChange={(e) => patch("education", x.id, { notes: e.target.value })} /></Field>
+              </Card>
+            ))}
+          </Group>
+
+          <Group title="Certifications" hint="These appear on resumes word for word." onAdd={() => add("certifications", blank.cert)} addLabel="Add certification">
+            {data.certifications.map((x) => (
+              <Card key={x.id} label={x.name || "certification"} onRemove={() => remove("certifications", x.id)}>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <Field label="Name"><Input value={x.name} onChange={(e) => patch("certifications", x.id, { name: e.target.value })} /></Field>
+                  <Field label="Issuer"><Input value={x.issuer} onChange={(e) => patch("certifications", x.id, { issuer: e.target.value })} /></Field>
+                  <Field label="Year"><Input value={x.year} onChange={(e) => patch("certifications", x.id, { year: e.target.value })} /></Field>
+                </div>
+              </Card>
+            ))}
+          </Group>
+
+          <Group title="Languages" hint='One per line, like "English: Fluent".'>
+            <Textarea aria-label="Languages" value={langText} onChange={(e) => setLangText(e.target.value)} onBlur={(e) => applyLanguages(e.target.value)} />
+          </Group>
+
+          <Group title="Highlights" hint="True things worth using when they fit a job, one per line (what you led, what you want to stand out).">
+            <Textarea aria-label="Highlights" value={data.highlights.map((f) => f.text).join("\n")} onChange={(e) => set("highlights", e.target.value.split("\n").map((t) => ({ text: t })))} />
+          </Group>
+        </div>
+      )}
+      <ConfirmDialog open={!!confirmFile} title="Read this file into your profile?" confirmLabel={`Read it · ${costs.import} credits`}
+        message={`AI will read ${confirmFile?.name || "the file"} and replace your saved resume profile with what it says. The file's text is sent to a third-party AI model to do this. ${costs.import} credits, refunded if it can't read anything.`}
+        onConfirm={() => runImport(confirmFile)} onClose={() => setConfirmFile(null)} />
+    </Dialog>
+  );
+}

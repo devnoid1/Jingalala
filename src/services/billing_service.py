@@ -262,7 +262,7 @@ def create_checkout_session(
         )
     amount_usd = plan_price_usd(target_clean, interval) if is_plan else CREDIT_PACKS[target_clean]["price"]
 
-    success_url = success_url or f"{settings.frontend_url}/app/chat?checkout=success"
+    success_url = success_url or f"{settings.frontend_url}/app/resume?checkout=success"
     cancel_url = cancel_url or f"{settings.frontend_url}/plans?checkout=cancelled"
     
     # ── Dodo Payments (Primary Merchant of Record for India & Global) ──────────

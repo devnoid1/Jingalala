@@ -19,7 +19,7 @@ export const billingService = {
       body: {
         target: plan,
         interval: interval === "yearly" ? "year" : "month",
-        success_url: `${origin}/app/chat?checkout=success`,
+        success_url: `${origin}/app/resume?checkout=success`,
         cancel_url: `${origin}/plans?checkout=cancelled`,
       },
     });

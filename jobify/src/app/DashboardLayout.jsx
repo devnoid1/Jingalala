@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
-import { MessageCircle, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight } from "lucide-react";
+import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
@@ -8,7 +8,7 @@ import { env } from "../config/env.js";
 import Logo from "../components/Logo.jsx";
 
 const CAREER = [
-  { to: "chat", label: "New Chat", icon: MessageCircle },
+  { to: "resume", label: "Resume", icon: FileText },
   { to: "jobs", label: "Jobs", icon: Briefcase },
   { to: "applications", label: "Applications", icon: LayoutPanelTop },
   { to: "founders", label: "Founders", icon: Users },
@@ -62,13 +62,13 @@ function ProfileMenu({ collapsed }) {
           </div>
           {mode === "demo" ? (
             <>
-              <Link role="menuitem" to="/app/chat" className={item}><ArrowLeftRight className="w-4 h-4" />Switch to my account</Link>
+              <Link role="menuitem" to="/app/resume" className={item}><ArrowLeftRight className="w-4 h-4" />Switch to my account</Link>
               <Link role="menuitem" to="/signup" className={item}><CreditCard className="w-4 h-4" />Choose a plan</Link>
             </>
           ) : (
             <>
               <Link role="menuitem" to="/plans" className={item}><CreditCard className="w-4 h-4" />Subscription</Link>
-              <Link role="menuitem" to="/demo/chat" className={item}><ArrowLeftRight className="w-4 h-4" />Open demo workspace</Link>
+              <Link role="menuitem" to="/demo/resume" className={item}><ArrowLeftRight className="w-4 h-4" />Open demo workspace</Link>
               <button role="menuitem" type="button" onClick={signOut} className={item}><LogOut className="w-4 h-4" />Sign out</button>
             </>
           )}
@@ -167,7 +167,7 @@ export default function DashboardLayout() {
         {mode === "app" && !plan && (
           <div className="shrink-0 bg-[#E6F0FD] text-[#1B66C0] text-[12px] px-4 py-1.5 text-center">
             {credits > 0 ? `You're on the free plan with ${credits} AI credits.` : "You're out of AI credits."}{" "}
-            <Link to="/plans" className="underline font-medium">Choose a plan</Link>{env.paymentsLive ? "" : " (simulated checkout)"} for more, or <Link to="/demo/chat" className="underline font-medium">try the demo</Link>.
+            <Link to="/plans" className="underline font-medium">Choose a plan</Link>{env.paymentsLive ? "" : " (simulated checkout)"} for more, or <Link to="/demo/resume" className="underline font-medium">try the demo</Link>.
           </div>
         )}
         <main id="dash-main" className="flex-1 min-h-0 overflow-y-auto">

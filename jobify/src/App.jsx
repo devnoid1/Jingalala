@@ -18,7 +18,7 @@ import NotFound from "./components/NotFound.jsx";
 import { STUB_ROUTES } from "./data/routes.js";
 import { useScrollToHash } from "./hooks/useScrollToHash.js";
 
-const ChatPage = lazy(() => import("./app/pages/ChatPage.jsx"));
+const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
 const ApplicationsPage = lazy(() => import("./app/pages/ApplicationsPage.jsx"));
 const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
@@ -32,10 +32,18 @@ function SignupRedirect() {
   return <Navigate to={`/plans${search}`} replace />;
 }
 
+/** The old chat screen is gone; keep its links (and ?checkout=success) working by landing on Resume. */
+function ChatRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`../resume${search}`} replace />;
+}
+
 const workspace = (
   <>
-    <Route index element={<Navigate to="chat" replace />} />
-    <Route path="chat" element={<ChatPage />} />
+    <Route index element={<Navigate to="resume" replace />} />
+    <Route path="resume" element={<ResumePage />} />
+    <Route path="resume/:jobId" element={<ResumePage />} />
+    <Route path="chat" element={<ChatRedirect />} />
     <Route path="jobs" element={<JobsPage />} />
     <Route path="applications" element={<ApplicationsPage />} />
     <Route path="founders" element={<FoundersPage />} />

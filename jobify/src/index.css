@@ -2,3 +2,11 @@
 @import "./styles/globals.css";
 @import "./styles/animations.css";
 
+
+/* Tailored resume: only the document prints (ResumeDocument's PrintableResume portal). */
+#resume-print-root { display: none; }
+@media print {
+  body > #root { display: none !important; }
+  #resume-print-root { display: block; }
+  @page { margin: 12mm; }
+}

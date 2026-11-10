@@ -123,7 +123,7 @@ export default function Navbar() {
               </Link>
             </Show>
             <Show when="signed-in">
-              <Link to="/app/chat" className="text-[14px] font-body text-[#626262] hover:text-[#161616] px-2 py-1">Open app</Link>
+              <Link to="/app/resume" className="text-[14px] font-body text-[#626262] hover:text-[#161616] px-2 py-1">Open app</Link>
               <UserButton />
             </Show>
           </div>
@@ -186,7 +186,7 @@ export default function Navbar() {
               </Show>
               <Show when="signed-in">
                 <div className="flex items-center justify-center gap-4">
-                  <Link to="/app/chat" onClick={() => setMobileMenuOpen(false)} className="text-[15px] font-medium">Open app</Link>
+                  <Link to="/app/resume" onClick={() => setMobileMenuOpen(false)} className="text-[15px] font-medium">Open app</Link>
                   <UserButton />
                 </div>
               </Show>

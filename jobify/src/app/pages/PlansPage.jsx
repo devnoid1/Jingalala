@@ -25,8 +25,8 @@ export default function PlansPage() {
     setSelected(planId);
     if (planId === "free") {
       // Free needs no payment: go straight to the app (sign in first if needed).
-      if (!isSignedIn) nav(`/signin?redirect_to=${encodeURIComponent("/app/chat")}`);
-      else nav("/app/chat");
+      if (!isSignedIn) nav(`/signin?redirect_to=${encodeURIComponent("/app/resume")}`);
+      else nav("/app/resume");
       return;
     }
     setSubscription({ plan: planId, interval, status: "pending_backend" }); // demo builds read this

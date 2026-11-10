@@ -255,12 +255,20 @@ def _ollama() -> ChatProvider | None:
                                     model=settings.chat_ollama_model, extra_body=extra, **_common())
 
 
+def _openrouter_body() -> dict[str, Any]:
+    body: dict[str, Any] = {"reasoning": {"exclude": True}}
+    fallbacks = [m.strip() for m in (settings.chat_openrouter_fallbacks or "").split(",") if m.strip()]
+    if fallbacks:
+        body["models"] = [settings.chat_openrouter_model, *fallbacks]      # OpenRouter's own model fallback
+    return body
+
+
 def _openrouter() -> ChatProvider | None:
     if not (settings.openrouter_api_key and settings.chat_openrouter_model):
         return None
     return OpenAICompatibleProvider(
         name="openrouter", base_url="https://openrouter.ai/api/v1", model=settings.chat_openrouter_model,
-        api_key=settings.openrouter_api_key, extra_body={"reasoning": {"exclude": True}},
+        api_key=settings.openrouter_api_key, extra_body=_openrouter_body(),
         headers={"HTTP-Referer": settings.frontend_url, "X-Title": "Jobify"}, **_common())
 
 

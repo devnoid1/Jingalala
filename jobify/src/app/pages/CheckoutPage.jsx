@@ -140,7 +140,7 @@ function DemoCheckout() {
           <h1 className="text-[20px] font-semibold">{ok ? "Simulated payment complete" : state === "failed" ? "Simulated payment failed" : "Checkout cancelled"}</h1>
           <p className="text-[13px] text-[#626262]">{ok ? "No money was charged and no payment provider was contacted. When the backend is connected, this screen will follow a real payment confirmation." : "Nothing was charged. You can try again or change your plan."}</p>
           <div className="flex gap-2 mt-2">
-            {ok ? <Button onClick={() => nav("/app/chat")}>Continue to Jobify</Button> : <Button onClick={() => setState("form")}>Back to checkout</Button>}
+            {ok ? <Button onClick={() => nav("/app/resume")}>Continue to Jobify</Button> : <Button onClick={() => setState("form")}>Back to checkout</Button>}
             {!ok && <Button variant="outline" onClick={() => nav("/plans")}>Change plan</Button>}
           </div>
         </div>
