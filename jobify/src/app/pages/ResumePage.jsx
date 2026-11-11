@@ -95,6 +95,7 @@ export default function ResumePage() {
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   const pollId = useRef(0);
+  const refundSeen = useRef(new Set()); // refunded runs whose balance has already been refetched
   const costs = state?.costs || resumeService.costs;
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -116,8 +117,9 @@ export default function ResumePage() {
       setState(s);
       if (s.status === "queued" || s.status === "running") {
         if (tries < POLL_MAX) setTimeout(() => poll(id, tries + 1, token), POLL_MS);
-      } else if (s.task?.refunded) {
-        spendCredits(0); // credits came back: refetch the balance
+      } else if (s.task?.refunded && !refundSeen.current.has(s.task.id)) {
+        refundSeen.current.add(s.task.id);
+        spendCredits(0); // credits came back: refetch the balance, once
       }
     } catch { /* keep the last state; the user can reload */ }
   }, [spendCredits]);

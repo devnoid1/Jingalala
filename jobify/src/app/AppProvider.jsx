@@ -49,6 +49,9 @@ export function AppProvider({ children }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
   }, []);
 
+  // Stable on purpose: pages list it in effect dependencies, and a new identity per render re-runs those effects.
+  const spendCredits = useCallback((n) => (live ? refreshSubscription() : setSpent((s) => s + n)), [live, refreshSubscription]);
+
   // Back from hosted checkout (?checkout=success): the signed webhook grants the plan, which can land a
   // few seconds after the redirect, so poll the server (never trust the redirect itself).
   useEffect(() => {
@@ -80,13 +83,13 @@ export function AppProvider({ children }) {
       refreshSubscription,
       plan: effectivePlan,
       credits,
-      spendCredits: (n) => (live ? refreshSubscription() : setSpent((s) => s + n)),
+      spendCredits,
       toasts,
       toast,
       dismissToast: (id) => setToasts((t) => t.filter((x) => x.id !== id)),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, live, user?.id, isLoaded, isSignedIn, activeSub, credits, toasts, toast, refreshSubscription]
+    [mode, live, user?.id, isLoaded, isSignedIn, activeSub, credits, toasts, toast, refreshSubscription, spendCredits]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
