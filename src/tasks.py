@@ -291,6 +291,16 @@ def catalog_refresh_done(results: list[dict], run_id: int | None = None) -> dict
             summary["status"] = catalog_runs.finish_run(db, run_id, results)
     except Exception as exc:  # noqa: BLE001 - tracking must never fail the refresh
         log.warning("[catalog] could not record run %s: %s", run_id, exc)
+    try:  # new jobs: derive their skills if ingest left any behind, then make every cached ranking unreachable
+        from src.database import SessionLocal
+        from src.jobify.services import rank_cache
+        from src.jobify.services.job_facets import backfill_skill_keys
+
+        with SessionLocal() as db:
+            backfill_skill_keys(db, limit=2000)
+        rank_cache.bump_catalog_version()
+    except Exception as exc:  # noqa: BLE001 - housekeeping must never fail the refresh
+        log.warning("[catalog] post-refresh facets/cache step failed: %s", exc)
     return summary
 
 

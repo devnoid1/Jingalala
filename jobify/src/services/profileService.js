@@ -1,5 +1,6 @@
 import { readStore, writeStore } from "../lib/storage.js";
 import { api, isLive } from "../lib/apiClient.js";
+import { invalidate, swr } from "../lib/requestCache.js";
 
 /**
  * Matching profile: what Match % on Jobs is computed from. Backend: GET/PUT /me/profile.
@@ -26,9 +27,9 @@ const mock = {
 };
 
 const live = {
-  get: () => api("/me/profile"),
+  get: () => swr("profile", () => api("/me/profile"), { fresh: 60_000 }),
   save: ({ skills, targetRoles, yearsOfExperience, locations }) =>
-    api("/me/profile", { method: "PUT", body: { skills, targetRoles, yearsOfExperience, locations } }),
+    api("/me/profile", { method: "PUT", body: { skills, targetRoles, yearsOfExperience, locations } }).finally(() => invalidate("profile")),
   importResume: (file) => {
     const form = new FormData();
     form.append("file", file);

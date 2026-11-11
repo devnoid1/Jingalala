@@ -1,22 +1,26 @@
 import React, { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AppProvider } from "./app/AppProvider.jsx";
+import ClerkGate from "./components/ClerkGate.jsx";
 import DashboardLayout from "./app/DashboardLayout.jsx";
 import Navbar from "./components/Navbar.jsx";
 import Hero from "./components/Hero.jsx";
-import JobCategories from "./components/JobCategories.jsx";
-import HowItWorks from "./components/HowItWorks.jsx";
-import EverythingYouNeed from "./components/EverythingYouNeed.jsx";
-import Pricing from "./components/Pricing.jsx";
-import Testimonials from "./components/Testimonials.jsx";
-import FAQ from "./components/FAQ.jsx";
-import Contact from "./components/Contact.jsx";
-import FinalCTA from "./components/FinalCTA.jsx";
+import { deferred } from "./components/deferred.jsx";
 import Footer from "./components/Footer.jsx";
 import StubPage from "./components/StubPage.jsx";
 import NotFound from "./components/NotFound.jsx";
 import { STUB_ROUTES } from "./data/routes.js";
 import { useScrollToHash } from "./hooks/useScrollToHash.js";
+
+// Below the fold: placeholders of their real height until near the viewport (components/deferred.jsx).
+const JobCategories = deferred(() => import("./components/JobCategories.jsx"), { id: "categories", minHeight: 598, order: 0 });
+const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 1072, order: 1 });
+const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { minHeight: 1187, order: 2 });
+const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1108, order: 3 });
+const Testimonials = deferred(() => import("./components/Testimonials.jsx"), { minHeight: 753, order: 4 });
+const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 894, order: 5 });
+const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 722, order: 6 });
+const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 646, order: 7 });
 
 const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
@@ -151,9 +155,11 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppProvider>
-        <AppContent />
-      </AppProvider>
+      <ClerkGate>
+        <AppProvider>
+          <AppContent />
+        </AppProvider>
+      </ClerkGate>
     </BrowserRouter>
   );
 }

@@ -16,13 +16,11 @@ export function useScrollToHash() {
     }
 
     const targetId = location.hash.replace("#", "");
-    const timer = setTimeout(() => {
-      const element = document.getElementById(targetId);
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-      }
-    }, 100);
+    const go = (behavior) => document.getElementById(targetId)?.scrollIntoView({ behavior });
+    // Sections below the fold mount on demand (components/deferred.jsx): scroll to the placeholder now, then settle
+    // once the real section has replaced it and the page height has changed.
+    const timers = [setTimeout(() => go("smooth"), 100), setTimeout(() => go("auto"), 900), setTimeout(() => go("auto"), 2000)];
 
-    return () => clearTimeout(timer);
+    return () => timers.forEach(clearTimeout);
   }, [location.pathname, location.hash]);
 }

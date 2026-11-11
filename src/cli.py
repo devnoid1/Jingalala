@@ -681,6 +681,22 @@ def cmd_digest(_args):
 # VC Intelligence (100 Global VC Firms)
 # ---------------------------------------------------------------------------
 
+def cmd_backfill_skill_keys(args):
+    """Fill jobs.skill_keys (skills derived from each posting) for rows that have none yet."""
+    from src.database import SessionLocal
+    from src.jobify.services import rank_cache
+    from src.jobify.services.job_facets import backfill_skill_keys, pending_count
+
+    db = SessionLocal()
+    try:
+        before = pending_count(db)
+        done = backfill_skill_keys(db)
+        rank_cache.bump_catalog_version()
+        print(f"skill_keys backfill: {done} of {before} pending jobs filled")
+    finally:
+        db.close()
+
+
 def cmd_founders_import(args):
     """Load every founder/startup dataset in the repo into the Jobify Founders tables (idempotent)."""
     from src.database import SessionLocal
@@ -829,6 +845,7 @@ COMMANDS = {
     "firecrawl-scan": cmd_firecrawl_scan,
     "vc-seed-100": cmd_vc_seed_100,
     "founders-import": cmd_founders_import,
+    "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
     "vc-scrape-batch": cmd_vc_scrape_batch,
     "vc-scrape-continuous": cmd_vc_scrape_continuous,
@@ -915,6 +932,7 @@ def main():
     # VC Intelligence subparsers
     subparsers.add_parser("vc-seed-100", help="Seed 100 global VC firms into DB across 6 regions")
     subparsers.add_parser("founders-import", help="Import all repo founder/startup datasets into the Founders tables")
+    subparsers.add_parser("backfill-skill-keys", help="Derive jobs.skill_keys from posting text for rows that have none")
 
     p_vc_single = subparsers.add_parser("vc-scrape-single", help="Scrape portfolio companies and founders for a specific VC")
     p_vc_single.add_argument("--slug", required=True, help="VC slug (e.g. peak-xv-partners, a16z, accel)")

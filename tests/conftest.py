@@ -10,6 +10,10 @@ os.environ.setdefault(
     "DATABASE_URL", f"sqlite:///{os.path.join(tempfile.mkdtemp(prefix='jobfinder-tests-'), 'test.db')}"
 )
 
+# The ranked-list cache needs Redis; most tests have none, and waiting on connection attempts made the suite crawl.
+# tests/test_jobs_rank.py turns it on against an in-memory stand-in.
+os.environ.setdefault("JOBS_RANK_CACHE_SECONDS", "0")
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker

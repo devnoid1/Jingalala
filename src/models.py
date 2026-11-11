@@ -169,6 +169,7 @@ class Job(Base):
     work_mode = Column(String(50))
     experience_level = Column(String(100))  # e.g. "Lead / Staff / Principal", "Mid-level, Senior"
     tags = Column(Text)  # JSON array
+    skill_keys = Column(Text)  # JSON array of vocabulary skills found in the posting, derived at ingest (job_facets.py); NULL = not computed yet
     expired_at = Column(DateTime)
     provider_payload = Column(Text)  # JSON provider record for traceability
     provider_sources = Column(Text)  # JSON array of all providers that corroborated this role

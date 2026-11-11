@@ -12,7 +12,6 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
-from svix.webhooks import Webhook, WebhookVerificationError
 
 from src.config import settings
 from src.database import get_db
@@ -238,6 +237,8 @@ async def clerk_webhook_handler(request: Request, db: Session = Depends(get_db))
 
     # 1. Cryptographic Svix signature verification
     if settings.clerk_webhook_secret:
+        from svix.webhooks import Webhook, WebhookVerificationError   # lazy: ~0.9 s to import, webhook-only
+
         try:
             wh = Webhook(settings.clerk_webhook_secret)
             wh.verify(raw_body, headers)

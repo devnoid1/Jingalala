@@ -17,11 +17,13 @@ from typing import Any
 from fastapi import APIRouter, Body, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, scoped
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.config import settings
 from src.jobify.services import jobs as jj
+from src.jobify.services import rank_cache
 from src.models import CandidateProfile, Job, User, UserJob
 
 router = APIRouter(prefix="/api", tags=["Jobify"])
@@ -29,7 +31,6 @@ router = APIRouter(prefix="/api", tags=["Jobify"])
 # Match % is computed in Python per user, so list filtering/sorting runs over at most
 # this many SQL-prefiltered rows (newest first). Raise it, or precompute scores, once
 # the catalog outgrows it.
-MAX_SCAN_ROWS = 2000
 
 # subscription_tier values (billing_service) -> Jobify plan ids (jobify/src/data/plans.js)
 # Basic was retired (Free + Pro only); legacy tier names resolve to Pro.
@@ -155,14 +156,20 @@ def list_jobs(
     for skill in skills:  # cheap SQL prefilter; exact match re-checked in filter_and_sort
         query = query.filter(func.lower(Job.tags).like(f"%{skill.strip().lower()}%"))
 
-    # provider_payload / provider_sources are large JSON blobs the list never reads.
-    rows = (query.options(defer(Job.provider_payload), defer(Job.provider_sources))
-            .order_by(Job.fetched_at.desc()).limit(MAX_SCAN_ROWS).all())
-    return jj.list_page(
-        rows, jj.profile_for(db, user), page=page, page_size=pageSize,
-        work_modes=workModes, types=types, countries=countries, skills=skills,
-        match_only=matchOnly, min_salary_usd=minSalaryUsd, max_years=maxYears, sort=sort,
-    )
+    profile = jj.profile_for(db, user)
+    mp = jj.MatchProfile.of(profile)
+    filters = {"work_modes": workModes, "types": types, "countries": countries, "skills": skills, "match_only": matchOnly,
+               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": sort}
+
+    # A user's ranked ids are computed once and cached (rank_cache.py): every later page, and every revisit, is one small
+    # query for the rows shown. On a miss the scan reads small columns only: no descriptions, no provider blobs.
+    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle})
+    ranked = rank_cache.get(key)
+    if ranked is None:
+        rows = query.options(jj.light_columns()).order_by(Job.fetched_at.desc()).limit(settings.jobs_scan_rows).all()
+        ranked = jj.rank(rows, mp, **filters)
+        rank_cache.put(key, ranked)
+    return jj.page_of(db, ranked, mp, page=page, page_size=pageSize)
 
 
 @router.get("/jobs/{job_id:int}")
