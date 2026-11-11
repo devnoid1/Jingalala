@@ -14,8 +14,20 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = (*CUSTOMER_ROUTE_MODULES, "src.api.routers.ops_router")      # ops is admin-only, enforced per route
 
 
+def _endpoints(app):
+    """(methods, path, endpoint) for every API route. FastAPI >= 0.14x mounts include_router() lazily as wrapper objects
+    (`_IncludedRouter`) instead of plain APIRoutes, so `app.routes` alone looks empty there; older versions have no wrappers."""
+    out = []
+    for r in app.routes:
+        if isinstance(r, APIRoute):
+            out.append((r.methods, r.path, r.endpoint))
+        elif hasattr(r, "effective_route_contexts"):
+            out.extend((c.methods, c.path, c.endpoint) for c in r.effective_route_contexts())
+    return out
+
+
 def _routes(app):
-    return {(m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in r.methods}
+    return {(m, path) for methods, path, _ in _endpoints(app) for m in methods}
 
 
 def test_every_customer_route_also_exists_in_the_full_app():
@@ -26,8 +38,8 @@ def test_every_customer_route_also_exists_in_the_full_app():
 
 
 def test_only_customer_modules_are_mounted():
-    leaks = sorted({r.endpoint.__module__ for r in customer.routes if isinstance(r, APIRoute)
-                    if not r.endpoint.__module__.startswith(ALLOWED)})
+    assert _endpoints(customer), "no routes found: the walker is out of step with this FastAPI version"
+    leaks = sorted({ep.__module__ for _, _, ep in _endpoints(customer) if not ep.__module__.startswith(ALLOWED)})
     assert leaks == [], f"legacy modules reachable through the customer API: {leaks}"
 
 
