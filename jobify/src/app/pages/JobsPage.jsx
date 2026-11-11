@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, SlidersHorizontal, Briefcase, Bookmark, BookmarkCheck, MapPin, X, Sparkles, Upload } from "lucide-react";
 import { jobService } from "../../services/jobService.js";
 import { applicationService } from "../../services/applicationService.js";
@@ -6,12 +6,14 @@ import { profileService } from "../../services/profileService.js";
 import { isLive } from "../../lib/apiClient.js";
 import { JOB_FILTER_OPTIONS as OPT } from "../../mocks/jobs.js";
 import { useApp } from "../AppProvider.jsx";
-import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Pagination, Select, Skeleton } from "../ui.jsx";
+import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
+import { useMediaQuery, useWindow } from "../../hooks/useWindow.js";
 import ContactFinder from "../ContactFinder.jsx";
 import { Link } from "react-router-dom";
 
-const PAGE_SIZE = 20;
+const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
+const CARD = 124; // px: a mobile card plus its gap
 const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
@@ -48,9 +50,11 @@ export default function JobsPage() {
   const [draft, setDraft] = useState(EMPTY);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState("match");
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState(null);
+  const [pages, setPages] = useState([]);   // the chunks fetched so far, in order (infinite scroll)
+  const [total, setTotal] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const desktop = useMediaQuery("(min-width: 1024px)");   // render one layout, not both with one hidden
   const [user, setUser] = useState({ saved: [], applied: [] });
   const [detail, setDetail] = useState(null);
   // Matching profile (live only; demo data already carries match values).
@@ -87,7 +91,7 @@ export default function JobsPage() {
         skills: splitList(profileDraft.skills), targetRoles: splitList(profileDraft.targetRoles),
         locations: splitList(profileDraft.locations), yearsOfExperience: profileDraft.years === "" ? null : Number(profileDraft.years),
       });
-      setProfile(saved); setProfileDraft(null); setReload((n) => n + 1);
+      setProfile(saved); setProfileDraft(null); jobService.invalidateLists(); setReload((n) => n + 1);
       toast("Profile saved. Match scores updated.");
     } catch {
       toast("Couldn't save your profile. Check the fields and try again.", "error");
@@ -98,15 +102,46 @@ export default function JobsPage() {
 
   useEffect(() => { jobService.getUserState().then(setUser).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(() => setDebounced(q), 200); return () => clearTimeout(t); }, [q]);
-  useEffect(() => setPage(1), [debounced, filters, sort]);
+  const query = useCallback((n) => jobService.query({ q: debounced, filters, sort, page: n }), [debounced, filters, sort]);
+  const generation = useRef(0);
   useEffect(() => {
-    let cancelled = false;
-    setData(null); setError(false);
-    jobService.list({ q: debounced, ...filters, sort, page, pageSize: PAGE_SIZE })
-      .then((d) => !cancelled && setData(d))
-      .catch(() => !cancelled && setError(true));
-    return () => { cancelled = true; };
-  }, [debounced, filters, sort, page, reload]);
+    const mine = ++generation.current;
+    const first = query(1);
+    const stale = jobService.peekList(first);   // a list we showed moments ago: paint it now, refresh behind it
+    setPages(stale ? [stale.items] : []); setTotal(stale ? stale.total : null); setError(false); setLoadingMore(false);
+    jobService.list(first)
+      .then((d) => { if (generation.current === mine) { setPages([d.items]); setTotal(d.total); } })
+      .catch(() => { if (generation.current === mine && !stale) setError(true); });
+    return () => { generation.current += 1; };
+  }, [query, reload]);
+  // The same job can move between chunks while the catalog changes; show it once.
+  const rows = useMemo(() => { const seen = new Set(); return pages.flat().filter((j) => !seen.has(j.id) && seen.add(j.id)); }, [pages]);
+  const hasMore = total !== null && pages.length * jobService.CHUNK < total;
+  const loadMore = useCallback(() => {
+    if (!hasMore || loadingMore) return;
+    const mine = generation.current; const next = pages.length + 1;
+    setLoadingMore(true);
+    jobService.list(query(next))
+      .then((d) => { if (generation.current === mine) setPages((p) => (p.length === next - 1 ? [...p, d.items] : p)); })
+      .catch(() => toast("Couldn't load more jobs. Scroll up and down to retry.", "error"))
+      .finally(() => { if (generation.current === mine) setLoadingMore(false); });
+  }, [hasMore, loadingMore, pages.length, query, toast]);
+  const win = useWindow({ count: rows.length, itemSize: desktop ? ROW : CARD });
+  useEffect(() => {
+    if (win.end >= rows.length - 10) loadMore();                                                          // near the end: fetch the next chunk
+    else if (hasMore && win.end >= rows.length - 25) jobService.prefetchList(query(pages.length + 1));    // getting close: warm it
+  }, [win.end, rows.length, hasMore, loadMore, pages.length, query]);
+
+  // A job opens instantly from the list; its description (not in the list) loads behind it. Hovering warms it.
+  useEffect(() => {
+    if (!detail || detail.description !== undefined) return undefined;
+    let off = false;
+    jobService.get(detail.id).then((full) => { if (!off && full) setDetail((d) => (d && d.id === detail.id ? { ...d, ...full } : d)); }).catch(() => {});
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail?.id]);
+  const hoverTimer = useRef(0);
+  const warm = (id) => { clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => jobService.prefetchDetail(id), 120); };
 
   const activeCount = useMemo(
     () => filters.workModes.length + filters.types.length + filters.countries.length + filters.skills.length + (filters.minSalaryUsd ? 1 : 0) + (filters.maxYears !== null ? 1 : 0) + (filters.matchOnly ? 1 : 0),
@@ -134,7 +169,7 @@ export default function JobsPage() {
     }
   };
 
-  const rows = data?.items || [];
+  const loading = total === null && !error;
 
   return (
     <div className="min-h-full bg-white">
@@ -162,8 +197,9 @@ export default function JobsPage() {
         </div>
       )}
 
-      {/* Desktop table */}
-      <div className="hidden lg:block overflow-x-auto">
+      <div ref={win.anchorRef} aria-hidden="true" />
+      {/* Desktop table: only the rows in view are in the DOM */}
+      {desktop && <div className="overflow-x-auto">
         <table className="w-full text-[13px] min-w-[1000px]">
           <thead>
             <tr className="text-left text-[12px] text-[#707070] border-b border-[#E7E7E7] bg-[#FAFAFA]">
@@ -171,33 +207,38 @@ export default function JobsPage() {
             </tr>
           </thead>
           <tbody>
-            {!data && !error && Array.from({ length: 8 }, (_, i) => <tr key={i}><td colSpan={7} className="px-6 py-3"><Skeleton className="h-8" /></td></tr>)}
-            {rows.map((j) => (
-              <tr key={j.id} className="border-b border-[#F0F0F0] hover:bg-[#FAFAFA] cursor-pointer" onClick={() => setDetail(j)}>
-                <td className="px-4 pl-6 py-1.5">
-                  <div className="flex items-center gap-3">
-                    <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={32} />
-                    <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-[12px] text-[#707070]">{j.company}</div></div>
+            {loading && Array.from({ length: 8 }, (_, i) => <tr key={i}><td colSpan={7} className="px-6 py-3"><Skeleton className="h-8" /></td></tr>)}
+            {win.padTop > 0 && <tr aria-hidden="true" style={{ height: win.padTop }}><td colSpan={7} className="p-0" /></tr>}
+            {rows.slice(win.start, win.end).map((j) => (
+              <tr key={j.id} style={{ height: ROW }} className="border-b border-[#F0F0F0] hover:bg-[#FAFAFA] cursor-pointer"
+                onClick={() => setDetail(j)} onMouseEnter={() => warm(j.id)} onFocus={() => warm(j.id)}>
+                <td className="px-4 pl-6">
+                  <div className="h-[59px] overflow-hidden flex flex-col justify-center">
+                    <div className="flex items-center gap-3">
+                      <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={32} />
+                      <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-[12px] text-[#707070] truncate">{j.company}</div></div>
+                    </div>
                   </div>
                 </td>
-                <td className="px-4 text-[#444]">{j.location}</td>
-                <td className="px-4"><div>{j.experience}</div><div className="text-[12px] text-[#707070]">{j.salary}</div></td>
-                <td className="px-4"><div className="flex gap-1.5 flex-wrap">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-[#E7E7E7] bg-white">+{j.skills.length - 2}</Badge>}</div></td>
-                <td className="px-4"><MatchBar value={j.match} /></td>
-                <td className="px-4"><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge></td>
-                <td className="px-4 pr-6 text-right"><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); setDetail(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></td>
+                <td className="px-4 text-[#444]"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="line-clamp-2">{j.location}</div></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="truncate">{j.experience}</div><div className="text-[12px] text-[#707070] truncate">{j.salary}</div></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="flex gap-1.5 flex-nowrap overflow-hidden max-w-[230px]">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-[#E7E7E7] bg-white">+{j.skills.length - 2}</Badge>}</div></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><MatchBar value={j.match} /></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge></div></div></td>
+                <td className="px-4 pr-6 text-right"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); setDetail(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></div></div></td>
               </tr>
             ))}
+            {win.padBottom > 0 && <tr aria-hidden="true" style={{ height: win.padBottom }}><td colSpan={7} className="p-0" /></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
 
-      {/* Mobile / tablet cards */}
-      <ul className="lg:hidden p-4 flex flex-col gap-3">
-        {!data && !error && Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-28" />)}
-        {rows.map((j) => (
-          <li key={j.id}>
-            <button type="button" onClick={() => setDetail(j)} className="w-full text-left rounded-xl border border-[#E7E7E7] p-4 hover:bg-[#FAFAFA]">
+      {/* Mobile / tablet cards: windowed too */}
+      {!desktop && <ul className="px-4" style={{ paddingTop: 16 + win.padTop, paddingBottom: 16 + win.padBottom }}>
+        {loading && Array.from({ length: 5 }, (_, i) => <li key={i} className="mb-3"><Skeleton className="h-28" /></li>)}
+        {rows.slice(win.start, win.end).map((j) => (
+          <li key={j.id} style={{ height: CARD }}>
+            <button type="button" onClick={() => setDetail(j)} onFocus={() => warm(j.id)} className="w-full h-[112px] overflow-hidden text-left rounded-xl border border-[#E7E7E7] p-4 hover:bg-[#FAFAFA]">
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} />
                 <div className="min-w-0 flex-1"><div className="font-medium text-[14px]">{j.title}</div><div className="text-[12.5px] text-[#707070]">{j.company}</div></div>
@@ -209,17 +250,17 @@ export default function JobsPage() {
             </button>
           </li>
         ))}
-      </ul>
+      </ul>}
 
       {error && <EmptyState title="Couldn't load jobs" text="Something went wrong." action={<Button variant="outline" onClick={() => setFilters({ ...filters })}>Retry</Button>} />}
-      {data && rows.length === 0 && (
+      {total !== null && rows.length === 0 && (
         <EmptyState icon={Search} title="No roles match your search" text="Try removing filters or searching for a different term."
           action={<Button variant="outline" onClick={() => { setQ(""); setFilters({ ...EMPTY, matchOnly: false }); }}>Clear search and filters</Button>} />
       )}
 
-      <div className="flex items-center justify-between px-4 md:px-6 py-3 border-t border-[#E7E7E7] text-[12.5px] text-[#707070] sticky bottom-0 bg-white">
-        <span>{data ? (data.total ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, data.total)} of ${data.total} roles${live ? "" : " (demo data)"}` : "0 roles") : "Loading…"}</span>
-        {data && <Pagination page={page} total={data.total} pageSize={PAGE_SIZE} onChange={setPage} />}
+      <div className="flex items-center justify-between px-4 md:px-6 min-h-[56px] border-t border-[#E7E7E7] text-[12.5px] text-[#707070] sticky bottom-0 bg-white">
+        <span aria-live="polite">{total !== null ? (total ? `Showing ${rows.length.toLocaleString()} of ${total.toLocaleString()} roles${live ? "" : " (demo data)"}${loadingMore ? " · loading more…" : ""}` : "0 roles") : "Loading…"}</span>
+        {win.start > 0 && <Button variant="ghost" size="sm" onClick={win.scrollToTop}>Back to top</Button>}
       </div>
 
       <Dialog open={!!profileDraft} onClose={() => setProfileDraft(null)} title="Matching profile" side width={420}
@@ -290,8 +331,10 @@ export default function JobsPage() {
               {[["Experience", detail.experience], ["Salary", detail.salary], ["Type", detail.type], ["Posted", `${detail.postedDaysAgo}d ago`]].map(([k, v]) => <div key={k}><dt className="text-[11.5px] text-[#707070]">{k}</dt><dd>{v}</dd></div>)}
             </dl>
             <div className="flex flex-wrap gap-1.5">{detail.skills.map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}</div>
-            <p className="leading-relaxed text-[#444] whitespace-pre-line">{detail.description}</p>
-            <div><h3 className="text-[12.5px] font-semibold mb-1">Responsibilities</h3><ul className="list-disc pl-5 text-[#444] space-y-0.5">{detail.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></div>
+            {detail.description === undefined
+              ? <div className="space-y-2" aria-busy="true" aria-label="Loading the job description"><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-9/12" /></div>
+              : <p className="leading-relaxed text-[#444] whitespace-pre-line">{detail.description}</p>}
+            {detail.responsibilities?.length > 0 && (<div><h3 className="text-[12.5px] font-semibold mb-1">Responsibilities</h3><ul className="list-disc pl-5 text-[#444] space-y-0.5">{(detail.responsibilities || []).map((r) => <li key={r}>{r}</li>)}</ul></div>)}
             <section aria-label="Tailored resume" className="rounded-xl border border-[#E7E7E7] p-4">
               <h3 className="text-[13px] font-semibold">Tailored resume</h3>
               <p className="mt-1.5 text-[12.5px] text-[#626262]">A resume written for this job from your own profile. Nothing is invented, and anything it can't back is flagged for you to check.</p>

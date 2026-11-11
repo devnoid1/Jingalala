@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useUser, useClerk } from "@clerk/react";
+import { useAuthState } from "../../lib/auth.jsx";
 import { Check, ArrowLeft, LogOut } from "lucide-react";
 import { PLANS, formatMoney, yearlySavings } from "../../data/plans.js";
 import { useApp } from "../AppProvider.jsx";
@@ -12,8 +12,7 @@ import { env, hasApi } from "../../config/env.js";
 export default function PlansPage() {
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const { isSignedIn, user: clerkUser } = useUser();
-  const { signOut } = useClerk();
+  const { isSignedIn, user: clerkUser, signOut } = useAuthState();
   const { subscription, setSubscription } = useApp();
   const [interval, setInterval] = useState(subscription.interval || "monthly");
   const [selected, setSelected] = useState(params.get("plan") === "free" ? "free" : "pro");

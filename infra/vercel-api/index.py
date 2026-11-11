@@ -28,8 +28,14 @@ try:
 except OSError:  # local run on a platform without /tmp: keep the current directory
     pass
 
-import jobify_app  # noqa: E402  (the repo's main.py, staged under another name)
+# The customer API imports only what customers can reach (src/api/customer_app.py): a cold start is the first
+# request an idle user waits for, and the full platform in main.py takes ~4x longer to import. Set
+# JOBIFY_FULL_APP=1 to serve the whole of main.py instead (legacy/admin endpoints).
+if os.environ.get("JOBIFY_FULL_APP") == "1":
+    import jobify_app  # noqa: E402  (the repo's main.py, staged under another name)
 
-# src/skill_bridge/engine.py does `from main import app`; keep that import working.
-sys.modules.setdefault("main", jobify_app)
-app = jobify_app.app  # re-exported for Vercel
+    # src/skill_bridge/engine.py does `from main import app`; keep that import working.
+    sys.modules.setdefault("main", jobify_app)
+    app = jobify_app.app  # re-exported for Vercel
+else:
+    from src.api.customer_app import app  # noqa: E402,F401  (re-exported for Vercel)

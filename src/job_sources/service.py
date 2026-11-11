@@ -117,7 +117,7 @@ def _store_one_by_one(db: Session, records: Iterable[JobRecord]) -> int:
 
 UPSERT_FIELDS = ("title", "company", "location", "description", "url", "posted_date", "provider_id",
                  "company_website", "salary_min", "salary_max", "salary_currency", "has_remote", "work_mode",
-                 "experience_level", "tags", "expired_at", "provider_payload")
+                 "experience_level", "tags", "skill_keys", "expired_at", "provider_payload")
 
 
 def upsert_jobs(db: Session, records: Sequence[JobRecord]) -> tuple[int, int]:

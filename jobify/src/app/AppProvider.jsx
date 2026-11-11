@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useUser, useClerk, useAuth } from "@clerk/react";
+import { clearAll } from "../lib/requestCache.js";
+import { useAuthState } from "../lib/auth.jsx";
+import { prefetchRoute } from "./prefetch.js";
 import { useLocation } from "react-router-dom";
 import { usePersisted, uid } from "../lib/storage.js";
 import { DEMO_USER, fromClerkUser } from "../services/authService.js";
@@ -18,9 +20,7 @@ export const useApp = () => useContext(Ctx);
  */
 export function AppProvider({ children }) {
   const { pathname, search } = useLocation();
-  const { user: clerkUser, isLoaded, isSignedIn } = useUser();
-  const { signOut } = useClerk();
-  const { getToken } = useAuth();
+  const { user: clerkUser, isLoaded, isSignedIn, signOut, getToken } = useAuthState();   // Clerk, when mounted (see ClerkGate)
   // Give the API client access to the Clerk session JWT (used once services call the backend).
   setTokenGetter(getToken);
   const mode = pathname.startsWith("/demo") ? "demo" : "app";
@@ -34,6 +34,8 @@ export function AppProvider({ children }) {
     return api("/me/subscription").then((s) => { setServerSub(s); return s; }).catch(() => null);
   }, [isSignedIn]);
   useEffect(() => { if (live && isSignedIn) refreshSubscription(); }, [live, isSignedIn, clerkUser?.id, refreshSubscription]);
+  // Landing straight on Jobs: request the first page the moment auth is ready, not after the screen has downloaded and mounted.
+  useEffect(() => { if (live && isSignedIn && pathname.startsWith("/app/jobs")) prefetchRoute("jobs"); }, [live, isSignedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [subscription, setSubscription] = usePersisted("subscription", { plan: null, interval: "monthly", status: "none" });
   const [spent, setSpent] = usePersisted("credits:spent", 0);
@@ -77,7 +79,7 @@ export function AppProvider({ children }) {
       user,
       authLoaded: mode === "demo" || isLoaded,
       isSignedIn: mode === "demo" || !!isSignedIn,
-      signOut: () => signOut({ redirectUrl: "/" }),
+      signOut: () => { clearAll(); return signOut({ redirectUrl: "/" }); },
       subscription: activeSub,
       setSubscription,
       refreshSubscription,

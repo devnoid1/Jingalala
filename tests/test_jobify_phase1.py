@@ -96,7 +96,10 @@ def test_job_shape(client, clerk_auth, jobs):
     assert intern["type"] == "Internship" and intern["workMode"] == "Hybrid" and intern["country"] == "India"
     assert remote["workMode"] == "Remote" and remote["salary"] == "$150K–$190K"
     assert senior["salary"] == "₹30L–₹45L" and senior["experience"] == "5-8 years"
-    assert senior["responsibilities"] == ["Design REST services", "Own Postgres schema"]
+    # the list leaves out the description and responsibilities (the drawer fetches them); the detail route has both
+    assert "description" not in senior and "responsibilities" not in senior
+    full = client.get(f"/api/jobs/{senior['id']}", headers=_auth(clerk_auth)).json()
+    assert full["responsibilities"] == ["Design REST services", "Own Postgres schema"] and full["description"].startswith("Build APIs.")
     assert isinstance(senior["id"], str) and senior["skills"] == ["python", "fastapi"]
     assert all(j["match"] == 0 for j in body["items"])  # no CandidateProfile yet
 

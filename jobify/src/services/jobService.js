@@ -1,6 +1,7 @@
 import { JOBS } from "../mocks/jobs.js";
 import { readStore, writeStore, wait } from "../lib/storage.js";
 import { api, isLive } from "../lib/apiClient.js";
+import { invalidate, peek, stableKey, swr } from "../lib/requestCache.js";
 
 /**
  * JobService contract. Backend: GET /jobs, GET /jobs/:id, GET /me/jobs/state,
@@ -10,7 +11,15 @@ import { api, isLive } from "../lib/apiClient.js";
  *   getUserState()   -> Promise<{ saved: string[], applied: string[] }>
  *   toggleSaved(id)  -> Promise<{ saved, applied }>
  *   markApplied(id)  -> Promise<{ saved, applied }>  (records only; nothing is sent to the employer)
+ *   query({ q, filters, sort, page }) -> the one query shape the Jobs screen uses (so every caller shares cache keys)
+ *   peekList(query)  -> last known page for a query (instant paint while list() revalidates), or undefined
+ *   prefetchList(query) / prefetchDetail(id) / prefetchDefaults()  warm the cache; never throw
+ * The list leaves out description/responsibilities; get(id) returns them (loaded when a job is opened).
  */
+export const CHUNK = 40; // jobs fetched per request while scrolling
+const EMPTY_FILTERS = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
+const enc = encodeURIComponent;
+const listKey = (query) => `jobs:list:${stableKey(query)}`;
 const parseSalary = (s) => {
   const m = s.match(/([₹$£])([\d.]+)([LK])/);
   if (!m) return 0;
@@ -66,16 +75,28 @@ const mock = {
 };
 
 const live = {
-  list: (query = {}) => api("/jobs", { query }),
-  get: (id) => api(`/jobs/${encodeURIComponent(id)}`).catch((e) => (e.status === 404 ? null : Promise.reject(e))),
-  getUserState: () => api("/me/jobs/state"),
-  toggleSaved: (id) => api(`/me/jobs/${encodeURIComponent(id)}/saved`, { method: "PUT" }),
-  markApplied: (id) => api(`/me/jobs/${encodeURIComponent(id)}/applied`, { method: "POST" }),
+  // Shared in-flight requests, a 30 s memory cache, and the first page kept for the next reload (see lib/requestCache.js).
+  list: (query = {}) => swr(listKey(query), () => api("/jobs", { query }), { fresh: 30_000, persist: query.page === 1 }),
+  get: (id) => swr(`jobs:one:${id}`, () => api(`/jobs/${enc(id)}`).catch((e) => (e.status === 404 ? null : Promise.reject(e))), { fresh: 600_000 }),
+  getUserState: () => swr("jobs:state", () => api("/me/jobs/state"), { fresh: 5_000 }),
+  toggleSaved: (id) => api(`/me/jobs/${enc(id)}/saved`, { method: "PUT" }).finally(() => invalidate("jobs:state")),
+  markApplied: (id) => api(`/me/jobs/${enc(id)}/applied`, { method: "POST" }).finally(() => invalidate("jobs:state")),
 };
 
 const impl = () => (isLive() ? live : mock);
 
 export const jobService = {
+  CHUNK,
+  query: ({ q = "", filters = EMPTY_FILTERS, sort = "match", page = 1 } = {}) => ({ q, ...filters, sort, page, pageSize: CHUNK }),
+  peekList: (query) => (isLive() ? peek(listKey(query)) : undefined),
+  prefetchList: (query) => { if (isLive()) live.list(query).catch(() => {}); },
+  prefetchDetail: (id) => { if (isLive()) live.get(id).catch(() => {}); },
+  prefetchDefaults() {
+    if (!isLive()) return;
+    live.list(this.query()).catch(() => {});
+    live.getUserState().catch(() => {});
+  },
+  invalidateLists: () => invalidate("jobs:list"),
   list: (query) => impl().list(query),
   get: (id) => impl().get(id),
   getUserState: () => impl().getUserState(),

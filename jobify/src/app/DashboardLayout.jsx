@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
 import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
+import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 import { env } from "../config/env.js";
@@ -30,6 +31,8 @@ function NavItem({ item, base, collapsed, onNavigate }) {
     <NavLink
       to={`${base}/${item.to}`}
       onClick={onNavigate}
+      onPointerEnter={() => prefetchRoute(item.to)}
+      onFocus={() => prefetchRoute(item.to)}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
         cn("flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13px] transition-colors", isActive ? "bg-[#EDEDED] text-[#161616] font-medium" : "text-[#444] hover:bg-[#F0F0F0]", collapsed && "justify-center px-0")
@@ -127,6 +130,7 @@ export default function DashboardLayout() {
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => setDrawer(false), [pathname]);
+  useEffect(() => (mode === "app" ? prefetchWhenIdle() : undefined), [mode]);   // warm the busiest screens' code while idle
   useEffect(() => {
     if (!drawer) return;
     const k = (e) => e.key === "Escape" && setDrawer(false);

@@ -174,6 +174,8 @@ class Settings(BaseSettings):
     # One-time fresh-jobs fetch for a new user (and again when their target roles change). Runs on the worker,
     # never in the request, only on free-tier sources, and is bounded by the cooldowns/caps here.
     ondemand_fetch_enabled: bool = True
+    jobs_scan_rows: int = 5000               # newest active jobs ranked per user (light columns only; was 2,000 full rows)
+    jobs_rank_cache_seconds: int = 600       # a user's ranked ids; the key also carries the catalog version
     ondemand_max_queries: int = 5            # searches one trigger may start
     ondemand_profile_cooldown_minutes: int = 60   # per user, for the role-change trigger
     ondemand_exclude_sources: str = "theirstack,jsearch,firecrawl"   # pay-per-use / quota-billed: scheduled refresh only

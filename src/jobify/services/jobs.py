@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from src.jobify.services.tailoring.skills import vocab_key
 from src.models import CandidateProfile, Job, User
 
 INDIA_HINTS = ("india", "bengaluru", "bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai",
@@ -52,6 +53,11 @@ def _json_list(raw: str | None) -> list[str]:
 
 def job_skills(job: Job) -> list[str]:
     return list(dict.fromkeys(s.lower() for s in _json_list(job.tags)))
+
+
+def job_skill_keys(job: Job) -> list[str]:
+    """Skills derived from the posting once, at ingest (job_facets.py). Empty when none were found or not computed yet."""
+    return _json_list(job.skill_keys)
 
 
 def job_country(job: Job) -> str:
@@ -196,6 +202,10 @@ class MatchProfile:
     role_words: tuple[str, ...]
     targets: tuple[str, ...]
     years: float | None
+    canon: frozenset[str] | None = None     # skills by vocabulary name ("postgres" -> "postgresql"), for derived job skills
+
+    def fingerprint(self) -> tuple:
+        return (sorted(self.skills), self.roles, self.targets, self.years)
 
     @classmethod
     def of(cls, profile: CandidateProfile | MatchProfile | None) -> MatchProfile | None:
@@ -208,6 +218,7 @@ class MatchProfile:
             role_words=tuple(w for r in roles for w in r.split() if len(w) > 3),
             targets=tuple(t.lower() for t in _json_list(profile.target_locations)),
             years=profile.years_of_experience,
+            canon=frozenset(((vocab_key(s) or s).lower()) for s in (x.lower() for x in _json_list(profile.skills))),
         )
 
 
@@ -216,9 +227,10 @@ def _score(job: Job, mp: MatchProfile, want: list[str], need: int | None, mode: 
     if want:
         skills = len(mp.skills.intersection(want)) / len(want)
     elif mp.skills:
-        # No structured tags: fall back to profile-skill mentions in the posting text.
-        haystack = f"{job.title or ''} {job.description or ''}".lower()
-        skills = min(1.0, sum(1 for s in mp.skills if s in haystack) / max(3, min(len(mp.skills), 8)))
+        # No structured tags: fall back to the skills derived from the posting at ingest. Never the full text:
+        # reading every description on every request was the cost of listing jobs.
+        have = mp.canon if mp.canon is not None else mp.skills
+        skills = min(1.0, len(have.intersection(job_skill_keys(job))) / max(3, min(len(mp.skills), 8)))
     else:
         skills = 0.0
 
@@ -252,8 +264,10 @@ def match_score(job: Job, profile: CandidateProfile | MatchProfile | None) -> in
     return _score(job, mp, job_skills(job), job_min_years(job), job_work_mode(job), job_country(job))
 
 
-def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None) -> dict[str, Any]:
-    return {
+def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, *, detail: bool = True) -> dict[str, Any]:
+    """A job as the UI shows it. `detail=False` leaves out the description and responsibilities: the list never shows
+    them, they were ~80% of the page's bytes, and the drawer fetches them (GET /jobs/{id}) only when a job is opened."""
+    card = {
         "id": str(job.id),
         "title": job.title or "",
         "company": job.company or "",
@@ -266,10 +280,12 @@ def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None) 
         "workMode": job_work_mode(job),
         "type": job_type(job),
         "postedDaysAgo": job_posted_days_ago(job),
-        "description": clean_description(job.description),
-        "responsibilities": job_responsibilities(job),
         "url": job.url or "",
     }
+    if detail:
+        card["description"] = clean_description(job.description)
+        card["responsibilities"] = job_responsibilities(job)
+    return card
 
 
 # --- list filtering (mirrors jobService.list in the mock) --------------------------
@@ -343,6 +359,32 @@ def filter_and_sort(rows: Iterable[Job], profile: CandidateProfile | MatchProfil
     """Every matching job as a UI card (kept for callers that need the full list)."""
     mp = MatchProfile.of(profile)
     return [to_ui_job(c.job, mp) for c in _candidates(rows, mp, **filters)]
+
+
+def light_columns():
+    """Only what filtering and scoring read. The description (the bulk of a row) is never loaded for a ranking scan."""
+    from sqlalchemy.orm import load_only
+
+    return load_only(Job.title, Job.location, Job.tags, Job.skill_keys, Job.work_mode, Job.has_remote, Job.salary_min,
+                     Job.salary_max, Job.salary_currency, Job.experience_level, Job.posted_date, Job.fetched_at)
+
+
+def rank(rows: Iterable[Job], profile: CandidateProfile | MatchProfile | None, **filters: Any) -> list[tuple[int, int]]:
+    """(job id, match %) for every row that passes the filters, best first. Cheap to cache; builds no cards."""
+    return [(c.job.id, c.match) for c in _candidates(rows, MatchProfile.of(profile), **filters)]
+
+
+def page_of(db: Any, ranked: list[tuple[int, int]], profile: CandidateProfile | MatchProfile | None, *, page: int, page_size: int) -> dict[str, Any]:
+    """One page of a ranking: a single `WHERE id IN (...)` for the rows shown, in ranked order, without descriptions."""
+    from sqlalchemy.orm import defer
+
+    start = (page - 1) * page_size
+    ids = [i for i, _ in ranked[start:start + page_size]]
+    found = ({j.id: j for j in db.query(Job).filter(Job.id.in_(ids)).options(defer(Job.provider_payload), defer(Job.provider_sources), defer(Job.description))}
+             if ids else {})
+    mp = MatchProfile.of(profile)
+    items = [to_ui_job(found[i], mp, detail=False) for i in ids if i in found]
+    return {"items": items, "total": len(ranked), "page": page, "pageSize": page_size}
 
 
 def list_page(

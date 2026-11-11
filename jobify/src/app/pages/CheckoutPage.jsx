@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useUser } from "@clerk/react";
+import { useAuthState } from "../../lib/auth.jsx";
 import { ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { CURRENCIES, DISCOUNT_CODES, GST_RATE, formatMoney, getPlan } from "../../data/plans.js";
 import { env, hasApi } from "../../config/env.js";
@@ -22,7 +22,7 @@ export default function CheckoutPage() {
 function LiveCheckout() {
   const { pathname, search } = useLocation();
   const [params] = useSearchParams();
-  const { isLoaded, isSignedIn, user } = useUser();
+  const { isLoaded, isSignedIn, user } = useAuthState();
   const { subscription } = useApp();
   const plan = getPlan("pro");
   const yearly = params.get("interval") === "yearly";
@@ -75,7 +75,7 @@ function LiveCheckout() {
 /** Checkout PREVIEW for demo builds. No payment provider is connected and no card data is collected. */
 function DemoCheckout() {
   const nav = useNavigate();
-  const { isLoaded, isSignedIn, user } = useUser();
+  const { isLoaded, isSignedIn, user } = useAuthState();
   const { subscription, setSubscription, toast } = useApp();
   const plan = getPlan("pro");
   const yearly = subscription.interval === "yearly";

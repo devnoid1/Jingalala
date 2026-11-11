@@ -21,15 +21,14 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from src.jobify.services import site_leaders
-from src.jobify.services.site_leaders import _classify, _squash
 from src.models import CompanyFounder, ContactLookup, Job, PortfolioCompany, User
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
@@ -42,7 +41,10 @@ STALE_AFTER = timedelta(minutes=6)
 ACTIVE = ("queued", "running")
 _TECH = re.compile(r"engineer|developer|software|sre|devops|data|machine learning|\bml\b|\bai\b|security|qa\b|architect|backend|frontend|full.?stack|mobile|android|ios", re.I)
 
-LeadersFn = Callable[[str, "str | None"], Awaitable[site_leaders.SiteResult]]
+if TYPE_CHECKING:  # the page fetcher (HTTP + HTML parsing) is imported lazily: only the worker runs it
+    from src.jobify.services import site_leaders
+
+LeadersFn = Callable[[str, "str | None"], Awaitable["site_leaders.SiteResult"]]
 MxFn = Callable[[str], Awaitable[bool]]
 
 
@@ -90,6 +92,8 @@ def _order(contacts: list[dict[str, Any]], job_title: str) -> list[dict[str, Any
 
 def curated_contacts(db: Session, company: str) -> tuple[str | None, list[dict[str, Any]]]:
     """(domain, contacts) from the founders tables for a company matched by normalised name."""
+    from src.jobify.services.site_leaders import _classify, _squash
+
     key = _squash(company)
     tokens = re.findall(r"[a-z0-9]{3,}", (company or "").lower())
     if not key or not tokens:
@@ -101,7 +105,7 @@ def curated_contacts(db: Session, company: str) -> tuple[str | None, list[dict[s
     domain = next((c.domain or None for c in matched if c.domain), None)
     if not domain:
         site = next((c.website for c in matched if c.website), None)
-        domain = site_leaders.urlparse(site if site and "//" in site else f"https://{site}").hostname if site else None
+        domain = urlparse(site if site and "//" in site else f"https://{site}").hostname if site else None
     rows = (db.query(CompanyFounder).filter(CompanyFounder.company_id.in_([c.id for c in matched]))
             .order_by(CompanyFounder.id).all())
     out = []
@@ -139,6 +143,8 @@ async def _guess_emails(contacts: list[dict[str, Any]], domain: str | None, mx_f
 
 
 async def build_contacts(db: Session, job: Job, *, leaders_fn: LeadersFn | None = None, mx_fn: MxFn | None = None) -> list[dict[str, Any]]:
+    from src.jobify.services import site_leaders
+
     leaders_fn = leaders_fn or site_leaders.find_leaders
     mx_fn = mx_fn or domain_has_mx
     company = (job.company or "").strip()
