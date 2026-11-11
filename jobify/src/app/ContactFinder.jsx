@@ -46,6 +46,7 @@ export default function ContactFinder({ job }) {
   const [state, setState] = useState(null); // Lookup | null while loading
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  const refundSeen = useRef(new Set()); // refunded lookups whose balance has already been refetched
   const cost = state?.creditCost ?? contactService.cost;
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -58,8 +59,9 @@ export default function ContactFinder({ job }) {
       setState(s);
       if (s.status === "queued" || s.status === "running") {
         if (tries < POLL_MAX) setTimeout(() => poll(jobId, tries + 1), POLL_MS);
-      } else if (s.refunded) {
-        spendCredits(0); // credits came back: refetch the balance
+      } else if (s.refunded && s.id !== undefined && !refundSeen.current.has(s.id)) {
+        refundSeen.current.add(s.id);
+        spendCredits(0); // credits came back: refetch the balance, once
       }
     } catch { /* keep the last state; the user can reopen the job */ }
   }, [spendCredits]);
