@@ -136,6 +136,19 @@ def test_a_broad_requirement_with_one_vocabulary_term_is_judged_by_the_model_not
     assert llm.count(pl._Picks) == 1 and out["items"][0]["result"] == "partial"
 
 
+def test_a_related_skill_does_not_fully_cover_a_requirement_that_names_a_different_one():
+    p = profile()
+    p.experience[0].bullets.append("Containerised 9 services with Docker")
+    llm = FakeLLM({pl._Picks: {"matches": [{"requirement": 0, "skill": "Docker"}]}})
+    req = pl.Requirement(text="Experience with cloud services and CI/CD workflows", kind="skill", skill="CI/CD")
+    item = run(pl.match_requirements(llm, extracted(req), p, "", TODAY))["items"][0]
+    assert item["result"] == "partial" and item["skill"] == "Docker" and "CI/CD" in item["note"]
+    # when the requirement names the skill the model picked, nothing is downgraded
+    same = pl.Requirement(text="Hands-on Docker and container tooling", kind="other")
+    llm2 = FakeLLM({pl._Picks: {"matches": [{"requirement": 0, "skill": "Docker"}]}})
+    assert run(pl.match_requirements(llm2, extracted(same), p, "", TODAY))["items"][0]["result"] == "covered"
+
+
 def test_years_and_languages():
     out, llm = match([pl.Requirement(text="5+ years", kind="years", years=5), pl.Requirement(text="10+ years", kind="years", years=10),
                       pl.Requirement(text="Hindi", kind="language", language="Hindi"), pl.Requirement(text="German", kind="language", language="German")])

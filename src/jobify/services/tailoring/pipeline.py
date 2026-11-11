@@ -236,7 +236,13 @@ async def match_requirements(llm: JsonLLM, extracted: Extracted, profile: Profil
             skill = next((s.name for s in profile.skills if pick and pick.skill and same_skill(s.name, pick.skill)), None)
             lang = next((x for x in profile.languages if pick and pick.language and norm(x.name) == norm(pick.language)), None)
             if skill:
-                items[i] = _skill_item(reqs[i], skill, profile)
+                item = _skill_item(reqs[i], skill, profile)
+                named = vocab_hits(reqs[i].text)
+                if named and item["result"] == "covered" and not any(same_skill(skill, n) for n in named):
+                    # the model picked a related skill, but the requirement names something else ("CI/CD" is not "Docker")
+                    item = {**item, "result": "partial",
+                            "note": f"Related, not the same: you show {item['skill']}, the posting names {', '.join(sorted(named))}"}
+                items[i] = item
             elif lang:
                 items[i] = _language_item(reqs[i], profile, lang.name)
             else:

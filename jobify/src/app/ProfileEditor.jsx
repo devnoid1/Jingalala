@@ -80,7 +80,11 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
   };
   const applySkills = (text) => {
     const names = text.split(",").map((n) => n.trim()).filter(Boolean);
-    const skills = names.map((n) => data.skills.find((x) => x.name.toLowerCase() === n.toLowerCase()) || { id: newId("s"), name: n, group: "" });
+    // keep a skill's id (roles point at it) but take the spelling just typed, so "docker" becomes "Docker"
+    const skills = names.map((n) => {
+      const hit = data.skills.find((x) => x.name.toLowerCase() === n.toLowerCase());
+      return hit ? { ...hit, name: n } : { id: newId("s"), name: n, group: "" };
+    });
     const keep = new Set(skills.map((x) => x.id));
     setData((d) => ({ ...d, skills,
       experience: d.experience.map((x) => ({ ...x, skill_ids: x.skill_ids.filter((i) => keep.has(i)) })),
