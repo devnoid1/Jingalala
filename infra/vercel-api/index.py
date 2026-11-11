@@ -31,11 +31,17 @@ except OSError:  # local run on a platform without /tmp: keep the current direct
 # The customer API imports only what customers can reach (src/api/customer_app.py): a cold start is the first
 # request an idle user waits for, and the full platform in main.py takes ~4x longer to import. Set
 # JOBIFY_FULL_APP=1 to serve the whole of main.py instead (legacy/admin endpoints).
-if os.environ.get("JOBIFY_FULL_APP") == "1":
-    import jobify_app  # noqa: E402  (the repo's main.py, staged under another name)
+# Vercel looks for a top-level `app = ...` assignment, so the choice lives in a function, not in a nested import.
+def _load_app():
+    if os.environ.get("JOBIFY_FULL_APP") == "1":
+        import jobify_app  # the repo's main.py, staged under another name
 
-    # src/skill_bridge/engine.py does `from main import app`; keep that import working.
-    sys.modules.setdefault("main", jobify_app)
-    app = jobify_app.app  # re-exported for Vercel
-else:
-    from src.api.customer_app import app  # noqa: E402,F401  (re-exported for Vercel)
+        # src/skill_bridge/engine.py does `from main import app`; keep that import working.
+        sys.modules.setdefault("main", jobify_app)
+        return jobify_app.app
+    from src.api.customer_app import app as customer_app
+
+    return customer_app
+
+
+app = _load_app()  # re-exported for Vercel
