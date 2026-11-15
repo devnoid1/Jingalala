@@ -366,7 +366,7 @@ export const SITE_CONTENT = {
       {
         title: "LEGAL",
         links: [
-          { label: "Privacy Policy", href: "/terms" },
+          { label: "Privacy Policy", href: "/privacy" },
           { label: "Terms of Service", href: "/terms" },
         ],
       },
