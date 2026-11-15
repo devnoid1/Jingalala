@@ -191,3 +191,8 @@ create_*_resume_pdf.py
 
 # Vercel CLI project link (created by `vercel link`)
 .vercel
+
+# Proxy bandwidth ledger (local state)
+data/proxy_usage.json
+data/careers_discovery.json
+data/careers_discovery.tmp

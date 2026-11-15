@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import smtplib
@@ -31,6 +32,8 @@ from src.config import settings
 from src.jobify.services.mail_ingest import ParsedMessage, ingest_message
 from src.models import Application, InboundRecruiterMessage, MailboxAccount, User
 from src.services.inbound_email_classifier import InboundEmailIntentClassifier
+
+log = logging.getLogger(__name__)
 
 PROVIDER = "jobify"
 SIGNATURE_MAX_SKEW = 300  # seconds; rejects replayed deliveries
@@ -54,6 +57,7 @@ def sending_configured() -> bool:
 
 # --- address ------------------------------------------------------------------------------
 
+_TAG = re.compile(r"^a(\d{1,9})$")
 _CLERK_ID = re.compile(r"^user_[a-z0-9]{10,}$", re.I)
 
 
@@ -161,7 +165,11 @@ def parse_raw(raw: bytes, envelope_to: str = "") -> ParsedMessage:
 def receive(db: Session, raw: bytes, envelope_to: str) -> dict[str, Any]:
     """Store one inbound message for the inbox it was addressed to. Unknown recipients are dropped."""
     address = (envelope_to or "").strip().lower()
-    mb = db.query(MailboxAccount).filter(MailboxAccount.provider == PROVIDER, MailboxAccount.email_address == address).first()
+    local, _, domain = address.partition("@")
+    base, _, tag = local.partition("+")  # name.xxxx+a123@domain -> inbox name.xxxx@domain, application 123
+    tagged = _TAG.match(tag)
+    mb = (db.query(MailboxAccount).filter(MailboxAccount.provider == PROVIDER, MailboxAccount.email_address == f"{base}@{domain}")
+          .first())
     if mb is None:
         return {"accepted": True, "stored": False}  # same response as success: don't reveal which addresses exist
     msg = parse_raw(raw, address)
@@ -169,12 +177,37 @@ def receive(db: Session, raw: bytes, envelope_to: str) -> dict[str, Any]:
                                                    InboundRecruiterMessage.message_id == msg.id[:255]).first():
         return {"accepted": True, "stored": False}
     apps = db.query(Application).filter(Application.user_id == mb.user_id).order_by(Application.updated_at.desc()).all()
-    row = ingest_message(db, mb, msg, apps, InboundEmailIntentClassifier(), store_unmatched=True)
+    forced = (db.query(Application).filter(Application.id == int(tagged.group(1)), Application.user_id == mb.user_id).first()
+              if tagged else None)  # a tag naming someone else's application is ignored
+    row = ingest_message(db, mb, msg, apps, InboundEmailIntentClassifier(), store_unmatched=True, force_app=forced)
     mb.total_messages_scanned = (mb.total_messages_scanned or 0) + 1
     mb.total_advancements = (mb.total_advancements or 0) + int(bool(row.auto_advanced))
     mb.last_sync_at = datetime.utcnow()
     db.commit()
+    notify_reply(db, mb, row)
     return {"accepted": True, "stored": True}
+
+
+def notify_reply(db: Session, mb: MailboxAccount, row) -> None:
+    """Tell the user (at their real address) that a reply arrived: a link, never the message text.
+    Best effort and only for mail matched to one of their applications, so it cannot become a spam relay."""
+    try:
+        user = db.query(User).filter(User.id == mb.user_id).first()
+        if (row is None or row.application_id is None or row.sender_verified is False or user is None
+                or not user.email or user.email.endswith("@clerk.user") or not sending_configured()):
+            return
+        app = db.query(Application).filter(Application.id == row.application_id).first()
+        company = (app.company if app else "") or "one of your applications"
+        email = EmailMessage()
+        email["From"] = f"Jingalala <noreply@{settings.inbox_domain}>"
+        email["To"] = user.email
+        email["Subject"] = f"New reply from {company}"
+        email["Message-ID"] = make_msgid(domain=settings.inbox_domain)
+        email.set_content(f"You have a new reply about {company}.\n\nOpen it in Jingalala: "
+                          f"{settings.frontend_url.rstrip('/')}/app/applications\n")
+        _smtp_send(email)
+    except Exception:
+        log.warning("reply notification failed for mailbox %s", mb.id, exc_info=True)
 
 
 # --- in-app inbox -----------------------------------------------------------------------------

@@ -50,6 +50,12 @@ class CallableSource:
         return bool(self.is_enabled())
 
     async def fetch(self, query: SearchQuery) -> list[JobRecord]:
-        rows = await self.fetch_raw(query)
+        from src.job_sources.sources._http import USE_PROXY
+
+        token = USE_PROXY.set(self.tier is Tier.PUBLIC_FEED)
+        try:
+            rows = await self.fetch_raw(query)
+        finally:
+            USE_PROXY.reset(token)
         records = (JobRecord.from_dict(row, self.name) for row in rows or [])
         return [r for r in records if r is not None]

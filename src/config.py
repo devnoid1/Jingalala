@@ -51,6 +51,19 @@ class Settings(BaseSettings):
     careerjet_locale_code: str = "en_US"
     usajobs_api_key: Optional[str] = None
     usajobs_email: Optional[str] = None
+    # Proxy pool (src/job_sources/proxy_pool.py). Datacenter proxies from Webshare; empty key = direct.
+    webshare_api_key: Optional[str] = None          # dashboard -> API; never a VITE_* variable
+    webshare_rotate_host: str = "p.webshare.io"     # backbone endpoint: every request exits from a new IP
+    webshare_rotate_port: int = 80
+    webshare_rotate_username: Optional[str] = None  # e.g. abcdwxyz-rotate
+    webshare_rotate_password: Optional[str] = None
+    proxy_cooldown_seconds: float = 300.0           # rest after a 429/403 before reuse
+    proxy_dead_after_failures: int = 5              # consecutive network failures before quarantine
+    proxy_monthly_bytes: int = 800_000_000          # budget per calendar month (Webshare free = 1 GB; keep headroom)
+    proxy_max_page_bytes: int = 200_000             # stop reading a page after this many bytes
+    job_sources_use_proxy: bool = True              # keyless public sources use the pool when Webshare is configured
+    job_sources_proxy_host_interval: float = 0.25   # per-host gap for job-board APIs (page fetcher keeps 2 s)
+    proxy_host_min_interval_seconds: float = 2.0    # politeness: min gap between hits on one host
     provider_sync_limit: int = 50
     provider_sync_max_age_days: int = 30
 
@@ -251,6 +264,9 @@ class Settings(BaseSettings):
     google_oauth_redirect_uri: str = "http://localhost:8000/api/gmail/callback"
     token_encryption_key: Optional[str] = None
     gmail_sync_lookback_days: int = 30
+    # The read-only Gmail sync needs a restricted scope (paid yearly security assessment). Off in production until
+    # that is done; the send-only connection (gmail.send, services/gmail_send.py) is unaffected.
+    gmail_read_sync_enabled: bool = False
     gmail_sync_max_messages: int = 50
 
     # Jobify job-hunt inbox: every user gets name.xxxx@INBOX_DOMAIN. Inbound mail arrives via a
@@ -266,6 +282,7 @@ class Settings(BaseSettings):
     inbox_smtp_password: Optional[str] = None
     inbox_smtp_starttls: bool = True
     inbox_daily_send_limit: int = 50
+    gmail_send_daily_limit: int = 25   # outreach emails per user per 24 h from their own Gmail (reputation guard)
 
     @property
     def clerk_authorized_parties_list(self) -> List[str]:

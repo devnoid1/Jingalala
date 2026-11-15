@@ -19,7 +19,14 @@ import yaml
 from src.job_data_providers import normalize_job
 from src.job_sources.base import CallableSource
 from src.job_sources.models import SearchQuery, Tier
-from src.job_sources.sources._http import client, get_json, get_text, html_to_text, matches, request
+from src.job_sources.sources._http import (
+    get_json,
+    get_text,
+    html_to_text,
+    matches,
+    proxied_client,
+    request,
+)
 
 Rows = list[Mapping[str, Any]]
 CompanyFetch = Callable[[str, str, SearchQuery], Awaitable[Rows]]
@@ -61,10 +68,13 @@ def _ats_scraper_companies(attr: str) -> Callable[[], dict[str, str]]:
     return load
 
 
+_ATS_HOSTS = {"_fetch_greenhouse": "boards-api.greenhouse.io", "_fetch_lever": "api.lever.co"}
+
+
 def _ats_scraper_fetch(fn_name: str) -> CompanyFetch:
     async def fetch(slug: str, name: str, q: SearchQuery) -> Rows:
         from src.scrapers import ats_scraper
-        async with client() as c:
+        async with proxied_client(_ATS_HOSTS[fn_name]) as c:
             rows = await getattr(ats_scraper, fn_name)(c, slug, name, q.text)
         # ats_scraper accepts any query word in the title ("Senior" matched finance roles);
         # re-filter so specific words ("python") must appear and generic ones don't count.

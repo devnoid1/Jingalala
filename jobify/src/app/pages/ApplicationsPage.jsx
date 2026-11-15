@@ -3,6 +3,7 @@ import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, LayoutP
 import { applicationService } from "../../services/applicationService.js";
 import { inboxService } from "../../services/inboxService.js";
 import InboxPanel from "../InboxPanel.jsx";
+import ComposeEmail from "../ComposeEmail.jsx";
 import { STAGES } from "../../mocks/applications.js";
 import { uid } from "../../lib/storage.js";
 import { isLive } from "../../lib/apiClient.js";
@@ -65,6 +66,7 @@ export default function ApplicationsPage() {
   // Job-hunt inbox: the user's Jingalala address; recruiter replies to it move cards automatically.
   const [inbox, setInbox] = useState(null);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [compose, setCompose] = useState(null); // null | { application? }
   const refreshInbox = useCallback(() => inboxService.getInbox().then(setInbox).catch(() => {}), []);
   useEffect(() => { refreshInbox(); }, [refreshInbox]);
   const copyAddress = async () => {
@@ -75,6 +77,12 @@ export default function ApplicationsPage() {
     refreshConn();
     // Returning from Google's consent screen.
     const params = new URLSearchParams(window.location.search);
+    if (params.get("gmailSend") === "connected") {
+      toast("Gmail connected for sending. You can now email from your own Gmail.");
+      window.history.replaceState(null, "", window.location.pathname);
+      setCompose({});
+      return;
+    }
     const result = params.get("gmail");
     if (!result) return;
     if (result === "connected") toast("Gmail connected (read-only). Run Sync to pull recruiter replies.");
@@ -178,6 +186,7 @@ export default function ApplicationsPage() {
             <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-[11px] bg-[#2685E8] text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
           </>
         )}
+        <Button variant="outline" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>
         <Button variant="outline" onClick={() => { setErrors({}); setForm({ ...blank }); }}><Plus className="w-3.5 h-3.5" />Add</Button>
         {(!live || conn.available) && (connected ? (
           <>
@@ -265,6 +274,8 @@ export default function ApplicationsPage() {
         )}
       </Dialog>
 
+      <ComposeEmail open={!!compose} onClose={() => setCompose(null)} application={compose?.application}
+        onSent={() => { refreshInbox(); load(); }} />
       <InboxPanel open={inboxOpen} onClose={() => setInboxOpen(false)} sending={!!inbox?.sending} onChanged={() => { refreshInbox(); load(); }} />
       <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete application?" message={`${deleting?.position} at ${deleting?.company} will be removed.`}
         onConfirm={async () => {
