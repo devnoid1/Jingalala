@@ -130,7 +130,7 @@ def test_config_chain(monkeypatch):
     monkeypatch.setattr(settings, "chat_openrouter_model", "qwen/some-model:free")
     p = cp.get_chat_provider()
     assert isinstance(p, cp.FallbackProvider) and [x.name for x in p.providers] == ["openrouter", "ollama"]
-    assert p.providers[0].headers["X-Title"] == "Jobify"
+    assert p.providers[0].headers["X-Title"] == "Jingalala"
 
     monkeypatch.setattr(settings, "chat_provider", "hf")
     monkeypatch.setattr(settings, "hf_token", None)
