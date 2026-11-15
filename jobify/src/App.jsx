@@ -56,12 +56,12 @@ const workspace = (
 );
 
 /**
- * Main Jobify Landing Page
+ * Main Jingalala Landing Page
  * Faithfully following the 11-section information architecture of Aarivi:
  * 01. Header & Navigation (rendered by layout wrapper)
  * 02. Hero / Product Demonstration
  * 03. Explore Job Categories
- * 04. How Jobify Works
+ * 04. How Jingalala Works
  * 05. Everything You Need
  * 06. Pricing Plans
  * 07. Customer Testimonials
@@ -72,7 +72,7 @@ const workspace = (
  */
 function HomePage() {
   useEffect(() => {
-    document.title = "Jobify - Job Search & Application Management";
+    document.title = "Jingalala - Job Search & Application Management";
   }, []);
 
   return (
@@ -83,7 +83,7 @@ function HomePage() {
       {/* 03. Explore Job Categories */}
       <JobCategories />
 
-      {/* 04. How Jobify Works */}
+      {/* 04. How Jingalala Works */}
       <HowItWorks />
 
       {/* 05. Everything You Need */}

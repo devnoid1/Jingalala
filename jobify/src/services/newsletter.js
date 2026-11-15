@@ -1,6 +1,6 @@
 import { env } from "../config/env.js";
 /**
- * Newsletter subscription service for Jobify
+ * Newsletter subscription service for Jingalala
  * 
  * Integration Point:
  * Configure VITE_NEWSLETTER_ENDPOINT in your environment (e.g., Formspree, Mailchimp,

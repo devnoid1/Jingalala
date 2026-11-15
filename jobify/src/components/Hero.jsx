@@ -57,7 +57,7 @@ export default function Hero() {
           </Link>
         </div>
 
-        {/* Product Demonstration: Large Realistic Jobify Dashboard Preview */}
+        {/* Product Demonstration: Large Realistic Jingalala Dashboard Preview */}
         <div className="mt-14 md:mt-18 w-full max-w-[980px]">
           <div className="relative rounded-2xl bg-white border border-[#E8E8E8] shadow-app overflow-hidden text-left">
             {/* Top Window Bar */}
@@ -67,7 +67,7 @@ export default function Hero() {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E5E5E5]" />
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E5E5E5]" />
                 <span className="ml-3 text-[12px] font-body text-[#888888] font-medium hidden sm:inline">
-                  jobify.app/dashboard
+                  jingalala.app/dashboard
                 </span>
               </div>
               <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-body text-[#888888] bg-white border border-[#E8E8E8]">

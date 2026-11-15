@@ -19,8 +19,8 @@ const NO_CONN = { status: "not_connected", email: null, lastSync: null, nextScan
 // Reasons the backend puts on /app/applications?gmail=error&reason=... after Google's redirect.
 const CONNECT_ERRORS = {
   ACCESS_DENIED: "Gmail access was declined.",
-  GMAIL_SCOPE_DENIED: "Jobify needs read access to Gmail to track replies. Please allow it and try again.",
-  GMAIL_IN_USE: "That Gmail account is already connected to another Jobify account.",
+  GMAIL_SCOPE_DENIED: "Jingalala needs read access to Gmail to track replies. Please allow it and try again.",
+  GMAIL_IN_USE: "That Gmail account is already connected to another Jingalala account.",
   GMAIL_NO_REFRESH_TOKEN: "Google didn't grant offline access. Please try connecting again.",
   INVALID_STATE: "The connect link expired. Please try again.",
 };
@@ -62,7 +62,7 @@ export default function ApplicationsPage() {
   const live = isLive();
   const [conn, setConn] = useState(NO_CONN);
   const refreshConn = useCallback(() => applicationService.getConnection().then(setConn).catch(() => {}), []);
-  // Job-hunt inbox: the user's Jobify address; recruiter replies to it move cards automatically.
+  // Job-hunt inbox: the user's Jingalala address; recruiter replies to it move cards automatically.
   const [inbox, setInbox] = useState(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const refreshInbox = useCallback(() => inboxService.getInbox().then(setInbox).catch(() => {}), []);
@@ -132,7 +132,7 @@ export default function ApplicationsPage() {
   const connect = async () => {
     setConn({ ...conn, status: "pending" });
     try {
-      setConn(await applicationService.connect("demo-inbox@jobify.example"));
+      setConn(await applicationService.connect("demo-inbox@jingalala.example"));
       if (!live) toast("Simulated Gmail connection. No real inbox is accessed.");
     } catch (e) {
       setConn(conn);
@@ -240,7 +240,7 @@ export default function ApplicationsPage() {
               <ol className="border-l border-[#E7E7E7] pl-4 space-y-3">
                 <li><div className="font-medium">{detail.subject}</div><div className="text-[11.5px] text-[#707070]">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
                 {detail.events.map((e) => <li key={e.id}><div className="font-medium">Interview: {e.title}</div><div className="text-[11.5px] text-[#707070]">{fmt(e.at)}</div></li>)}
-                {detail.source !== "demo" && <li className="text-[11.5px] text-[#707070]">Added manually in Jobify</li>}
+                {detail.source !== "demo" && <li className="text-[11.5px] text-[#707070]">Added manually in Jingalala</li>}
               </ol>
             </section>
             <section><h3 className="text-[12.5px] font-semibold mb-2">Notes</h3>

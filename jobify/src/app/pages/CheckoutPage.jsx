@@ -28,7 +28,7 @@ function LiveCheckout() {
   const yearly = params.get("interval") === "yearly";
   const [state, setState] = useState("form"); // form | redirecting
   const [error, setError] = useState("");
-  useEffect(() => { document.title = "Checkout · Jobify"; }, []);
+  useEffect(() => { document.title = "Checkout · Jingalala"; }, []);
 
   if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
   if (params.get("plan") !== "pro") return <Navigate to="/plans" replace />;
@@ -52,8 +52,8 @@ function LiveCheckout() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] p-6 font-body">
       <div className="w-full max-w-[460px] bg-white border border-[#E7E7E7] rounded-2xl p-7">
-        <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-[#444]"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jobify</span></Link>
-        <h1 className="mt-6 text-[18px] font-semibold">Jobify {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
+        <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-[#444]"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
+        <h1 className="mt-6 text-[18px] font-semibold">Jingalala {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
         <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
         <div className="mt-6 flex justify-between items-baseline border-t border-[#E7E7E7] pt-4">
           <span className="text-[13px] text-[#626262]">Due today</span>
@@ -90,7 +90,7 @@ function DemoCheckout() {
   useEffect(() => {
     if (user) setForm((f) => ({ ...f, name: f.name || user.fullName || "", email: f.email || user.primaryEmailAddress?.emailAddress || "" }));
   }, [user]);
-  useEffect(() => { document.title = "Checkout · Jobify"; }, []);
+  useEffect(() => { document.title = "Checkout · Jingalala"; }, []);
 
   const totals = useMemo(() => {
     const subtotal = yearly ? plan.yearly : plan.monthly;
@@ -140,7 +140,7 @@ function DemoCheckout() {
           <h1 className="text-[20px] font-semibold">{ok ? "Simulated payment complete" : state === "failed" ? "Simulated payment failed" : "Checkout cancelled"}</h1>
           <p className="text-[13px] text-[#626262]">{ok ? "No money was charged and no payment provider was contacted. When the backend is connected, this screen will follow a real payment confirmation." : "Nothing was charged. You can try again or change your plan."}</p>
           <div className="flex gap-2 mt-2">
-            {ok ? <Button onClick={() => nav("/app/resume")}>Continue to Jobify</Button> : <Button onClick={() => setState("form")}>Back to checkout</Button>}
+            {ok ? <Button onClick={() => nav("/app/resume")}>Continue to Jingalala</Button> : <Button onClick={() => setState("form")}>Back to checkout</Button>}
             {!ok && <Button variant="outline" onClick={() => nav("/plans")}>Change plan</Button>}
           </div>
         </div>
@@ -154,11 +154,11 @@ function DemoCheckout() {
       <section className="px-6 lg:px-16 py-8 lg:py-12" aria-label="Order summary">
         <div className="max-w-[512px] ml-auto">
           <div className="flex items-center justify-between">
-            <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jobify</span></Link>
+            <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
             <label className="sr-only" htmlFor="cur">Currency</label>
             <Select id="cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-[130px] h-9 text-[12.5px]">{Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>Pay in {c}</option>)}</Select>
           </div>
-          <div className="mt-10 flex justify-between items-baseline"><h1 className="text-[15px] font-semibold">Jobify {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
+          <div className="mt-10 flex justify-between items-baseline"><h1 className="text-[15px] font-semibold">Jingalala {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
             <div><s className="text-[12px] text-[#888] mr-1.5">{formatMoney(plan.listMonthly, currency)}</s><span className="text-[15px] font-semibold">{formatMoney(yearly ? plan.yearly / 12 : plan.monthly, currency)}</span><span className="text-[12px] text-[#888]">/mo</span></div></div>
           <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.slice(0, 3).map((f) => <li key={f}>{f}</li>)}</ul>
           <div className="mt-6 rounded-xl border border-[#E7E7E7] p-3">

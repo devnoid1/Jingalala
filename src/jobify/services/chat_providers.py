@@ -56,8 +56,8 @@ _NO_INVENTION = (
     "drafts get pasted straight into email or LinkedIn."
 )
 SYSTEM_PROMPTS = {
-    "ask": "You are Jobify's job-search assistant. Answer concisely and only from facts you are given." + _NO_INVENTION,
-    "agent": ("You are Jobify's job-search agent. You may research and draft outreach, but you never send "
+    "ask": "You are Jingalala's job-search assistant. Answer concisely and only from facts you are given." + _NO_INVENTION,
+    "agent": ("You are Jingalala's job-search agent. You may research and draft outreach, but you never send "
               "anything: every email is returned as a draft for the user to review and approve. If asked to send, "
               "say plainly that you can't send messages and that they can copy the draft." + _NO_INVENTION),
 }
@@ -269,7 +269,7 @@ def _openrouter() -> ChatProvider | None:
     return OpenAICompatibleProvider(
         name="openrouter", base_url="https://openrouter.ai/api/v1", model=settings.chat_openrouter_model,
         api_key=settings.openrouter_api_key, extra_body=_openrouter_body(),
-        headers={"HTTP-Referer": settings.frontend_url, "X-Title": "Jobify"}, **_common())
+        headers={"HTTP-Referer": settings.frontend_url, "X-Title": "Jingalala"}, **_common())
 
 
 def _hf() -> ChatProvider | None:

@@ -10,7 +10,7 @@ import { api, isLive } from "../lib/apiClient.js";
  * Contact = { name, title, source: "founders_db" | "company_site", sourceUrl?, linkedin?, email?,
  *             emailStatus?: "verified" | "on_file" | "published" | "guessed" | null, emailAlternatives?: string[] }
  * Live (/app + API): GET/POST /jobs/:id/contacts (the work runs on the server's worker; poll GET). Emails marked
- * "guessed" are pattern guesses, never confirmed. Nothing is sent by Jobify.
+ * "guessed" are pattern guesses, never confirmed. Nothing is sent by Jingalala.
  * /demo or no API: a fictional fixture; no real people or emails, and the API is never called.
  */
 const COST = 5;

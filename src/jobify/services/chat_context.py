@@ -32,7 +32,7 @@ PORTFOLIO_SECTIONS = (("experience", "Experience"), ("projects", "Projects"), ("
                       ("hacks", "Hackathons"), ("research", "Research"))
 EMPTY_CONTEXT = ("USER PROFILE: none saved yet. If a request needs their background, ask for it or use "
                  "bracketed placeholders. Suggest saving a profile on the Jobs page and Portfolio page.")
-CONTEXT_HEADER = ("USER PROFILE (facts the user entered in Jobify; you may use these and what they say in chat, "
+CONTEXT_HEADER = ("USER PROFILE (facts the user entered in Jingalala; you may use these and what they say in chat, "
                   "nothing else):\n")
 
 

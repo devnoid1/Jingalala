@@ -1,5 +1,5 @@
 /**
- * Central Route Configuration for Jobify
+ * Central Route Configuration for Jingalala
  */
 
 export const NAV_LINKS = [
@@ -13,7 +13,7 @@ export const NAV_LINKS = [
 export const STUB_ROUTES = [
   {
     path: "/about",
-    title: "About Jobify",
+    title: "About Jingalala",
     description: "Empowering career transitions and simplifying employment discovery.",
   },
   {

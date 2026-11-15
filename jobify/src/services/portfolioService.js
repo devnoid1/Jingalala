@@ -14,7 +14,7 @@ import { api, isLive } from "../lib/apiClient.js";
  *   Regenerate fills empty fields from the saved matching profile; it never overwrites edits.
  * /demo or no API: local fixtures; nothing is hosted.
  */
-const TAKEN = ["admin", "jobify", "demo", "test"];
+const TAKEN = ["admin", "jobify", "jingalala", "demo", "test"];
 
 const mock = {
   async get() {

@@ -47,7 +47,7 @@ export default function HowItWorks() {
               <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
               <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
               <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
-              <span className="text-[12px] font-body text-white/50 ml-2">Jobify Workflow Engine</span>
+              <span className="text-[12px] font-body text-white/50 ml-2">Jingalala Workflow Engine</span>
             </div>
             <div className="flex items-center gap-1.5 p-1 bg-white/5 rounded-lg border border-white/10">
               {howItWorks.steps.map((s) => (

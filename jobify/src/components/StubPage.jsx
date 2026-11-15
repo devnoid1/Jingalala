@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
 /**
- * On-brand placeholder page for registered sub-routes in Jobify.
+ * On-brand placeholder page for registered sub-routes in Jingalala.
  */
 export default function StubPage({ title, description }) {
   useEffect(() => {
-    document.title = `${title} | Jobify`;
+    document.title = `${title} | Jingalala`;
     window.scrollTo(0, 0);
   }, [title]);
 
@@ -18,7 +18,7 @@ export default function StubPage({ title, description }) {
     >
       <div className="max-w-[560px] w-full text-center flex flex-col items-center">
         <span className="inline-block px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[#626262] text-[11.5px] font-body font-medium uppercase tracking-wider mb-4">
-          Jobify Preview
+          Jingalala Preview
         </span>
 
         <h1 className="font-display text-section-h2 text-[#161616] tracking-tight">
@@ -32,7 +32,7 @@ export default function StubPage({ title, description }) {
         )}
 
         <div className="mt-6 p-4 rounded-xl bg-[#FAFAFA] border border-[#E8E8E8] text-[13.5px] text-[#626262] font-body w-full">
-          This feature or view is currently in development for the next Jobify release.
+          This feature or view is currently in development for the next Jingalala release.
         </div>
 
         <div className="mt-8">

@@ -11,7 +11,7 @@ export const PORTFOLIO = {
     introLabels: "Senior engineer focused on web performance, Currently building retrieval tooling",
     skills: ["typescript", "react", "python", "postgres", "docker", "vite"],
   },
-  contact: { email: "alex@demo.jobify.example", website: "https://example.com/alex", calendar: "", resume: "https://example.com/resume.pdf" },
+  contact: { email: "alex@demo.jingalala.example", website: "https://example.com/alex", calendar: "", resume: "https://example.com/resume.pdf" },
   projects: [
     { id: "p1", title: "Gridline", subtitle: "https://example.com/gridline", description: "Virtualised data grid handling 1M rows." },
     { id: "p2", title: "Benchbot", subtitle: "https://example.com/benchbot", description: "CI benchmark runner with regression alerts." },

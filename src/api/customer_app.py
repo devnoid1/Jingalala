@@ -66,7 +66,7 @@ def create_app() -> FastAPI:
             raise RuntimeError("Refusing to start with ENV=production:\n  - " + "\n  - ".join(problems))
 
     app = FastAPI(
-        title="Jobify API",
+        title="Jingalala API",
         version="2.1.0",
         lifespan=lifespan,
         dependencies=[Depends(enforce_auth_unless_public)],

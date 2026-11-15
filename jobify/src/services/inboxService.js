@@ -7,12 +7,12 @@ import { api, isLive } from "../lib/apiClient.js";
  *   getInbox()                -> { address, receiving, sending, unread }
  *   list({ applicationId })   -> { items, total, page, pageSize }   (newest first)
  *   get(id)                   -> Message with body (marks it read)
- *   reply(id, body)           -> sent Message. Reply-only: Jobify addresses can't cold-email.
+ *   reply(id, body)           -> sent Message. Reply-only: Jingalala addresses can't cold-email.
  * Message = { id, direction: "in"|"out", from: {name, email}, to, subject, snippet, receivedAt,
  *             read, applicationId, intent, movedTo, senderVerified, body? }
  * Live: GET /inbox, GET /inbox/messages, GET /inbox/messages/:id, POST /inbox/messages/:id/reply.
  */
-const DEMO_ADDRESS = "alex.demo.k3m9@mail.jobify.example";
+const DEMO_ADDRESS = "alex.demo.k3m9@mail.jingalala.example";
 const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
 const DEMO_MESSAGES = [
   { id: "m1", direction: "in", from: { name: "Priya Shah", email: "priya@tessellate.example" }, to: DEMO_ADDRESS,

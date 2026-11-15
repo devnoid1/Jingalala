@@ -1,7 +1,7 @@
 import { env } from "../config/env.js";
 
 /**
- * Thin fetch wrapper for the Jobify backend. Services call this instead of fetch().
+ * Thin fetch wrapper for the Jingalala backend. Services call this instead of fetch().
  *
  * - Attaches the Clerk session JWT:  Authorization: Bearer <token>
  * - Errors are normalised to ApiError { status, code, message } (backend shape: { error: { code, message } })
