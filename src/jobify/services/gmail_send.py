@@ -1,10 +1,10 @@
 """
-gmail_send.py: "Send from my Gmail". Outreach goes out through the user's own mailbox, replies come back to Jobify.
+gmail_send.py: "Send from my Gmail". Outreach goes out through the user's own mailbox, replies come back to Jingalala.
 
-Why this shape (see CLAUDE.md, Jobify inbox):
+Why this shape (see CLAUDE.md, Jingalala inbox):
   * The mail leaves from the user's real Gmail (Google signs it, the user's own reputation applies), so the
-    shared Jobify domain never sends cold email and one user's behaviour can't burn everyone's deliverability.
-  * `Reply-To` lists the user's Jobify address first (tagged `+a<application id>` so a reply always lands on the
+    shared Jingalala domain never sends cold email and one user's behaviour can't burn everyone's deliverability.
+  * `Reply-To` lists the user's Jingalala address first (tagged `+a<application id>` so a reply always lands on the
     right card, even from an ATS no-reply address) and their own Gmail second, so a reply reaches both.
   * Scope is `gmail.send` only (sensitive, no mailbox read access). It is a separate connection from the
     read-only Gmail sync: requesting both scopes together would make the app restricted-tier.
@@ -134,7 +134,7 @@ def _clean_header(value: str, what: str, limit: int) -> str:
 
 
 def reply_to_addresses(db: Session, user: User, application_id: int | None, gmail_address: str) -> list[str]:
-    """Jobify address first (tagged with the application), the user's own Gmail second."""
+    """Jingalala address first (tagged with the application), the user's own Gmail second."""
     out: list[str] = []
     mb = ib.get_or_create_inbox(db, user)
     if mb is not None and mb.email_address:
@@ -203,7 +203,7 @@ def send_outreach(db: Session, user: User, *, to: str, subject: str, body: str, 
                        rfc_message_id=message_id[:255], sent_at=now)
     db.add(row)
     mb = db.query(MailboxAccount).filter(MailboxAccount.user_id == user.id, MailboxAccount.provider == ib.PROVIDER).first()
-    if mb is not None:  # show it in the Jobify thread so replies join it
+    if mb is not None:  # show it in the Jingalala thread so replies join it
         db.add(InboundRecruiterMessage(
             mailbox_id=mb.id, application_id=application_id, sender_email=acct.email_address,
             sender_name=_display_name(user) or None, recipient_email=to, subject=subject[:500],
