@@ -102,6 +102,19 @@ class ResumeProfile(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class UserOnboarding(Base):
+    """Jobify welcome flow: what the user told us about their search (validated choices, see
+    src/jobify/services/onboarding.py). `answers` is JSON; one row per user, saved step by step."""
+    __tablename__ = "user_onboarding"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    answers = Column(Text, nullable=False, default="{}")
+    completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class TailoredResume(Base):
     """The resume written for one job (one per user and job): what the posting asked for, how the profile
     matches, and the editable units. `history` holds earlier unit snapshots for undo."""

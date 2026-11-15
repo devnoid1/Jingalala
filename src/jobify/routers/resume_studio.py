@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.jobify.routers.resume import _within_limit
-from src.jobify.services import resume_import, resume_studio
+from src.jobify.services import linkedin_import, onboarding, resume_import, resume_studio
 from src.models import User
 
 _FILE = File(...)
@@ -24,6 +24,15 @@ router = APIRouter(prefix="/api", tags=["Jobify"])
 
 class RefineBody(BaseModel):
     request: str = Field(max_length=1000)
+
+
+class TextBody(BaseModel):
+    text: str = Field(max_length=20_000)
+
+
+class OnboardingBody(BaseModel):
+    answers: onboarding.Answers
+    completed: bool = False
 
 
 class UnitBody(BaseModel):
@@ -52,6 +61,38 @@ async def import_resume(file: UploadFile = _FILE, user: User = CURRENT_USER, db:
     except resume_import.ResumeError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     return resume_studio.start_import(db, user, text)
+
+
+@router.post("/me/resume-profile/import-text", status_code=202)
+def import_text(body: TextBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """Read pasted profile/resume text into the profile with AI. Same task, charging and refund rules as a file."""
+    if not _within_limit(user.id):
+        raise HTTPException(status_code=429, detail="Too many resume imports. Try again in a little while.")
+    return resume_studio.start_import(db, user, body.text)
+
+
+@router.get("/me/onboarding")
+def get_onboarding(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return onboarding.get(db, user)
+
+
+@router.put("/me/onboarding")
+def put_onboarding(body: OnboardingBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return onboarding.save(db, user, body.answers, body.completed)
+
+
+@router.post("/me/resume-profile/import-linkedin")
+async def import_linkedin(file: UploadFile = _FILE, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """Read the user's own LinkedIn data export (ZIP) into a profile PREVIEW. Free, local, no model. Nothing is saved:
+    the client shows it for review and saves through PUT /me/resume-profile."""
+    if not _within_limit(user.id):
+        raise HTTPException(status_code=429, detail="Too many imports. Try again in a little while.")
+    data = await file.read(linkedin_import.MAX_ZIP_BYTES + 1)
+    try:
+        reading = linkedin_import.read_export(data)
+    except resume_import.ResumeError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return {**resume_studio.profile_out(reading.profile, "linkedin"), "warnings": reading.warnings, "found": reading.found}
 
 
 @router.get("/me/resume-tasks/{task_id:int}")

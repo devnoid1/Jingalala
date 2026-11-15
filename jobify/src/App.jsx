@@ -30,6 +30,7 @@ const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
 const PortfolioPage = lazy(() => import("./app/pages/PortfolioPage.jsx"));
 const SignInPage = lazy(() => import("./app/pages/SignInPage.jsx"));
 const PlansPage = lazy(() => import("./app/pages/PlansPage.jsx"));
+const OnboardingPage = lazy(() => import("./app/pages/OnboardingPage.jsx"));
 const CheckoutPage = lazy(() => import("./app/pages/CheckoutPage.jsx"));
 
 function SignupRedirect() {
@@ -144,6 +145,10 @@ function AppContent() {
         <Route path="/signup" element={<SignupRedirect />} />
         <Route path="/plans" element={<PlansPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
+
+        {/* Welcome flow: its own full-screen layout (signs in first when needed) */}
+        <Route path="/app/welcome" element={<OnboardingPage />} />
+        <Route path="/demo/welcome" element={<OnboardingPage />} />
 
         {/* Product workspaces: /demo is open sample data, /app requires a Clerk session */}
         <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>

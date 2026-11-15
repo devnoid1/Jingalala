@@ -6,6 +6,9 @@ import { api, isLive } from "../lib/apiClient.js";
  *   getProfile()            -> { profile, source: "saved" | "bootstrap", usable, costs }
  *   saveProfile(profile)    -> { profile, source, usable, costs }
  *   importResume(file)      -> Task            (AI reads the file into the profile; replaces it; costs credits)
+ *   importText(text)        -> Task            (same as importResume, for pasted text; the first read is free)
+ *   importLinkedIn(file)    -> { profile, source: "linkedin", warnings[], found[] }  (free; reads the user's own LinkedIn
+ *                              data-export ZIP; a PREVIEW, nothing is saved until saveProfile)
  *   getTask(id)             -> Task
  *   get(jobId)              -> State           { status: none|queued|running|done|failed, task, resume?, costs }
  *   write(jobId, regen?)    -> State           (costs credits once per job; the server refunds on failure)
@@ -65,6 +68,11 @@ const mock = {
     await wait(600);
     return { id: 0, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false, reply: "Demo: nothing is read in the demo workspace." };
   },
+  async importText() { await wait(500); return { id: 0, kind: "import", status: "done", creditsCharged: 0, refunded: false, reply: "Demo: nothing is read in the demo workspace." }; },
+  async importLinkedIn() {
+    await wait(400);
+    return { profile: DEMO_PROFILE, source: "linkedin", usable: true, warnings: ["Demo: nothing is read in the demo workspace."], found: [] };
+  },
   async getTask(id) { return { id, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false }; },
   async get(jobId) { return readStore(`resume:${jobId}`, { status: "none", jobId, costs: COSTS, resume: null, task: null }); },
   async write(jobId, _regen, job) {
@@ -105,6 +113,12 @@ const live = {
     form.append("file", file);
     return api("/me/resume-profile/import", { method: "POST", body: form, timeout: 30000 });
   },
+  importText: (text) => api("/me/resume-profile/import-text", { method: "POST", body: { text }, timeout: 30000 }),
+  importLinkedIn(file) {
+    const form = new FormData();
+    form.append("file", file);
+    return api("/me/resume-profile/import-linkedin", { method: "POST", body: form, timeout: 30000 });
+  },
   getTask: (id) => api(`/me/resume-tasks/${enc(id)}`),
   get: (jobId) => api(`/jobs/${enc(jobId)}/resume`),
   write: (jobId, regen) => api(`/jobs/${enc(jobId)}/resume`, { method: "POST", query: regen ? { regenerate: true } : undefined, timeout: 30000 }),
@@ -120,6 +134,8 @@ export const resumeService = {
   getProfile: () => impl().getProfile(),
   saveProfile: (p) => impl().saveProfile(p),
   importResume: (f) => impl().importResume(f),
+  importText: (t) => impl().importText(t),
+  importLinkedIn: (f) => impl().importLinkedIn(f),
   getTask: (id) => impl().getTask(id),
   get: (jobId) => impl().get(jobId),
   write: (jobId, regen, job) => impl().write(jobId, regen, job),
