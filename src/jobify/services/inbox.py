@@ -199,11 +199,11 @@ def notify_reply(db: Session, mb: MailboxAccount, row) -> None:
         app = db.query(Application).filter(Application.id == row.application_id).first()
         company = (app.company if app else "") or "one of your applications"
         email = EmailMessage()
-        email["From"] = f"Jobify <noreply@{settings.inbox_domain}>"
+        email["From"] = f"Jingalala <noreply@{settings.inbox_domain}>"
         email["To"] = user.email
         email["Subject"] = f"New reply from {company}"
         email["Message-ID"] = make_msgid(domain=settings.inbox_domain)
-        email.set_content(f"You have a new reply about {company}.\n\nOpen it in Jobify: "
+        email.set_content(f"You have a new reply about {company}.\n\nOpen it in Jingalala: "
                           f"{settings.frontend_url.rstrip('/')}/app/applications\n")
         _smtp_send(email)
     except Exception:

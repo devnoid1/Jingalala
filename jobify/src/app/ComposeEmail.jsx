@@ -16,11 +16,11 @@ const ERRORS = {
 
 /**
  * Write an email and get it out three ways, all with the user's own mailbox:
- *   1. "Send from my Gmail": Jobify sends it through the user's connected Gmail (send-only permission).
+ *   1. "Send from my Gmail": Jingalala sends it through the user's connected Gmail (send-only permission).
  *   2. "Open in Gmail": Gmail's compose window, prefilled; the user presses Send there (no permission needed).
  *   3. "Copy": the text, for any other mail app.
  * Nothing is ever sent automatically. Options 2 and 3 can't set Reply-To, so by default they add the user's
- * Jobify address to Cc (tagged with the application) so replies are tracked; the user can untick it.
+ * Jingalala address to Cc (tagged with the application) so replies are tracked; the user can untick it.
  */
 export default function ComposeEmail({ open, onClose, application, onSent, initial }) {
   const { toast } = useApp();
@@ -48,7 +48,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
     setBusy(true);
     try {
       await gmailSendService.send({ ...form, to: form.to.trim(), subject: form.subject.trim(), applicationId: application?.id });
-      toast(`Sent to ${form.to.trim()} from your Gmail. Replies will show up in your Jobify inbox.`);
+      toast(`Sent to ${form.to.trim()} from your Gmail. Replies will show up in your Jingalala inbox.`);
       onSent?.(); onClose();
     } catch (e) {
       toast(ERRORS[e?.code] || "Couldn't send the email. Try again.", "error");
@@ -94,9 +94,9 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
         <div className="flex flex-col gap-3 text-[13.5px]">
           <p className="text-[12.5px] text-[#707070]">
             {connected
-              ? `From ${conn.email}. Replies go to your Jobify inbox and to this Gmail. Limit ${conn.dailyLimit} emails per day.`
-              : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jobify can send for you (send-only; it can't read your mail)."}
-            {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jobify."}
+              ? `From ${conn.email}. Replies go to your Jingalala inbox and to this Gmail. Limit ${conn.dailyLimit} emails per day.`
+              : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can't read your mail)."}
+            {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jingalala."}
           </p>
           <Field label="To"><Input type="email" value={form.to} onChange={set("to")} placeholder="founder@company.com" autoComplete="off" /></Field>
           <Field label="Subject"><Input value={form.subject} onChange={set("subject")} maxLength={300} /></Field>
@@ -106,7 +106,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
           {!connected && inbox?.address && (
             <label className="flex items-start gap-2 text-[12.5px] cursor-pointer">
               <input type="checkbox" className="mt-0.5" checked={track} onChange={(e) => setTrack(e.target.checked)} />
-              <span>Track replies in Jobify: adds <b className="font-medium break-all">{trackedAddress(inbox.address, application?.id)}</b> to Cc in Gmail, so a "Reply all" reaches your inbox here. A plain Reply won't, so untick this if you'd rather the recipient doesn't see it.</span>
+              <span>Track replies in Jingalala: adds <b className="font-medium break-all">{trackedAddress(inbox.address, application?.id)}</b> to Cc in Gmail, so a "Reply all" reaches your inbox here. A plain Reply won't, so untick this if you'd rather the recipient doesn't see it.</span>
             </label>
           )}
         </div>

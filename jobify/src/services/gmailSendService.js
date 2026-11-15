@@ -3,7 +3,7 @@ import { api, isLive } from "../lib/apiClient.js";
 
 /**
  * "Send from my Gmail": outreach leaves from the user's own mailbox (their reputation, Google-signed), and
- * replies come back to their Jobify inbox AND their Gmail (Reply-To lists both). Send-only Gmail permission,
+ * replies come back to their Jingalala inbox AND their Gmail (Reply-To lists both). Send-only Gmail permission,
  * separate from the read-only Gmail sync. Never automatic: send() needs an explicit user click.
  *   getConnection()  -> { status: "connected"|"not_connected"|"needs_reconnect"|"disconnected", email, dailyLimit, available }
  *   connect()        -> redirects to Google (returns to /app/applications?gmailSend=connected)
