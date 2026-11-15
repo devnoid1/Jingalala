@@ -44,7 +44,7 @@ export default function Contact() {
       setIsSubmitting(false);
       setStatus({
         type: "success",
-        message: `Thank you, ${name}! Your inquiry has been prepared for support@jingalala.app.`,
+        message: `Thank you, ${name}! Your inquiry has been prepared for hello@jingalala.work.`,
       });
       // Optionally trigger mailto link
       const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
