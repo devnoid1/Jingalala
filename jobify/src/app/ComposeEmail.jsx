@@ -42,13 +42,13 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
   const connected = conn?.status === "connected";
   const filled = form.to.trim() && form.subject.trim() && form.body.trim();
   const cc = track && inbox?.address ? trackedAddress(inbox.address, application?.id) : "";
-  const composeUrl = filled ? gmailComposeUrl({ ...form, cc }) : null;
+  const composeUrl = filled ? gmailComposeUrl({ ...form, cc, authuser: connected ? conn.email : "" }) : null;
 
   const send = async () => {
     setBusy(true);
     try {
       await gmailSendService.send({ ...form, to: form.to.trim(), subject: form.subject.trim(), applicationId: application?.id });
-      toast(`Sent to ${form.to.trim()} from your Gmail. Replies will show up in your Jingalala inbox.`);
+      toast(`Sent to ${form.to.trim()} from your Gmail.${inbox?.address ? " Replies will show up in your Jingalala inbox." : ""}`);
       onSent?.(); onClose();
     } catch (e) {
       toast(ERRORS[e?.code] || "Couldn't send the email. Try again.", "error");
@@ -94,10 +94,11 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
         <div className="flex flex-col gap-3 text-[13.5px]">
           <p className="text-[12.5px] text-[#707070]">
             {connected
-              ? `From ${conn.email}. Replies go to your Jingalala inbox and to this Gmail. Limit ${conn.dailyLimit} emails per day.`
+              ? `From ${conn.email}. ${inbox?.address ? "Replies go to your Jingalala inbox and to this Gmail." : "Replies come to this Gmail."} Limit ${conn.dailyLimit} emails per day.`
               : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can't read your mail)."}
             {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jingalala."}
           </p>
+          {!connected && <p className="text-[12px] text-[#707070]">Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
           <Field label="To"><Input type="email" value={form.to} onChange={set("to")} placeholder="founder@company.com" autoComplete="off" /></Field>
           <Field label="Subject"><Input value={form.subject} onChange={set("subject")} maxLength={300} /></Field>
           <Field label="Message" hint="Plain text. Write it yourself or edit your draft: only claim what's true.">
