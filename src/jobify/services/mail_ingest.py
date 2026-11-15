@@ -88,9 +88,11 @@ def thread_application(db: Session, mb: MailboxAccount, msg: ParsedMessage) -> A
 
 
 def ingest_message(db: Session, mb: MailboxAccount, msg: ParsedMessage, apps: list[Application],
-                   classifier: InboundEmailIntentClassifier, *, store_unmatched: bool) -> InboundRecruiterMessage | None:
+                   classifier: InboundEmailIntentClassifier, *, store_unmatched: bool,
+                   force_app: Application | None = None) -> InboundRecruiterMessage | None:
     """Record one inbound message. Returns the stored row, or None if it was discarded."""
-    app = thread_application(db, mb, msg) or match_application(apps, msg)
+    # force_app: the application the recipient address was tagged with (name+a123@): more reliable than guessing.
+    app = force_app or thread_application(db, mb, msg) or match_application(apps, msg)
     if app is None and not store_unmatched:
         return None
     result = classifier.classify(msg.subject, msg.body)

@@ -264,6 +264,9 @@ class Settings(BaseSettings):
     google_oauth_redirect_uri: str = "http://localhost:8000/api/gmail/callback"
     token_encryption_key: Optional[str] = None
     gmail_sync_lookback_days: int = 30
+    # The read-only Gmail sync needs a restricted scope (paid yearly security assessment). Off in production until
+    # that is done; the send-only connection (gmail.send, services/gmail_send.py) is unaffected.
+    gmail_read_sync_enabled: bool = False
     gmail_sync_max_messages: int = 50
 
     # Jobify job-hunt inbox: every user gets name.xxxx@INBOX_DOMAIN. Inbound mail arrives via a
@@ -279,6 +282,7 @@ class Settings(BaseSettings):
     inbox_smtp_password: Optional[str] = None
     inbox_smtp_starttls: bool = True
     inbox_daily_send_limit: int = 50
+    gmail_send_daily_limit: int = 25   # outreach emails per user per 24 h from their own Gmail (reputation guard)
 
     @property
     def clerk_authorized_parties_list(self) -> List[str]:

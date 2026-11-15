@@ -60,6 +60,11 @@ def configured() -> bool:
     return bool(settings.google_oauth_client_id and settings.google_oauth_client_secret and settings.token_encryption_key)
 
 
+def read_sync_available() -> bool:
+    """Whether the read-only Gmail sync may be offered. Production keeps it off until the restricted scope is verified."""
+    return configured() and (settings.gmail_read_sync_enabled or settings.env != "production")
+
+
 # --- token encryption -----------------------------------------------------------------
 
 def _fernet():
@@ -80,24 +85,33 @@ def decrypt_token(blob: str) -> str:
 
 # --- OAuth state ------------------------------------------------------------------------
 
-def make_state(user: User) -> str:
+def make_state(user: User, purpose: str = "gmail_connect") -> str:
     now = int(time.time())
-    return jwt.encode({"uid": user.id, "purpose": "gmail_connect", "nonce": secrets.token_urlsafe(8),
+    return jwt.encode({"uid": user.id, "purpose": purpose, "nonce": secrets.token_urlsafe(8),
                        "iat": now, "exp": now + STATE_TTL_SECONDS}, settings.jwt_secret_key, algorithm="HS256")
 
 
-def read_state(state: str) -> int:
+def _claims(state: str) -> dict[str, Any]:
     try:
-        claims = jwt.decode(state, settings.jwt_secret_key, algorithms=["HS256"])
+        return jwt.decode(state, settings.jwt_secret_key, algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise GmailError("INVALID_STATE", f"Invalid or expired connect link: {exc}") from exc
-    if claims.get("purpose") != "gmail_connect" or not isinstance(claims.get("uid"), int):
+
+
+def state_purpose(state: str) -> str:
+    """Which connect flow a signed state belongs to (the one public callback serves both)."""
+    return str(_claims(state).get("purpose") or "")
+
+
+def read_state(state: str, purpose: str = "gmail_connect") -> int:
+    claims = _claims(state)
+    if claims.get("purpose") != purpose or not isinstance(claims.get("uid"), int):
         raise GmailError("INVALID_STATE", "Invalid connect link")
     return claims["uid"]
 
 
 def auth_url(user: User) -> str:
-    if not configured():
+    if not read_sync_available():
         raise GmailError("GMAIL_NOT_CONFIGURED", "Gmail is not configured on this server", 503)
     return AUTH_URL + "?" + urlencode({
         "client_id": settings.google_oauth_client_id, "redirect_uri": settings.google_oauth_redirect_uri,

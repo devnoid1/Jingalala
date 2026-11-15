@@ -713,6 +713,39 @@ class MailboxAccount(Base):
     messages = relationship("InboundRecruiterMessage", back_populates="mailbox", cascade="all, delete-orphan")
 
 
+class GmailSendAccount(Base):
+    """A user's Gmail connected for *sending only* (gmail.send, a sensitive scope: no mailbox read access).
+
+    Kept apart from MailboxAccount on purpose: asking for gmail.send together with gmail.readonly would put the
+    whole app in Google's restricted tier. The refresh token is Fernet-encrypted and never returned by the API."""
+    __tablename__ = "gmail_send_accounts"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    email_address = Column(String(255), nullable=False)
+    oauth_refresh_token_enc = Column(Text, nullable=True)
+    status = Column(String(30), default="connected")  # connected | needs_reconnect | disconnected
+    last_error = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class OutreachSend(Base):
+    """One email the user explicitly sent from their own Gmail (audit trail + daily cap)."""
+    __tablename__ = "outreach_sends"
+    __table_args__ = (Index("ix_outreach_sends_user_sent", "user_id", "sent_at"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey("applications.id"), nullable=True)
+    to_email = Column(String(255), nullable=False)
+    subject = Column(String(500), nullable=False)
+    gmail_message_id = Column(String(255), nullable=True)
+    gmail_thread_id = Column(String(255), nullable=True)
+    rfc_message_id = Column(String(255), nullable=True)
+    sent_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class InboundRecruiterMessage(Base):
     """Audit log of incoming recruiter messages classified and auto-advanced through the pipeline."""
     __tablename__ = "inbound_recruiter_messages"
