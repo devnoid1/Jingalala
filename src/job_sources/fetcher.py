@@ -123,7 +123,7 @@ class Fetcher:
                 return Page(url, None, "", Outcome.OTHER, reason="no_proxy")
             status, text, n = None, "", 0
             try:
-                async with httpx.AsyncClient(proxies=None if self._transport else proxy.url, timeout=25.0, follow_redirects=True,
+                async with httpx.AsyncClient(proxy=None if self._transport else proxy.url, timeout=25.0, follow_redirects=True,
                                              transport=self._transport, verify=ssl_context(),
                                              headers={"User-Agent": USER_AGENT}) as c, c.stream("GET", url) as res:
                     status, buf = res.status_code, bytearray()

@@ -88,7 +88,7 @@ async def _via_proxy(method: str, url: str, headers: dict[str, str], kwargs: dic
         except NoProxyAvailableError:
             return None
         try:
-            async with client(headers=headers, proxies=proxy.url) as c:
+            async with client(headers=headers, proxy=proxy.url) as c:
                 res = await c.request(method, url, **kwargs)
         except httpx.TransportError:
             pool.report(proxy, url, Outcome.NETWORK)
@@ -131,7 +131,7 @@ async def proxied_client(host: str, **kwargs: Any) -> AsyncIterator[httpx.AsyncC
         budget.add(res.num_bytes_downloaded or len(res.content))
         pool.report(proxy, str(res.url), classify(res.status_code))
 
-    async with client(proxies=proxy.url, event_hooks={"response": [account]}, **kwargs) as c:
+    async with client(proxy=proxy.url, event_hooks={"response": [account]}, **kwargs) as c:
         yield c
 
 

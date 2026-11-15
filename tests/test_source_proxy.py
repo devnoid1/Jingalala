@@ -29,7 +29,7 @@ def _seen(monkeypatch, status=200):
     used = []
 
     def fake(**kw):
-        used.append(kw.get("proxies"))
+        used.append(kw.get("proxy"))
         return httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(status, json={"ok": 1})))
 
     monkeypatch.setattr(_http, "client", fake)
@@ -63,7 +63,7 @@ def test_blocked_proxy_falls_back_direct(monkeypatch):
     real = httpx.AsyncClient
 
     def fake(**kw):
-        proxied = kw.get("proxies") is not None
+        proxied = kw.get("proxy") is not None
         calls.append(proxied)
         return real(transport=httpx.MockTransport(lambda r: httpx.Response(429 if proxied else 200, json={"ok": 1})))
 
@@ -89,3 +89,12 @@ def test_tier_flag_set_only_for_public_feeds():
         asyncio.run(CallableSource("t", tier, raw).fetch(None))
         assert seen["v"] is (tier is Tier.PUBLIC_FEED)
     assert _http.USE_PROXY.get() is False
+
+
+def test_real_client_accepts_the_proxy_kwarg():
+    """The mocked tests above never build a real httpx client; the pinned httpx (0.28) dropped `proxies=`."""
+    async def build():
+        async with _http.client(proxy="http://u:p@10.0.0.1:80"):
+            pass
+
+    asyncio.run(build())
