@@ -10,6 +10,11 @@ updates:
     groups:
       python-minor:
         update-types: [minor, patch]
+    ignore:
+      # 2.1 changes the default PostgreSQL driver to psycopg 3 and drops the greenlet auto-dependency;
+      # needs psycopg + greenlet added and a Postgres test run first.
+      - dependency-name: sqlalchemy
+        update-types: [version-update:semver-minor, version-update:semver-major]
     commit-message: { prefix: "build(deps)" }
 
   - package-ecosystem: npm
@@ -19,6 +24,10 @@ updates:
     groups:
       jobify-minor:
         update-types: [minor, patch]
+    ignore:
+      # 1.x removed the Github/Linkedin brand icons the UI imports; migrate those first.
+      - dependency-name: lucide-react
+        update-types: [version-update:semver-major]
     commit-message: { prefix: "build(deps)" }
 
   - package-ecosystem: github-actions
