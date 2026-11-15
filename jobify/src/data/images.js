@@ -1,5 +1,5 @@
 /**
- * Image Registry for Jobify
+ * Image Registry for Jingalala
  * Defines intrinsic dimensions, semantic alt descriptions, and slot keys.
  */
 

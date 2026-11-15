@@ -9,7 +9,7 @@ export const PLANS = [
   {
     id: "free",
     name: "Free",
-    description: "Try Jobify with a starter balance of AI credits.",
+    description: "Try Jingalala with a starter balance of AI credits.",
     monthly: 0,
     yearly: 0,
     listMonthly: 0,

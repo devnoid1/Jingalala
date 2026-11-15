@@ -1,6 +1,6 @@
 /**
  * Auth contract. Real authentication is handled by Clerk (@clerk/react, mounted in main.tsx).
- * This module only normalises the Clerk user into Jobify's User shape and defines the
+ * This module only normalises the Clerk user into Jingalala's User shape and defines the
  * DEMO user used by the open /demo/* workspace (which performs no authentication).
  *
  * User:         { id, name, email, avatar?, source: "clerk" | "demo" }
@@ -10,7 +10,7 @@
 export const DEMO_USER = {
   id: "demo_user",
   name: "Alex Demo",
-  email: "alex@demo.jobify.example",
+  email: "alex@demo.jingalala.example",
   avatar: null,
   source: "demo",
 };
@@ -19,7 +19,7 @@ export const fromClerkUser = (u) =>
   u
     ? {
         id: u.id,
-        name: u.fullName || u.primaryEmailAddress?.emailAddress || "Jobify user",
+        name: u.fullName || u.primaryEmailAddress?.emailAddress || "Jingalala user",
         email: u.primaryEmailAddress?.emailAddress || "",
         avatar: u.imageUrl || null,
         source: "clerk",

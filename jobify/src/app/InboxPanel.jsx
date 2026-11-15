@@ -70,7 +70,7 @@ export default function InboxPanel({ open, onClose, sending, onChanged }) {
           )}
           {current.movedTo && <Badge tone="success">Moved card to {STAGE_LABEL[current.movedTo] || current.movedTo}</Badge>}
           <pre className="whitespace-pre-wrap font-sans leading-relaxed">{current.body}</pre>
-          {current.direction === "in" && !sending && <p className="text-[12px] text-[#707070]">Replying from Jobify isn't available yet. Reply from your own email for now.</p>}
+          {current.direction === "in" && !sending && <p className="text-[12px] text-[#707070]">Replying from Jingalala isn't available yet. Reply from your own email for now.</p>}
         </article>
       ) : items === null ? (
         <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}</div>

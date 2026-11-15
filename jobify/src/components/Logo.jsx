@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { cn } from "../lib/utils.js";
 
 /**
- * Jobify Brand Logo Component
+ * Jingalala Brand Logo Component
  * Clean geometric monogram paired with Bricolage Grotesque wordmark.
  */
 export default function Logo({
@@ -19,13 +19,13 @@ export default function Logo({
     <Link
       to="/"
       onClick={onClick}
-      aria-label="Jobify Home"
+      aria-label="Jingalala Home"
       className={cn(
         "inline-flex items-center gap-2.5 select-none text-[#161616] transition-opacity hover:opacity-90 focus-visible:rounded-md",
         className
       )}
     >
-      {/* Sleek Jobify Geometric Monogram */}
+      {/* Sleek Jingalala Geometric Monogram */}
       <div
         style={{ width: iconSize, height: iconSize }}
         className="rounded-lg bg-[#141414] text-white flex items-center justify-center shrink-0 shadow-xs"
@@ -55,7 +55,7 @@ export default function Logo({
             isFooter ? "wordmark-footer" : "wordmark-nav"
           )}
         >
-          Jobify
+          Jingalala
         </span>
       )}
     </Link>

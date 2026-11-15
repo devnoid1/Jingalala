@@ -44,11 +44,11 @@ export default function Contact() {
       setIsSubmitting(false);
       setStatus({
         type: "success",
-        message: `Thank you, ${name}! Your inquiry has been prepared for support@jobify.app.`,
+        message: `Thank you, ${name}! Your inquiry has been prepared for support@jingalala.app.`,
       });
       // Optionally trigger mailto link
       const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-        subject || "Jobify Inquiry"
+        subject || "Jingalala Inquiry"
       )}&body=${encodeURIComponent(
         `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`
       )}`;
@@ -167,7 +167,7 @@ export default function Contact() {
                 rows={4}
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                placeholder="How can Jobify assist your current job hunt?"
+                placeholder="How can Jingalala assist your current job hunt?"
                 className="w-full p-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all resize-y"
               />
             </div>

@@ -60,7 +60,7 @@ export default function FAQ() {
                 <a href="#contact" className="underline hover:text-[#161616]">
                   contact form
                 </a>{" "}
-                or email us at support@jobify.app.
+                or email us at support@jingalala.app.
               </div>
             </div>
           </Reveal>

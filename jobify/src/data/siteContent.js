@@ -1,15 +1,15 @@
 /**
- * Centralized Site Content & Copy for Jobify
+ * Centralized Site Content & Copy for Jingalala
  * Adheres to Aarivi information architecture and section requirements.
  */
 import { PLANS } from "./plans.js";
 import { env, hasApi } from "../config/env.js";
 
-export const SUPPORT_EMAIL = "support@jobify.app";
+export const SUPPORT_EMAIL = "support@jingalala.app";
 
 export const SITE_CONTENT = {
   brand: {
-    name: "Jobify",
+    name: "Jingalala",
     tagline: "Job Search & Application Management",
     navCta: "Get Started",
     navSignIn: "Sign In",
@@ -240,13 +240,13 @@ export const SITE_CONTENT = {
   testimonials: {
     eyebrow: "CUSTOMER REVIEWS",
     heading: "What customers are saying.",
-    description: "Real experiences from people using Jobify.",
+    description: "Real experiences from people using Jingalala.",
     disclaimer: "Illustrative feedback from early preview community testers.",
     items: [
       {
         id: "t-1",
         quote:
-          "Jobify replaced my messy spreadsheet within ten minutes. Seeing all my applications and interview stages in one clear view reduced my anxiety immensely.",
+          "Jingalala replaced my messy spreadsheet within ten minutes. Seeing all my applications and interview stages in one clear view reduced my anxiety immensely.",
         name: "Alex Morgan",
         role: "Frontend Engineer",
         org: "Recent University Graduate",
@@ -255,7 +255,7 @@ export const SITE_CONTENT = {
       {
         id: "t-2",
         quote:
-          "Applying to 40+ internship roles while studying was exhausting until I started using Jobify. The follow-up reminders made sure I never missed a recruiter call.",
+          "Applying to 40+ internship roles while studying was exhausting until I started using Jingalala. The follow-up reminders made sure I never missed a recruiter call.",
         name: "Sarah Chen",
         role: "Product Design Student",
         org: "Internship Candidate",
@@ -276,15 +276,15 @@ export const SITE_CONTENT = {
   faq: {
     eyebrow: "FAQ",
     heading: "Frequently asked questions.",
-    description: "Everything you need to know about using Jobify.",
+    description: "Everything you need to know about using Jingalala.",
     items: [
       {
-        q: "What is Jobify?",
-        a: "Jobify is a focused job-search and application management platform designed to help job seekers discover roles, track application statuses, organize resume materials, and prepare for interviews from a single workspace.",
+        q: "What is Jingalala?",
+        a: "Jingalala is a focused job-search and application management platform designed to help job seekers discover roles, track application statuses, organize resume materials, and prepare for interviews from a single workspace.",
       },
       {
-        q: "How does Jobify help with my job search?",
-        a: "Instead of juggling scattered spreadsheets, email threads, and multiple job boards, Jobify brings your search into one structured dashboard where you can see application progress, set reminders, and maintain candidate profiles.",
+        q: "How does Jingalala help with my job search?",
+        a: "Instead of juggling scattered spreadsheets, email threads, and multiple job boards, Jingalala brings your search into one structured dashboard where you can see application progress, set reminders, and maintain candidate profiles.",
       },
       {
         q: "Can I track multiple job applications?",
@@ -292,23 +292,23 @@ export const SITE_CONTENT = {
       },
       {
         q: "How can I find suitable opportunities?",
-        a: "Jobify provides curated role categories, experience level tags, and remote filters to quickly discover roles that match your background and career goals.",
+        a: "Jingalala provides curated role categories, experience level tags, and remote filters to quickly discover roles that match your background and career goals.",
       },
       {
-        q: "Is Jobify suitable for fresh graduates?",
-        a: "Yes. Fresh graduates and career changers use Jobify to organize their high-volume initial application process and stay prepared for recruiter follow-ups.",
+        q: "Is Jingalala suitable for fresh graduates?",
+        a: "Yes. Fresh graduates and career changers use Jingalala to organize their high-volume initial application process and stay prepared for recruiter follow-ups.",
       },
       {
-        q: "Can I use Jobify for internships?",
-        a: "Yes. Jobify includes dedicated internship tracking filters and milestone checklists specifically tailored for seasonal recruiting cycles.",
+        q: "Can I use Jingalala for internships?",
+        a: "Yes. Jingalala includes dedicated internship tracking filters and milestone checklists specifically tailored for seasonal recruiting cycles.",
       },
       {
-        q: "Does Jobify offer a free plan?",
-        a: "Yes. Jobify offers a permanent Free tier that includes core job discovery, basic application tracking, and profile storage.",
+        q: "Does Jingalala offer a free plan?",
+        a: "Yes. Jingalala offers a permanent Free tier that includes core job discovery, basic application tracking, and profile storage.",
       },
       {
         q: "How can I contact support?",
-        a: "You can reach out directly using the contact form below or email our support desk at support@jobify.app.",
+        a: "You can reach out directly using the contact form below or email our support desk at support@jingalala.app.",
       },
     ],
   },
@@ -319,7 +319,7 @@ export const SITE_CONTENT = {
     description:
       "Have a question or need help with your job search? Send us a message and our team will get back to you.",
     details: [
-      { label: "Email Support", value: "support@jobify.app" },
+      { label: "Email Support", value: "support@jingalala.app" },
       { label: "Response Time", value: "Within 24 business hours" },
       { label: "Location", value: "San Francisco, CA & Global Remote" },
     ],
@@ -334,10 +334,10 @@ export const SITE_CONTENT = {
   },
 
   footer: {
-    wordmark: "Jobify",
+    wordmark: "Jingalala",
     description:
       "A simpler way to discover opportunities, track applications, and manage your job search.",
-    copyright: `© ${new Date().getFullYear()} Jobify. All rights reserved.`,
+    copyright: `© ${new Date().getFullYear()} Jingalala. All rights reserved.`,
     linkGroups: [
       {
         title: "PRODUCT",

@@ -99,7 +99,7 @@ export default function ResumePage() {
   const costs = state?.costs || resumeService.costs;
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { document.title = "Resume · Jobify"; }, []);
+  useEffect(() => { document.title = "Resume · Jingalala"; }, []);
 
   const loadProfile = useCallback(async () => {
     const r = await resumeService.getProfile();

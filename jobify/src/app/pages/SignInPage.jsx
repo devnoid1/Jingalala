@@ -55,7 +55,7 @@ export default function SignInPage() {
   const raw = params.get("redirect_to") || "/app/resume";
   const redirect = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/app/resume"; // same-origin paths only
 
-  useEffect(() => { document.title = `${mode === "signup" ? "Sign up" : "Sign in"} · Jobify`; }, [mode]);
+  useEffect(() => { document.title = `${mode === "signup" ? "Sign up" : "Sign in"} · Jingalala`; }, [mode]);
   if (isLoaded && isSignedIn) return <Navigate to={redirect} replace />;
 
   const setMode = (m) => {

@@ -135,7 +135,7 @@ export default function ContactFinder({ job }) {
 
       {state?.status === "done" && state.contacts?.length > 0 && (
         <p className="mt-3 text-[11.5px] text-[#888] flex items-start gap-1.5"><ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          Emails marked “guessed” follow a common pattern and are not confirmed. Check before you send. Jobify never sends email for you{isLive() ? "" : " (demo data)"}.
+          Emails marked “guessed” follow a common pattern and are not confirmed. Check before you send. Jingalala never sends email for you{isLive() ? "" : " (demo data)"}.
         </p>
       )}
     </section>

@@ -161,7 +161,7 @@ export default function JobsPage() {
   const apply = async (job) => {
     try {
       const s = await jobService.markApplied(job.id);
-      await applicationService.create({ company: job.company, position: job.title, subject: "Marked as applied in Jobify", sender: "", source: "job", ...(isLive() && { jobId: Number(job.id) }) });
+      await applicationService.create({ company: job.company, position: job.title, subject: "Marked as applied in Jingalala", sender: "", source: "job", ...(isLive() && { jobId: Number(job.id) }) });
       setUser({ ...s });
       toast("Marked as applied and added to Applications. No application was sent to the company.");
     } catch {
@@ -341,7 +341,7 @@ export default function JobsPage() {
               <Link to={`${base}/resume/${detail.id}`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-[#141414] text-white text-[12.5px] font-medium hover:bg-[#2A2A2A]">Write a tailored resume</Link>
             </section>
             <ContactFinder job={detail} />
-            <p className="text-[11.5px] text-[#888] flex items-start gap-1"><X className="w-3 h-3 mt-0.5 hidden" />{mode === "demo" ? "Demo listing. " : ""}"Mark as applied" only records it in Jobify; nothing is submitted to {detail.company}.</p>
+            <p className="text-[11.5px] text-[#888] flex items-start gap-1"><X className="w-3 h-3 mt-0.5 hidden" />{mode === "demo" ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {detail.company}.</p>
           </div>
         )}
       </Dialog>

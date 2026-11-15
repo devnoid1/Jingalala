@@ -24,7 +24,7 @@ const LIST_LABELS = {
   research: ["Paper / topic", "Venue or link", "Add research"],
 };
 const isUrl = (v) => !v || /^https?:\/\/.+\..+/.test(v);
-const baseHost = "jobify.example";
+const baseHost = "jingalala.example";
 
 function ListEditor({ kind, items, onChange }) {
   const [edit, setEdit] = useState(null);

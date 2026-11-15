@@ -18,7 +18,7 @@ export default function PlansPage() {
   const [selected, setSelected] = useState(params.get("plan") === "free" ? "free" : "pro");
   const email = clerkUser?.primaryEmailAddress?.emailAddress;
 
-  useEffect(() => { document.title = "Choose your plan · Jobify"; }, []);
+  useEffect(() => { document.title = "Choose your plan · Jingalala"; }, []);
 
   const proceed = (planId) => {
     setSelected(planId);

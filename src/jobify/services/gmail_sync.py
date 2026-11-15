@@ -188,7 +188,7 @@ def complete_connect(db: Session, code: str, state: str, client: GoogleClient) -
 
     taken = db.query(MailboxAccount).filter(MailboxAccount.email_address == email).first()
     if taken and taken.user_id != user.id:
-        raise GmailError("GMAIL_IN_USE", "This Gmail account is connected to another Jobify account", 409)
+        raise GmailError("GMAIL_IN_USE", "This Gmail account is connected to another Jingalala account", 409)
     mb = taken or mailbox_for(db, user) or MailboxAccount(user_id=user.id, provider="gmail")
     mb.user_id, mb.provider, mb.email_address = user.id, "gmail", email
     mb.imap_host, mb.is_connected, mb.auto_advance_pipeline = None, True, True

@@ -63,7 +63,7 @@ export const JOBS = ROWS.split("\n").map((row, i) => {
     workMode,
     type,
     postedDaysAgo: ((i * 3) % 28) + 1,
-    description: `${company} is hiring a ${title} to work with ${skillList.slice(0, 3).join(", ")}. You will own features end to end, collaborate with a small cross-functional team and ship to production regularly. This is a demo listing used to show the Jobify interface.`,
+    description: `${company} is hiring a ${title} to work with ${skillList.slice(0, 3).join(", ")}. You will own features end to end, collaborate with a small cross-functional team and ship to production regularly. This is a demo listing used to show the Jingalala interface.`,
     responsibilities: [
       "Design, build and ship production features",
       "Collaborate with product and design",

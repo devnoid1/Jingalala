@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 export default function NotFound() {
   useEffect(() => {
-    document.title = "404 Page Not Found | Jobify";
+    document.title = "404 Page Not Found | Jingalala";
     window.scrollTo(0, 0);
   }, []);
 
