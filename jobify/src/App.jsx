@@ -8,6 +8,7 @@ import Hero from "./components/Hero.jsx";
 import { deferred } from "./components/deferred.jsx";
 import Footer from "./components/Footer.jsx";
 import StubPage from "./components/StubPage.jsx";
+import { PrivacyPage, TermsPage } from "./components/LegalPage.jsx";
 import NotFound from "./components/NotFound.jsx";
 import { STUB_ROUTES } from "./data/routes.js";
 import { useScrollToHash } from "./hooks/useScrollToHash.js";
@@ -130,6 +131,8 @@ function AppContent() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/404" element={<NotFound />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           {STUB_ROUTES.map((route) => (
             <Route key={route.path} path={route.path} element={<StubPage title={route.title} description={route.description} />} />
           ))}

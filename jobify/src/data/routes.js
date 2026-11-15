@@ -21,9 +21,4 @@ export const STUB_ROUTES = [
     title: "Career & Search Insights",
     description: "Actionable guidance on resumes, interview preparation, and application workflows.",
   },
-  {
-    path: "/terms",
-    title: "Terms & Privacy Policy",
-    description: "Information regarding our commitment to privacy and data protection.",
-  },
 ];

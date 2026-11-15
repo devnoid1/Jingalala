@@ -5,7 +5,7 @@
 import { PLANS } from "./plans.js";
 import { env, hasApi } from "../config/env.js";
 
-export const SUPPORT_EMAIL = "support@jingalala.app";
+export const SUPPORT_EMAIL = "hello@jingalala.work";
 
 export const SITE_CONTENT = {
   brand: {
@@ -308,7 +308,7 @@ export const SITE_CONTENT = {
       },
       {
         q: "How can I contact support?",
-        a: "You can reach out directly using the contact form below or email our support desk at support@jingalala.app.",
+        a: "You can reach out directly using the contact form below or email our support desk at hello@jingalala.work.",
       },
     ],
   },
@@ -319,7 +319,7 @@ export const SITE_CONTENT = {
     description:
       "Have a question or need help with your job search? Send us a message and our team will get back to you.",
     details: [
-      { label: "Email Support", value: "support@jingalala.app" },
+      { label: "Email Support", value: "hello@jingalala.work" },
       { label: "Response Time", value: "Within 24 business hours" },
       { label: "Location", value: "San Francisco, CA & Global Remote" },
     ],
@@ -366,7 +366,7 @@ export const SITE_CONTENT = {
       {
         title: "LEGAL",
         links: [
-          { label: "Privacy Policy", href: "/terms" },
+          { label: "Privacy Policy", href: "/privacy" },
           { label: "Terms of Service", href: "/terms" },
         ],
       },
