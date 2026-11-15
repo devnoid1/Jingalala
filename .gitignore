@@ -196,3 +196,6 @@ create_*_resume_pdf.py
 data/proxy_usage.json
 data/careers_discovery.json
 data/careers_discovery.tmp
+
+# wrangler local cache
+infra/cloudflare/inbox-worker/.wrangler/

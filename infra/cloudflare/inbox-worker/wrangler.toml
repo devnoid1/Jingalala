@@ -3,6 +3,9 @@
 name = "jobify-inbox"
 main = "worker.js"
 compatibility_date = "2026-10-01"
+# An email worker has no HTTP surface: do not expose it on workers.dev.
+workers_dev = false
+preview_urls = false
 
 [vars]
 INBOUND_URL = "https://api.yourdomain.com/api/inbound/email"
