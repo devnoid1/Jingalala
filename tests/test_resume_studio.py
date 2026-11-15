@@ -329,8 +329,32 @@ RESUME = ("Jane Doe\nBackend Engineer | Pune, India | jane@example.com\nExperien
           "Skills: Python, FastAPI\n" + "padding " * 10)
 
 
+def used_free_import(db, u):
+    db.add(ResumeTask(user_id=u.id, kind="import", status="done", credits_charged=0))
+    db.commit()
+
+
+def test_the_first_successful_import_is_free_then_it_costs_credits(db, sent):
+    u = user(db)
+    first = rs.start_import(db, u, RESUME)
+    assert first["creditsCharged"] == 0 and balance(db, u) == 100
+    run(rs.run_task(db, first["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Jane Doe"}, "skills": ["Python"]}})))
+    assert db.get(ResumeTask, first["id"]).status == "done"
+    second = rs.start_import(db, u, RESUME)
+    assert second["creditsCharged"] == 5 and balance(db, u) == 95
+
+
+def test_a_failed_free_import_keeps_the_gift_for_the_next_try(db, sent):
+    u = user(db)
+    t = rs.start_import(db, u, RESUME)
+    run(rs.run_task(db, t["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Somebody Else"}}})))     # finds nothing -> not "done"
+    assert db.get(ResumeTask, t["id"]).status != "done"
+    assert rs.start_import(db, u, RESUME)["creditsCharged"] == 0
+
+
 def test_import_replaces_the_profile_with_what_the_resume_said_and_clears_the_text(db, sent):
     u = user(db)
+    used_free_import(db, u)
     task = rs.start_import(db, u, RESUME)
     assert balance(db, u) == 95 and sent[0][0] == "src.tasks.run_resume_task"
     answer = {"basics": {"name": "Jane Doe", "email": "jane@example.com"}, "skills": ["Python", "FastAPI", "Kubernetes"],
@@ -348,6 +372,7 @@ def test_import_replaces_the_profile_with_what_the_resume_said_and_clears_the_te
 
 def test_an_import_that_finds_nothing_is_refunded_and_leaves_the_profile_alone(db, sent):
     u = user(db)
+    used_free_import(db, u)
     rs.save_profile(db, u, PROFILE)
     task = rs.start_import(db, u, RESUME)
     out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Somebody Else"}}})))
@@ -418,7 +443,7 @@ def test_api_402_when_out_of_credits(client, db, clerk_auth):
 def test_api_import_uploads_a_text_file_and_queues_it(client, db, clerk_auth):
     h = clerk_auth.headers("user_ri", "ri@example.com")
     res = client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", RESUME.encode(), "text/plain")})
-    assert res.status_code == 202 and res.json()["kind"] == "import" and res.json()["creditsCharged"] == 5
+    assert res.status_code == 202 and res.json()["kind"] == "import" and res.json()["creditsCharged"] == 0    # first read is free
     assert db.query(ResumeProfile).count() == 0                                              # nothing stored until the worker finishes
     assert client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", b"hi", "text/plain")}).status_code == 422
 
@@ -430,3 +455,22 @@ def test_models_report_unavailable_before_any_charge(client, db, clerk_auth, mon
     client.put("/api/me/resume-profile", headers=h, json=PROFILE)
     assert client.post(f"/api/jobs/{j.id}/resume", headers=h).status_code == 503
     assert db.query(TailoredResume).count() == 0 and db.query(ResumeTask).count() == 0
+
+
+def test_api_linkedin_export_previews_without_saving_or_charging(client, db, clerk_auth):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Profile.csv", "First Name,Last Name,Headline,Summary\nJane,Doe,Engineer,\n")
+        z.writestr("Positions.csv", "Company Name,Title,Description,Location,Started On,Finished On\nNorthwind,Dev,Built things,,2020,\n")
+    h = clerk_auth.headers("user_li", "li@example.com")
+    res = client.post("/api/me/resume-profile/import-linkedin", headers=h, files={"file": ("export.zip", buf.getvalue(), "application/zip")})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["profile"]["basics"]["name"] == "Jane Doe" and body["profile"]["experience"][0]["company"] == "Northwind"
+    assert body["source"] == "linkedin" and body["warnings"]
+    assert db.query(ResumeProfile).count() == 0                                          # preview only; the client saves after review
+    assert client.post("/api/me/resume-profile/import-linkedin", headers=h, files={"file": ("x.zip", b"nope", "application/zip")}).status_code == 415
+    assert client.post("/api/me/resume-profile/import-linkedin", files={"file": ("x.zip", buf.getvalue(), "application/zip")}).status_code == 401

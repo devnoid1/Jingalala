@@ -1,7 +1,8 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
+import { NavLink, Navigate, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
+import { onboardingService } from "../services/onboardingService.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
@@ -138,6 +139,16 @@ export default function DashboardLayout() {
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; };
   }, [drawer]);
+
+  // First visit (or anyone who hasn't done it): offer the welcome flow once. "Skip for now" is remembered.
+  const [welcomeChecked, setWelcomeChecked] = useState(false);
+  const nav = useNavigate();
+  useEffect(() => {
+    if (mode !== "app" || !isSignedIn || welcomeChecked) return;
+    setWelcomeChecked(true);
+    if (onboardingService.skipped()) return;
+    onboardingService.get().then((r) => { if (!r.completed) nav("/app/welcome", { replace: true }); }).catch(() => {});
+  }, [mode, isSignedIn, welcomeChecked, nav]);
 
   if (!authLoaded) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname)}`} replace />;

@@ -64,6 +64,9 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
   const [skillsText, setSkillsText] = useState("");
   const [langText, setLangText] = useState("");
   const fileRef = useRef(null);
+  const linkedinRef = useRef(null);
+  const [liBusy, setLiBusy] = useState(false);
+  const [liNotes, setLiNotes] = useState([]);
   const alive = useRef(true);
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -150,6 +153,27 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
     }
   };
 
+  // Free and local: reads the user's own LinkedIn data export into the form. Nothing is saved until "Save profile".
+  const runLinkedIn = async (file) => {
+    setLiBusy(true);
+    try {
+      const r = await resumeService.importLinkedIn(file);
+      if (!alive.current) return;
+      const keep = data?.basics || {};
+      const basics = { ...r.profile.basics };
+      for (const k of Object.keys(keep)) if (!basics[k] && keep[k]) basics[k] = keep[k]; // LinkedIn doesn't export phone/country/URL
+      const next = { ...r.profile, basics, highlights: data?.highlights || [] };
+      setData(next);
+      syncText(next);
+      setLiNotes(r.warnings || []);
+      toast("Read from your LinkedIn export. Check it, then save.");
+    } catch (e) {
+      toast(e?.message || "Couldn't read that file.", "error");
+    } finally {
+      if (alive.current) setLiBusy(false);
+    }
+  };
+
   return (
     <Dialog open={open} onClose={onClose} title="Resume profile" side width={640}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={!data || saving}>{saving ? "Saving…" : "Save profile"}</Button></>}>
@@ -164,6 +188,18 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
             <Button size="sm" variant="outline" disabled={importing} onClick={() => fileRef.current?.click()}>
               {importing ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />Read from file · {costs.import} credits</>}
             </Button>
+          </div>
+
+          <div className="rounded-lg bg-[#F7F7F7] p-3 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-[12.5px] flex-1 min-w-[200px]">Import from LinkedIn (free). On LinkedIn open Settings, Data privacy, Get a copy of your data, pick Profile, Positions, Education, Skills, then upload the .zip it emails you. We read only your own export; nothing is scraped.</p>
+              <input ref={linkedinRef} type="file" accept=".zip" className="hidden" aria-label="Choose your LinkedIn export (.zip)"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) runLinkedIn(f); }} />
+              <Button size="sm" variant="outline" disabled={liBusy} onClick={() => linkedinRef.current?.click()}>
+                {liBusy ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />LinkedIn export (.zip)</>}
+              </Button>
+            </div>
+            {liNotes.length > 0 && <ul className="list-disc pl-5 text-[11.5px] text-[#9A6A00]">{liNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
           </div>
 
           <Group title="About you">

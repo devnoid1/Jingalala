@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from src.jobify.services import jobs as jobs_service
+from src.jobify.services import onboarding
 from src.jobify.services.tailoring import intake, pipeline, revise
 from src.jobify.services.tailoring import llm as llm_mod
 from src.jobify.services.tailoring.grounding import Grounding
@@ -188,6 +189,8 @@ def start_task(db: Session, user: User, kind: str, *, job_id: int | None = None,
     if len(active) >= MAX_ACTIVE_PER_USER:
         raise HTTPException(status_code=429, detail="You have resume runs still in progress. Wait for them to finish.")
     cost = CREDIT_COSTS[COST_KEY[kind]]
+    if kind == "import" and onboarding.free_import_available(db, user):
+        cost = 0                                                          # welcome gift: the first successful read is free
     task = ResumeTask(user_id=user.id, kind=kind, job_id=job_id, status="queued", payload=json.dumps(payload) if payload else None)
     db.add(task)
     try:
@@ -223,6 +226,10 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
         runner = {"import": _run_import, "tailor": _run_tailor, "refine": _run_refine}[t.kind]
         produced = await runner(db, t, llm)
         t.status, t.finished_at, t.payload = "done", _now(), None
+        if not produced and t.credits_charged == 0:
+            t.status, t.error = "failed", "We couldn't read facts from that. Nothing was charged, so you can try again."
+            db.commit()                                                    # a free read that found nothing doesn't use up the gift
+            return {"status": "failed", "refunded": False}
         if not produced:
             _refund(db, t, "nothing produced")
         else:
