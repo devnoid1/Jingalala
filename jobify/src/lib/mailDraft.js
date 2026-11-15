@@ -23,11 +23,12 @@ export function draftText({ to, subject, body }) {
   return `To: ${clean(to)}\nSubject: ${clean(subject)}\n\n${String(body ?? "").trim()}\n`;
 }
 
-/** Gmail compose link, or null when the body is too long for a URL (use Copy instead). */
-export function gmailComposeUrl({ to, cc, subject, body }) {
+/** Gmail compose link, or null when the body is too long for a URL (use Copy instead). `authuser` = the Gmail address to open it in. */
+export function gmailComposeUrl({ to, cc, subject, body, authuser }) {
   const text = String(body ?? "").replace(/\r\n/g, "\n").trim();
   if (text.length > MAX_URL_BODY) return null;
-  const q = [["view", "cm"], ["fs", "1"], ["to", clean(to)], ["cc", clean(cc)], ["su", clean(subject)], ["body", text]]
+  // authuser picks the Google account when several are signed in (otherwise Gmail opens the browser's default one).
+  const q = [["authuser", clean(authuser)], ["view", "cm"], ["fs", "1"], ["to", clean(to)], ["cc", clean(cc)], ["su", clean(subject)], ["body", text]]
     .filter(([, v]) => v)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join("&");
