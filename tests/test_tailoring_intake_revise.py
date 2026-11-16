@@ -51,7 +51,9 @@ GOOD = {
 
 
 def read(answer, text=RESUME):
-    return run(intake.read_resume(FakeLLM(answer), text))
+    """The whole-resume answer format (Proposal) through verify(): its checks still guard that path.
+    The line-numbered reading that read_resume uses now is covered in tests/test_resume_intake.py."""
+    return intake.verify(intake.Proposal.model_validate(answer), text)
 
 
 # ── intake ───────────────────────────────────────────────────────────────────────────────────────────────

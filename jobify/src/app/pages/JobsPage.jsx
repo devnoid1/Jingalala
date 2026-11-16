@@ -77,7 +77,11 @@ export default function JobsPage() {
       setProfileDraft((d) => ({ ...d, skills: mergeList(d.skills, s.skills), targetRoles: mergeList(d.targetRoles, s.targetRoles),
         locations: mergeList(d.locations, s.locations), years: d.years === "" && s.yearsOfExperience != null ? String(s.yearsOfExperience) : d.years }));
       setImportNotes(s.notes || []);
-      toast("Filled in from your resume. Review it, then save.");
+      const saved = await profileService.get();
+      setProfile(saved);
+      jobService.invalidateLists();
+      setReload((n) => n + 1);
+      toast("Resume profile saved. Review the matching suggestions and save them to apply any changes.");
     } catch (e) {
       toast(e?.message || "Couldn't read that file.", "error");
     } finally {
@@ -297,7 +301,7 @@ export default function JobsPage() {
               <Button variant="outline" size="sm" onClick={() => resumeInput.current?.click()} disabled={importing}>
                 <Upload className="w-3.5 h-3.5" />{importing ? "Reading your resume…" : "Import from resume"}
               </Button>
-              <p className="mt-2 text-[12px] text-[#888]">PDF, DOCX or TXT, up to 1.5 MB. We read it once to suggest fields below and don't keep the file or its text.</p>
+              <p className="mt-2 text-[12px] text-[#888]">PDF, DOCX or TXT, up to 1.5 MB. We save the structured resume profile and matching details, but not the original file or extracted text.</p>
               {importNotes.length > 0 && <ul className="mt-2 text-[12px] text-[#626262] list-disc pl-4 space-y-0.5">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
             </div>
             <Field label="Skills" htmlFor="pf-skills" hint="e.g. Python, FastAPI, PostgreSQL">

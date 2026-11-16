@@ -71,8 +71,8 @@ class PaymentEvent(Base):
 
 
 class ResumeProfile(Base):
-    """A user's structured profile for resume writing (Jobify). `data` is a ProfileData JSON document
-    (src/jobify/services/tailoring/profile_data.py): the only source of facts for tailored resumes."""
+    """A user's structured profile for resume writing (Jobify). `data` is a Profile JSON document
+    (src/jobify/services/tailoring/profile.py): the only source of facts for tailored resumes."""
     __tablename__ = "resume_profiles"
 
     id = Column(Integer, primary_key=True)

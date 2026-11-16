@@ -56,7 +56,7 @@ def put_profile(data: dict[str, Any] = Body(...), user: User = CURRENT_USER, db:
 
 @router.post("/me/resume-profile/import", status_code=202)
 async def import_resume(file: UploadFile = _FILE, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
-    """Read an uploaded resume into the profile with AI (replaces the saved profile when it finishes)."""
+    """Save an instant local read; optionally queue an AI check without delaying the profile."""
     if not _within_limit(user.id):
         raise HTTPException(status_code=429, detail="Too many resume imports. Try again in a little while.")
     data = await file.read(resume_import.MAX_BYTES + 1)
@@ -69,7 +69,7 @@ async def import_resume(file: UploadFile = _FILE, user: User = CURRENT_USER, db:
 
 @router.post("/me/resume-profile/import-text", status_code=202)
 def import_text(body: TextBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
-    """Read pasted profile/resume text into the profile with AI. Same task, charging and refund rules as a file."""
+    """Read pasted resume text immediately, with an optional queued AI check."""
     if not _within_limit(user.id):
         raise HTTPException(status_code=429, detail="Too many resume imports. Try again in a little while.")
     return resume_studio.start_import(db, user, body.text)

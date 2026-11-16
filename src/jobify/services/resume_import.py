@@ -1,12 +1,11 @@
-"""Turn an uploaded resume into SUGGESTED profile fields. Local and deterministic.
+"""Extract job-matching suggestions from an uploaded resume. Local and deterministic.
 
 Rules (CLAUDE.md section 1: never invent experience):
 * Everything returned is text that literally appears in the document. Skills and titles are matched
   against fixed vocabularies; years of experience is only taken from an explicit statement such as
   "5+ years of experience", otherwise it stays None (it is never estimated from date ranges).
-* Nothing is stored. The file and its text live in memory for the length of the request, are never
-  logged, and are never sent to another service (no LLM, no third-party parser).
-* The caller shows the suggestion; the user reviews and saves it through PUT /api/me/profile.
+* This module never stores or sends the file or its text. The route stores only the structured profile
+  and matching fields through resume_studio; this parser returns a suggestion for the Jobs screen.
 
 File handling is defensive: size and page caps, content sniffing instead of trusting the extension,
 no XML parser for .docx (a regex over the text runs, so there is nothing for an XML bomb to attack),

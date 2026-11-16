@@ -6,8 +6,9 @@ import { invalidate, swr } from "../lib/requestCache.js";
  * Matching profile: what Match % on Jobs is computed from. Backend: GET/PUT /me/profile.
  *   get()          -> Profile
  *   save(profile)  -> Profile   (server trims, de-duplicates and validates)
- *   importResume(file) -> { skills, targetRoles, yearsOfExperience, locations, notes }  a SUGGESTION to review;
- *                         nothing is saved or stored server-side (POST /me/profile/resume)
+ *   importResume(file) -> { skills, targetRoles, yearsOfExperience, locations, notes, insights, resumeProfileSaved }
+ *                         saves the structured resume, adds its skills and fills blank matching fields
+ *                         without overwriting existing choices (POST /me/profile/resume)
  * Profile = { skills: string[], targetRoles: string[], yearsOfExperience: number | null,
  *             locations: string[], complete: boolean }
  */
@@ -33,7 +34,7 @@ const live = {
   importResume: (file) => {
     const form = new FormData();
     form.append("file", file);
-    return api("/me/profile/resume", { method: "POST", body: form, timeout: 30000 });
+    return api("/me/profile/resume", { method: "POST", body: form, timeout: 30000 }).finally(() => invalidate("profile"));
   },
 };
 
