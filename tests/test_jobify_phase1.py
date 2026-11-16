@@ -70,7 +70,7 @@ def test_me_requires_auth(client):
 
 def test_me_and_default_subscription(client, supabase_auth):
     me = client.get("/api/me", headers=_auth(supabase_auth)).json()
-    assert {k: me[k] for k in ("id", "email", "avatar", "source")} == {"id": "user_a", "email": "a@example.com", "avatar": None, "source": "clerk"}
+    assert {k: me[k] for k in ("id", "email", "avatar", "source")} == {"id": "user_a", "email": "a@example.com", "avatar": None, "source": "account"}
     assert me["name"]  # full_name from provisioning, else email
     sub = client.get("/api/me/subscription", headers=_auth(supabase_auth)).json()
     assert sub["plan"] is None and sub["status"] == "none"
@@ -123,7 +123,9 @@ def test_pagination(client, supabase_auth, jobs):
 
 
 def test_match_uses_profile_and_match_only(client, supabase_auth, db_session, jobs):
-    db_session.add(CandidateProfile(user_identifier="user_a", full_name="A", email="a@example.com", username="a", skills=json.dumps(["python", "fastapi", "postgres"]),
+    client.get("/api/me", headers=_auth(supabase_auth))      # first request provisions the user
+    user = db_session.query(User).filter(User.auth_user_id == "user_a").one()
+    db_session.add(CandidateProfile(user_identifier=f"user_{user.id}", full_name="A", email="a@example.com", username="a", skills=json.dumps(["python", "fastapi", "postgres"]),
                                     target_roles=json.dumps(["python engineer"]), years_of_experience=6,
                                     target_locations=json.dumps(["india"])))
     db_session.commit()

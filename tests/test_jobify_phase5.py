@@ -181,7 +181,7 @@ def test_regenerate_fills_empty_fields_only(client, supabase_auth, db_session):
     _put(client, h, p)
 
     user = db_session.query(User).filter(User.auth_user_id == "user_a").one()
-    profile = CandidateProfile(user_identifier="user_a", full_name="Profile Name", email="a@example.com",
+    profile = CandidateProfile(user_identifier=f"user_{user.id}", full_name="Profile Name", email="a@example.com",
                                current_title="Staff Engineer", bio_summary="From profile", skills=json.dumps(["Go"]),
                                github_url="https://github.com/alex")
     db_session.add(profile)
@@ -212,7 +212,7 @@ def test_regenerate_fills_empty_fields_only(client, supabase_auth, db_session):
 
 
 def test_clerk_id_placeholder_name_is_not_prefilled(client, supabase_auth, db_session):
-    # Token without a name claim: auto-provisioning stores the Clerk id ("User_A") as full_name.
+    # An account whose full_name is just its provider id ("User_Z", as the old Clerk login stored) must not be prefilled.
     h = _auth(supabase_auth, "z")
     client.get("/api/me", headers=h)
     user = db_session.query(User).filter(User.auth_user_id == "user_z").one()

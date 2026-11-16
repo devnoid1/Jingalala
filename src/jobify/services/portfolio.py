@@ -132,12 +132,13 @@ class PortfolioContent(_Base):
 # --- persistence ------------------------------------------------------------------------
 
 def _real_name(user: User, name: str | None) -> str:
-    """Auto-provisioning stores the Clerk id as the name when the session token has none
-    ("User_3Lhdz..."); that's a placeholder, not something to publish."""
+    """A name equal to the account's provider id ("User_3Lhdz..." from the old Clerk login) is a placeholder, not
+    something to publish."""
     name = (name or "").strip()
     if not name:
         return ""
-    return "" if user.clerk_user_id and name.lower() == user.clerk_user_id.lower() else name
+    ids = {i.lower() for i in (user.clerk_user_id, user.auth_user_id) if i}
+    return "" if name.lower() in ids else name
 
 
 def _default_content(user: User) -> PortfolioContent:

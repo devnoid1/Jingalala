@@ -310,7 +310,9 @@ def test_prompt_is_grounded_in_own_profile_only(client, supabase_auth, db_sessio
     from main import app
     from src.models import Application
 
-    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
+    a = _auth(supabase_auth, "a")
+    # B signs in with no name claim (the display name falls back to the email), so B has nothing the prompt may use.
+    b = supabase_auth.headers("user_b", "b@example.com", user_metadata={"email_verified": True})
     client.put("/api/me/profile", headers=a, json={"skills": ["React", "TypeScript"], "targetRoles": ["Frontend Engineer"],
                                                    "yearsOfExperience": 3, "locations": ["Remote"]})
     p = client.get("/api/portfolio", headers=a).json()
