@@ -224,6 +224,22 @@ class Settings(BaseSettings):
     chat_custom_api_key: Optional[str] = None
     chat_custom_model: str = ""
 
+    # RAG assistant (src/jobify/services/rag/). Defaults to the self-hosted Ollama gateway the chat `custom`
+    # provider points at (CHAT_CUSTOM_BASE_URL / _API_KEY / _MODEL); set RAG_* only to use a different server.
+    rag_base_url: str = ""                       # OpenAI-compatible, e.g. https://llm.example.com/v1
+    rag_api_key: Optional[str] = None
+    rag_chat_model: str = ""                     # empty = chat_custom_model
+    rag_embedding_model: str = "qwen3-embedding:0.6b"
+    rag_embedding_dim: int = 1024                # must match the column the migration made (vector(1024))
+    rag_top_k: int = 6
+    rag_min_score: float = 0.35                  # cosine similarity floor; below it we answer "I don't know" without the model
+    rag_max_context_chars: int = 6000
+    rag_answer_max_tokens: int = 400
+    rag_timeout_s: float = 50.0                  # CPU inference is slow and the answer is not streamed; stay under Vercel's 60 s
+    rag_rate_per_minute: int = 4
+    rag_rate_per_day: int = 100
+    rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
+
 
     # Sender identity (used in outreach emails, cover letters, etc.)
     sender_name: Optional[str] = None
