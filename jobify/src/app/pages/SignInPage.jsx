@@ -5,6 +5,7 @@ import Logo from "../../components/Logo.jsx";
 import { Button } from "../ui.jsx";
 import { useAuthState } from "../../lib/auth.jsx";
 import { hasAuthConfig, supabase } from "../../lib/supabase.js";
+import { env } from "../../config/env.js";
 
 /** Shown when sign-in can't work: this build has no Supabase keys. */
 function AuthUnavailable() {
@@ -37,10 +38,11 @@ const LinkedInMark = () => (
   </svg>
 );
 
-const PROVIDERS = [
+const ALL_PROVIDERS = [
   { id: "google", label: "Continue with Google", Mark: GoogleMark },
   { id: "linkedin_oidc", label: "Continue with LinkedIn", Mark: LinkedInMark },
 ];
+const PROVIDERS = ALL_PROVIDERS.filter((p) => env.authProviders.includes(p.id));
 
 /** A failed OAuth round trip comes back as ?error_description=... (or in the hash). Read it once for display. */
 function returnedError() {
@@ -110,7 +112,7 @@ export default function SignInPage() {
 
         <div className="text-center">
           <h1 className="text-[22px] font-semibold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
-          <p className="mt-1 text-[13px] text-[#626262]">Continue with Google or LinkedIn. Your account is created the first time you sign in.</p>
+          <p className="mt-1 text-[13px] text-[#626262]">Your account is created the first time you sign in.</p>
         </div>
 
         {hasAuthConfig ? <AuthPanel redirect={redirect} /> : <AuthUnavailable />}
