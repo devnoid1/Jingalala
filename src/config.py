@@ -143,7 +143,7 @@ class Settings(BaseSettings):
     allowed_hosts: str = ""                      # comma-separated Host allow-list; empty = any
     max_request_bytes: int = 2_000_000           # body cap; inbound email gets max_inbound_email_bytes
     max_inbound_email_bytes: int = 25_000_000
-    legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Clerk is the login)
+    legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Supabase Auth is the login)
     legacy_routes_enabled: bool = False          # production: non-product (legacy main.py) routes for non-admins
     # Long-lived in-process engines started by the API lifespan (outreach follow-up/reply scheduler,
     # Godfather 24x7 daemon). None = auto: on, except on serverless (Vercel sets VERCEL=1) where every
@@ -224,6 +224,30 @@ class Settings(BaseSettings):
     chat_custom_api_key: Optional[str] = None
     chat_custom_model: str = ""
 
+    # RAG assistant (src/jobify/services/rag/). Defaults to the self-hosted Ollama gateway the chat `custom`
+    # provider points at (CHAT_CUSTOM_BASE_URL / _API_KEY / _MODEL); set RAG_* only to use a different server.
+    rag_base_url: str = ""                       # OpenAI-compatible, e.g. https://llm.example.com/v1
+    rag_api_key: Optional[str] = None
+    rag_chat_model: str = ""                     # empty = chat_custom_model
+    rag_embedding_model: str = "qwen3-embedding:0.6b"
+    rag_embedding_dim: int = 1024                # must match the column the migration made (vector(1024))
+    rag_top_k: int = 6
+    rag_min_score: float = 0.35                  # cosine similarity floor; below it we answer "I don't know" without the model
+    rag_max_context_chars: int = 6000
+    rag_answer_max_tokens: int = 400
+    rag_timeout_s: float = 50.0                  # CPU inference is slow and the answer is not streamed; stay under Vercel's 60 s
+    rag_rate_per_minute: int = 4
+    rag_rate_per_day: int = 100
+    rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
+    # Resume review (ATS pointers, src/jobify/services/tailoring/ats_review.py). Runs on the worker, one short model
+    # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
+    ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain
+    ats_review_max_lines: int = 6                # resume lines rewritten per review (the rest get rule-based pointers)
+    ats_review_budget_s: float = 300.0           # stop starting new rewrites after this long
+    ats_review_timeout_s: float = 120.0          # one small-model call
+    ats_review_max_tokens: int = 220             # one line + a short reason
+    ats_review_temperature: float = 0.3
+
 
     # Sender identity (used in outreach emails, cover letters, etc.)
     sender_name: Optional[str] = None
@@ -244,14 +268,12 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
     default_signup_credits: int = 50
 
-    # Clerk Authentication Bridge & Webhooks
-    clerk_issuer: Optional[str] = None
-    clerk_jwks_url: Optional[str] = None
-    clerk_webhook_secret: Optional[str] = None
-    clerk_secret_key: Optional[str] = None
-    # Comma-separated frontend origins allowed in the token's azp claim, e.g.
-    # "https://app.jobify.com,http://localhost:3000". Empty = azp not checked.
-    clerk_authorized_parties: str = ""
+    # Supabase Auth (the customer login). Tokens are verified against the project's public JWKS, so the
+    # only thing needed is the project URL. Nothing here is a secret except the two optional keys below.
+    supabase_url: Optional[str] = None           # https://<project-ref>.supabase.co
+    supabase_audience: str = "authenticated"
+    supabase_jwt_secret: Optional[str] = None    # ONLY for a legacy project that still signs with HS256
+    supabase_service_role_key: Optional[str] = None  # optional: lets DELETE /api/auth/account also remove the login
     allow_dev_auth_tokens: bool = False  # enables dev_token_admin when ENV=development
     # Local-only superuser seed. Never runs in production; needs both flags (no default password).
     seed_dev_admin: bool = False
@@ -283,10 +305,6 @@ class Settings(BaseSettings):
     inbox_smtp_starttls: bool = True
     inbox_daily_send_limit: int = 50
     gmail_send_daily_limit: int = 25   # outreach emails per user per 24 h from their own Gmail (reputation guard)
-
-    @property
-    def clerk_authorized_parties_list(self) -> List[str]:
-        return [p.strip().rstrip("/") for p in self.clerk_authorized_parties.split(",") if p.strip()]
 
     # Stripe Billing & Subscriptions
     stripe_secret_key: Optional[str] = None

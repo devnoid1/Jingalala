@@ -67,8 +67,7 @@ def test_safe_trace_id(given, kept):
 
 GOOD = dict(
     database_url="postgresql://u:p@db/x", multi_tenant_enabled=True, allow_dev_auth_tokens=False, seed_dev_admin=False,
-    clerk_issuer="https://clerk.example.com", clerk_jwks_url=None, clerk_authorized_parties="https://app.example.com",
-    clerk_webhook_secret="whsec_x", token_encryption_key="k", cors_origins="https://app.example.com",
+    supabase_url="https://abc.supabase.co", token_encryption_key="k", cors_origins="https://app.example.com",
     frontend_url="https://app.example.com", auto_send_emails=False, inbox_domain=None, inbound_webhook_secret=None,
 )
 
@@ -82,9 +81,8 @@ def test_production_settings_good_config_passes():
     ({"multi_tenant_enabled": False}, "MULTI_TENANT_ENABLED"),
     ({"allow_dev_auth_tokens": True}, "ALLOW_DEV_AUTH_TOKENS"),
     ({"seed_dev_admin": True}, "SEED_DEV_ADMIN"),
-    ({"clerk_issuer": None}, "CLERK_ISSUER"),
-    ({"clerk_authorized_parties": ""}, "CLERK_AUTHORIZED_PARTIES"),
-    ({"clerk_webhook_secret": None}, "CLERK_WEBHOOK_SECRET"),
+    ({"supabase_url": None}, "SUPABASE_URL"),
+    ({"supabase_url": "http://abc.supabase.co"}, "SUPABASE_URL"),
     ({"token_encryption_key": None}, "TOKEN_ENCRYPTION_KEY"),
     ({"cors_origins": "https://app.example.com,http://localhost:3000"}, "CORS_ORIGINS"),
     ({"frontend_url": "http://app.example.com"}, "FRONTEND_URL"),

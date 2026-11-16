@@ -117,6 +117,13 @@ app.conf.update(
     result_serializer="json",
     accept_content=["json"],
 
+    # Idle Redis traffic. A hosted Redis (Upstash) counts every command, and an idle worker with Celery's defaults
+    # sends about 100,000 a day (a BRPOP every second, plus heartbeat/gossip/remote-control pub/sub), which used up the
+    # 500,000-command monthly free quota in five days and stopped the whole queue. A BRPOP blocks until a job arrives, so
+    # a 30 s timeout costs no pickup latency; it only stops the empty re-polling. Keep any socket_timeout above this.
+    broker_transport_options={"polling_interval": 30, "health_check_interval": 90},
+    worker_enable_remote_control=False,   # no pidbox pub/sub (we never use `celery inspect`/`control`)
+
     # Reliability
     task_acks_late=True,           # ack only after task completes (safe on crash)
     task_reject_on_worker_lost=True,
@@ -244,17 +251,6 @@ def scrape_catalog_query(query: str, ondemand: bool = False) -> dict:
     except Exception as exc:  # noqa: BLE001 - reported in the run summary instead
         log.error("[catalog] query='%s' failed: %s", query, exc, exc_info=True)
         return {"query": query, "stored": 0, "error": f"{type(exc).__name__}: {exc}"[:300]}
-
-
-@app.task(name="src.tasks.find_job_contacts", time_limit=150, soft_time_limit=120)
-def find_job_contacts(lookup_id: int) -> dict:
-    """Jobify paid contact lookup for one (user, job): curated founders + the company's own public leadership
-    page. Never raises; failures refund the credits (src/jobify/services/contact_lookup.py)."""
-    from src.database import SessionLocal
-    from src.jobify.services import contact_lookup
-
-    with SessionLocal() as db:
-        return _run(contact_lookup.run_lookup(db, lookup_id))
 
 
 @app.task(name="src.tasks.run_resume_task", time_limit=420, soft_time_limit=390)

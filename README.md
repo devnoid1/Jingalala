@@ -17,13 +17,13 @@ job-finder/
 │   ├── services/        shared services (credits, billing, catalog runs, email classifier) + legacy
 │   ├── agents/          core agents 1-15 + orchestrator.py
 │   ├── experimental/    agents 16-26 + their services (unwired; audit before use)
-│   ├── auth/            Clerk RS256 + legacy HS256 JWT verification
+│   ├── auth/            Supabase Auth (JWKS) + legacy HS256 JWT verification
 │   ├── job_sources/     the one job-fetch entry point: 52 sources (31 keyless), concurrent, deduped (`python -m src.job_sources --list`)
 │   ├── company_sources/ registries/ (curated company lists) + miners/ (careers/contact miners)
 │   ├── models.py        SQLAlchemy models    database.py  engine/session
 │   ├── tasks.py         Celery tasks         cli.py       NEXUS CLI
 │   └── config.py        Pydantic settings (reads .env)
-├── jobify/              Product frontend: React 19, Vite 8, Tailwind 4, Clerk
+├── jobify/              Product frontend: React 19, Vite 8, Tailwind 4, Supabase Auth
 ├── config/              safe profile and target-company examples; personal configs are local-only
 ├── data/                local-only resume, tracker, pipeline, and agent state
 ├── alembic/             migrations: baseline + one revision per Jobify phase
@@ -59,12 +59,12 @@ The full stack (Postgres, Redis, API, Celery worker/beat/flower, Ollama) runs wi
 ```bash
 cd jobify
 npm install
-copy env.example .env.local            # set VITE_CLERK_PUBLISHABLE_KEY
+copy env.example .env.local            # set VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
 npm run dev                            # http://localhost:3000
 npm run check                          # typecheck + build
 ```
 
-`/demo/*` works with no login and mock data. `/app/*` needs a Clerk session. To point Jobify at the local API, set `VITE_API_BASE_URL=http://localhost:8000/api` (the backend CORS default already allows `:3000`). Leave it empty to stay on mocks.
+`/demo/*` works with no login and mock data. `/app/*` needs a signed-in session (Supabase Auth). To point Jobify at the local API, set `VITE_API_BASE_URL=http://localhost:8000/api` (the backend CORS default already allows `:3000`). Leave it empty to stay on mocks.
 
 **Background jobs** (need Redis)
 
@@ -149,7 +149,7 @@ cd jobify && npm run check
 
 ## Status
 
-**Not production-ready yet.** Every API route requires a Clerk token unless it is on an explicit public allow-list, and every Jobify query is filtered to the signed-in user.
+**Not production-ready yet.** Every API route requires a login token unless it is on an explicit public allow-list, and every Jobify query is filtered to the signed-in user.
 
 | Jobify feature | State |
 |---|---|

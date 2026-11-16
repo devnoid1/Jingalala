@@ -65,3 +65,34 @@ def test_answers_are_per_user_and_the_free_import_gift_is_per_user(db):
     db.add(ResumeTask(user_id=a.id, kind="import", status="done", credits_charged=0))
     db.commit()
     assert ob.get(db, a)["freeImport"] is False and ob.get(db, b)["freeImport"] is True
+
+
+def test_whatsapp_is_optional_normalised_and_validated():
+    assert ob.Answers().whatsapp is None and ob.Answers(whatsapp="").whatsapp is None
+    assert ob.Answers(whatsapp="+91 98765-43210").whatsapp == "+919876543210"
+    for bad in ["9876543210", "+0123456789", "+12", "+91abc98765", "+" + "9" * 16]:
+        with pytest.raises(ValidationError):
+            ob.Answers(whatsapp=bad)
+
+
+def test_portfolio_link_gets_a_scheme_and_rejects_junk():
+    assert ob.Answers(portfolioUrl="github.com/me").portfolioUrl == "https://github.com/me"
+    assert ob.Answers(portfolioUrl="  ").portfolioUrl is None
+    for bad in ["not a link", "javascript:alert(1)", "https://user@evil.com", "localhost", "ftp://x.com/a b"]:
+        with pytest.raises(ValidationError):
+            ob.Answers(portfolioUrl=bad)
+
+
+def test_terms_timestamp_is_server_stamped_sticky_and_cleared_on_withdrawal(db):
+    u = make_user(db)
+    out = ob.save(db, u, ob.Answers(acceptedTerms=True, termsAcceptedAt="1999-01-01T00:00:00"))
+    stamp = out["answers"]["termsAcceptedAt"]
+    assert stamp and not stamp.startswith("1999")                    # a client-sent value is ignored
+    assert ob.save(db, u, ob.Answers(acceptedTerms=True))["answers"]["termsAcceptedAt"] == stamp
+    assert ob.save(db, u, ob.Answers(acceptedTerms=False))["answers"]["termsAcceptedAt"] is None
+    assert ob.save(db, u, ob.Answers())["answers"]["marketingEmails"] is False      # marketing is its own opt-in
+
+
+def test_company_prefs_are_collapsed_and_capped():
+    assert ob.Answers(companyPrefs="  Series A,\n AI   startup ").companyPrefs == "Series A, AI startup"
+    assert len(ob.Answers(companyPrefs="x" * 500).companyPrefs) == 300

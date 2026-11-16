@@ -5,7 +5,13 @@
 const trimSlash = (s = "") => s.replace(/\/+$/, "");
 
 export const env = Object.freeze({
-  clerkPublishableKey: import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || "",
+  // Supabase Auth. Both values are public by design (the anon key only works within row-level rules, and we use
+  // Supabase for sign-in only: no tables are read from the browser). The service-role key must never appear here.
+  supabaseUrl: trimSlash(import.meta.env.VITE_SUPABASE_URL || ""),
+  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
+  // Which sign-in buttons to show: comma-separated Supabase provider ids. Only list a provider after it is enabled in
+  // Supabase (Auth -> Providers), otherwise its button leads to an error. Add "linkedin_oidc" once LinkedIn is set up.
+  authProviders: (import.meta.env.VITE_AUTH_PROVIDERS || "google").split(",").map((s) => s.trim()).filter(Boolean),
   apiBaseUrl: trimSlash(import.meta.env.VITE_API_BASE_URL || ""),
   newsletterEndpoint: import.meta.env.VITE_NEWSLETTER_ENDPOINT || "",
   supportEmail: import.meta.env.VITE_SUPPORT_EMAIL || "",

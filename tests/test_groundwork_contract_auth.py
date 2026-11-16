@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from src.api.contract import paginate, scoped
 from src.api_error_handlers import register_error_handlers
-from src.auth.dependencies import get_current_user, set_clerk_jwks_client
+from src.auth.dependencies import get_current_user
 from src.config import settings
 from src.models import Application, Job, User
 
@@ -18,31 +18,41 @@ def _creds(token):
 
 # --- auth ------------------------------------------------------------------
 
-def test_valid_clerk_token_provisions_user(clerk_auth, test_db):
-    user = get_current_user(_creds(clerk_auth.token("user_new", "new@example.com")), test_db)
-    assert user.clerk_user_id == "user_new"
+def test_valid_token_provisions_user(supabase_auth, test_db):
+    user = get_current_user(_creds(supabase_auth.token("user_new", "new@example.com")), test_db)
+    assert user.auth_user_id == "user_new"
     assert user.credits_balance == settings.default_signup_credits
 
 
-def test_clerk_token_rejected_when_jwks_not_configured(clerk_auth, test_db):
-    token = clerk_auth.token("user_forged")
-    set_clerk_jwks_client(None)
-    settings_issuer = settings.clerk_issuer
-    try:
-        settings.clerk_issuer = None
-        with pytest.raises(HTTPException) as exc:
-            get_current_user(_creds(token), test_db)
-        assert exc.value.status_code == 401
-        assert test_db.query(User).filter(User.clerk_user_id == "user_forged").first() is None
-    finally:
-        settings.clerk_issuer = settings_issuer
-
-
-def test_token_for_other_origin_rejected(clerk_auth, test_db):
+def test_token_rejected_when_project_not_configured(supabase_auth, test_db, monkeypatch):
+    token = supabase_auth.token("user_forged")
+    monkeypatch.setattr(settings, "supabase_url", None)
     with pytest.raises(HTTPException) as exc:
-        get_current_user(_creds(clerk_auth.token(azp="https://evil.example.com")), test_db)
+        get_current_user(_creds(token), test_db)
     assert exc.value.status_code == 401
-    assert "not issued for this app" in exc.value.detail
+    assert test_db.query(User).filter(User.auth_user_id == "user_forged").first() is None
+
+
+def test_token_from_another_project_rejected(supabase_auth, test_db):
+    with pytest.raises(HTTPException) as exc:
+        get_current_user(_creds(supabase_auth.token(iss="https://other.supabase.co/auth/v1")), test_db)
+    assert exc.value.status_code == 401
+    assert test_db.query(User).count() == 0
+
+
+def test_a_stale_clerk_style_token_is_refused(supabase_auth, test_db):
+    """Old Clerk RS256 sessions must fail with a 401, never be treated as a login."""
+    import time
+
+    import jwt
+
+    now = int(time.time())
+    stale = jwt.encode({"sub": "user_3abc", "email": "a@example.com", "iss": "https://clerk.example.com", "exp": now + 300},
+                       supabase_auth.private_pem, algorithm="RS256")
+    with pytest.raises(HTTPException) as exc:
+        get_current_user(_creds(stale), test_db)
+    assert exc.value.status_code == 401
+    assert test_db.query(User).count() == 0
 
 
 @pytest.mark.multi_tenant
@@ -55,7 +65,7 @@ def test_dev_admin_token_disabled_by_default(test_db, monkeypatch):
     assert exc.value.status_code == 401
 
 
-def test_global_auth_blocks_anonymous_non_public_route(clerk_auth):
+def test_global_auth_blocks_anonymous_non_public_route(supabase_auth):
     from main import app
 
     client = TestClient(app)
@@ -65,7 +75,7 @@ def test_global_auth_blocks_anonymous_non_public_route(clerk_auth):
     assert client.get("/api/health").status_code != 401
 
 
-def test_startups_gallery_is_not_public(clerk_auth, monkeypatch):
+def test_startups_gallery_is_not_public(supabase_auth, monkeypatch):
     """/api/startups-gallery/founders returns mined contact emails. It was on the public allow-list
     (and public paths skip the production route policy), so anonymous callers could read it."""
     from main import app
@@ -82,7 +92,7 @@ def test_startups_gallery_is_not_public(clerk_auth, monkeypatch):
     # Logged-in customers still cannot reach it in production (legacy route -> 404, admins only).
     monkeypatch.setattr(settings, "env", "production")
     monkeypatch.setattr(settings, "legacy_routes_enabled", False)
-    res = client.get("/api/startups-gallery/founders", headers=clerk_auth.headers("user_gal", "gal@example.com"))
+    res = client.get("/api/startups-gallery/founders", headers=supabase_auth.headers("user_gal", "gal@example.com"))
     assert res.status_code == 404
 
 
@@ -123,7 +133,7 @@ def test_402_maps_to_credits_required(contract_client):
     assert err["balance"] == 2
 
 
-def test_unhandled_server_error_uses_contract_envelope(clerk_auth):
+def test_unhandled_server_error_uses_contract_envelope(supabase_auth):
     from main import app
     from fastapi import APIRouter
 
@@ -135,7 +145,7 @@ def test_unhandled_server_error_uses_contract_envelope(clerk_auth):
 
     app.include_router(router)
     try:
-        res = TestClient(app, raise_server_exceptions=False).get("/api/__boom", headers=clerk_auth.headers())
+        res = TestClient(app, raise_server_exceptions=False).get("/api/__boom", headers=supabase_auth.headers())
         body = res.json()
         assert res.status_code == 500 and body["error"]["code"] == "INTERNAL_ERROR" and body["error"]["trace_id"]
         assert "10.0.0.5" not in res.text

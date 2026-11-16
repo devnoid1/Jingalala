@@ -17,11 +17,11 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Chunk by how it is loaded, so a first visit downloads only what the page it lands on needs:
-        //  - clerk: ~half a megabyte, only for sign-in / app routes and returning users (components/ClerkGate.jsx);
+        //  - supabase: the auth SDK, only for sign-in / app routes and returning users (components/AuthGate.jsx);
         //  - react, motion: stable vendor files that stay cached across app deploys.
         codeSplitting: {
           groups: [
-            { name: 'vendor-clerk', test: /node_modules[\/]@clerk[\/]/, priority: 30 },
+            { name: 'vendor-supabase', test: /node_modules[\/]@supabase[\/]/, priority: 30 },
             { name: 'vendor-react', test: /node_modules[\/](react|react-dom|react-router|react-router-dom|scheduler)[\/]/, priority: 20 },
             { name: 'vendor-motion', test: /node_modules[\/](motion|motion-dom|motion-utils|framer-motion)[\/]/, priority: 10 },
           ],
