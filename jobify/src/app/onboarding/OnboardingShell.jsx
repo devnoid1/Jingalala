@@ -102,7 +102,7 @@ export function TextCard({ value, onChange, placeholder, label, maxLength = 300,
   return (
     <textarea aria-label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} data-autofocus={autoFocus ? "" : undefined}
       value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} rows={rows}
-      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-[#111] placeholder:text-[#9B9B97] outline-none transition-colors focus:border-[#111]", PAPER, error ? "border-[#D94B4B]" : LINE)} />
+      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-[#111] placeholder:text-[#9B9B97] outline-none transition-colors", PAPER, error ? "border-[#D94B4B]" : LINE)} />
   );
 }
 
@@ -123,11 +123,11 @@ export function SuggestionChips({ items, onPick, isActive }) {
 export function PhoneField({ iso, national, onChange, error, onBlur, errorId }) {
   const c = COUNTRIES.find((x) => x[0] === iso) || COUNTRIES[0];
   return (
-    <div className={cn("mt-5 flex h-11 rounded-lg border transition-colors focus-within:border-[#111]", PAPER, error ? "border-[#D94B4B]" : LINE)}>
+    <div className={cn("mt-5 flex h-11 rounded-lg border transition-colors focus-within:outline-2 focus-within:outline-[#111] focus-within:outline-offset-[3px]", PAPER, error ? "border-[#D94B4B]" : LINE)}>
       <label className={cn("relative flex items-center gap-1 pl-3 pr-2 border-r cursor-pointer text-[13px] text-[#444]", LINE)}>
         <span aria-hidden="true" className="font-medium">{c[0]}</span>
         <ChevronsUpDown className="w-3 h-3 text-[#7A7A76]" aria-hidden="true" />
-        <select aria-label="Country code" value={c[0]} onChange={(e) => onChange({ iso: e.target.value, national })} className="absolute inset-0 w-full opacity-0 cursor-pointer">
+        <select aria-label="Country code" value={c[0]} onChange={(e) => onChange({ iso: e.target.value, national })} className="absolute inset-0 w-full opacity-0 cursor-pointer focus-visible:outline-none!">
           {COUNTRIES.map(([i, name, dial]) => <option key={i} value={i}>{name} (+{dial})</option>)}
         </select>
       </label>
@@ -135,7 +135,7 @@ export function PhoneField({ iso, national, onChange, error, onBlur, errorId }) 
       <input type="tel" inputMode="tel" autoComplete="tel-national" data-autofocus="" aria-label="WhatsApp number" aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
         value={national} maxLength={16} placeholder="98765 43210"
         onChange={(e) => onChange({ iso: c[0], national: e.target.value.replace(/[^\d\s-]/g, "") })} onBlur={onBlur}
-        className="min-w-0 flex-1 bg-transparent px-2 text-[14px] text-[#111] placeholder:text-[#B0B0AC] outline-none" />
+        className="min-w-0 flex-1 bg-transparent px-2 text-[14px] text-[#111] placeholder:text-[#B0B0AC] outline-none focus-visible:outline-none!" />
     </div>
   );
 }

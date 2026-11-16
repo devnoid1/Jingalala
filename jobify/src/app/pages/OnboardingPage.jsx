@@ -74,7 +74,7 @@ function Chips({ items, onChange, placeholder, max = 5, label }) {
       <input aria-label={label} data-autofocus="" value={text} placeholder={items.length >= max ? `That's ${max}, nice` : placeholder} disabled={items.length >= max} maxLength={60}
         onChange={(e) => setText(e.target.value)} onBlur={add}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
-        className={cn("w-full h-11 rounded-lg border border-[#E4E4E0] px-3.5 text-[14px] outline-none focus:border-[#111] placeholder:text-[#9B9B97]", PAPER)} />
+        className={cn("w-full h-11 rounded-lg border border-[#E4E4E0] px-3.5 text-[14px] outline-none placeholder:text-[#9B9B97]", PAPER)} />
       <p className="mt-1.5 text-[12px] text-[#7A7A76]">Press Enter to add. Up to {max}.</p>
     </div>
   );
@@ -256,10 +256,13 @@ export default function OnboardingPage() {
     else if (canContinue) go(1);
   };
 
+  const focusText = () => requestAnimationFrame(() => formRef.current?.querySelector("textarea")?.focus());
+
   const addIdea = (idea) => {
     const t = a.companyPrefs || "";
     if (t.toLowerCase().includes(idea.toLowerCase())) return;
     set({ companyPrefs: (t.trim() ? `${t.trim().replace(/,$/, "")}, ` : "") + idea });
+    focusText();
   };
 
   return (
@@ -332,7 +335,7 @@ export default function OnboardingPage() {
                       <div className="mt-2">
                         <p className="text-[12px] text-[#6A6A66] mb-1.5">Open your own LinkedIn profile, press Ctrl+A then Ctrl+C, and paste it here.</p>
                         <textarea value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Paste your profile text" rows={5} maxLength={20000}
-                          className={cn("w-full rounded-lg border border-[#E4E4E0] p-3 text-[13px] outline-none focus:border-[#111]", PAPER)} />
+                          className={cn("w-full rounded-lg border border-[#E4E4E0] p-3 text-[13px] outline-none", PAPER)} />
                         <button type="button" disabled={busy || paste.trim().length < 80} onClick={onPaste} className="mt-2 h-8 rounded-md bg-[#111] px-3 text-[12.5px] font-medium text-white disabled:opacity-50">{busy ? "Reading…" : "Read it"}</button>
                       </div>
                     )}
@@ -346,7 +349,7 @@ export default function OnboardingPage() {
               <Question headingRef={headingRef} title="Do you have a portfolio, GitHub, or case-study link to include?">
                 <TextCard autoFocus label="Portfolio or profile link" value={a.portfolioUrl || ""} onChange={(v) => set({ portfolioUrl: v })} placeholder="github.com/you or yoursite.com" maxLength={200} rows={4} error={urlError} describedBy={urlError ? "url-error" : undefined} />
                 {urlError && <p id="url-error" role="alert" className="mt-2 text-[12px] text-[#D94B4B]">{urlError}</p>}
-                <SuggestionChips items={LINK_STARTS.map((x) => x[0])} onPick={(label) => { if (!(a.portfolioUrl || "").trim()) set({ portfolioUrl: LINK_STARTS.find((x) => x[0] === label)[1] }); }} />
+                <SuggestionChips items={LINK_STARTS.map((x) => x[0])} onPick={(label) => { if (!(a.portfolioUrl || "").trim()) set({ portfolioUrl: LINK_STARTS.find((x) => x[0] === label)[1] }); focusText(); }} />
               </Question>
             )}
 

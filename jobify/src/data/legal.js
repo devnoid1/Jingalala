@@ -19,6 +19,7 @@ export const PRIVACY = {
       items: [
         "Account details from our sign-in provider: your name, email address and profile photo.",
         "What you give us: your resume or profile text, your job preferences, notes on applications, portfolio content, and your answers in the welcome flow.",
+        "Optional contact details from the welcome flow: a WhatsApp number and a portfolio link, only if you enter them. We store the number as you typed it, we do not verify it, and we do not share it with employers or anyone else.",
         "Your activity: jobs you save or mark as applied, applications on your board, founders you unlock, and your credit balance and payment status.",
         "Mail handled by your Jingalala address: messages sent to your personal Jingalala inbox address (name.xxxx@mail.jingalala.work), and the replies you send from it.",
         "Technical data: request logs with a trace ID, error details, IP address and browser type, kept for security and debugging.",
@@ -30,6 +31,7 @@ export const PRIVACY = {
         "To run the product: show jobs, score your match, build tailored resumes, track applications and move cards when a reply arrives.",
         "To charge and protect your account: credits, payments, abuse and fraud prevention, rate limits.",
         "To contact you about your account, such as a new-reply notice that contains a link only, never the message body.",
+        "To send product updates by email only if you ticked the optional updates box in the welcome flow. Your consent to this policy and our terms is recorded with the date and time.",
         "We do not sell your personal data and we do not use it for advertising.",
       ],
     },
