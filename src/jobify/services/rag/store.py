@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Literal
 
-from sqlalchemy import and_, or_, text
+from sqlalchemy import and_, insert, or_, text
 from sqlalchemy.orm import Session
 
 from src.config import settings
@@ -107,10 +107,21 @@ def upsert_sources(db: Session, scope: str, user: User | None, sources: list[Sou
         for r in existing.get((s.source_type, s.source_id), []):
             db.delete(r)
     db.flush()
-    for (s, n, p), vec in zip(flat, vectors, strict=True):
-        db.add(RagChunk(scope=scope, user_id=uid, source_type=s.source_type, source_id=s.source_id, chunk_no=n,
-                        title=s.title[:300], content=p, content_hash=_hash(s.title, p), embedding=emb.to_text(vec),
-                        embedding_model=settings.rag_embedding_model, meta=json.dumps(s.meta)))
+    rows = [{"scope": scope, "user_id": uid, "source_type": s.source_type, "source_id": s.source_id, "chunk_no": n,
+             "title": s.title[:300], "content": p, "content_hash": _hash(s.title, p),
+             "embedding_model": settings.rag_embedding_model, "meta": json.dumps(s.meta)} for s, n, p in flat]
+    if rows and has_pgvector(db):
+        # A real vector column rejects anything bound as text (psycopg2 types the parameter, even NULL), so the
+        # embedding is left out of the INSERT and written by an explicit CAST right after it. The ids are matched to the
+        # vectors by position, so they must come back in parameter order: a batched INSERT ... RETURNING doesn't
+        # promise that unless asked, and a mismatch would silently give passages each other's embeddings.
+        ids = db.execute(insert(RagChunk).returning(RagChunk.id, sort_by_parameter_order=True), rows).scalars().all()
+        db.execute(text("UPDATE rag_chunks SET embedding = CAST(:e AS vector) WHERE id = :id"),
+                   [{"id": i, "e": emb.to_text(v)} for i, v in zip(ids, vectors, strict=True)])
+    elif rows:
+        for row, vec in zip(rows, vectors, strict=True):
+            row["embedding"] = emb.to_text(vec)
+        db.execute(insert(RagChunk), rows)
     db.commit()
     stats["indexed"] = len(changed)
     stats["chunks"] = len(flat)
@@ -152,8 +163,10 @@ def has_pgvector(db: Session) -> bool:
         return False
     key = str(db.bind.url)
     if key not in _pgvector:
-        try:
-            _pgvector[key] = db.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")).first() is not None
+        try:                       # the COLUMN must be a vector (the migration converts it); the extension alone is not enough
+            _pgvector[key] = db.execute(text(
+                "SELECT 1 FROM information_schema.columns WHERE table_name = 'rag_chunks' "
+                "AND column_name = 'embedding' AND udt_name = 'vector'")).first() is not None
         except Exception:
             db.rollback()
             _pgvector[key] = False
