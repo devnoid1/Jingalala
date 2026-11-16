@@ -11,7 +11,8 @@ import { api, isLive } from "../lib/apiClient.js";
  *   unlock(id, credits)-> Promise<{ ok, state, cost?, company?, error? }>
  * Live (/app + API): GET /founders, GET /founders/facets, GET /me/founders/state,
  *   PUT /me/founders/:id/saved, POST /founders/:id/unlock. The server charges credits and
- *   only returns founder emails for companies the user has unlocked.
+ *   only returns founder emails for companies the user has unlocked. Each founder then carries
+ *   `email` and `emailVerified`; false means a pattern guess that may bounce, and the UI labels it.
  * /demo or no API: fictional fixtures; no real contact data.
  */
 const mock = {
