@@ -21,7 +21,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from .profile import Basics, Certification, Education, Experience, Language, Profile, Project, Skill
-from .skills import norm, same_skill, vocab_hits
+from .skills import SKILL_PATTERNS, norm, same_skill, vocab_hits
 
 # ── lines ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -274,8 +274,11 @@ def _skill_items(lines: list[Line]) -> list[str]:
     out: list[str] = []
     for ln in lines:
         t = re.sub(r"^[^:]{2,30}:\s*", "", ln.text)            # "Languages: Python, Go" -> "Python, Go"
+        for skill in vocab_hits(t):
+            if "/" in skill:
+                t = SKILL_PATTERNS[skill].sub(lambda m: m.group(0).replace("/", "\0"), t)
         for part in re.split(r"\s*(?:,|\||;|•|·|/(?!\w*/)|\s{2,})\s*", t):
-            p = part.strip(" .()")
+            p = part.replace("\0", "/").strip(" .()")
             if 1 < len(p) <= 40 and len(p.split()) <= 4 and not any(norm(p) == norm(x) for x in out):
                 out.append(p)
     return out

@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from src.database import get_db
 from src.jobify.services import resume_studio as rs
-from src.jobify.services.tailoring import intake, revise
+from src.jobify.services.tailoring import intake, resume_parse, revise
 from src.jobify.services.tailoring import llm as llm_mod
 from src.jobify.services.tailoring import pipeline as pl
 from src.models import Base, CandidateProfile, CreditTransaction, Job, ResumeProfile, ResumeTask, TailoredResume, User
@@ -123,6 +123,13 @@ class ASGITestClient:
 
 
 # ---- profile ---------------------------------------------------------------------------------------------
+
+def test_profile_parser_keeps_slash_skills_intact():
+    profile = resume_parse.parse("Skills\nPython, CI/CD, UI/UX, Go / SQL")
+    names = {skill.name for skill in profile.skills}
+    assert {"Python", "CI/CD", "UI/UX", "SQL"} <= names
+    assert not names & {"CI", "CD", "UI", "UX"}
+
 
 def test_save_and_read_back_a_profile(db):
     u = user(db)
