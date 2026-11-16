@@ -61,8 +61,10 @@ def job_source(j: Job) -> Source | None:
         _line("Pay", pay),
         _line("Skills", *(_json(j.skill_keys, []) or _json(j.tags, []))[:12]),
     )
-    body = chunk_text(j.description or "", max_pieces=4)
-    pieces = [head] if not body else [f"{head}\n{body[0]}", *body[1:]]
+    # One passage per job: the facts above plus the start of the posting. CPU embedding costs ~2 s per passage on the
+    # self-hosted server, and the title/skills/location/pay in `head` carry most of what questions ask about.
+    body = chunk_text(j.description or "", max_pieces=1)
+    pieces = [f"{head}\n{body[0]}" if body else head]
     return Source("job", str(j.id), f"{j.title} · {j.company or ''}".strip(" ·"), pieces,
                   {"jobId": j.id, "url": j.url or ""})
 
