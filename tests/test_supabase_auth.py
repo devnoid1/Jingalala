@@ -171,6 +171,29 @@ def test_deleting_an_account_removes_everything_of_theirs_and_nothing_else(clien
     assert client.get("/api/auth/me", headers=h).status_code == 200                  # the Supabase login would recreate a fresh one
 
 
+def test_deleting_an_old_clerk_user_also_removes_the_profile_keyed_by_their_clerk_id(client, db_session, supabase_auth):
+    from src.models import CandidateProfile
+
+    u = User(email="old@example.com", auth_user_id="sb-old", clerk_user_id="user_clerkold1", hashed_password="", is_active=True)
+    other = User(email="other@example.com", auth_user_id="sb-oth", hashed_password="", is_active=True)
+    db_session.add_all([u, other])
+    db_session.commit()
+    db_session.add_all([CandidateProfile(user_identifier="user_clerkold1", full_name="Old User", email="old@example.com"),
+                       CandidateProfile(user_identifier=f"user_{other.id}", full_name="Other User", email="other@example.com")])
+    db_session.commit()
+    r = client.post("/api/auth/account/delete", headers=supabase_auth.headers("sb-old", "old@example.com"), json={"confirm": "old@example.com"})
+    assert r.status_code == 200
+    left = [p.user_identifier for p in db_session.query(CandidateProfile).all()]
+    assert left == [f"user_{other.id}"]
+
+
+def test_placeholder_addresses_are_recognised():
+    from src.auth.supabase_auth import is_placeholder_email
+
+    assert is_placeholder_email("abc@auth.user") and is_placeholder_email("User_3X@clerk.user") and is_placeholder_email("A@AUTH.USER")
+    assert not is_placeholder_email("me@gmail.com") and not is_placeholder_email("") and not is_placeholder_email(None)
+
+
 def test_admins_cannot_delete_themselves_through_the_api(client, db_session, supabase_auth):
     db_session.add(User(email="root@example.com", auth_user_id="sb-r", hashed_password="", is_superuser=True, is_active=True))
     db_session.commit()
@@ -187,7 +210,7 @@ def test_account_deletion_requires_a_login(client):
 
 def _prod(**over):
     base = dict(database_url="postgresql://x", multi_tenant_enabled=True, allow_dev_auth_tokens=False, seed_dev_admin=False,
-                supabase_url=None, clerk_issuer=None, clerk_jwks_url=None, clerk_authorized_parties="", clerk_webhook_secret=None,
+                supabase_url=None,
                 token_encryption_key="k", cors_origins="https://jingalala.work", frontend_url="https://jingalala.work",
                 auto_send_emails=False, billing_provider="dodo", dodo_payments_webhook_secret="s", inbox_domain=None)
     base.update(over)

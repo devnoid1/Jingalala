@@ -439,7 +439,7 @@ def test_a_stuck_lookup_is_failed_and_refunded_when_next_read(db, sent):
 # ============================================================================= API
 
 @pytest.fixture
-def client(db, clerk_auth, sent):
+def client(db, supabase_auth, sent):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db
@@ -453,10 +453,10 @@ def test_api_requires_a_login(client, db):
     assert client.post(f"/api/jobs/{j.id}/contacts").status_code == 401
 
 
-def test_api_flow_and_user_isolation(client, db, clerk_auth):
+def test_api_flow_and_user_isolation(client, db, supabase_auth):
     j = _job(db)
-    a = clerk_auth.headers("user_ca", "ca@example.com")
-    b = clerk_auth.headers("user_cb", "cb@example.com")
+    a = supabase_auth.headers("user_ca", "ca@example.com")
+    b = supabase_auth.headers("user_cb", "cb@example.com")
     assert client.get(f"/api/jobs/{j.id}/contacts", headers=a).json() == {"status": "none", "jobId": j.id, "creditCost": 5}
 
     res = client.post(f"/api/jobs/{j.id}/contacts", headers=a)
@@ -469,11 +469,11 @@ def test_api_flow_and_user_isolation(client, db, clerk_auth):
     assert client.get("/api/jobs/987654/contacts", headers=a).json()["status"] == "none"
 
 
-def test_api_402_when_out_of_credits(client, db, clerk_auth):
+def test_api_402_when_out_of_credits(client, db, supabase_auth):
     j = _job(db)
-    h = clerk_auth.headers("user_poor", "poor@example.com")
+    h = supabase_auth.headers("user_poor", "poor@example.com")
     client.get("/api/me", headers=h)
-    u = db.query(User).filter_by(clerk_user_id="user_poor").one()
+    u = db.query(User).filter_by(auth_user_id="user_poor").one()
     u.credits_balance = 1
     db.commit()
     res = client.post(f"/api/jobs/{j.id}/contacts", headers=h)

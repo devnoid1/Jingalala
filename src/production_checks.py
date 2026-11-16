@@ -23,12 +23,8 @@ def production_problems(s: Any) -> list[str]:
     need(bool(s.multi_tenant_enabled), "MULTI_TENANT_ENABLED must be true (false lets anonymous requests act as the admin user)")
     need(not s.allow_dev_auth_tokens, "ALLOW_DEV_AUTH_TOKENS must be false")
     need(not s.seed_dev_admin, "SEED_DEV_ADMIN must be false")
-    if (getattr(s, "supabase_url", None) or "").strip():     # Supabase Auth is the login: nothing from Clerk is needed
-        need(s.supabase_url.strip().startswith("https://"), "SUPABASE_URL must be the https:// project URL")
-    else:
-        need(bool(s.clerk_issuer or s.clerk_jwks_url), "SUPABASE_URL (or, until Clerk is removed, CLERK_ISSUER / CLERK_JWKS_URL) is required to verify sessions")
-        need(bool((s.clerk_authorized_parties or "").strip()), "CLERK_AUTHORIZED_PARTIES must list the Jobify origin(s) (azp check)")
-        need(bool(s.clerk_webhook_secret), "CLERK_WEBHOOK_SECRET is required (unsigned webhooks are rejected only when it is set)")
+    need((getattr(s, "supabase_url", None) or "").strip().startswith("https://"),
+         "SUPABASE_URL must be the https:// Supabase project URL (it is how sessions are verified)")
     need(bool(s.token_encryption_key), "TOKEN_ENCRYPTION_KEY is required (encrypts stored OAuth refresh tokens)")
     origins = [o.strip() for o in (s.cors_origins or "").split(",") if o.strip()]
     need(bool(origins) and all(o.startswith("https://") for o in origins),

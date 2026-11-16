@@ -143,7 +143,7 @@ class Settings(BaseSettings):
     allowed_hosts: str = ""                      # comma-separated Host allow-list; empty = any
     max_request_bytes: int = 2_000_000           # body cap; inbound email gets max_inbound_email_bytes
     max_inbound_email_bytes: int = 25_000_000
-    legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Clerk is the login)
+    legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Supabase Auth is the login)
     legacy_routes_enabled: bool = False          # production: non-product (legacy main.py) routes for non-admins
     # Long-lived in-process engines started by the API lifespan (outreach follow-up/reply scheduler,
     # Godfather 24x7 daemon). None = auto: on, except on serverless (Vercel sets VERCEL=1) where every
@@ -260,16 +260,7 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
     default_signup_credits: int = 50
 
-    # Clerk Authentication Bridge & Webhooks
-    clerk_issuer: Optional[str] = None
-    clerk_jwks_url: Optional[str] = None
-    clerk_webhook_secret: Optional[str] = None
-    clerk_secret_key: Optional[str] = None
-    # Comma-separated frontend origins allowed in the token's azp claim, e.g.
-    # "https://app.jobify.com,http://localhost:3000". Empty = azp not checked.
-    clerk_authorized_parties: str = ""
-
-    # Supabase Auth (the login that replaces Clerk). Tokens are verified against the project's public JWKS, so the
+    # Supabase Auth (the customer login). Tokens are verified against the project's public JWKS, so the
     # only thing needed is the project URL. Nothing here is a secret except the two optional keys below.
     supabase_url: Optional[str] = None           # https://<project-ref>.supabase.co
     supabase_audience: str = "authenticated"
@@ -306,10 +297,6 @@ class Settings(BaseSettings):
     inbox_smtp_starttls: bool = True
     inbox_daily_send_limit: int = 50
     gmail_send_daily_limit: int = 25   # outreach emails per user per 24 h from their own Gmail (reputation guard)
-
-    @property
-    def clerk_authorized_parties_list(self) -> List[str]:
-        return [p.strip().rstrip("/") for p in self.clerk_authorized_parties.split(",") if p.strip()]
 
     # Stripe Billing & Subscriptions
     stripe_secret_key: Optional[str] = None

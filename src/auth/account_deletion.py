@@ -1,6 +1,6 @@
 """Delete a user and everything that belongs to them.
 
-The old Clerk webhook purged five tables; 22 tables reference `users`, and 5 more hang off those (chat messages, inbound
+The retired Clerk webhook purged five tables; 22 tables reference `users`, and 5 more hang off those (chat messages, inbound
 mail, Telegram logs). This walks the schema instead of keeping a list, so a table added later is covered automatically:
 every table with a foreign key to `users.id`, and every table with a foreign key to one of those, is cleared in
 dependency order. Two things are kept on purpose: `payment_events` rows lose their `user_id` (the provider's event key is
@@ -54,7 +54,8 @@ def purge_user(db: Session, user: User) -> int:
             db.execute(table.delete().where(cond[table]))
     payments = Base.metadata.tables["payment_events"]
     db.execute(payments.update().where(payments.c.user_id == uid).values(user_id=None))
-    for profile in db.query(CandidateProfile).filter(CandidateProfile.user_identifier == f"user_{uid}").all():
+    identifiers = [f"user_{uid}", *([user.clerk_user_id] if user.clerk_user_id else [])]   # profiles of old Clerk users are keyed by that id
+    for profile in db.query(CandidateProfile).filter(CandidateProfile.user_identifier.in_(identifiers)).all():
         db.delete(profile)                                     # ORM delete: its experiences/projects cascade
     db.execute(User.__table__.delete().where(User.id == uid))
     db.commit()

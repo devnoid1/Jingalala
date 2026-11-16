@@ -15,14 +15,14 @@ from src.database import SessionLocal, init_db
 from src.models import Application, Job, User
 
 
-def _signed_in(clerk_auth):
+def _signed_in(supabase_auth):
     """Client + auth headers + the auto-provisioned user's id (as in production)."""
     sub = f"user_{uuid.uuid4().hex[:12]}"
-    headers = clerk_auth.headers(sub=sub, email=f"{sub}@example.com")
+    headers = supabase_auth.headers(sub=sub, email=f"{sub}@example.com")
     client = TestClient(app)
     assert client.get("/api/me", headers=headers).status_code == 200
     with SessionLocal() as db:
-        user_id = db.query(User.id).filter(User.clerk_user_id == sub).scalar()
+        user_id = db.query(User.id).filter(User.auth_user_id == sub).scalar()
     return client, headers, user_id
 
 
@@ -41,9 +41,9 @@ def _cleanup(job_ids):
         db.commit()
 
 
-def test_lifecycle_transition_offer_to_negotiation_and_accept(clerk_auth):
+def test_lifecycle_transition_offer_to_negotiation_and_accept(supabase_auth):
     init_db()
-    client, headers, uid = _signed_in(clerk_auth)
+    client, headers, uid = _signed_in(supabase_auth)
     with SessionLocal() as db:
         job = _job(db, "lifecycle", title="Staff Engineer", company="Lifecycle Co")
         app_row = Application(job_id=job.id, status="offer", user_id=uid)
@@ -63,9 +63,9 @@ def test_lifecycle_transition_offer_to_negotiation_and_accept(clerk_auth):
         _cleanup([job_id])
 
 
-def test_action_queue_ranks_and_exposes_lifecycle_action(clerk_auth):
+def test_action_queue_ranks_and_exposes_lifecycle_action(supabase_auth):
     init_db()
-    client, headers, uid = _signed_in(clerk_auth)
+    client, headers, uid = _signed_in(supabase_auth)
     ids = []
     with SessionLocal() as db:
         for idx, status in enumerate(("saved", "offer")):
@@ -83,9 +83,9 @@ def test_action_queue_ranks_and_exposes_lifecycle_action(clerk_auth):
         _cleanup(ids)
 
 
-def test_action_queue_excludes_closed_and_deduplicates_job_state(clerk_auth):
+def test_action_queue_excludes_closed_and_deduplicates_job_state(supabase_auth):
     init_db()
-    client, headers, uid = _signed_in(clerk_auth)
+    client, headers, uid = _signed_in(supabase_auth)
     with SessionLocal() as db:
         job = _job(db, "queue-dedupe", title="Platform Engineer", company="Queue Co")
         db.add(Application(job_id=job.id, status="saved", match_score=70, user_id=uid))
@@ -107,13 +107,13 @@ def test_action_queue_excludes_closed_and_deduplicates_job_state(clerk_auth):
         _cleanup([job_id, closed_id])
 
 
-def test_action_queue_current_application_is_deterministic_on_timestamp_tie(clerk_auth):
+def test_action_queue_current_application_is_deterministic_on_timestamp_tie(supabase_auth):
     """Rows written in the same clock tick share updated_at. The newest row (highest id) must win
     every time; the old ORDER BY updated_at alone left it to the database (~1 in 10 runs flipped)."""
     from datetime import datetime
 
     init_db()
-    client, headers, uid = _signed_in(clerk_auth)
+    client, headers, uid = _signed_in(supabase_auth)
     tick = datetime(2026, 11, 10, 12, 0, 0)
     with SessionLocal() as db:
         job = _job(db, "tie", title="Tie Engineer", company="Tie Co")
@@ -130,11 +130,11 @@ def test_action_queue_current_application_is_deterministic_on_timestamp_tie(cler
         _cleanup([job_id])
 
 
-def test_action_queue_hides_other_users_applications(clerk_auth):
+def test_action_queue_hides_other_users_applications(supabase_auth):
     """Tenant isolation: user B never sees user A's opportunities."""
     init_db()
-    _client_a, _headers_a, uid_a = _signed_in(clerk_auth)
-    client_b, headers_b, _uid_b = _signed_in(clerk_auth)
+    _client_a, _headers_a, uid_a = _signed_in(supabase_auth)
+    client_b, headers_b, _uid_b = _signed_in(supabase_auth)
     with SessionLocal() as db:
         job = _job(db, "private", title="Private Role", company="A Co")
         db.add(Application(job_id=job.id, status="saved", match_score=90, user_id=uid_a))

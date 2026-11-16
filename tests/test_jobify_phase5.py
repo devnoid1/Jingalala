@@ -24,7 +24,7 @@ def db_session():
 
 
 @pytest.fixture
-def client(db_session, clerk_auth):
+def client(db_session, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db_session
@@ -32,8 +32,8 @@ def client(db_session, clerk_auth):
     app.dependency_overrides.pop(get_db, None)
 
 
-def _auth(clerk_auth, who="a"):
-    return clerk_auth.headers(f"user_{who}", f"{who}@example.com")
+def _auth(supabase_auth, who="a"):
+    return supabase_auth.headers(f"user_{who}", f"{who}@example.com")
 
 
 def _draft(client, h, **identity):
@@ -66,8 +66,8 @@ def test_public_path_rule():
     assert not is_public_path("/api/portfolio/alex", "PUT")
 
 
-def test_get_creates_draft_with_contract_shape(client, clerk_auth):
-    p = client.get("/api/portfolio", headers=_auth(clerk_auth)).json()
+def test_get_creates_draft_with_contract_shape(client, supabase_auth):
+    p = client.get("/api/portfolio", headers=_auth(supabase_auth)).json()
     assert p["status"] == "draft" and p["username"] == ""
     assert set(p) >= {"identity", "contact", "projects", "experience", "education", "hacks", "research",
                       "socials", "custom", "sources"}
@@ -76,8 +76,8 @@ def test_get_creates_draft_with_contract_shape(client, clerk_auth):
     assert p["sources"] == {"resume": None, "github": None, "snapshot": None}
 
 
-def test_save_draft_roundtrip_assigns_ids_and_ignores_status(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_save_draft_roundtrip_assigns_ids_and_ignores_status(client, supabase_auth):
+    h = _auth(supabase_auth)
     p = _draft(client, h, fullName="Alex Example", skills=["React", "react", " Python "])
     p["projects"] = [{"title": "Gridline", "subtitle": "https://x.dev", "description": "grid"}]
     p["status"], p["username"] = "published", "hijack"
@@ -89,14 +89,14 @@ def test_save_draft_roundtrip_assigns_ids_and_ignores_status(client, clerk_auth)
     assert client.get("/api/portfolio", headers=h).json()["contact"]["website"] == "not-a-url-yet"
 
 
-def test_draft_limits_enforced(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_draft_limits_enforced(client, supabase_auth):
+    h = _auth(supabase_auth)
     p = _draft(client, h, bio="x" * 3001)
     assert client.put("/api/portfolio", headers=h, json=p).status_code == 422
 
 
-def test_username_rules(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_username_rules(client, supabase_auth):
+    h = _auth(supabase_auth)
     check = lambda n: client.get("/api/portfolio/username-available", headers=h, params={"name": n}).json()
     assert check("alex-dev") == {"available": True}
     for bad in ("ab", "Has Space", "a" * 25, "under_score"):
@@ -106,8 +106,8 @@ def test_username_rules(client, clerk_auth):
     assert check("publish")["available"] is False
 
 
-def test_publish_snapshot_and_public_view(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_publish_snapshot_and_public_view(client, supabase_auth):
+    h = _auth(supabase_auth)
     _put(client, h, _draft(client, h, fullName="Alex Example", tagline="v1"))
     r = client.post("/api/portfolio/publish", headers=h, json={"username": "alex"})
     assert r.status_code == 200 and r.json()["status"] == "published" and r.json()["username"] == "alex"
@@ -124,8 +124,8 @@ def test_publish_snapshot_and_public_view(client, clerk_auth):
     assert client.get("/api/portfolio/ALEX").status_code == 200
 
 
-def test_publish_validation(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_publish_validation(client, supabase_auth):
+    h = _auth(supabase_auth)
     p = _draft(client, h, fullName="")
     _put(client, h, p)
     r = client.post("/api/portfolio/publish", headers=h, json={"username": "alex"})
@@ -141,8 +141,8 @@ def test_publish_validation(client, clerk_auth):
     assert r.status_code == 422 and r.json()["error"]["code"] == "USERNAME_UNAVAILABLE"
 
 
-def test_username_taken_across_users_and_isolation(client, clerk_auth):
-    a, b = _auth(clerk_auth, "a"), _auth(clerk_auth, "b")
+def test_username_taken_across_users_and_isolation(client, supabase_auth):
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
     _put(client, a, _draft(client, a, fullName="Alex", tagline="secret draft"))
     client.post("/api/portfolio/publish", headers=a, json={"username": "alex"})
 
@@ -158,15 +158,15 @@ def test_username_taken_across_users_and_isolation(client, clerk_auth):
     assert client.get("/api/portfolio", headers=a).json()["identity"]["tagline"] == "secret draft"
 
 
-def test_unpublish_hides_public_and_keeps_username(client, clerk_auth, db_session):
-    h = _auth(clerk_auth)
+def test_unpublish_hides_public_and_keeps_username(client, supabase_auth, db_session):
+    h = _auth(supabase_auth)
     _put(client, h, _draft(client, h, fullName="Alex"))
     client.post("/api/portfolio/publish", headers=h, json={"username": "alex"})
     r = client.delete("/api/portfolio/publish", headers=h)
     assert r.status_code == 200 and r.json()["status"] == "draft" and r.json()["username"] == "alex"
     assert client.get("/api/portfolio/alex").status_code == 404
     assert db_session.query(Portfolio).one().published_content is None
-    b = _auth(clerk_auth, "b")
+    b = _auth(supabase_auth, "b")
     assert client.get("/api/portfolio/username-available", headers=b, params={"name": "alex"}).json()["available"] is False
 
 
@@ -174,14 +174,14 @@ def test_public_unknown_is_404(client):
     assert client.get("/api/portfolio/nobody").status_code == 404
 
 
-def test_regenerate_fills_empty_fields_only(client, clerk_auth, db_session):
-    h = _auth(clerk_auth)
+def test_regenerate_fills_empty_fields_only(client, supabase_auth, db_session):
+    h = _auth(supabase_auth)
     p = _draft(client, h, fullName="Alex Custom", jobTitle="")
     p["experience"] = [{"title": "Engineer", "subtitle": "Acme · 2020 – 2022", "description": "my words"}]
     _put(client, h, p)
 
-    user = db_session.query(User).filter(User.clerk_user_id == "user_a").one()
-    profile = CandidateProfile(user_identifier="user_a", full_name="Profile Name", email="a@example.com",
+    user = db_session.query(User).filter(User.auth_user_id == "user_a").one()
+    profile = CandidateProfile(user_identifier=f"user_{user.id}", full_name="Profile Name", email="a@example.com",
                                current_title="Staff Engineer", bio_summary="From profile", skills=json.dumps(["Go"]),
                                github_url="https://github.com/alex")
     db_session.add(profile)
@@ -211,11 +211,11 @@ def test_regenerate_fills_empty_fields_only(client, clerk_auth, db_session):
     assert len(again["experience"]) == 2 and len(again["projects"]) == 1   # idempotent
 
 
-def test_clerk_id_placeholder_name_is_not_prefilled(client, clerk_auth, db_session):
-    # Token without a name claim: auto-provisioning stores the Clerk id ("User_A") as full_name.
-    h = _auth(clerk_auth, "z")
+def test_clerk_id_placeholder_name_is_not_prefilled(client, supabase_auth, db_session):
+    # An account whose full_name is just its provider id ("User_Z", as the old Clerk login stored) must not be prefilled.
+    h = _auth(supabase_auth, "z")
     client.get("/api/me", headers=h)
-    user = db_session.query(User).filter(User.clerk_user_id == "user_z").one()
+    user = db_session.query(User).filter(User.auth_user_id == "user_z").one()
     user.full_name = "User_Z"
     db_session.commit()
     p = client.get("/api/portfolio", headers=h).json()
@@ -223,8 +223,8 @@ def test_clerk_id_placeholder_name_is_not_prefilled(client, clerk_auth, db_sessi
     assert client.post("/api/portfolio/regenerate", headers=h).json()["identity"]["fullName"] == ""
 
 
-def test_regenerate_without_profile_adds_nothing_invented(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_regenerate_without_profile_adds_nothing_invented(client, supabase_auth):
+    h = _auth(supabase_auth)
     out = client.post("/api/portfolio/regenerate", headers=h).json()
     assert out["projects"] == [] and out["experience"] == [] and out["identity"]["jobTitle"] == ""
     assert out["sources"]["snapshot"]

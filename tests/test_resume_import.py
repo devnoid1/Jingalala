@@ -162,7 +162,7 @@ def db():
 
 
 @pytest.fixture
-def client(db, clerk_auth, monkeypatch):
+def client(db, supabase_auth, monkeypatch):
     from main import app
 
     monkeypatch.setattr(resume_router, "_within_limit", lambda uid: True)
@@ -175,8 +175,8 @@ def _post(client, headers, name, data, ctype="application/octet-stream"):
     return client.post("/api/me/profile/resume", headers=headers, files={"file": (name, data, ctype)})
 
 
-def test_endpoint_returns_a_suggestion_and_stores_nothing(client, db, clerk_auth):
-    h = clerk_auth.headers("user_resume", "resume@example.com")
+def test_endpoint_returns_a_suggestion_and_stores_nothing(client, db, supabase_auth):
+    h = supabase_auth.headers("user_resume", "resume@example.com")
     res = _post(client, h, "priya.pdf", _pdf(RESUME), "application/pdf")
     assert res.status_code == 200, res.text
     body = res.json()
@@ -195,15 +195,15 @@ def test_endpoint_requires_a_login(client):
     ("cv.pdf", b"%PDF-1.4 not really", 422),
     ("cv.txt", b"x" * (ri.MAX_BYTES + 5), 413),
 ], ids=["exe", "broken-pdf", "too-big"])
-def test_endpoint_rejects_bad_uploads_with_the_error_envelope(client, clerk_auth, name, data, status):
-    res = _post(client, clerk_auth.headers("user_bad", "bad@example.com"), name, data)
+def test_endpoint_rejects_bad_uploads_with_the_error_envelope(client, supabase_auth, name, data, status):
+    res = _post(client, supabase_auth.headers("user_bad", "bad@example.com"), name, data)
     assert res.status_code == status
     assert res.json()["error"]["message"]
 
 
-def test_endpoint_rate_limit(client, clerk_auth, monkeypatch):
+def test_endpoint_rate_limit(client, supabase_auth, monkeypatch):
     monkeypatch.setattr(resume_router, "_within_limit", lambda uid: False)
-    res = _post(client, clerk_auth.headers("user_rl", "rl@example.com"), "cv.txt", RESUME.encode(), "text/plain")
+    res = _post(client, supabase_auth.headers("user_rl", "rl@example.com"), "cv.txt", RESUME.encode(), "text/plain")
     assert res.status_code == 429
 
 

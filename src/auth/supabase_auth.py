@@ -25,6 +25,15 @@ from src.models import CreditTransaction, User
 
 log = logging.getLogger(__name__)
 
+# Stand-in addresses given to accounts whose sign-in provided no verified email (`<sub>@auth.user`; the retired Clerk
+# login used `<id>@clerk.user`). They are not mailboxes: never show one, send to one or build an inbox address from one.
+PLACEHOLDER_SUFFIXES = ("@auth.user", "@clerk.user")
+
+
+def is_placeholder_email(email: str | None) -> bool:
+    return bool(email) and email.strip().lower().endswith(PLACEHOLDER_SUFFIXES)
+
+
 _ASYMMETRIC = ("ES256", "RS256", "EdDSA")
 _VERIFYING_AMR = {"oauth", "otp", "magiclink", "sso/saml"}
 _jwks: Optional[PyJWKClient] = None
