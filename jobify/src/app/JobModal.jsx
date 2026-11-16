@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { Bookmark, BookmarkCheck, Check, ExternalLink, Link2, Sparkles, X } from "lucide-react";
+import { AtsTeaser } from "./AtsReview.jsx";
 import { Avatar, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 
@@ -186,11 +186,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             )}
             <Section id="next" title="Next steps" hint="Things you can do with this role">
               <div className="space-y-3">
-                <div className="rounded-xl border border-[#E7E7E7] p-4">
-                  <h4 className="text-[13px] font-semibold">Tailored resume</h4>
-                  <p className="mt-1.5 text-[12.5px] text-[#626262]">A resume written for this job from your own profile. Nothing is invented, and anything it can't back is flagged for you to check.</p>
-                  <Link to={`${base}/resume/${job.id}`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-[#141414] text-white text-[12.5px] font-medium hover:bg-[#2A2A2A]">Write a tailored resume</Link>
-                </div>
+                <AtsTeaser jobId={job.id} base={base} />
                 <p className="text-[11.5px] text-[#888]">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
               </div>
             </Section>

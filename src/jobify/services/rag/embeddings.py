@@ -95,3 +95,8 @@ def embed_documents(texts: list[str]) -> list[list[float]]:
 
 def embed_query(question: str) -> list[float]:
     return _post([f"Instruct: {QUERY_TASK}\nQuery: {question}"])[0]
+
+
+def embed_queries(texts: list[str], task: str) -> list[list[float]]:
+    """Several queries with one task line (e.g. job requirements looking for the resume lines that show them)."""
+    return embed_documents([f"Instruct: {task}\nQuery: {t}" for t in texts])
