@@ -44,6 +44,14 @@ Design Engineer|Foxglove Studio|London, UK|2–4 years|£60K–£80K|react,css,m
 Customer Success Engineer|Lumen Works|Remote, USA|2–4 years|$100K–$130K|apis,support,sql|58|Remote|Full-time`;
 
 const COLORS = ["#141414", "#2563EB", "#059669", "#DC2626", "#7C3AED", "#D97706", "#DB2777", "#0891B2"];
+const demoMatch = (score, skills) => ({
+  score,
+  label: score >= 80 ? "Strong match" : score >= 60 ? "Good match" : "Partial match",
+  reasons: [`Matches ${Math.min(3, skills.length)} of your top skills`, "Title is close to a role you target"],
+  sharedSkills: skills.slice(0, 3),
+  signals: [["skills", "Skills", 60], ["role", "Role", 20], ["experience", "Experience", 10], ["location", "Location", 10]]
+    .map(([key, label, weight], i) => ({ key, label, weight, value: Math.max(0, Math.min(100, score - i * 7)) })),
+});
 const hash = (s) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 
 export const JOBS = ROWS.split("\n").map((row, i) => {
@@ -64,12 +72,18 @@ export const JOBS = ROWS.split("\n").map((row, i) => {
     type,
     postedDaysAgo: ((i * 3) % 28) + 1,
     description: `${company} is hiring a ${title} to work with ${skillList.slice(0, 3).join(", ")}. You will own features end to end, collaborate with a small cross-functional team and ship to production regularly. This is a demo listing used to show the Jingalala interface.`,
+    overview: `${company} is hiring a ${title} to work with ${skillList.slice(0, 3).join(", ")}. You will own features end to end, collaborate with a small cross-functional team and ship to production regularly. This is a demo listing used to show the Jingalala interface.`,
     responsibilities: [
       "Design, build and ship production features",
       "Collaborate with product and design",
       "Improve reliability and performance",
       "Review code and mentor teammates",
     ],
+    requirements: [`Hands-on experience with ${skillList.slice(0, 2).join(" and ")}`, "Clear written communication", "Comfortable owning a feature from idea to release"],
+    benefits: ["Flexible working hours", "Learning budget", "Paid leave plus local public holidays"],
+    url: "",
+    // Demo only: the live API computes this from the user's profile with the same four weights.
+    matchDetail: demoMatch(Number(match), skillList),
   };
 });
 

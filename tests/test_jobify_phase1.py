@@ -211,3 +211,43 @@ def test_profile_validation(client, supabase_auth):
 def test_profile_is_per_user(client, supabase_auth):
     client.put("/api/me/profile", headers=_auth(supabase_auth, "a"), json={"skills": ["go"]})
     assert client.get("/api/me/profile", headers=_auth(supabase_auth, "b")).json()["skills"] == []
+
+
+# --- job modal: sections and match breakdown -------------------------------------------
+
+def test_empty_profile_gives_no_match(client, supabase_auth, jobs):
+    """A profile row with no skills and no roles used to score every job a flat 25% (neutral years + location)."""
+    h = _auth(supabase_auth)
+    client.put("/api/me/profile", headers=h, json={"skills": [], "targetRoles": [], "locations": ["India"], "yearsOfExperience": 5})
+    items = client.get("/api/jobs", headers=h).json()["items"]
+    assert items and all(j["match"] == 0 for j in items)
+    detail = client.get(f"/api/jobs/{items[0]['id']}", headers=h).json()
+    assert detail["matchDetail"] is None
+
+
+def test_job_detail_sections_come_from_the_posting(client, supabase_auth, db_session):
+    row = _job(title="Sectioned", description="Acme builds rockets.\n\nWhat you'll do:\n- Build the launch API\n- Own on-call\n"
+                                               "Requirements\n- 5+ years Python\nBenefits:\n- Remote-first")
+    plain = _job(title="Plain snippet", description="...Backend EngineerLocation: San Francisco (On-site)")
+    db_session.add_all([row, plain])
+    db_session.commit()
+    h = _auth(supabase_auth)
+    one = client.get(f"/api/jobs/{row.id}", headers=h).json()
+    assert one["overview"] == "Acme builds rockets."
+    assert one["responsibilities"] == ["Build the launch API", "Own on-call"]
+    assert one["requirements"] == ["5+ years Python"] and one["benefits"] == ["Remote-first"]
+    two = client.get(f"/api/jobs/{plain.id}", headers=h).json()
+    assert two["requirements"] == [] and two["benefits"] == []   # nothing invented for a bare snippet
+    assert two["overview"].startswith("...Backend Engineer")
+
+
+def test_match_breakdown_agrees_with_the_score(client, supabase_auth, jobs):
+    h = _auth(supabase_auth)
+    client.put("/api/me/profile", headers=h, json={"skills": ["Python", "FastAPI"], "targetRoles": ["Python Engineer"],
+                                                   "yearsOfExperience": 6, "locations": ["India"]})
+    top = client.get("/api/jobs", headers=h, params={"sort": "match"}).json()["items"][0]
+    d = client.get(f"/api/jobs/{top['id']}", headers=h).json()["matchDetail"]
+    assert d["score"] == top["match"] and d["label"] == "Strong match"
+    assert {s["key"] for s in d["signals"]} == {"skills", "role", "experience", "location"}
+    assert sum(s["weight"] for s in d["signals"]) == 100
+    assert sorted(d["sharedSkills"]) == ["fastapi", "python"]

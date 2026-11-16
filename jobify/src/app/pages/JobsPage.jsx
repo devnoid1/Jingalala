@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, SlidersHorizontal, Briefcase, Bookmark, BookmarkCheck, MapPin, X, Sparkles, Upload } from "lucide-react";
+import { Search, SlidersHorizontal, Briefcase, MapPin, Sparkles, Upload } from "lucide-react";
 import { jobService } from "../../services/jobService.js";
 import { applicationService } from "../../services/applicationService.js";
 import { profileService } from "../../services/profileService.js";
@@ -9,15 +9,16 @@ import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
 import { useMediaQuery, useWindow } from "../../hooks/useWindow.js";
-import ContactFinder from "../ContactFinder.jsx";
-import { Link } from "react-router-dom";
+import JobModal from "../JobModal.jsx";
+import { useSearchParams } from "react-router-dom";
 
 const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
 const CARD = 124; // px: a mobile card plus its gap
 const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
-function MatchBar({ value }) {
+function MatchBar({ value, none }) {
+  if (none) return <span className="text-[12.5px] text-[#A0A0A0]" title="Add your skills and target roles to see a match">—</span>;
   const color = value >= 85 ? "#13A875" : value >= 75 ? "#EBAA20" : "#A0A0A0";
   return (
     <div className="flex items-center gap-2">
@@ -57,6 +58,7 @@ export default function JobsPage() {
   const desktop = useMediaQuery("(min-width: 1024px)");   // render one layout, not both with one hidden
   const [user, setUser] = useState({ saved: [], applied: [] });
   const [detail, setDetail] = useState(null);
+  const [params, setParams] = useSearchParams();
   // Matching profile (live only; demo data already carries match values).
   const live = isLive();
   const [profile, setProfile] = useState(null);
@@ -170,10 +172,29 @@ export default function JobsPage() {
   };
 
   const loading = total === null && !error;
+  const noMatch = live && !!profile && !profile.complete;   // nothing to match on yet: show a dash, not a made-up number
+
+  // ?job=<id> opens that job (this is what "Copy job link" produces); closing the modal drops it from the URL.
+  const open = useCallback((j) => { setDetail(j); setParams((p) => { const n = new URLSearchParams(p); n.set("job", j.id); return n; }, { replace: true }); }, [setParams]);
+  const close = useCallback(() => { setDetail(null); setParams((p) => { const n = new URLSearchParams(p); n.delete("job"); return n; }, { replace: true }); }, [setParams]);
+  const wanted = params.get("job");
+  useEffect(() => {
+    if (!wanted || detail?.id === wanted) return undefined;
+    let off = false;
+    const fromList = rows.find((r) => r.id === wanted);
+    if (fromList) { setDetail(fromList); return undefined; }
+    jobService.get(wanted).then((j) => { if (off) return; if (j) setDetail(j); else { toast("That job is no longer available.", "error"); close(); } }).catch(() => {});
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
+  const copyLink = async (job) => {
+    const url = `${window.location.origin}${base}/jobs?job=${encodeURIComponent(job.id)}`;
+    try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast(url); }
+  };
 
   return (
     <div className="min-h-full bg-white">
-      <PageHeader icon={Briefcase} title="Jobs">
+      <PageHeader icon={Briefcase} title="Jobs" sub={total !== null ? <span className="text-[12.5px] text-[#707070]">{total.toLocaleString()} roles</span> : null}>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#A0A0A0]" aria-hidden="true" />
           <input aria-label="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…"
@@ -211,7 +232,7 @@ export default function JobsPage() {
             {win.padTop > 0 && <tr aria-hidden="true" style={{ height: win.padTop }}><td colSpan={7} className="p-0" /></tr>}
             {rows.slice(win.start, win.end).map((j) => (
               <tr key={j.id} style={{ height: ROW }} className="border-b border-[#F0F0F0] hover:bg-[#FAFAFA] cursor-pointer"
-                onClick={() => setDetail(j)} onMouseEnter={() => warm(j.id)} onFocus={() => warm(j.id)}>
+                onClick={() => open(j)} onMouseEnter={() => warm(j.id)} onFocus={() => warm(j.id)}>
                 <td className="px-4 pl-6">
                   <div className="h-[59px] overflow-hidden flex flex-col justify-center">
                     <div className="flex items-center gap-3">
@@ -223,9 +244,9 @@ export default function JobsPage() {
                 <td className="px-4 text-[#444]"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="line-clamp-2">{j.location}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="truncate">{j.experience}</div><div className="text-[12px] text-[#707070] truncate">{j.salary}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="flex gap-1.5 flex-nowrap overflow-hidden max-w-[230px]">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-[#E7E7E7] bg-white">+{j.skills.length - 2}</Badge>}</div></div></td>
-                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><MatchBar value={j.match} /></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><MatchBar value={j.match} none={noMatch} /></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge></div></div></td>
-                <td className="px-4 pr-6 text-right"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); setDetail(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></div></div></td>
+                <td className="px-4 pr-6 text-right"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); open(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></div></div></td>
               </tr>
             ))}
             {win.padBottom > 0 && <tr aria-hidden="true" style={{ height: win.padBottom }}><td colSpan={7} className="p-0" /></tr>}
@@ -238,11 +259,11 @@ export default function JobsPage() {
         {loading && Array.from({ length: 5 }, (_, i) => <li key={i} className="mb-3"><Skeleton className="h-28" /></li>)}
         {rows.slice(win.start, win.end).map((j) => (
           <li key={j.id} style={{ height: CARD }}>
-            <button type="button" onClick={() => setDetail(j)} onFocus={() => warm(j.id)} className="w-full h-[112px] overflow-hidden text-left rounded-xl border border-[#E7E7E7] p-4 hover:bg-[#FAFAFA]">
+            <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full h-[112px] overflow-hidden text-left rounded-xl border border-[#E7E7E7] p-4 hover:bg-[#FAFAFA]">
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} />
                 <div className="min-w-0 flex-1"><div className="font-medium text-[14px]">{j.title}</div><div className="text-[12.5px] text-[#707070]">{j.company}</div></div>
-                <span className="text-[13px] font-semibold">{j.match}%</span>
+                <span className="text-[13px] font-semibold">{noMatch ? "—" : `${j.match}%`}</span>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#707070]">
                 <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{j.location}</span><span>{j.experience}</span><span>{j.salary}</span><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge>
@@ -319,32 +340,11 @@ export default function JobsPage() {
         </div>
       </Dialog>
 
-      <Dialog open={!!detail} onClose={() => setDetail(null)} title={detail?.title || ""} side width={520}
-        footer={detail && <>
-          <Button variant="outline" onClick={() => saveToggle(detail)}>{user.saved.includes(detail.id) ? <><BookmarkCheck className="w-4 h-4" />Saved</> : <><Bookmark className="w-4 h-4" />Save</>}</Button>
-          <Button disabled={user.applied.includes(detail.id)} onClick={() => apply(detail)}>{user.applied.includes(detail.id) ? "Marked as applied" : "Mark as applied"}</Button>
-        </>}>
-        {detail && (
-          <div className="flex flex-col gap-4 text-[13.5px]">
-            <div className="flex items-center gap-3"><Avatar label={detail.company[0]} color={detail.companyColor} fg="#fff" square size={40} /><div><div className="font-medium">{detail.company}</div><div className="text-[12.5px] text-[#707070]">{detail.location} · {detail.workMode}</div></div><Badge tone="success" className="ml-auto">{detail.match}% match</Badge></div>
-            <dl className="grid grid-cols-2 gap-3 text-[13px]">
-              {[["Experience", detail.experience], ["Salary", detail.salary], ["Type", detail.type], ["Posted", `${detail.postedDaysAgo}d ago`]].map(([k, v]) => <div key={k}><dt className="text-[11.5px] text-[#707070]">{k}</dt><dd>{v}</dd></div>)}
-            </dl>
-            <div className="flex flex-wrap gap-1.5">{detail.skills.map((s) => <Badge key={s} className="border border-[#E7E7E7] bg-white">{s}</Badge>)}</div>
-            {detail.description === undefined
-              ? <div className="space-y-2" aria-busy="true" aria-label="Loading the job description"><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-9/12" /></div>
-              : <p className="leading-relaxed text-[#444] whitespace-pre-line">{detail.description}</p>}
-            {detail.responsibilities?.length > 0 && (<div><h3 className="text-[12.5px] font-semibold mb-1">Responsibilities</h3><ul className="list-disc pl-5 text-[#444] space-y-0.5">{(detail.responsibilities || []).map((r) => <li key={r}>{r}</li>)}</ul></div>)}
-            <section aria-label="Tailored resume" className="rounded-xl border border-[#E7E7E7] p-4">
-              <h3 className="text-[13px] font-semibold">Tailored resume</h3>
-              <p className="mt-1.5 text-[12.5px] text-[#626262]">A resume written for this job from your own profile. Nothing is invented, and anything it can't back is flagged for you to check.</p>
-              <Link to={`${base}/resume/${detail.id}`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-[#141414] text-white text-[12.5px] font-medium hover:bg-[#2A2A2A]">Write a tailored resume</Link>
-            </section>
-            <ContactFinder job={detail} />
-            <p className="text-[11.5px] text-[#888] flex items-start gap-1"><X className="w-3 h-3 mt-0.5 hidden" />{mode === "demo" ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {detail.company}.</p>
-          </div>
-        )}
-      </Dialog>
+      {detail && (
+        <JobModal job={detail} loading={detail.description === undefined} saved={user.saved.includes(detail.id)} applied={user.applied.includes(detail.id)}
+          onClose={close} onSave={() => saveToggle(detail)} onApply={() => apply(detail)} onCopyLink={() => copyLink(detail)}
+          onSetupMatching={live ? () => { close(); openProfile(); } : undefined} base={base} demo={mode === "demo"} />
+      )}
     </div>
   );
 }

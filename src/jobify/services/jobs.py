@@ -11,7 +11,7 @@ derived field degrades to an honest placeholder instead of guessing.
 
 Match % (0-100, deterministic, one place): computed from the user's CandidateProfile.
   skills overlap 60 · title vs target roles 20 · years fit 10 · location / remote fit 10
-No profile -> 0 (the frontend has no onboarding yet; see CLAUDE.md §9 Phase 1).
+No profile, or one with neither skills nor target roles -> 0 (the frontend has no onboarding yet; see CLAUDE.md §9 Phase 1).
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from src.jobify.services.job_sections import MAX_OVERVIEW, split_sections
 from src.jobify.services.tailoring.skills import vocab_key
 from src.models import CandidateProfile, Job, User
 
@@ -212,6 +213,8 @@ class MatchProfile:
         if profile is None or isinstance(profile, MatchProfile):
             return profile
         roles = tuple(r.lower() for r in _json_list(profile.target_roles))
+        if not roles and not _json_list(profile.skills):
+            return None   # nothing to match on: the neutral years/location terms alone gave every job 25%
         return cls(
             skills=frozenset(s.lower() for s in _json_list(profile.skills)),
             roles=roles,
@@ -222,8 +225,11 @@ class MatchProfile:
         )
 
 
-def _score(job: Job, mp: MatchProfile, want: list[str], need: int | None, mode: str, country: str) -> int:
-    """Weighted match from precomputed job facts (see module docstring for the weights)."""
+WEIGHTS = {"skills": 0.60, "role": 0.20, "experience": 0.10, "location": 0.10}
+
+
+def _components(job: Job, mp: MatchProfile, want: list[str], need: int | None, mode: str, country: str) -> dict[str, float]:
+    """Each match signal as 0..1, from precomputed job facts (see module docstring for the weights)."""
     if want:
         skills = len(mp.skills.intersection(want)) / len(want)
     elif mp.skills:
@@ -253,8 +259,48 @@ def _score(job: Job, mp: MatchProfile, want: list[str], need: int | None, mode: 
         where = f"{job.location or ''} {country}".lower()
         remote_ok = mode == "Remote" and any("remote" in t for t in mp.targets)
         loc = 1.0 if remote_ok or any(t in where for t in mp.targets) else 0.0
+    return {"skills": skills, "role": role, "experience": years, "location": loc}
 
-    return round(100 * (0.60 * skills + 0.20 * role + 0.10 * years + 0.10 * loc))
+
+def _score(job: Job, mp: MatchProfile, want: list[str], need: int | None, mode: str, country: str) -> int:
+    c = _components(job, mp, want, need, mode, country)
+    return round(100 * sum(WEIGHTS[k] * c[k] for k in WEIGHTS))
+
+
+def match_label(score: int) -> str:
+    return "Strong match" if score >= 80 else "Good match" if score >= 60 else "Partial match" if score >= 40 else "Weak match"
+
+
+def match_breakdown(job: Job, profile: CandidateProfile | MatchProfile | None) -> dict[str, Any] | None:
+    """Why a job scored what it did, from the same components as the score (so the two cannot disagree).
+    None when the user has no matching profile yet."""
+    mp = MatchProfile.of(profile)
+    if mp is None:
+        return None
+    want, need, mode, country = job_skills(job), job_min_years(job), job_work_mode(job), job_country(job)
+    c = _components(job, mp, want, need, mode, country)
+    score = round(100 * sum(WEIGHTS[k] * c[k] for k in WEIGHTS))
+    have = mp.canon if mp.canon is not None else mp.skills
+    shared = [s for s in want if s.lower() in mp.skills] or [k for k in job_skill_keys(job) if k in have]
+    reasons: list[str] = []
+    if shared:
+        reasons.append(f"Matches {len(shared)} of your skills")
+    if c["role"] == 1.0:
+        reasons.append("Title matches a role you target")
+    elif c["role"] == 0.5:
+        reasons.append("Title is close to a role you target")
+    if need is not None and mp.years is not None:
+        reasons.append("Your experience meets the stated minimum" if mp.years >= need else f"Asks for {need}+ years; you have {mp.years:g}")
+    if mp.targets and c["location"] == 1.0:
+        reasons.append("Remote-friendly" if mode == "Remote" else f"In a place you target ({job.location or country})")
+    labels = {"skills": "Skills", "role": "Role", "experience": "Experience", "location": "Location"}
+    return {
+        "score": score,
+        "label": match_label(score),
+        "reasons": reasons,
+        "sharedSkills": shared,
+        "signals": [{"key": k, "label": labels[k], "weight": round(WEIGHTS[k] * 100), "value": round(c[k] * 100)} for k in WEIGHTS],
+    }
 
 
 def match_score(job: Job, profile: CandidateProfile | MatchProfile | None) -> int:
@@ -283,8 +329,14 @@ def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, 
         "url": job.url or "",
     }
     if detail:
-        card["description"] = clean_description(job.description)
-        card["responsibilities"] = job_responsibilities(job)
+        text = clean_description(job.description)
+        sec = split_sections(text)
+        card["description"] = text
+        card["overview"] = sec["overview"] or text[:MAX_OVERVIEW]
+        card["responsibilities"] = sec["responsibilities"] or job_responsibilities(job)
+        card["requirements"] = sec["requirements"]
+        card["benefits"] = sec["benefits"]
+        card["matchDetail"] = match_breakdown(job, profile)
     return card
 
 
