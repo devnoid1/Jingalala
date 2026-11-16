@@ -30,7 +30,6 @@ CREDIT_COSTS = {
     "resume_import": 5,    # AI reads an uploaded resume into the structured profile; refunded on failure
     "resume_tailor": 10,   # AI writes a resume for one job from the profile; refunded on failure
     "resume_refine": 2,    # AI edits the tailored resume on request; refunded when it declines or changes nothing
-    "contact_lookup": 5,   # find the founder / CTO / engineering manager for one job; refunded when nothing is found
 }
 
 

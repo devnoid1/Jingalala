@@ -310,6 +310,16 @@ def match_score(job: Job, profile: CandidateProfile | MatchProfile | None) -> in
     return _score(job, mp, job_skills(job), job_min_years(job), job_work_mode(job), job_country(job))
 
 
+def facts_overview(card: dict[str, Any]) -> str:
+    """One plain sentence from the structured fields, for a posting that came with no description. It only restates
+    what we hold (title, company, place, mode, type): nothing about the role or the company is made up."""
+    where = f" in {card['location']}" if card.get("location") else ""
+    extras = [x for x in (card.get("workMode"), card.get("type")) if x]
+    tail = f" ({', '.join(extras)})" if extras else ""
+    who = card.get("company") or "The employer"
+    return f"{who} is hiring for {card.get('title') or 'this role'}{where}{tail}. The listing came without a description; open the posting for the full details."
+
+
 def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, *, detail: bool = True) -> dict[str, Any]:
     """A job as the UI shows it. `detail=False` leaves out the description and responsibilities: the list never shows
     them, they were ~80% of the page's bytes, and the drawer fetches them (GET /jobs/{id}) only when a job is opened."""
@@ -332,7 +342,7 @@ def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, 
         text = clean_description(job.description)
         sec = split_sections(text)
         card["description"] = text
-        card["overview"] = sec["overview"] or text[:MAX_OVERVIEW]
+        card["overview"] = sec["overview"] or text[:MAX_OVERVIEW] or facts_overview(card)
         card["responsibilities"] = sec["responsibilities"] or job_responsibilities(job)
         card["requirements"] = sec["requirements"]
         card["benefits"] = sec["benefits"]

@@ -70,29 +70,6 @@ class PaymentEvent(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
-class ContactLookup(Base):
-    """One user's paid "who can I contact about this job?" lookup (Jobify). One row per (user, job).
-
-    status: queued -> running -> done | failed. `result` is the JSON list of contacts (see
-    src/jobify/services/contact_lookup.py). Credits are charged when the row is created and refunded
-    when the lookup fails or finds nothing (credits_refunded).
-    """
-    __tablename__ = "contact_lookups"
-    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_contact_lookups_user_job"),)
-
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
-    status = Column(String(16), nullable=False, default="queued")
-    result = Column(Text, nullable=True)            # JSON list of contacts
-    error = Column(String(300), nullable=True)
-    credits_charged = Column(Integer, nullable=False, default=0)
-    credits_refunded = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    started_at = Column(DateTime, nullable=True)
-    finished_at = Column(DateTime, nullable=True)
-
-
 class ResumeProfile(Base):
     """A user's structured profile for resume writing (Jobify). `data` is a ProfileData JSON document
     (src/jobify/services/tailoring/profile_data.py): the only source of facts for tailored resumes."""

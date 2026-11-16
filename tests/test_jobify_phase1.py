@@ -251,3 +251,18 @@ def test_match_breakdown_agrees_with_the_score(client, supabase_auth, jobs):
     assert {s["key"] for s in d["signals"]} == {"skills", "role", "experience", "location"}
     assert sum(s["weight"] for s in d["signals"]) == 100
     assert sorted(d["sharedSkills"]) == ["fastapi", "python"]
+
+
+def test_job_without_a_description_gets_a_fact_only_overview(client, supabase_auth, db_session):
+    row = _job(title="Backend Java Developer", company="NAM Info", location="Delhi, India", description="")
+    db_session.add(row)
+    db_session.commit()
+    one = client.get(f"/api/jobs/{row.id}", headers=_auth(supabase_auth)).json()
+    assert one["overview"].startswith("NAM Info is hiring for Backend Java Developer in Delhi, India")
+    assert "responsibilities" in one and one["requirements"] == []
+
+
+def test_contact_lookup_is_gone(client, supabase_auth, jobs):
+    h = _auth(supabase_auth)
+    assert client.post(f"/api/jobs/{jobs[0].id}/contacts", headers=h).status_code in (404, 405)
+    assert client.get(f"/api/jobs/{jobs[0].id}/contacts", headers=h).status_code in (404, 405)

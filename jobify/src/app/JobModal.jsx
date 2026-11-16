@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, BookmarkCheck, Check, ExternalLink, Link2, Sparkles, X } from "lucide-react";
-import { Avatar, Badge, Button, Skeleton } from "./ui.jsx";
-import ContactFinder from "./ContactFinder.jsx";
+import { Avatar, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 
 /**
@@ -114,7 +113,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
     const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
     const nodes = [...el.querySelectorAll("[data-sec]")];
     let cur = nodes[0]?.dataset.sec;
-    for (const n of nodes) if (n.offsetTop - el.offsetTop <= el.scrollTop + 24) cur = n.dataset.sec;
+    for (const n of nodes) if (n.offsetTop <= el.scrollTop + 24) cur = n.dataset.sec;
     setActive(atEnd && nodes.length ? nodes[nodes.length - 1].dataset.sec : cur);
   }, []);
 
@@ -122,7 +121,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
     const el = scroller.current?.querySelector(`[data-sec="${id}"]`);
     if (!el) return;
     setActive(id);
-    scroller.current.scrollTo({ top: el.offsetTop - scroller.current.offsetTop, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    scroller.current.scrollTo({ top: el.offsetTop, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   const posting = SAFE_URL.test(job.url || "") ? job.url : null;
@@ -131,16 +130,17 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-6">
       <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
       <div ref={root} role="dialog" aria-modal="true" aria-label={`${job.title} at ${job.company}`}
-        className="relative bg-white shadow-xl flex flex-col w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[896px] sm:rounded-2xl overflow-hidden">
-        <header className="flex flex-wrap items-start gap-4 px-6 pt-6 pb-5 border-b border-[#EDEDED]">
-          <Avatar label={(job.company || "?")[0]} color={job.companyColor} fg="#fff" square size={64} src={job.logo} />
-          <div className="min-w-0 flex-1 basis-[260px]">
-            <h2 className="text-[17px] font-semibold leading-snug">{job.title}</h2>
-            <p className="mt-1 text-[12.5px] text-[#707070]">{[job.company, job.location, job.experience !== "Not specified" && job.experience, job.salary !== "Not disclosed" && job.salary].filter(Boolean).join(" · ")}</p>
+        className="relative bg-white shadow-xl flex flex-col w-full h-full sm:h-[min(804px,calc(100vh-48px))] sm:max-w-[896px] sm:rounded-2xl overflow-hidden">
+        <header className="flex flex-col sm:flex-row sm:items-start gap-4 px-6 pt-6 pb-5 border-b border-[#EDEDED] shrink-0">
+          <div className="flex items-start gap-4 min-w-0 sm:flex-1">
+            <Avatar label={(job.company || "?")[0]} color={job.companyColor} fg="#fff" square size={72} src={job.logo} className="!rounded-xl" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[16px] font-semibold leading-snug">{job.title}</h2>
+              <p className="mt-1 text-[12.5px] text-[#707070] leading-relaxed">{[job.company, job.location, job.experience !== "Not specified" && job.experience, job.salary !== "Not disclosed" && job.salary].filter(Boolean).join(" · ")}</p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
             <Button variant="outline" size="sm" onClick={onCopyLink}><Link2 className="w-3.5 h-3.5" />Copy job link</Button>
-            <Button variant="outline" size="sm" onClick={onSave} aria-pressed={saved}>{saved ? <><BookmarkCheck className="w-3.5 h-3.5" />Saved</> : <><Bookmark className="w-3.5 h-3.5" />Save</>}</Button>
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (
               <a href={posting} target="_blank" rel="noopener noreferrer" data-autofocus
@@ -148,11 +148,15 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
                 <ExternalLink className="w-3.5 h-3.5" />View posting<span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
+            <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? "Remove from saved" : "Save job"} title={saved ? "Saved" : "Save"}
+              className="w-8 h-8 rounded-lg border border-[#E7E7E7] hover:bg-[#F4F4F4] flex items-center justify-center">
+              {saved ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+            </button>
             <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg hover:bg-[#F4F4F4] flex items-center justify-center"><X className="w-4 h-4" /></button>
           </div>
         </header>
 
-        <div className="flex flex-col sm:flex-row min-h-0 flex-1">
+        <div className="flex flex-col sm:flex-row min-h-0 flex-1 overflow-hidden">
           <nav aria-label="Job sections" className="shrink-0 sm:w-[168px] sm:border-r border-b sm:border-b-0 border-[#EDEDED] p-3 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto">
             {sections.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
@@ -187,7 +191,6 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
                   <p className="mt-1.5 text-[12.5px] text-[#626262]">A resume written for this job from your own profile. Nothing is invented, and anything it can't back is flagged for you to check.</p>
                   <Link to={`${base}/resume/${job.id}`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-[#141414] text-white text-[12.5px] font-medium hover:bg-[#2A2A2A]">Write a tailored resume</Link>
                 </div>
-                <ContactFinder job={job} />
                 <p className="text-[11.5px] text-[#888]">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
               </div>
             </Section>
