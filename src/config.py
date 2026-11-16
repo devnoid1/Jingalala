@@ -239,6 +239,14 @@ class Settings(BaseSettings):
     rag_rate_per_minute: int = 4
     rag_rate_per_day: int = 100
     rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
+    # Resume review (ATS pointers, src/jobify/services/tailoring/ats_review.py). Runs on the worker, one short model
+    # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
+    ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain
+    ats_review_max_lines: int = 6                # resume lines rewritten per review (the rest get rule-based pointers)
+    ats_review_budget_s: float = 300.0           # stop starting new rewrites after this long
+    ats_review_timeout_s: float = 120.0          # one small-model call
+    ats_review_max_tokens: int = 220             # one line + a short reason
+    ats_review_temperature: float = 0.3
 
 
     # Sender identity (used in outreach emails, cover letters, etc.)

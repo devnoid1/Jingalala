@@ -157,6 +157,21 @@ class TailoredResume(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class ResumeReview(Base):
+    """ATS pointers for one user's resume against one job (src/jobify/services/tailoring/ats_review.py). `result` is
+    the review JSON; each pointer carries the user's verdict (open / applied / dismissed), which is how suggestion
+    quality is measured."""
+    __tablename__ = "resume_reviews"
+    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_resume_reviews_user_job"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    result = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class ResumeTask(Base):
     """One paid AI run: kind = import | tailor | refine. Charged up front, refunded on failure or when it
     produced nothing (credits_refunded). status: queued -> running -> done | failed."""

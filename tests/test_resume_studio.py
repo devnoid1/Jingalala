@@ -412,7 +412,7 @@ def test_api_flow_validation_and_isolation(client, db, supabase_auth):
     a = supabase_auth.headers("user_ra", "ra@example.com")
     b = supabase_auth.headers("user_rb", "rb@example.com")
     got = client.get("/api/me/resume-profile", headers=a).json()
-    assert got["source"] == "bootstrap" and got["usable"] is False and got["costs"] == {"import": 5, "tailor": 10, "refine": 2}
+    assert got["source"] == "bootstrap" and got["usable"] is False and got["costs"] == {"import": 5, "tailor": 10, "refine": 2, "review": 5}
 
     assert client.post(f"/api/jobs/{j.id}/resume", headers=a).status_code == 422             # profile not usable yet
     assert client.put("/api/me/resume-profile", headers=a, json=PROFILE).json()["usable"] is True

@@ -30,6 +30,7 @@ CREDIT_COSTS = {
     "resume_import": 5,    # AI reads an uploaded resume into the structured profile; refunded on failure
     "resume_tailor": 10,   # AI writes a resume for one job from the profile; refunded on failure
     "resume_refine": 2,    # AI edits the tailored resume on request; refunded when it declines or changes nothing
+    "resume_review": 5,    # ATS pointers: line-by-line rewrites of the user's own resume for one job; refunded when none pass
 }
 
 
