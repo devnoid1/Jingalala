@@ -26,7 +26,7 @@ def db_session():
 
 
 @pytest.fixture
-def client(db_session, clerk_auth):
+def client(db_session, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db_session
@@ -34,8 +34,8 @@ def client(db_session, clerk_auth):
     app.dependency_overrides.pop(get_db, None)
 
 
-def _auth(clerk_auth, who="a"):
-    return clerk_auth.headers(f"user_{who}", f"{who}@example.com")
+def _auth(supabase_auth, who="a"):
+    return supabase_auth.headers(f"user_{who}", f"{who}@example.com")
 
 
 def _create(client, h, **kw):
@@ -49,12 +49,12 @@ def test_requires_auth(client):
     assert client.get("/api/applications").status_code == 401
 
 
-def test_empty_board_for_new_user(client, clerk_auth):
-    assert client.get("/api/applications", headers=_auth(clerk_auth)).json() == {"items": [], "total": 0, "page": 1, "pageSize": 0}
+def test_empty_board_for_new_user(client, supabase_auth):
+    assert client.get("/api/applications", headers=_auth(supabase_auth)).json() == {"items": [], "total": 0, "page": 1, "pageSize": 0}
 
 
-def test_create_manual_card_shape(client, clerk_auth):
-    card = _create(client, _auth(clerk_auth), stage="interview", notes="Referral from Priya")
+def test_create_manual_card_shape(client, supabase_auth):
+    card = _create(client, _auth(supabase_auth), stage="interview", notes="Referral from Priya")
     assert set(card) == CARD_KEYS
     assert (card["company"], card["position"], card["stage"], card["notes"]) == ("Acme", "Backend Engineer", "interview", "Referral from Priya")
     assert (card["subject"], card["sender"], card["messages"], card["events"], card["offer"], card["source"]) == \
@@ -63,14 +63,14 @@ def test_create_manual_card_shape(client, clerk_auth):
     assert card["date"].endswith("Z")  # UTC marker, else browsers show it in local time
 
 
-def test_create_from_jobs_page_payload(client, clerk_auth):
+def test_create_from_jobs_page_payload(client, supabase_auth):
     # Exactly what JobsPage.apply() sends.
-    card = _create(client, _auth(clerk_auth), subject="Marked as applied in Jobify", sender="", source="job")
+    card = _create(client, _auth(supabase_auth), subject="Marked as applied in Jobify", sender="", source="job")
     assert (card["stage"], card["subject"], card["source"]) == ("applied", "Marked as applied in Jobify", "job")
 
 
-def test_create_validation(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_create_validation(client, supabase_auth):
+    h = _auth(supabase_auth)
     for bad in ({"company": "", "position": "X"}, {"company": "A", "position": "B", "stage": "hired"},
                 {"company": "A", "position": "B", "notes": "x" * 5001}, {"position": "B"}):
         res = client.post("/api/applications", headers=h, json=bad)
@@ -78,15 +78,15 @@ def test_create_validation(client, clerk_auth):
     assert client.post("/api/applications", headers=h, json={"company": "A", "position": "B", "jobId": 999}).status_code == 404
 
 
-def test_list_newest_first(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_list_newest_first(client, supabase_auth):
+    h = _auth(supabase_auth)
     _create(client, h, company="First")
     _create(client, h, company="Second")
     assert [c["company"] for c in client.get("/api/applications", headers=h).json()["items"]] == ["Second", "First"]
 
 
-def test_patch_shapes_the_board_sends(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_patch_shapes_the_board_sends(client, supabase_auth):
+    h = _auth(supabase_auth)
     cid = _create(client, h)["id"]
     patch = lambda body: client.patch(f"/api/applications/{cid}", headers=h, json=body)
 
@@ -104,8 +104,8 @@ def test_patch_shapes_the_board_sends(client, clerk_auth):
     assert patch({"offer": None}).json()["offer"] is None
 
 
-def test_patch_validation_and_404(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_patch_validation_and_404(client, supabase_auth):
+    h = _auth(supabase_auth)
     cid = _create(client, h)["id"]
     assert client.patch(f"/api/applications/{cid}", headers=h, json={"stage": "hired"}).status_code == 422
     assert client.patch(f"/api/applications/{cid}", headers=h, json={"events": [{"id": "x"}]}).status_code == 422
@@ -113,16 +113,16 @@ def test_patch_validation_and_404(client, clerk_auth):
     assert res.status_code == 404 and res.json()["error"]["code"] == "NOT_FOUND"
 
 
-def test_delete(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_delete(client, supabase_auth):
+    h = _auth(supabase_auth)
     cid = _create(client, h)["id"]
     assert client.delete(f"/api/applications/{cid}", headers=h).status_code == 204
     assert client.get("/api/applications", headers=h).json()["total"] == 0
     assert client.delete(f"/api/applications/{cid}", headers=h).status_code == 404
 
 
-def test_users_cannot_see_or_touch_each_others_cards(client, clerk_auth):
-    a, b = _auth(clerk_auth, "a"), _auth(clerk_auth, "b")
+def test_users_cannot_see_or_touch_each_others_cards(client, supabase_auth):
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
     cid = _create(client, a, company="Secret Co")["id"]
     assert client.get("/api/applications", headers=b).json()["total"] == 0
     assert client.patch(f"/api/applications/{cid}", headers=b, json={"stage": "rejected"}).status_code == 404
@@ -131,8 +131,8 @@ def test_users_cannot_see_or_touch_each_others_cards(client, clerk_auth):
     assert (card["company"], card["stage"]) == ("Secret Co", "applied")
 
 
-def test_job_linked_card_and_message_count(client, clerk_auth, db_session):
-    h = _auth(clerk_auth)
+def test_job_linked_card_and_message_count(client, supabase_auth, db_session):
+    h = _auth(supabase_auth)
     job = Job(job_id="j1", title="Platform Engineer", company="Quarry", url="https://x")
     db_session.add(job)
     db_session.commit()
@@ -144,10 +144,10 @@ def test_job_linked_card_and_message_count(client, clerk_auth, db_session):
     assert listed["messages"] == 3
 
 
-def test_legacy_rows_fall_back_to_job_fields(client, clerk_auth, db_session):
-    h = _auth(clerk_auth)
+def test_legacy_rows_fall_back_to_job_fields(client, supabase_auth, db_session):
+    h = _auth(supabase_auth)
     client.get("/api/me", headers=h)
-    user = db_session.query(User).filter(User.clerk_user_id == "user_a").one()
+    user = db_session.query(User).filter(User.auth_user_id == "user_a").one()
     job = Job(job_id="j2", title="SRE", company="Neelam", url="https://x")
     db_session.add(job)
     db_session.commit()

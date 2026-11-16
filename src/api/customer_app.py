@@ -83,17 +83,17 @@ def create_app() -> FastAPI:
     from src.api.routers.ops_router import router as ops_router
     from src.jobify.routers.applications import router as applications
     from src.jobify.routers.chat import router as chat
-    from src.jobify.routers.contacts import router as contacts
     from src.jobify.routers.founders import router as founders
     from src.jobify.routers.gmail import router as gmail
     from src.jobify.routers.inbox import router as inbox
     from src.jobify.routers.me_jobs import router as me_jobs
     from src.jobify.routers.portfolio import router as portfolio
+    from src.jobify.routers.rag import router as rag
     from src.jobify.routers.resume import router as resume
     from src.jobify.routers.resume_studio import router as resume_studio
 
     for router in (auth_router, billing_router, me_jobs, applications, gmail, inbox, founders, portfolio, chat,
-                   resume, contacts, resume_studio, ops_router, health_router):
+                   resume, resume_studio, rag, ops_router, health_router):
         app.include_router(router)
 
     app.add_middleware(CORSMiddleware, **_cors_kwargs())

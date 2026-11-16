@@ -9,24 +9,24 @@ All data is demo data. Nothing here sends email, charges money, calls an AI prov
 | Route | Purpose | Auth |
 |---|---|---|
 | `/` | Marketing site | public |
-| `/signin` (`/login`) | Clerk `<SignIn />` in a split-screen layout. Honors `?redirect_to=` (same-origin paths only) | public |
+| `/signin` (`/login`) | Sign-in with Google (Supabase Auth) in a split-screen layout. Honors `?redirect_to=` (same-origin paths only) | public |
 | `/signup` | Redirects to `/plans` (keeps `?plan=`) | public |
 | `/plans` | Plan + billing interval selection | public |
-| `/checkout` | Checkout **preview** | Clerk session |
+| `/checkout` | Checkout **preview** | signed-in session |
 | `/demo/{chat,jobs,applications,founders,portfolio}` | Demo workspace, sample data, fixed demo user | none |
-| `/app/{chat,jobs,applications,founders,portfolio}` | Real-user workspace, same components | Clerk session (frontend redirect only) |
+| `/app/{chat,jobs,applications,founders,portfolio}` | Real-user workspace, same components | signed-in session (frontend redirect only) |
 
 Frontend route guards are UX only. **The backend must authorize every request.**
 
-## Authentication (Clerk)
+## Authentication (Supabase Auth)
 
-`ClerkProvider` is mounted in `src/main.tsx`. `src/app/AppProvider.jsx` maps the Clerk user to:
+`AuthGate` (`src/components/AuthGate.jsx`) starts the Supabase session only on the sign-in/app routes (`src/lib/SupabaseRoot.jsx`, `src/lib/supabase.js`). `src/app/AppProvider.jsx` maps the Supabase user to:
 
 ```ts
-User = { id: string; name: string; email: string; avatar: string | null; source: "clerk" | "demo" }
+User = { id: string; name: string; email: string; avatar: string | null; source: "account" | "demo" }
 ```
 
-Send the Clerk session token (`getToken()`) as `Authorization: Bearer <jwt>` to the API and verify it server-side. Never trust `user.id` sent from the client. Use `CLERK_SECRET_KEY` only on the server.
+Send the access token (`getToken()`, fetched fresh on every request, never cached) as `Authorization: Bearer <jwt>` to the API; the API verifies it against the project's public JWKS (`SUPABASE_URL`). Never trust `user.id` sent from the client. The service-role key is server-only and never a `VITE_` variable. Build-time env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_PROVIDERS` (which sign-in buttons to show).
 
 ## Subscription and entitlements
 

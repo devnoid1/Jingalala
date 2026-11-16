@@ -20,10 +20,57 @@ import { api, isLive } from "../lib/apiClient.js";
  *   sources[i] = index of the profile bullet line i was written from; repaired = lines put back to the profile's wording;
  *   weak = lines that say more than their source; unverified = claims the profile doesn't back (only on your own edits).
  * Task  = { id, kind, status, creditsCharged, refunded, reply?, error? }
- * Live: /me/resume-profile, /me/resume-tasks/:id, /jobs/:id/resume[/refine|/undo|/units/:unit].
+ *
+ * ATS pointers (improve the user's OWN resume for one job; never a new resume, never a format change):
+ *   ats(jobId)              -> { usable, score, keywords[], tips[], linesChecked }   (free, instant, no model)
+ *   getReview(jobId)        -> ReviewState     { status: none|queued|running|done|failed, task, review?, costs }
+ *   startReview(jobId, regen?) -> ReviewState  (costs credits; refunded when no line could be safely rewritten)
+ *   markPointer(jobId, id, status) -> review   (free; status open|applied|dismissed: how suggestion quality is measured)
+ * score  = { total, label, parts: [{ id, label, weight, value }] }
+ * keyword = { term, weight 1-3, status: present|skills|missing, evidence, shownIn[], linkedTo[] }
+ * review = { score, projected?, keywords[], requirements: [{ requirement, quote?, where?, match? }], stats, pointers[] }
+ * pointer = { id, kind: rewrite|line|headline|keyword_show|keyword_missing|impact|verbs, title, status, text?,
+ *             original?, suggestion?, why?, issues?: string[], keywords?: string[], placeholders?: string[], speaksTo? }
+ *
+ * Live: /me/resume-profile, /me/resume-tasks/:id, /jobs/:id/resume[/refine|/undo|/units/:unit],
+ *       /jobs/:id/ats, /jobs/:id/resume-review[/pointers/:id].
  * /demo or no API: fictional fixtures, the API is never called, nothing is sent anywhere.
  */
-const COSTS = { import: 5, tailor: 10, refine: 2 };
+const COSTS = { import: 5, tailor: 10, refine: 2, review: 5 };
+
+const DEMO_SCORE = { total: 58, label: "Fair", parts: [
+  { id: "keywords", label: "Keywords", weight: 55, value: 52 }, { id: "title", label: "Role title", weight: 10, value: 50 },
+  { id: "impact", label: "Numbers and results", weight: 15, value: 83 }, { id: "verbs", label: "Action verbs", weight: 12, value: 63 },
+  { id: "length", label: "Easy to skim", weight: 8, value: 100 },
+] };
+const DEMO_KEYWORDS = [
+  { term: "Python", weight: 3, status: "present", evidence: "Cut API latency by 40% across 12 services", shownIn: ["Northwind Logistics role"], linkedTo: ["Northwind Logistics role"] },
+  { term: "FastAPI", weight: 3, status: "skills", evidence: null, shownIn: [], linkedTo: ["Northwind Logistics role"] },
+  { term: "PostgreSQL", weight: 2, status: "skills", evidence: null, shownIn: [], linkedTo: [] },
+  { term: "Kubernetes", weight: 3, status: "missing", evidence: null, shownIn: [], linkedTo: [] },
+];
+const DEMO_TIPS = [
+  { id: "show-fastapi", kind: "keyword_show", keywords: ["FastAPI"], title: "Show FastAPI in a line", text: "FastAPI is in your Skills list, but no line says where you used it. Your Northwind Logistics role is linked to it: add it to the line where you used it.", status: "open" },
+  { id: "missing", kind: "keyword_missing", keywords: ["Kubernetes"], title: "Keywords you don't show", text: "The posting asks for Kubernetes. Add one only if you've really used it, in the line where you did. If not, leave it out: interviewers ask about every keyword.", status: "open" },
+];
+const demoReview = () => ({
+  score: DEMO_SCORE,
+  projected: { ...DEMO_SCORE, total: 71, label: "Good" },
+  keywords: DEMO_KEYWORDS,
+  requirements: [
+    { requirement: "3+ years building backend services in Python", quote: "Cut API latency by 40% across 12 services", where: "Northwind Logistics role", match: 0.71 },
+    { requirement: "Kubernetes in production", quote: null, where: null, match: null },
+  ],
+  stats: { linesChecked: 2, rewritten: 1, retrieval: "embeddings", model: "demo" },
+  pointers: [
+    { id: "line-e1-1", kind: "rewrite", title: "Northwind Logistics role", status: "open", original: "Led a team of 4 engineers",
+      suggestion: "Led a team of 4 engineers building Python and FastAPI services, shipping [N features] a quarter",
+      why: "Shows what the team built, in the posting's own words.", issues: ["No number or scale", "Too thin"], keywords: ["FastAPI"], placeholders: ["[N features]"],
+      speaksTo: "3+ years building backend services in Python" },
+    ...DEMO_TIPS,
+  ],
+  generatedAt: new Date().toISOString(),
+});
 
 const DEMO_PROFILE = {
   basics: { name: "Jane Doe", headline: "Backend engineer", email: "jane@example.com", phone: "", city: "Pune", country: "India", linkedin: "", website: "", summary: "Builds fast, reliable APIs." },
@@ -101,6 +148,24 @@ const mock = {
     writeStore(`resume:${jobId}`, { ...state, resume });
     return resume;
   },
+  async ats(jobId) {
+    await wait(250);
+    return { jobId, usable: true, source: "saved", costs: COSTS, score: DEMO_SCORE, keywords: DEMO_KEYWORDS, tips: DEMO_TIPS, linesChecked: 2 };
+  },
+  async getReview(jobId) { return readStore(`review:${jobId}`, { status: "none", jobId, costs: COSTS, task: null }); },
+  async startReview(jobId) {
+    await wait(900);
+    const state = { status: "done", jobId, costs: COSTS, task: { id: 0, kind: "review", status: "done", creditsCharged: COSTS.review, refunded: false }, review: demoReview() };
+    writeStore(`review:${jobId}`, state);
+    return state;
+  },
+  async markPointer(jobId, pointerId, status) {
+    const state = readStore(`review:${jobId}`, null);
+    if (!state?.review) throw new Error("Get the pointers first");
+    const review = { ...state.review, pointers: state.review.pointers.map((p) => (p.id === pointerId ? { ...p, status } : p)) };
+    writeStore(`review:${jobId}`, { ...state, review });
+    return review;
+  },
 };
 
 const enc = (id) => encodeURIComponent(id);
@@ -125,6 +190,10 @@ const live = {
   refine: (jobId, request) => api(`/jobs/${enc(jobId)}/resume/refine`, { method: "POST", body: { request }, timeout: 30000 }),
   editUnit: (jobId, unitId, text) => api(`/jobs/${enc(jobId)}/resume/units/${encodeURI(unitId)}`, { method: "PATCH", body: { text } }),
   undo: (jobId) => api(`/jobs/${enc(jobId)}/resume/undo`, { method: "POST" }),
+  ats: (jobId) => api(`/jobs/${enc(jobId)}/ats`),
+  getReview: (jobId) => api(`/jobs/${enc(jobId)}/resume-review`),
+  startReview: (jobId, regen) => api(`/jobs/${enc(jobId)}/resume-review`, { method: "POST", query: regen ? { regenerate: true } : undefined, timeout: 30000 }),
+  markPointer: (jobId, pointerId, status) => api(`/jobs/${enc(jobId)}/resume-review/pointers/${enc(pointerId)}`, { method: "PATCH", body: { status } }),
 };
 
 const impl = () => (isLive() ? live : mock);
@@ -142,4 +211,8 @@ export const resumeService = {
   refine: (jobId, request) => impl().refine(jobId, request),
   editUnit: (jobId, unitId, text) => impl().editUnit(jobId, unitId, text),
   undo: (jobId) => impl().undo(jobId),
+  ats: (jobId) => impl().ats(jobId),
+  getReview: (jobId) => impl().getReview(jobId),
+  startReview: (jobId, regen) => impl().startReview(jobId, regen),
+  markPointer: (jobId, pointerId, status) => impl().markPointer(jobId, pointerId, status),
 };

@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AppProvider } from "./app/AppProvider.jsx";
-import ClerkGate from "./components/ClerkGate.jsx";
+import AuthGate from "./components/AuthGate.jsx";
 import DashboardLayout from "./app/DashboardLayout.jsx";
 import Navbar from "./components/Navbar.jsx";
 import Hero from "./components/Hero.jsx";
@@ -150,7 +150,7 @@ function AppContent() {
         <Route path="/app/welcome" element={<OnboardingPage />} />
         <Route path="/demo/welcome" element={<OnboardingPage />} />
 
-        {/* Product workspaces: /demo is open sample data, /app requires a Clerk session */}
+        {/* Product workspaces: /demo is open sample data, /app requires a signed-in session */}
         <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>
         <Route path="/app" element={<DashboardLayout />}>{workspace}</Route>
 
@@ -163,11 +163,11 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ClerkGate>
+      <AuthGate>
         <AppProvider>
           <AppContent />
         </AppProvider>
-      </ClerkGate>
+      </AuthGate>
     </BrowserRouter>
   );
 }
