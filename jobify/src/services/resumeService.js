@@ -5,8 +5,8 @@ import { api, isLive } from "../lib/apiClient.js";
  * ResumeService contract (a tailored resume per job, written only from the user's own profile).
  *   getProfile()            -> { profile, source: "saved" | "bootstrap", usable, costs }
  *   saveProfile(profile)    -> { profile, source, usable, costs }
- *   importResume(file)      -> Task            (AI reads the file into the profile; replaces it; costs credits)
- *   importText(text)        -> Task            (same as importResume, for pasted text; the first read is free)
+ *   importResume(file)       -> ImportResult    (quick profile is saved immediately; optional AI task is nested)
+ *   importText(text)         -> ImportResult    (same as importResume, for pasted text)
  *   importLinkedIn(file)    -> { profile, source: "linkedin", warnings[], found[] }  (free; reads the user's own LinkedIn
  *                              data-export ZIP; a PREVIEW, nothing is saved until saveProfile)
  *   getTask(id)             -> Task
@@ -113,9 +113,14 @@ const mock = {
   },
   async importResume() {
     await wait(600);
-    return { id: 0, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false, reply: "Demo: nothing is read in the demo workspace." };
+    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS,
+      warnings: ["Demo: nothing is read in the demo workspace."], task: { id: 0, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false, reply: "Demo: nothing is read in the demo workspace." } };
   },
-  async importText() { await wait(500); return { id: 0, kind: "import", status: "done", creditsCharged: 0, refunded: false, reply: "Demo: nothing is read in the demo workspace." }; },
+  async importText() {
+    await wait(500);
+    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS,
+      warnings: ["Demo: nothing is read in the demo workspace."], task: { id: 0, kind: "import", status: "done", creditsCharged: 0, refunded: false, reply: "Demo: nothing is read in the demo workspace." } };
+  },
   async importLinkedIn() {
     await wait(400);
     return { profile: DEMO_PROFILE, source: "linkedin", usable: true, warnings: ["Demo: nothing is read in the demo workspace."], found: [] };

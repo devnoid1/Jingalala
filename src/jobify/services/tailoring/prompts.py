@@ -105,6 +105,19 @@ Take everything from the resume and nothing else: never add, guess or improve an
 - certifications: every certificate or licence with issuer and year.
 Keep the resume's language."""
 
+READ_RESUME_LINES = """You organise the numbered lines of one resume into a structured profile, as JSON.
+
+Each line is shown as "L<number>: <text>"; "L<number>: • <text>" marks a bullet. Line numbers start at 1. Point at lines by their numbers: never copy or rewrite a bullet's text.
+- name, headline (current title or one-line description), email, phone, city, country, linkedin, website: copied exactly as written. Leave empty what the resume doesn't show.
+- summary_lines: the numbers of the profile/summary paragraph lines.
+- experience: every job, newest first. role, company, location, start and end copied exactly as written ("Jan 2022", "2019"); current is true when the job hasn't ended; volunteering is true for unpaid roles. lines: the numbers of that job's bullet or description lines. skills: tools this job's lines name.
+- projects: projects listed apart from jobs: name, link, start, end, lines, skills. A project described inside a job stays in that job's lines.
+- education: degree, school, start, end; lines: the numbers of its note lines (grade, thesis, coursework).
+- certifications: name, issuer, year, copied as written.
+- skills: every skill, tool or method the resume names, short, once each, spelled as written.
+- languages: spoken languages with the level as written.
+Use only what the lines say. Never add, guess or improve anything. Every line number you give must exist."""
+
 IMPROVE_LINE = """You improve ONE line from a candidate's resume so it reads stronger to a recruiter for one job. Return JSON with `rewrite` and `why`.
 
 Rules

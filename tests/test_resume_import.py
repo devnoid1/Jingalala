@@ -1,9 +1,10 @@
 """Resume upload: POST /api/me/profile/resume suggests profile fields. Local, stores nothing, never invents."""
+import asyncio
 import io
 import zipfile
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -11,7 +12,10 @@ from sqlalchemy.pool import StaticPool
 from src.database import get_db
 from src.jobify.routers import resume as resume_router
 from src.jobify.services import resume_import as ri
-from src.models import Base, CandidateProfile
+from src.models import Base, CandidateProfile, ResumeProfile
+from src.jobify.services.tailoring.profile import Profile
+from src.jobify.services.tailoring import resume_parse
+from src.services import catalog_fetch
 
 RESUME = """Priya Sharma
 Bengaluru, India | priya@example.com
@@ -94,6 +98,35 @@ def test_pdf_docx_and_txt_all_parse():
         text, pages = ri.extract_text(name, data)
         assert "FastAPI" in text and pages >= 1, name
         assert "Kafka" in ri.parse_resume(text)["skills"], name
+        profile = resume_parse.parse(text)
+        assert profile.basics.name == "Priya Sharma", name
+        assert profile.experience and any("Built REST APIs" in bullet for bullet in profile.experience[0].bullets), name
+
+
+def test_two_column_pdf_keeps_experience_and_wrapped_bullet_together():
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    for y, line in ((800, "Priya Sharma"), (780, "priya@example.com | Bengaluru, India"),
+                    (740, "SKILLS"), (720, "Python, FastAPI, PostgreSQL, AWS")):
+        c.drawString(40, y, line)
+    c.drawString(320, 800, "EXPERIENCE")
+    c.drawString(320, 780, "Backend Engineer, Acme Corp")
+    c.drawString(320, 760, "2021 - Present")
+    c.drawString(320, 740, "- Reduced payment failures by 42% across 12 services using")
+    c.drawString(340, 724, "Kafka and PostgreSQL, saving 120 support hours every month.")
+    c.save()
+
+    text, _ = ri.extract_text("cv.pdf", buf.getvalue())
+    profile = resume_parse.parse(text)
+
+    assert profile.basics.name == "Priya Sharma"
+    assert profile.experience[0].company == "Acme Corp"
+    assert profile.experience[0].bullets == [
+        "Reduced payment failures by 42% across 12 services using Kafka and PostgreSQL, saving 120 support hours every month."
+    ]
 
 
 @pytest.mark.parametrize("name,data,status", [
@@ -162,32 +195,52 @@ def db():
 
 
 @pytest.fixture
-def client(db, supabase_auth, monkeypatch):
+def asgi_app(db, monkeypatch):
     from main import app
 
     monkeypatch.setattr(resume_router, "_within_limit", lambda uid: True)
+    monkeypatch.setattr(catalog_fetch, "request_fetch", lambda *args, **kwargs: {})
     app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
+    yield app
     app.dependency_overrides.pop(get_db, None)
 
 
-def _post(client, headers, name, data, ctype="application/octet-stream"):
-    return client.post("/api/me/profile/resume", headers=headers, files={"file": (name, data, ctype)})
+def _request(app, method, path, *, headers=None, files=None):
+    async def send():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            return await client.request(method, path, headers=headers, files=files)
+
+    return asyncio.run(send())
 
 
-def test_endpoint_returns_a_suggestion_and_stores_nothing(client, db, supabase_auth):
+def _post(app, headers, name, data, ctype="application/octet-stream"):
+    return _request(app, "POST", "/api/me/profile/resume", headers=headers, files={"file": (name, data, ctype)})
+
+
+def test_endpoint_returns_suggestions_and_persists_structured_resume_and_matching_profile(asgi_app, db, supabase_auth):
     h = supabase_auth.headers("user_resume", "resume@example.com")
-    res = _post(client, h, "priya.pdf", _pdf(RESUME), "application/pdf")
+    res = _post(asgi_app, h, "priya.pdf", _pdf(RESUME), "application/pdf")
     assert res.status_code == 200, res.text
     body = res.json()
     assert "FastAPI" in body["skills"] and body["targetRoles"][0] == "Backend Engineer" and body["yearsOfExperience"] == 5.0
     assert body["source"] == {"pages": 1, "characters": body["source"]["characters"]}   # no filename or content echoed back
     assert "priya" not in res.text.lower() and "priya@example.com" not in res.text
-    assert db.query(CandidateProfile).count() == 0                                      # a suggestion only: nothing saved
+    assert body["resumeProfileSaved"] is True
+    assert "scores" in body["insights"]
+    stored = db.query(ResumeProfile).one()
+    profile = Profile.model_validate_json(stored.data)
+    assert profile.basics.name == "Priya Sharma"
+    assert any("Built REST APIs" in bullet for role in profile.experience for bullet in role.bullets)
+    matching = db.query(CandidateProfile).one()
+    assert "FastAPI" in matching.skills
+    assert "Backend Engineer" in matching.target_roles
+    assert matching.years_of_experience == 5
+    assert body["yearsOfExperience"] == matching.years_of_experience
 
 
-def test_endpoint_requires_a_login(client):
-    assert client.post("/api/me/profile/resume", files={"file": ("cv.txt", b"x" * 100, "text/plain")}).status_code == 401
+def test_endpoint_requires_a_login(asgi_app):
+    res = _request(asgi_app, "POST", "/api/me/profile/resume", files={"file": ("cv.txt", b"x" * 100, "text/plain")})
+    assert res.status_code == 401
 
 
 @pytest.mark.parametrize("name,data,status", [
@@ -195,15 +248,15 @@ def test_endpoint_requires_a_login(client):
     ("cv.pdf", b"%PDF-1.4 not really", 422),
     ("cv.txt", b"x" * (ri.MAX_BYTES + 5), 413),
 ], ids=["exe", "broken-pdf", "too-big"])
-def test_endpoint_rejects_bad_uploads_with_the_error_envelope(client, supabase_auth, name, data, status):
-    res = _post(client, supabase_auth.headers("user_bad", "bad@example.com"), name, data)
+def test_endpoint_rejects_bad_uploads_with_the_error_envelope(asgi_app, supabase_auth, name, data, status):
+    res = _post(asgi_app, supabase_auth.headers("user_bad", "bad@example.com"), name, data)
     assert res.status_code == status
     assert res.json()["error"]["message"]
 
 
-def test_endpoint_rate_limit(client, supabase_auth, monkeypatch):
+def test_endpoint_rate_limit(asgi_app, supabase_auth, monkeypatch):
     monkeypatch.setattr(resume_router, "_within_limit", lambda uid: False)
-    res = _post(client, supabase_auth.headers("user_rl", "rl@example.com"), "cv.txt", RESUME.encode(), "text/plain")
+    res = _post(asgi_app, supabase_auth.headers("user_rl", "rl@example.com"), "cv.txt", RESUME.encode(), "text/plain")
     assert res.status_code == 429
 
 

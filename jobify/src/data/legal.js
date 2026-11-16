@@ -50,7 +50,7 @@ export const PRIVACY = {
     {
       heading: "AI features and your resume",
       paragraphs: [
-        "Reading an uploaded resume and tailoring a resume to a job are done with a third-party AI model. The text you submit for these tasks (your resume or profile and the job posting) is sent to that model provider to produce the result. Free-tier model providers can keep and review prompts, so do not submit anything you would not want a provider to see. We check generated resume lines against your own profile and remove claims it does not support, but you are responsible for what you send to an employer.",
+        "A quick read of an uploaded resume runs on our server and saves a structured profile to your account; we do not keep the original file or extracted text after the read. If an AI check is available, the extracted text is held in a task record while it runs, sent to the model provider, and removed when the task finishes. Tailoring also sends your structured profile and the job posting to a third-party AI model. Free-tier model providers can keep and review prompts, so do not submit anything you would not want a provider to see. We check generated resume lines against your own profile and remove claims it does not support, but you are responsible for what you send to an employer.",
       ],
     },
     {

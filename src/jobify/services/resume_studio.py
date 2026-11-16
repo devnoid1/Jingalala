@@ -8,6 +8,7 @@ src/jobify/services/tailoring/.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import uuid
@@ -19,8 +20,8 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from src.jobify.services import jobs as jobs_service
-from src.jobify.services import onboarding
-from src.jobify.services.tailoring import ats, ats_review, intake, pipeline, revise
+from src.jobify.services import onboarding, resume_insights, resume_sync
+from src.jobify.services.tailoring import ats, ats_review, intake, pipeline, resume_parse, revise
 from src.jobify.services.tailoring import llm as llm_mod
 from src.jobify.services.tailoring.grounding import Grounding
 from src.jobify.services.tailoring.profile import Basics, Experience, Profile, Project, Skill
@@ -40,6 +41,7 @@ HISTORY_LIMIT = 10
 ACTIVE = ("queued", "running")
 COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine", "review": "resume_review"}
 POINTER_STATUSES = ("open", "applied", "dismissed")
+AI_TEXT_CHARS = 50_000                     # resume text kept in an import task's payload while the AI pass runs
 
 
 def _now() -> datetime:
@@ -136,7 +138,8 @@ def save_profile(db: Session, user: User, data: dict[str, Any]) -> Profile:
 
 
 def profile_out(profile: Profile, source: str) -> dict[str, Any]:
-    return {"profile": profile.model_dump(), "source": source, "usable": profile.usable(), "costs": costs()}
+    return {"profile": profile.model_dump(), "source": source, "usable": profile.usable(), "costs": costs(),
+            "insights": resume_insights.insights(profile)}
 
 
 # ── paid tasks ───────────────────────────────────────────────────────────────────────────────────────────
@@ -233,8 +236,9 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
             produced = await runner(db, t, llm)
         t.status, t.finished_at, t.payload = "done", _now(), None
         if not produced and t.credits_charged == 0:
-            t.status, t.error = "failed", "We couldn't read facts from that. Nothing was charged, so you can try again."
-            db.commit()                                                    # a free read that found nothing doesn't use up the gift
+            t.status = "failed"                                            # a free read that found nothing doesn't use up the gift
+            t.error = (t.reply or "We couldn't read facts from that. Nothing was charged, so you can try again.")[:300]
+            db.commit()
             return {"status": "failed", "refunded": False}
         if not produced:
             _refund(db, t, "nothing produced")
@@ -256,21 +260,79 @@ def _fail(db: Session, task_id: int, message: str, exc: BaseException) -> dict[s
     return {"status": "failed", "refunded": True}
 
 
+def _digest(data: str | None) -> str:
+    return hashlib.sha256((data or "").encode()).hexdigest()[:24]
+
+
+def _http_message(detail: Any) -> str:
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, dict):
+        error = detail.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            return error["message"]
+        if isinstance(detail.get("message"), str):
+            return detail["message"]
+    return "The AI check could not be queued. Your quick read was saved."
+
+
+def _summary(profile: Profile) -> str:
+    bullets = sum(len(e.bullets) for e in (*profile.experience, *profile.projects))
+    return (f"Read {len(profile.experience)} roles ({bullets} bullet points), {len(profile.projects)} projects, "
+            f"{len(profile.education)} education entries and {len(profile.skills)} skills.")
+
+
+def _capped(profile: Profile) -> Profile:
+    """An imported profile within the limits a manual save enforces (save_profile)."""
+    for group, cap in MAX_ITEMS.items():
+        setattr(profile, group, getattr(profile, group)[:cap])
+    for item in (*profile.experience, *profile.projects):
+        item.bullets = [b.strip()[:MAX_BULLET_CHARS] for b in item.bullets if b.strip()][:MAX_BULLETS]
+    return _fix_ids(profile)
+
+
+def store_import(db: Session, user_id: int, profile: Profile) -> Profile:
+    """Save an imported profile, keeping highlights the user entered manually."""
+    row = db.query(ResumeProfile).filter_by(user_id=user_id).first()
+    if row is not None and not profile.highlights:
+        try:
+            profile.highlights = Profile.model_validate_json(row.data or "{}").highlights
+        except ValidationError:
+            log.warning("could not preserve highlights from invalid resume profile for user %s", user_id)
+    profile = _capped(profile)
+    if row is None:
+        row = ResumeProfile(user_id=user_id, data="{}")
+        db.add(row)
+    row.data = profile.model_dump_json()
+    db.commit()
+    return profile
+
+
 async def _run_import(db: Session, t: ResumeTask, llm: llm_mod.JsonLLM) -> bool:
-    text = (json.loads(t.payload or "{}")).get("text", "")
+    """The AI pass over an upload whose instant reading is already saved. It only replaces that reading when the
+    model actually answered, and never over edits the user made in the meantime."""
+    payload = json.loads(t.payload or "{}")
+    text, base = payload.get("text", ""), payload.get("base")
     reading = await intake.read_resume(llm, text)
     profile = reading.profile
+    if not reading.ai_used:
+        t.reply = "The AI double-check didn't finish, so your resume was read without it. Check the details below."
+        return False                                                       # refunded; the instant reading stands
     if not (profile.basics.name or profile.experience or profile.projects):
-        return False                                                       # nothing the resume actually said
-    _fix_ids(profile)
+        t.reply = "The AI couldn't find anything more in that file than the quick read did."
+        return False
     row = db.query(ResumeProfile).filter_by(user_id=t.user_id).first()
-    if row is None:
-        db.add(ResumeProfile(user_id=t.user_id, data=profile.model_dump_json()))
-    else:
-        row.data = profile.model_dump_json()
-    t.reply = (f"Read {len(profile.experience)} roles, {len(profile.projects)} projects, "
-               f"{len(profile.education)} education entries and {len(profile.skills)} skills from your resume. "
-               + " ".join(reading.warnings)).strip()[:600]
+    if base and row is not None and _digest(row.data) != base:
+        t.reply = "You edited your profile while the AI was reading, so your edits were kept and nothing was replaced."
+        return False
+    store_import(db, t.user_id, profile)
+    user = db.get(User, t.user_id)
+    if user is not None:
+        from src.jobify.services.resume_import import parse_resume
+
+        stated_years = parse_resume(text)["yearsOfExperience"]
+        resume_sync.sync_matching(db, user, profile, stated_years=stated_years)
+    t.reply = (_summary(profile) + " " + " ".join(reading.warnings)).strip()[:600]
     return True
 
 
@@ -468,12 +530,56 @@ def start_refine(db: Session, user: User, job_id: int, request: str) -> dict[str
     return get_state(db, user, job_id)
 
 
-def start_import(db: Session, user: User, text: str) -> dict[str, Any]:
-    text = (text or "").strip()
+def start_import(db: Session, user: User, text: str, *, ai: bool = True) -> dict[str, Any]:
+    """Read an uploaded resume. The instant reading (resume_parse, no model, free) is saved straight away and synced
+    to the Jobs matching profile, so the user sees their details in seconds. Then, when a model is configured and
+    `ai` is on, an AI pass is queued that refines it (paid; the first is free; refunded when it adds nothing).
+
+    -> { profile, source, usable, costs, imported, warnings, sync, task: Task | None }"""
+    text = (text or "").strip()[:200_000]
     if len(text) < 80:
         raise HTTPException(status_code=422, detail="That file has too little text to read a resume from.")
-    require_model()
-    return task_out(start_task(db, user, "import", payload={"text": text[:20_000]}))
+    parsed = resume_parse.parse(text)
+    from src.jobify.services.resume_import import parse_resume
+
+    stated_years = parse_resume(text)["yearsOfExperience"]
+    found = bool(parsed.basics.name or parsed.experience or parsed.projects or parsed.skills or parsed.education)
+    queue_ai = ai and llm_mod.llm_configured()
+    if not found and not queue_ai:
+        raise HTTPException(status_code=422, detail="We couldn't find readable resume details in that file. "
+                                                    "Check it's your resume, or fill the profile in by hand.")
+    out: dict[str, Any] = {"task": None, "warnings": [], "sync": None}
+    current, source = get_profile(db, user)
+    thin = not (parsed.basics.name or parsed.experience or parsed.projects)
+    if found and thin and (current.experience or current.projects):
+        # Only skills/education came out (a cover letter, a scan): never replace a real profile with that. The skills
+        # still reach Jobs matching, which only ever adds.
+        out.update(profile_out(current, source), sync=resume_sync.sync_matching(db, user, parsed, stated_years=stated_years),
+                   notice="We only found skills in that file, so your saved resume profile was kept as it is.")
+        found = False
+        queue_ai = False
+    elif found:
+        profile = store_import(db, user.id, parsed)
+        out.update(profile_out(profile, "saved"), warnings=intake.warnings_for(profile, text),
+                   sync=resume_sync.sync_matching(db, user, profile, stated_years=stated_years))
+    else:                                                    # let the AI try without replacing the current profile
+        out.update(profile_out(current, source))
+    if queue_ai:
+        row = db.query(ResumeProfile).filter_by(user_id=user.id).first()
+        try:   # the text waits in the task row only while it runs; the model sees at most MAX_PROMPT_LINES lines anyway
+            out["task"] = task_out(start_task(db, user, "import", payload={"text": text[:AI_TEXT_CHARS],
+                                                                          "base": _digest(row.data if row else "")}))
+        except HTTPException as exc:
+            if exc.status_code not in (402, 503):
+                raise
+            out["notice"] = _http_message(exc.detail)
+            if exc.status_code == 503:
+                failed = (db.query(ResumeTask).filter_by(user_id=user.id, kind="import")
+                          .order_by(ResumeTask.id.desc()).first())
+                out["task"] = task_out(failed) if failed else None
+    elif found:
+        out["notice"] = "Your resume was read and saved. AI refinement isn't configured right now."
+    return out
 
 
 def edit_unit(db: Session, user: User, job_id: int, unit_id: str, text: str) -> dict[str, Any]:
