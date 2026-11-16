@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Search, Briefcase, MapPin, ExternalLink, Unlock, Heart, Linkedin, Mail, Users } from "lucide-react";
+import { Search, Briefcase, MapPin, ExternalLink, Unlock, Heart, Linkedin, Mail, PenLine, Users } from "lucide-react";
 import { founderService } from "../../services/founderService.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
+import ComposeEmail from "../ComposeEmail.jsx";
 import { Avatar, Badge, Button, EmptyState, PageHeader, Pagination, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
 
@@ -20,6 +21,7 @@ export default function FoundersPage() {
   const [data, setData] = useState(null);
   const [state, setState] = useState({ saved: [], unlocked: [] });
   const [expanded, setExpanded] = useState({});
+  const [compose, setCompose] = useState(null); // null | { initial: { to, subject, body } } — kept in state so ComposeEmail's `initial` is stable
   const live = isLive();
   const [facets, setFacets] = useState({ countries: [], industries: [], unlockCost: 5 });
   const UNLOCK_COST = facets.unlockCost;
@@ -107,7 +109,12 @@ export default function FoundersPage() {
                     <Avatar label={f.initials} size={32} />
                     <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">{f.name}</div><div className="text-[11.5px] text-[#707070]">{f.role}</div>
                       {unlocked && (f.email
-                        ? <span className="text-[11.5px] flex items-center gap-1 flex-wrap"><a href={`mailto:${f.email}`} className="text-[#2685E8] inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a></span>
+                        ? <span className="text-[11.5px] flex items-center gap-1.5 flex-wrap">
+                            <a href={`mailto:${f.email}`} className="text-[#2685E8] inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
+                            {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[10.5px]">Unverified</Badge></span>}
+                            <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: "", body: "" } })}
+                              className="inline-flex items-center gap-1 text-[#444] hover:text-[#161616] underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
+                          </span>
                         : <div className="text-[11.5px] text-[#707070] flex items-center gap-1"><Mail className="w-3 h-3" />{live ? "No email on file" : "No email in demo data"}</div>)}</div>
                     {f.linkedin && <a href={f.linkedin} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on LinkedIn`} className="w-7 h-7 rounded-md bg-[#0A66C2]/10 text-[#0A66C2] flex items-center justify-center"><Linkedin className="w-3.5 h-3.5" /></a>}
                     {f.x && <a href={f.x} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on X`} className="w-7 h-7 rounded-md bg-[#141414]/10 text-[#141414] flex items-center justify-center"><XIcon /></a>}
@@ -123,6 +130,8 @@ export default function FoundersPage() {
       </div>
       {data && data.items.length === 0 && <EmptyState icon={Search} title="No companies found" text="Try a different search or clear the filters." action={<Button variant="outline" onClick={() => { setQ(""); setCountry(""); setIndustry(""); setHiringOnly(false); }}>Clear filters</Button>} />}
       {data && <div className="flex justify-center pb-8"><Pagination page={page} total={data.total} pageSize={PAGE_SIZE} onChange={setPage} /></div>}
+      {/* Same composer as Applications: Copy / Open in Gmail / Send from my Gmail. Nothing is sent without a click. */}
+      <ComposeEmail open={!!compose} onClose={() => setCompose(null)} initial={compose?.initial} />
     </div>
   );
 }
