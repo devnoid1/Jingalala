@@ -57,7 +57,7 @@ export const PRIVACY = {
       heading: "Who we share data with",
       paragraphs: ["We use service providers to run Jingalala. They process data only to provide their service to us:"],
       items: [
-        "Clerk: sign-in and account management.",
+        "Supabase: sign-in (Google or LinkedIn) and session management.",
         "Dodo Payments: checkout and billing, as merchant of record. We never see or store your card details.",
         "OpenRouter and the model providers behind it: AI resume features, as described above.",
         "Cloudflare: receives mail addressed to your Jingalala inbox and passes it to us.",

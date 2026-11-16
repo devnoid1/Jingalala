@@ -1,16 +1,16 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
-import { preloadClerk, useAuthState } from "../lib/auth.jsx";
+import { preloadAuth, useAuthState } from "../lib/auth.jsx";
 
-const AccountButton = lazy(() => import("./AccountButton.jsx"));   // Clerk's menu: its own chunk
+const AccountButton = lazy(() => import("./AccountButton.jsx"));   // account menu: its own chunk
 import Logo from "./Logo.jsx";
 import { NAV_LINKS } from "../data/routes.js";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { cn } from "../lib/utils.js";
 
 export default function Navbar() {
-  const { isLoaded: authReady, isSignedIn: signedIn } = useAuthState();   // anonymous until Clerk is mounted
+  const { isLoaded: authReady, isSignedIn: signedIn } = useAuthState();   // anonymous until auth is mounted
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
@@ -113,13 +113,13 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-4">
             {authReady && !signedIn && (<>
               <Link
-                to="/signin" onPointerEnter={preloadClerk} onFocus={preloadClerk}
+                to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                 className="text-[14px] font-body text-[#626262] hover:text-[#161616] px-2 py-1 transition-colors"
               >
                 {SITE_CONTENT.brand.navSignIn}
               </Link>
               <Link
-                to="/signup" onPointerEnter={preloadClerk} onFocus={preloadClerk}
+                to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                 className="inline-flex items-center justify-center h-[38px] px-5 rounded-full bg-[#141414] text-white text-[13.5px] font-medium transition-all duration-150 hover:bg-[#2A2A2A] active:scale-[0.98] shadow-xs"
               >
                 {SITE_CONTENT.brand.navCta}
@@ -173,14 +173,14 @@ export default function Navbar() {
             <div className="pt-6 pb-6 border-t border-[#E8E8E8] flex flex-col gap-3">
               {authReady && !signedIn && (<>
                 <Link
-                  to="/signin" onPointerEnter={preloadClerk} onFocus={preloadClerk}
+                  to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full h-[44px] flex items-center justify-center rounded-full border border-[#E8E8E8] text-[#161616] text-[15px] font-medium"
                 >
                   {SITE_CONTENT.brand.navSignIn}
                 </Link>
                 <Link
-                  to="/signup" onPointerEnter={preloadClerk} onFocus={preloadClerk}
+                  to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full h-[44px] flex items-center justify-center rounded-full bg-[#141414] text-white text-[15px] font-medium shadow-sm"
                 >
