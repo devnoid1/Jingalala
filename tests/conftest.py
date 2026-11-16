@@ -198,6 +198,44 @@ def clerk_auth(monkeypatch):
     yield auth
     set_clerk_jwks_client(None)
 
+
+class SupabaseTestAuth(ClerkTestAuth):
+    """Supabase-shaped session tokens: iss <url>/auth/v1, aud/role "authenticated", verified OAuth identity by default."""
+
+    URL = "https://testproj.supabase.co"
+    ISSUER = URL + "/auth/v1"
+
+    def token(self, sub="sb-user-1", email="test@example.com", verified=True, ttl=300, alg="RS256", key=None, **claims):
+        import time
+        import jwt
+
+        now = int(time.time())
+        payload = {"sub": sub, "email": email, "iss": self.ISSUER, "aud": "authenticated", "role": "authenticated",
+                   "iat": now, "exp": now + ttl,
+                   "user_metadata": {"email_verified": verified, "full_name": "Test User"},
+                   "app_metadata": {"provider": "google"},
+                   "amr": [{"method": "oauth", "timestamp": now}] if verified else [{"method": "password", "timestamp": now}]}
+        payload.update(claims)
+        return jwt.encode(payload, key or self.private_pem, algorithm=alg)
+
+    def headers(self, sub="sb-user-1", email="test@example.com", **kw):
+        return {"Authorization": f"Bearer {self.token(sub, email, **kw)}"}
+
+
+@pytest.fixture
+def supabase_auth(monkeypatch):
+    from src.auth import supabase_auth as sa
+    from src.config import settings
+
+    auth = SupabaseTestAuth()
+    monkeypatch.setattr(settings, "supabase_url", auth.URL)
+    monkeypatch.setattr(settings, "supabase_jwt_secret", None)
+    monkeypatch.setattr(settings, "multi_tenant_enabled", True)
+    sa.set_jwks_client(_StubJWKClient(auth.public_pem))
+    yield auth
+    sa.set_jwks_client(None)
+
+
 def pytest_collection_modifyitems(config, items):
     """Live third-party calls make the suite slow or hang when that service is (Common
     Crawl stalled a full run). Opt in with RUN_NETWORK_TESTS=1."""
@@ -252,7 +290,7 @@ def _legacy_single_tenant_auth(request, monkeypatch):
     `@pytest.mark.multi_tenant` keep strict auth. New Jobify-facing tests must use
     `clerk_auth` and send real tokens.
     """
-    if "clerk_auth" in request.fixturenames or request.node.get_closest_marker("multi_tenant"):
+    if {"clerk_auth", "supabase_auth"} & set(request.fixturenames) or request.node.get_closest_marker("multi_tenant"):
         return
     from src.config import settings
 

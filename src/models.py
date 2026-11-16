@@ -14,6 +14,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True)
     clerk_user_id = Column(String(255), unique=True, nullable=True, index=True)
+    auth_user_id = Column(String(64), unique=True, nullable=True, index=True)  # Supabase Auth user id (the token's `sub`)
     email = Column(String(255), unique=True, nullable=False, index=True)
     hashed_password = Column(String(500), nullable=True)
     full_name = Column(String(255), nullable=True)
