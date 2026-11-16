@@ -117,6 +117,13 @@ app.conf.update(
     result_serializer="json",
     accept_content=["json"],
 
+    # Idle Redis traffic. A hosted Redis (Upstash) counts every command, and an idle worker with Celery's defaults
+    # sends about 100,000 a day (a BRPOP every second, plus heartbeat/gossip/remote-control pub/sub), which used up the
+    # 500,000-command monthly free quota in five days and stopped the whole queue. A BRPOP blocks until a job arrives, so
+    # a 30 s timeout costs no pickup latency; it only stops the empty re-polling. Keep any socket_timeout above this.
+    broker_transport_options={"polling_interval": 30, "health_check_interval": 90},
+    worker_enable_remote_control=False,   # no pidbox pub/sub (we never use `celery inspect`/`control`)
+
     # Reliability
     task_acks_late=True,           # ack only after task completes (safe on crash)
     task_reject_on_worker_lost=True,
