@@ -268,6 +268,13 @@ class Settings(BaseSettings):
     # Comma-separated frontend origins allowed in the token's azp claim, e.g.
     # "https://app.jobify.com,http://localhost:3000". Empty = azp not checked.
     clerk_authorized_parties: str = ""
+
+    # Supabase Auth (the login that replaces Clerk). Tokens are verified against the project's public JWKS, so the
+    # only thing needed is the project URL. Nothing here is a secret except the two optional keys below.
+    supabase_url: Optional[str] = None           # https://<project-ref>.supabase.co
+    supabase_audience: str = "authenticated"
+    supabase_jwt_secret: Optional[str] = None    # ONLY for a legacy project that still signs with HS256
+    supabase_service_role_key: Optional[str] = None  # optional: lets DELETE /api/auth/account also remove the login
     allow_dev_auth_tokens: bool = False  # enables dev_token_admin when ENV=development
     # Local-only superuser seed. Never runs in production; needs both flags (no default password).
     seed_dev_admin: bool = False

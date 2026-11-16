@@ -183,6 +183,25 @@ def get_current_user_profile(user: User = Depends(get_current_user)):
     return UserResponse.model_validate(user)
 
 
+class DeleteAccountRequest(BaseModel):
+    confirm: str = Field(min_length=3, max_length=255, description="The account's email address, typed to confirm")
+
+
+@router.post("/account/delete")
+def delete_own_account(body: DeleteAccountRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Permanently delete the signed-in user's account and all of their data (profile, applications, inbox, chunks...).
+    Typing the account's email confirms it. Admin accounts can't be removed this way."""
+    from src.auth.account_deletion import delete_supabase_login, purge_user
+
+    if user.is_superuser:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail={"code": "ADMIN_ACCOUNT", "message": "Admin accounts can't be deleted here."})
+    if body.confirm.strip().lower() != (user.email or "").strip().lower():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail={"code": "CONFIRM_MISMATCH", "message": "Type your account email to confirm."})
+    auth_user_id = user.auth_user_id
+    purge_user(db, user)
+    return {"deleted": True, "loginRemoved": delete_supabase_login(auth_user_id)}
+
+
 @router.get("/credits/history")
 def get_user_credits_history(
     user: User = Depends(get_current_user),

@@ -1,12 +1,11 @@
 import { createContext, useContext } from "react";
 
 /**
- * The app's view of "who is signed in", independent of Clerk.
+ * The app's view of "who is signed in", independent of the auth provider (Supabase Auth).
  *
- * Clerk's SDK and UI add about 600 KB of JavaScript plus several network round trips. Anonymous visitors on the
- * marketing page and everyone in /demo never need them, so Clerk is only mounted where it matters (ClerkGate): on the
- * auth/app routes, and on every page for a returning user we know is signed in. Everything else reads auth through
- * this context, which answers "anonymous, loaded" until (and unless) Clerk is mounted.
+ * The auth SDK is only loaded where it matters (AuthGate): on the auth/app routes, and on every page for a returning
+ * user we know is signed in. Anonymous visitors on the marketing page and everyone in /demo never download it.
+ * Everything else reads auth through this context, which answers "anonymous, loaded" until the SDK is mounted.
  */
 export const ANON = Object.freeze({
   isLoaded: true,
@@ -19,12 +18,12 @@ export const ANON = Object.freeze({
 export const AuthCtx = createContext(ANON);
 export const useAuthState = () => useContext(AuthCtx);
 
-// Routes that need a real Clerk session or Clerk's own UI.
-const NEEDS_CLERK = /^\/(app|signin|signup|login|plans|checkout)(\/|$)/;
-export const routeNeedsClerk = (pathname) => NEEDS_CLERK.test(pathname);
+// Routes that need a real session (or the sign-in screen).
+const NEEDS_AUTH = /^\/(app|signin|signup|login|plans|checkout)(\/|$)/;
+export const routeNeedsAuth = (pathname) => NEEDS_AUTH.test(pathname);
 
 // A hint (not a credential) that this browser has a signed-in user, so the marketing page can show "Open app"
-// without loading Clerk for everybody else. Set and cleared by ClerkRoot from Clerk's own state.
+// without loading the SDK for everybody else. Set and cleared by SupabaseRoot from the real session.
 const HINT = "jobify:signed-in";
 export const rememberSignedIn = (on) => {
   try { if (on) localStorage.setItem(HINT, "1"); else localStorage.removeItem(HINT); } catch { /* storage unavailable */ }
@@ -33,6 +32,6 @@ export const looksSignedIn = () => {
   try { return localStorage.getItem(HINT) === "1"; } catch { return false; }
 };
 
-let clerkChunk;
-/** Start downloading the Clerk wrapper's code (not Clerk itself) so a later sign-in click doesn't wait for it. */
-export const preloadClerk = () => (clerkChunk ||= import("./ClerkRoot.jsx"));
+let authChunk;
+/** Start downloading the auth wrapper's code so a later sign-in click doesn't wait for it. */
+export const preloadAuth = () => (authChunk ||= import("./SupabaseRoot.jsx"));

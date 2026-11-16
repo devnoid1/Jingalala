@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from src.config import settings
 from src.database import get_db
 from src.models import CreditTransaction, User
+from src.auth import supabase_auth
 from src.auth.jwt_handler import decode_access_token
 
 log = logging.getLogger(__name__)
@@ -168,6 +169,10 @@ def get_current_user(
         ) from exc
 
     alg = header.get("alg", "HS256")
+
+    # 0. Supabase Auth session token (checked first: a Supabase project may sign with RS256 too).
+    if supabase_auth.is_supabase_token(payload):
+        return supabase_auth.user_for(db, supabase_auth.verify(token, alg))
 
     # 1. Clerk session token (RS256)
     if alg == "RS256" or (isinstance(payload.get("sub"), str) and payload.get("sub", "").startswith("user_")):
