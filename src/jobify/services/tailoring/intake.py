@@ -305,6 +305,10 @@ def verify_lines(p: LineProposal, lines: list[Line], resume: str) -> Profile:
             t = lines[index].text
             if resume_parse.heading_of(t) or (not lines[index].bullet and ((DATE_RANGE.search(t) and len(t) < 80) or norm(t) in heads)):
                 continue
+            # an entry's own header line ("OpenLedger (github.com/...)", "Senior Engineer, Northwind, Pune") is not a bullet
+            if not lines[index].bullet and any(norm(t).startswith(h) for h in heads) and (
+                    resume_parse.URL.search(t) or DATE_RANGE.search(t) or len(t.split()) <= 8):
+                continue
             used.add(index)
             out.append(t)
         return out

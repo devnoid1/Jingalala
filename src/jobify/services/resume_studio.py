@@ -41,6 +41,7 @@ HISTORY_LIMIT = 10
 ACTIVE = ("queued", "running")
 COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine", "review": "resume_review"}
 POINTER_STATUSES = ("open", "applied", "dismissed")
+AI_TEXT_CHARS = 50_000                     # resume text kept in an import task's payload while the AI pass runs
 
 
 def _now() -> datetime:
@@ -548,17 +549,26 @@ def start_import(db: Session, user: User, text: str, *, ai: bool = True) -> dict
         raise HTTPException(status_code=422, detail="We couldn't find readable resume details in that file. "
                                                     "Check it's your resume, or fill the profile in by hand.")
     out: dict[str, Any] = {"task": None, "warnings": [], "sync": None}
-    if found:
+    current, source = get_profile(db, user)
+    thin = not (parsed.basics.name or parsed.experience or parsed.projects)
+    if found and thin and (current.experience or current.projects):
+        # Only skills/education came out (a cover letter, a scan): never replace a real profile with that. The skills
+        # still reach Jobs matching, which only ever adds.
+        out.update(profile_out(current, source), sync=resume_sync.sync_matching(db, user, parsed, stated_years=stated_years),
+                   notice="We only found skills in that file, so your saved resume profile was kept as it is.")
+        found = False
+        queue_ai = False
+    elif found:
         profile = store_import(db, user.id, parsed)
         out.update(profile_out(profile, "saved"), warnings=intake.warnings_for(profile, text),
                    sync=resume_sync.sync_matching(db, user, profile, stated_years=stated_years))
     else:                                                    # let the AI try without replacing the current profile
-        current, source = get_profile(db, user)
         out.update(profile_out(current, source))
     if queue_ai:
         row = db.query(ResumeProfile).filter_by(user_id=user.id).first()
-        try:
-            out["task"] = task_out(start_task(db, user, "import", payload={"text": text, "base": _digest(row.data if row else "")}))
+        try:   # the text waits in the task row only while it runs; the model sees at most MAX_PROMPT_LINES lines anyway
+            out["task"] = task_out(start_task(db, user, "import", payload={"text": text[:AI_TEXT_CHARS],
+                                                                          "base": _digest(row.data if row else "")}))
         except HTTPException as exc:
             if exc.status_code not in (402, 503):
                 raise

@@ -462,6 +462,21 @@ def test_import_saves_a_skills_only_read_even_when_no_name_or_role_is_recognized
     assert saved.data
 
 
+def test_a_skills_only_file_never_replaces_a_real_profile(db, sent, monkeypatch):
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
+    u = user(db)
+    rs.save_profile(db, u, PROFILE)
+    text = ("Technical Skills\nPython, FastAPI, PostgreSQL, Docker, AWS and SQL\n"
+            "Experienced in backend engineering and production systems for several years.\n"
+            "Cloud-native services, relational databases, distributed systems and automation.")
+
+    result = rs.start_import(db, u, text, ai=False)
+
+    kept = rs.get_profile(db, u)[0]
+    assert kept.basics.name == "Jane Doe" and kept.experience and "kept" in result["notice"]
+    assert result["task"] is None and result["sync"]["skillsAdded"] >= 1        # the skills still reach Jobs matching
+
+
 def test_quick_read_still_succeeds_when_ai_credits_are_exhausted(db, sent):
     u = user(db, credits=1)
     used_free_import(db, u)

@@ -116,6 +116,17 @@ def test_model_line_numbers_are_one_based_and_copy_the_selected_bullet_verbatim(
     assert reading.profile.experience[0].bullets[0] == lines[bullet_number - 1].text
 
 
+def test_an_entrys_own_header_line_is_never_taken_as_a_bullet():
+    lines = intake.logical_lines(RESUME)
+    header = next(i for i, line in enumerate(lines, start=1) if line.text.startswith("OpenLedger ("))
+    bullet = next(i for i, line in enumerate(lines, start=1) if line.text.startswith("Open-source double-entry"))
+    llm = FakeLLM({"name": "Jane Doe", "projects": [{"name": "OpenLedger", "lines": [header, bullet]}]})
+
+    project = asyncio.run(intake.read_resume(llm, RESUME)).profile.projects[0]
+
+    assert project.bullets == ["Open-source double-entry ledger library in Go with 1,200 GitHub stars"]
+
+
 def test_merging_does_not_collapse_promotions_at_the_same_employer():
     parsed = resume_parse.parse(RESUME)
     model = Profile(experience=[Experience(
