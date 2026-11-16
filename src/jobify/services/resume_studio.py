@@ -20,11 +20,11 @@ from sqlalchemy.orm import Session
 
 from src.jobify.services import jobs as jobs_service
 from src.jobify.services import onboarding
-from src.jobify.services.tailoring import intake, pipeline, revise
+from src.jobify.services.tailoring import ats, ats_review, intake, pipeline, revise
 from src.jobify.services.tailoring import llm as llm_mod
 from src.jobify.services.tailoring.grounding import Grounding
 from src.jobify.services.tailoring.profile import Basics, Experience, Profile, Project, Skill
-from src.models import Job, ResumeProfile, ResumeTask, TailoredResume, User
+from src.models import Job, ResumeProfile, ResumeReview, ResumeTask, TailoredResume, User
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
@@ -38,7 +38,8 @@ MAX_ACTIVE_PER_USER = 2
 STALE_AFTER = timedelta(minutes=8)
 HISTORY_LIMIT = 10
 ACTIVE = ("queued", "running")
-COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine"}
+COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine", "review": "resume_review"}
+POINTER_STATUSES = ("open", "applied", "dismissed")
 
 
 def _now() -> datetime:
@@ -221,10 +222,15 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
         return {"status": "missing" if t is None else t.status}
     t.status, t.started_at = "running", _now()
     db.commit()
-    llm = llm or llm_mod.ChatChainLLM()
     try:
-        runner = {"import": _run_import, "tailor": _run_tailor, "refine": _run_refine}[t.kind]
-        produced = await runner(db, t, llm)
+        label = ""
+        if llm is None:
+            llm, label = llm_mod.review_llm() if t.kind == "review" else (llm_mod.ChatChainLLM(), "chain")
+        if t.kind == "review":
+            produced = await _run_review(db, t, llm, label)
+        else:
+            runner = {"import": _run_import, "tailor": _run_tailor, "refine": _run_refine}[t.kind]
+            produced = await runner(db, t, llm)
         t.status, t.finished_at, t.payload = "done", _now(), None
         if not produced and t.credits_charged == 0:
             t.status, t.error = "failed", "We couldn't read facts from that. Nothing was charged, so you can try again."
@@ -310,6 +316,93 @@ async def _run_refine(db: Session, t: ResumeTask, llm: llm_mod.JsonLLM) -> bool:
     row.history = json.dumps(_push_history(row, "refined"))
     row.units = json.dumps(units)
     return True
+
+
+async def _run_review(db: Session, t: ResumeTask, llm: llm_mod.JsonLLM, label: str = "") -> bool:
+    """The review is saved even when no rewrite passed the checks (its rule-based pointers are still useful), but the
+    credits only stay charged when at least one line was rewritten."""
+    job = db.get(Job, t.job_id)
+    profile = _user_profile(db, t.user_id)
+    if job is None or not profile.usable():
+        return False
+    result = await ats_review.review(llm, profile, job.title or "", job.company, posting_text(job), model_label=label)
+    row = db.query(ResumeReview).filter_by(user_id=t.user_id, job_id=t.job_id).first()
+    if row is None:
+        db.add(ResumeReview(user_id=t.user_id, job_id=t.job_id, result=json.dumps(result)))
+    else:
+        row.result = json.dumps(result)
+    n = result["stats"]["rewritten"]
+    t.reply = (f"Checked {result['stats']['linesChecked']} lines and rewrote {n}." if n
+               else "Your lines already read well for this job, or none could be improved without adding facts. "
+                    "Your credits were refunded; the pointers below are free.")
+    return n > 0
+
+
+# ── the resume review (ATS pointers) ─────────────────────────────────────────────────────────────────────
+
+def require_review_model() -> None:
+    if not llm_mod.review_llm_configured():
+        raise HTTPException(status_code=503, detail="Resume pointers aren't available yet. You weren't charged.")
+
+
+def ats_preview(db: Session, user: User, job_id: int) -> dict[str, Any]:
+    """The free, instant ATS check (no model, no credits): score, keywords and the top rule-based pointers."""
+    job = _job_or_404(db, job_id)
+    profile, source = get_profile(db, user)
+    out: dict[str, Any] = {"jobId": job_id, "usable": profile.usable(), "source": source, "costs": costs()}
+    if profile.usable():
+        out.update(ats.preview(profile, job.title or "", posting_text(job)))
+    return out
+
+
+def review_out(row: ResumeReview) -> dict[str, Any]:
+    return {**json.loads(row.result or "{}"), "updatedAt": row.updated_at.isoformat() if row.updated_at else None}
+
+
+def review_state(db: Session, user: User, job_id: int) -> dict[str, Any]:
+    row = db.query(ResumeReview).filter_by(user_id=user.id, job_id=job_id).first()
+    latest = (db.query(ResumeTask).filter(ResumeTask.user_id == user.id, ResumeTask.job_id == job_id,
+                                          ResumeTask.kind == "review").order_by(ResumeTask.id.desc()).first())
+    _reap_if_stale(db, latest)
+    out: dict[str, Any] = {"jobId": job_id, "costs": costs(), "task": task_out(latest) if latest else None}
+    if latest and latest.status in ACTIVE:
+        out["status"] = latest.status
+    elif row is not None:
+        out["status"] = "done"
+    else:
+        out["status"] = "failed" if latest and latest.status == "failed" else "none"
+    if row is not None:
+        out["review"] = review_out(row)
+    return out
+
+
+def start_review(db: Session, user: User, job_id: int, *, regenerate: bool = False) -> dict[str, Any]:
+    _job_or_404(db, job_id)
+    if not regenerate and db.query(ResumeReview).filter_by(user_id=user.id, job_id=job_id).first() is not None:
+        return review_state(db, user, job_id)                              # already reviewed
+    profile, _ = get_profile(db, user)
+    if not profile.usable():
+        raise HTTPException(status_code=422, detail="Upload your resume (or add your name and at least one role with bullets) first.")
+    require_review_model()
+    start_task(db, user, "review", job_id=job_id)
+    return review_state(db, user, job_id)
+
+
+def mark_pointer(db: Session, user: User, job_id: int, pointer_id: str, status: str) -> dict[str, Any]:
+    """The user's verdict on one pointer (copied it in / dismissed it). Free; this is how suggestion quality is measured."""
+    if status not in POINTER_STATUSES:
+        raise HTTPException(status_code=422, detail=f"status must be one of {', '.join(POINTER_STATUSES)}")
+    row = db.query(ResumeReview).filter_by(user_id=user.id, job_id=job_id).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No review for this job yet.")
+    data = json.loads(row.result or "{}")
+    target = next((p for p in data.get("pointers", []) if p.get("id") == pointer_id), None)
+    if target is None:
+        raise HTTPException(status_code=404, detail="That pointer doesn't exist.")
+    target["status"] = status
+    row.result = json.dumps(data)
+    db.commit()
+    return review_out(row)
 
 
 # ── the tailored resume ──────────────────────────────────────────────────────────────────────────────────

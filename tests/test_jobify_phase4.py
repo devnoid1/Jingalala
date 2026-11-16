@@ -24,7 +24,7 @@ def db_session():
 
 
 @pytest.fixture
-def client(db_session, clerk_auth):
+def client(db_session, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db_session
@@ -57,8 +57,8 @@ def data(db_session):
     return {"fresh": fresh, "zepto": zepto, "stripe": stripe}
 
 
-def _auth(clerk_auth, who="a"):
-    return clerk_auth.headers(f"user_{who}", f"{who}@example.com")
+def _auth(supabase_auth, who="a"):
+    return supabase_auth.headers(f"user_{who}", f"{who}@example.com")
 
 
 def _list(client, h, **params):
@@ -69,8 +69,8 @@ def test_requires_auth(client):
     assert client.get("/api/founders").status_code == 401
 
 
-def test_list_shape_and_derived_fields(client, clerk_auth, data):
-    body = _list(client, _auth(clerk_auth))
+def test_list_shape_and_derived_fields(client, supabase_auth, data):
+    body = _list(client, _auth(supabase_auth))
     assert set(body) == {"items", "total", "page", "pageSize"} and body["total"] == 3
     by = {c["name"]: c for c in body["items"]}
     fresh = by["Freshworks"]
@@ -84,13 +84,13 @@ def test_list_shape_and_derived_fields(client, clerk_auth, data):
     assert fresh["founders"][1]["linkedin"] is None
 
 
-def test_emails_never_in_list_before_unlock(client, clerk_auth, data):
-    raw = client.get("/api/founders", headers=_auth(clerk_auth)).text
+def test_emails_never_in_list_before_unlock(client, supabase_auth, data):
+    raw = client.get("/api/founders", headers=_auth(supabase_auth)).text
     assert "@example.com" not in raw and '"email"' not in raw
 
 
-def test_filters_search_and_pagination(client, clerk_auth, data):
-    h = _auth(clerk_auth)
+def test_filters_search_and_pagination(client, supabase_auth, data):
+    h = _auth(supabase_auth)
     names = lambda **p: [c["name"] for c in _list(client, h, **p)["items"]]
     assert names(country="India") == ["Freshworks", "Zepto"]
     assert names(industry="Fintech") == ["Stripe"]
@@ -101,13 +101,13 @@ def test_filters_search_and_pagination(client, clerk_auth, data):
     assert (page2["total"], len(page2["items"]), page2["page"]) == (3, 1, 2)
 
 
-def test_facets(client, clerk_auth, data):
-    f = client.get("/api/founders/facets", headers=_auth(clerk_auth)).json()
+def test_facets(client, supabase_auth, data):
+    f = client.get("/api/founders/facets", headers=_auth(supabase_auth)).json()
     assert f == {"countries": ["India", "Unknown"], "industries": ["Consumer", "Enterprise SaaS", "Fintech"], "unlockCost": 5}
 
 
-def test_unlock_charges_once_and_reveals_emails(client, clerk_auth, db_session, data):
-    h = _auth(clerk_auth)
+def test_unlock_charges_once_and_reveals_emails(client, supabase_auth, db_session, data):
+    h = _auth(supabase_auth)
     cid = data["fresh"].id
     res = client.post(f"/api/founders/{cid}/unlock", headers=h)
     assert res.status_code == 200
@@ -125,10 +125,10 @@ def test_unlock_charges_once_and_reveals_emails(client, clerk_auth, db_session, 
     assert len(tx) == 1 and tx[0].amount == -5
 
 
-def test_unlock_without_credits_is_402_and_reveals_nothing(client, clerk_auth, db_session, data):
-    h = _auth(clerk_auth)
+def test_unlock_without_credits_is_402_and_reveals_nothing(client, supabase_auth, db_session, data):
+    h = _auth(supabase_auth)
     client.get("/api/me", headers=h)
-    user = db_session.query(User).filter(User.clerk_user_id == "user_a").one()
+    user = db_session.query(User).filter(User.auth_user_id == "user_a").one()
     user.credits_balance = 3
     db_session.commit()
     res = client.post(f"/api/founders/{data['fresh'].id}/unlock", headers=h)
@@ -139,8 +139,8 @@ def test_unlock_without_credits_is_402_and_reveals_nothing(client, clerk_auth, d
     assert user.credits_balance == 3
 
 
-def test_unlock_is_per_user(client, clerk_auth, data):
-    a, b = _auth(clerk_auth, "a"), _auth(clerk_auth, "b")
+def test_unlock_is_per_user(client, supabase_auth, data):
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
     client.post(f"/api/founders/{data['fresh'].id}/unlock", headers=a)
     assert "@example.com" not in client.get("/api/founders", headers=b).text
     assert client.get("/api/me/founders/state", headers=b).json() == {"saved": [], "unlocked": []}
@@ -168,15 +168,15 @@ def test_concurrent_duplicate_unlock_is_refunded(db_session, data, monkeypatch):
     assert result == {"cost": 0, "already": True} and user.credits_balance == 50
 
 
-def test_unlock_unknown_company_404_no_charge(client, clerk_auth, data):
-    h = _auth(clerk_auth)
+def test_unlock_unknown_company_404_no_charge(client, supabase_auth, data):
+    h = _auth(supabase_auth)
     res = client.post("/api/founders/99999/unlock", headers=h)
     assert res.status_code == 404 and res.json()["error"]["code"] == "NOT_FOUND"
     assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == 50
 
 
-def test_saved_toggle_explicit_and_isolation(client, clerk_auth, data):
-    a, b = _auth(clerk_auth, "a"), _auth(clerk_auth, "b")
+def test_saved_toggle_explicit_and_isolation(client, supabase_auth, data):
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
     cid = str(data["zepto"].id)
     assert client.put(f"/api/me/founders/{cid}/saved", headers=a).json()["saved"] == [cid]
     assert client.put(f"/api/me/founders/{cid}/saved", headers=a).json()["saved"] == []
@@ -215,25 +215,25 @@ def test_placeholder_detection_and_email_confidence():
     assert email_confidence("Example Person", "ep@example.com") == 0.5
 
 
-def test_stored_location_wins_and_companies_with_founders_first(client, clerk_auth, db_session, data):
+def test_stored_location_wins_and_companies_with_founders_first(client, supabase_auth, db_session, data):
     data["stripe"].location = "San Francisco, United States"
     data["stripe"].jobs_count = 12
     db_session.commit()
-    items = _list(client, _auth(clerk_auth))["items"]
+    items = _list(client, _auth(supabase_auth))["items"]
     stripe = next(c for c in items if c["name"] == "Stripe")
     assert (stripe["country"], stripe["location"], stripe["hiring"]) == ("USA", "San Francisco, United States", True)
     assert [bool(c["founders"]) for c in items] == sorted([bool(c["founders"]) for c in items], reverse=True)
 
 
-def test_cannot_unlock_company_without_founders(client, clerk_auth, data):
-    h = _auth(clerk_auth)
+def test_cannot_unlock_company_without_founders(client, supabase_auth, data):
+    h = _auth(supabase_auth)
     res = client.post(f"/api/founders/{data['stripe'].id}/unlock", headers=h)
     assert res.status_code == 409 and res.json()["error"]["code"] == "NO_FOUNDERS"
     assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == 50
 
 
-def test_unlocked_emails_are_flagged_unverified(client, clerk_auth, data):
-    body = client.post(f"/api/founders/{data['fresh'].id}/unlock", headers=_auth(clerk_auth)).json()
+def test_unlocked_emails_are_flagged_unverified(client, supabase_auth, data):
+    body = client.post(f"/api/founders/{data['fresh'].id}/unlock", headers=_auth(supabase_auth)).json()
     assert all(f["emailVerified"] is False for f in body["company"]["founders"])
 
 

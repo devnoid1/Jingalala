@@ -44,11 +44,11 @@ STATUS_BY_SUB = {"active": "active", "trialing": "active", "past_due": "past_due
 @router.get("/me")
 def get_me(user: User = CURRENT_USER) -> dict[str, Any]:
     return {
-        "id": user.clerk_user_id or str(user.id),
+        "id": user.auth_user_id or user.clerk_user_id or str(user.id),
         "name": user.full_name or user.email,
         "email": user.email,
         "avatar": None,
-        "source": "clerk",
+        "source": "account",
     }
 
 

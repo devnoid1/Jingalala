@@ -14,6 +14,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True)
     clerk_user_id = Column(String(255), unique=True, nullable=True, index=True)
+    auth_user_id = Column(String(64), unique=True, nullable=True, index=True)  # Supabase Auth user id (the token's `sub`)
     email = Column(String(255), unique=True, nullable=False, index=True)
     hashed_password = Column(String(500), nullable=True)
     full_name = Column(String(255), nullable=True)
@@ -67,29 +68,6 @@ class PaymentEvent(Base):
     event_type = Column(String(100), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
-
-
-class ContactLookup(Base):
-    """One user's paid "who can I contact about this job?" lookup (Jobify). One row per (user, job).
-
-    status: queued -> running -> done | failed. `result` is the JSON list of contacts (see
-    src/jobify/services/contact_lookup.py). Credits are charged when the row is created and refunded
-    when the lookup fails or finds nothing (credits_refunded).
-    """
-    __tablename__ = "contact_lookups"
-    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_contact_lookups_user_job"),)
-
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
-    status = Column(String(16), nullable=False, default="queued")
-    result = Column(Text, nullable=True)            # JSON list of contacts
-    error = Column(String(300), nullable=True)
-    credits_charged = Column(Integer, nullable=False, default=0)
-    credits_refunded = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    started_at = Column(DateTime, nullable=True)
-    finished_at = Column(DateTime, nullable=True)
 
 
 class ResumeProfile(Base):
@@ -175,6 +153,21 @@ class TailoredResume(Base):
     units = Column(Text, nullable=False, default="[]")
     history = Column(Text, nullable=False, default="[]")
     last_reply = Column(String(600), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class ResumeReview(Base):
+    """ATS pointers for one user's resume against one job (src/jobify/services/tailoring/ats_review.py). `result` is
+    the review JSON; each pointer carries the user's verdict (open / applied / dismissed), which is how suggestion
+    quality is measured."""
+    __tablename__ = "resume_reviews"
+    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_resume_reviews_user_job"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    result = Column(Text, nullable=False, default="{}")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

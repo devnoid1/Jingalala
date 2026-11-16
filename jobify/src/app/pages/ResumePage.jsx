@@ -5,6 +5,7 @@ import { jobService } from "../../services/jobService.js";
 import { resumeService } from "../../services/resumeService.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
+import AtsReview from "../AtsReview.jsx";
 import ProfileEditor from "../ProfileEditor.jsx";
 import ResumeDocument, { PrintableResume, THEMES } from "../ResumeDocument.jsx";
 import { Badge, Button, EmptyState, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
@@ -91,6 +92,8 @@ export default function ResumePage() {
   const [usable, setUsable] = useState(true);
   const [editing, setEditing] = useState(false);
   const [theme, setTheme] = useState("classic");
+  const [view, setView] = useState("pointers"); // pointers = improve the user's own resume (default); tailored = full rewrite
+  const [profileVersion, setProfileVersion] = useState(0);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
@@ -190,8 +193,8 @@ export default function ResumePage() {
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />Edit resume profile</Button>
         </PageHeader>
         <div className="p-4 md:p-6 max-w-2xl">
-          <EmptyState icon={FileText} title="A resume written for each job"
-            text="Open a job and choose “Write a tailored resume”. It's written only from your resume profile, never inventing experience, and anything it can't back is flagged for you to check."
+          <EmptyState icon={FileText} title="Your resume, sharpened for each job"
+            text="Open any job and choose “Improve my resume for this job”. You'll see how your resume scores against that posting, then get stronger versions of your own lines. Nothing is invented and your format never changes."
             action={<div className="flex gap-2"><Link to={`${base}/jobs`}><Button size="sm">Browse jobs</Button></Link><Button size="sm" variant="outline" onClick={() => setEditing(true)}>{usable ? "Edit resume profile" : "Set up your resume profile"}</Button></div>} />
           {!usable && profile !== null && <p className="mt-3 text-[12.5px] text-[#9A6A00]">Your resume profile needs a name and at least one role or project with bullets before a resume can be written.</p>}
         </div>
@@ -202,10 +205,16 @@ export default function ResumePage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader icon={FileText} title={`Resume for ${title}`}>
+      <PageHeader icon={FileText} title={view === "pointers" ? `Your resume for ${title}` : `Tailored resume for ${title}`}>
         <Link to={`${base}/jobs`} className="text-[12.5px] text-[#626262] hover:text-[#161616] inline-flex items-center gap-1"><ArrowLeft className="w-3.5 h-3.5" />Jobs</Link>
-        <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />Profile</Button>
-        {resume && (
+        <div role="tablist" aria-label="How to use your resume for this job" className="inline-flex h-8 rounded-lg border border-[#E7E7E7] p-0.5 bg-[#F7F7F7]">
+          {[["pointers", "Improve my resume"], ["tailored", "Full rewrite"]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
+              className={`px-2.5 rounded-md text-[12px] font-medium ${view === k ? "bg-white shadow-sm text-[#141414]" : "text-[#707070] hover:text-[#141414]"}`}>{label}</button>
+          ))}
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />My resume</Button>
+        {view === "tailored" && resume && (
           <>
             <Select aria-label="Resume theme" value={theme} onChange={(e) => setTheme(e.target.value)} className="h-8 w-auto">
               {Object.entries(THEMES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
@@ -218,6 +227,8 @@ export default function ResumePage() {
       </PageHeader>
 
       <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6">
+        {view === "pointers" && <AtsReview jobId={jobId} job={job} usable={usable} onEditProfile={() => setEditing(true)} profileVersion={profileVersion} />}
+        {view === "tailored" && (<>
         {!state && <div className="max-w-xl"><Skeleton className="h-8 w-64 mb-3" /><Skeleton className="h-40 w-full" /></div>}
 
         {state && !resume && !working && (
@@ -271,8 +282,9 @@ export default function ResumePage() {
             <PrintableResume profile={profile} units={resume.units} theme={theme} />
           </div>
         )}
+        </>)}
       </div>
-      <ProfileEditor open={editing} onClose={() => setEditing(false)} onSaved={(r) => { setProfile(r.profile); setUsable(r.usable); }} />
+      <ProfileEditor open={editing} onClose={() => setEditing(false)} onSaved={(r) => { setProfile(r.profile); setUsable(r.usable); setProfileVersion((v) => v + 1); }} />
     </div>
   );
 }

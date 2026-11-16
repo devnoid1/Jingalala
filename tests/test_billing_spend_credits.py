@@ -4,10 +4,10 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def client(clerk_auth):
+def client(supabase_auth):
     from main import app
 
-    return TestClient(app), clerk_auth.headers("user_spend", "spend@example.com")
+    return TestClient(app), supabase_auth.headers("user_spend", "spend@example.com")
 
 
 def _spend(client, headers, **body):

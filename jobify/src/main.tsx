@@ -8,5 +8,5 @@ if (typeof document !== "undefined") {
   document.documentElement.classList.add("js");
 }
 
-// Clerk is mounted by <ClerkGate> inside the router, only where it is needed (components/ClerkGate.jsx).
+// Auth (Supabase) is started by <AuthGate> inside the router, only where it is needed (components/AuthGate.jsx).
 createRoot(document.getElementById("root")!).render(<ErrorBoundary><App /></ErrorBoundary>);

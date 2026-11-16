@@ -12,11 +12,11 @@ import { env, hasApi } from "../../config/env.js";
 export default function PlansPage() {
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const { isSignedIn, user: clerkUser, signOut } = useAuthState();
+  const { isSignedIn, user: authUser, signOut } = useAuthState();
   const { subscription, setSubscription } = useApp();
   const [interval, setInterval] = useState(subscription.interval || "monthly");
   const [selected, setSelected] = useState(params.get("plan") === "free" ? "free" : "pro");
-  const email = clerkUser?.primaryEmailAddress?.emailAddress;
+  const email = authUser?.email;
 
   useEffect(() => { document.title = "Choose your plan · Jingalala"; }, []);
 

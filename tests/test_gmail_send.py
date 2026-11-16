@@ -78,7 +78,7 @@ def db_session():
 
 
 @pytest.fixture
-def client(db_session, clerk_auth):
+def client(db_session, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db_session
@@ -88,19 +88,19 @@ def client(db_session, clerk_auth):
     app.dependency_overrides.pop(get_db, None)
 
 
-def _auth(clerk_auth, who="a"):
-    return clerk_auth.headers(f"user_{who}", f"{who}@example.com")
+def _auth(supabase_auth, who="a"):
+    return supabase_auth.headers(f"user_{who}", f"{who}@example.com")
 
 
-def _connect(client, clerk_auth, who="a"):
-    url = client.post("/api/gmail/send/connect", headers=_auth(clerk_auth, who)).json()["url"]
+def _connect(client, supabase_auth, who="a"):
+    url = client.post("/api/gmail/send/connect", headers=_auth(supabase_auth, who)).json()["url"]
     q = parse_qs(urlparse(url).query)
     assert q["scope"][0] == f"openid email {gsend.SEND_SCOPE}" and q["include_granted_scopes"] == ["false"]
     return client.get("/api/gmail/callback", params={"code": "c", "state": q["state"][0]})
 
 
 def _card(db, clerk_id, company="Acme"):
-    user = db.query(User).filter(User.clerk_user_id == clerk_id).one()
+    user = db.query(User).filter(User.auth_user_id == clerk_id).one()
     app = Application(user_id=user.id, company=company, position="Engineer", kanban_stage="applied",
                       applied_at=datetime(2026, 10, 1), created_at=datetime(2026, 10, 1), updated_at=datetime(2026, 10, 1))
     db.add(app)
@@ -108,39 +108,39 @@ def _card(db, clerk_id, company="Acme"):
     return app
 
 
-def _send(client, clerk_auth, who="a", **over):
+def _send(client, supabase_auth, who="a", **over):
     body = {"to": "founder@startup.io", "subject": "Hello", "body": "Hi, I'd love to chat.", "confirm": True, **over}
-    return client.post("/api/gmail/send", json=body, headers=_auth(clerk_auth, who))
+    return client.post("/api/gmail/send", json=body, headers=_auth(supabase_auth, who))
 
 
-def test_connect_is_send_only_and_token_encrypted(client, clerk_auth, db_session, google):
-    res = _connect(client, clerk_auth)
+def test_connect_is_send_only_and_token_encrypted(client, supabase_auth, db_session, google):
+    res = _connect(client, supabase_auth)
     assert res.status_code == 302 and "gmailSend=connected" in res.headers["location"]
-    st = client.get("/api/gmail/send", headers=_auth(clerk_auth)).json()
+    st = client.get("/api/gmail/send", headers=_auth(supabase_auth)).json()
     assert st["status"] == "connected" and st["email"] == "qa.user@gmail.com"
     acct = db_session.query(GmailSendAccount).one()
     assert "rt-secret" not in acct.oauth_refresh_token_enc and gs.decrypt_token(acct.oauth_refresh_token_enc) == "rt-secret"
     assert "rt-secret" not in str(st)
 
 
-def test_read_flow_state_cannot_complete_send_flow(client, clerk_auth, db_session, google):
-    client.get("/api/me", headers=_auth(clerk_auth))
+def test_read_flow_state_cannot_complete_send_flow(client, supabase_auth, db_session, google):
+    client.get("/api/me", headers=_auth(supabase_auth))
     user = db_session.query(User).one()
     state = gs.make_state(user)  # a Gmail *read* connect state
     with pytest.raises(gs.GmailError):
         gsend.complete_connect(db_session, "c", state, google)
 
 
-def test_wrong_scope_is_rejected(client, clerk_auth, db_session, google):
+def test_wrong_scope_is_rejected(client, supabase_auth, db_session, google):
     google.scope = "openid email"
-    res = _connect(client, clerk_auth)
+    res = _connect(client, supabase_auth)
     assert "reason=GMAIL_SCOPE_DENIED" in res.headers["location"] and db_session.query(GmailSendAccount).count() == 0
 
 
-def test_send_sets_reply_to_jobify_first_then_gmail_and_is_plain_text(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth)
+def test_send_sets_reply_to_jobify_first_then_gmail_and_is_plain_text(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth)
     app = _card(db_session, "user_a")
-    res = _send(client, clerk_auth, applicationId=app.id)
+    res = _send(client, supabase_auth, applicationId=app.id)
     assert res.status_code == 201
     msg = google.sent[0]
     inbox = ib.get_or_create_inbox(db_session, db_session.query(User).one()).email_address
@@ -153,57 +153,57 @@ def test_send_sets_reply_to_jobify_first_then_gmail_and_is_plain_text(client, cl
     assert out.application_id == app.id and out.message_id == msg["Message-ID"]
 
 
-def test_confirm_is_required(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth)
-    res = _send(client, clerk_auth, confirm=False)
+def test_confirm_is_required(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth)
+    res = _send(client, supabase_auth, confirm=False)
     assert res.status_code == 400 and res.json()["error"]["code"] == "CONFIRM_REQUIRED" and not google.sent
 
 
-def test_not_connected_and_validation(client, clerk_auth, db_session, google):
-    assert _send(client, clerk_auth).json()["error"]["code"] == "GMAIL_SEND_NOT_CONNECTED"
-    _connect(client, clerk_auth)
+def test_not_connected_and_validation(client, supabase_auth, db_session, google):
+    assert _send(client, supabase_auth).json()["error"]["code"] == "GMAIL_SEND_NOT_CONNECTED"
+    _connect(client, supabase_auth)
     for bad in ({"to": "not-an-email"}, {"to": "a@b.co\nBcc: x@y.z"}, {"subject": "hi\r\nBcc: x@y.z"},
                 {"body": "   "}, {"to": "qa.user@gmail.com"}, {"to": f"x@{DOMAIN}"}):
-        res = _send(client, clerk_auth, **bad)
+        res = _send(client, supabase_auth, **bad)
         assert res.status_code == 422, bad
     assert not google.sent
 
 
-def test_cannot_send_against_someone_elses_application(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth, "a")
-    client.get("/api/me", headers=_auth(clerk_auth, "b"))
+def test_cannot_send_against_someone_elses_application(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth, "a")
+    client.get("/api/me", headers=_auth(supabase_auth, "b"))
     theirs = _card(db_session, "user_b")
-    res = _send(client, clerk_auth, "a", applicationId=theirs.id)
+    res = _send(client, supabase_auth, "a", applicationId=theirs.id)
     assert res.status_code == 404 and not google.sent
 
 
-def test_daily_cap(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth)
-    assert all(_send(client, clerk_auth).status_code == 201 for _ in range(3))
-    res = _send(client, clerk_auth)
+def test_daily_cap(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth)
+    assert all(_send(client, supabase_auth).status_code == 201 for _ in range(3))
+    res = _send(client, supabase_auth)
     assert res.status_code == 429 and res.json()["error"]["code"] == "SEND_LIMIT_REACHED" and len(google.sent) == 3
 
 
-def test_revoked_access_marks_reconnect_and_sends_nothing(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth)
+def test_revoked_access_marks_reconnect_and_sends_nothing(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth)
     google.refresh_error = gs.GmailError("GMAIL_REAUTH_REQUIRED", "revoked", 409)
-    assert _send(client, clerk_auth).status_code == 409
-    assert client.get("/api/gmail/send", headers=_auth(clerk_auth)).json()["status"] == "needs_reconnect"
+    assert _send(client, supabase_auth).status_code == 409
+    assert client.get("/api/gmail/send", headers=_auth(supabase_auth)).json()["status"] == "needs_reconnect"
     assert db_session.query(OutreachSend).count() == 0
 
 
-def test_disconnect_revokes_and_clears_token(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth)
-    res = client.delete("/api/gmail/send/connection", headers=_auth(clerk_auth))
+def test_disconnect_revokes_and_clears_token(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth)
+    res = client.delete("/api/gmail/send/connection", headers=_auth(supabase_auth))
     assert res.json()["status"] == "disconnected" and google.revoked == ["rt-secret"]
     assert db_session.query(GmailSendAccount).one().oauth_refresh_token_enc is None
-    assert _send(client, clerk_auth).status_code == 409
+    assert _send(client, supabase_auth).status_code == 409
 
 
-def test_users_cannot_see_each_others_send_state(client, clerk_auth, db_session, google):
-    _connect(client, clerk_auth, "a")
-    client.get("/api/me", headers=_auth(clerk_auth, "b"))
-    assert client.get("/api/gmail/send", headers=_auth(clerk_auth, "b")).json()["status"] == "not_connected"
+def test_users_cannot_see_each_others_send_state(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth, "a")
+    client.get("/api/me", headers=_auth(supabase_auth, "b"))
+    assert client.get("/api/gmail/send", headers=_auth(supabase_auth, "b")).json()["status"] == "not_connected"
 
 
 # --- reply routing: the tagged address ---------------------------------------------------------
@@ -220,9 +220,9 @@ def _raw(sender, subject, body, to):
             f"Date: Thu, 05 Nov 2026 10:00:00 +0530\r\nContent-Type: text/plain\r\n\r\n{body}\r\n").encode()
 
 
-def test_reply_to_tagged_address_lands_on_that_card_even_from_unrelated_sender(client, clerk_auth, db_session, google):
-    client.get("/api/me", headers=_auth(clerk_auth))
-    inbox = client.get("/api/inbox", headers=_auth(clerk_auth)).json()["address"]
+def test_reply_to_tagged_address_lands_on_that_card_even_from_unrelated_sender(client, supabase_auth, db_session, google):
+    client.get("/api/me", headers=_auth(supabase_auth))
+    inbox = client.get("/api/inbox", headers=_auth(supabase_auth)).json()["address"]
     app = _card(db_session, "user_a", "Initech")
     local, domain = inbox.split("@")
     to = f"{local}+a{app.id}@{domain}"
@@ -232,10 +232,10 @@ def test_reply_to_tagged_address_lands_on_that_card_even_from_unrelated_sender(c
     assert row.application_id == app.id  # no company name or domain in common: only the tag matched it
 
 
-def test_tag_naming_another_users_application_is_ignored(client, clerk_auth, db_session, google):
-    client.get("/api/me", headers=_auth(clerk_auth, "a"))
-    client.get("/api/me", headers=_auth(clerk_auth, "b"))
-    inbox = client.get("/api/inbox", headers=_auth(clerk_auth, "a")).json()["address"]
+def test_tag_naming_another_users_application_is_ignored(client, supabase_auth, db_session, google):
+    client.get("/api/me", headers=_auth(supabase_auth, "a"))
+    client.get("/api/me", headers=_auth(supabase_auth, "b"))
+    inbox = client.get("/api/inbox", headers=_auth(supabase_auth, "a")).json()["address"]
     theirs = _card(db_session, "user_b", "Globex")
     local, domain = inbox.split("@")
     to = f"{local}+a{theirs.id}@{domain}"
@@ -245,13 +245,13 @@ def test_tag_naming_another_users_application_is_ignored(client, clerk_auth, db_
 
 # --- the read-only sync stays off in production; sending is unaffected -----------------------------
 
-def test_read_sync_is_off_in_production_but_send_stays_available(client, clerk_auth, db_session, google, monkeypatch):
+def test_read_sync_is_off_in_production_but_send_stays_available(client, supabase_auth, db_session, google, monkeypatch):
     monkeypatch.setattr(settings, "env", "production")
     monkeypatch.setattr(settings, "gmail_read_sync_enabled", False)
-    assert client.get("/api/gmail", headers=_auth(clerk_auth)).json()["available"] is False
-    res = client.post("/api/gmail/connect", headers=_auth(clerk_auth))
+    assert client.get("/api/gmail", headers=_auth(supabase_auth)).json()["available"] is False
+    res = client.post("/api/gmail/connect", headers=_auth(supabase_auth))
     assert res.status_code == 503 and res.json()["error"]["code"] == "GMAIL_NOT_CONFIGURED"
-    assert client.get("/api/gmail/send", headers=_auth(clerk_auth)).json()["available"] is True
-    assert client.post("/api/gmail/send/connect", headers=_auth(clerk_auth)).status_code == 200
+    assert client.get("/api/gmail/send", headers=_auth(supabase_auth)).json()["available"] is True
+    assert client.post("/api/gmail/send/connect", headers=_auth(supabase_auth)).status_code == 200
     monkeypatch.setattr(settings, "gmail_read_sync_enabled", True)
-    assert client.get("/api/gmail", headers=_auth(clerk_auth)).json()["available"] is True
+    assert client.get("/api/gmail", headers=_auth(supabase_auth)).json()["available"] is True

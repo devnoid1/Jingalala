@@ -39,6 +39,10 @@ class UnitBody(BaseModel):
     text: str = Field(max_length=4000)
 
 
+class PointerBody(BaseModel):
+    status: str = Field(max_length=16)
+
+
 @router.get("/me/resume-profile")
 def get_profile(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     profile, source = resume_studio.get_profile(db, user)
@@ -123,3 +127,27 @@ def edit_unit(job_id: int, unit_id: str, body: UnitBody, user: User = CURRENT_US
 @router.post("/jobs/{job_id:int}/resume/undo")
 def undo_resume(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     return resume_studio.undo(db, user, job_id)
+
+
+# ── ATS pointers: improve the user's own resume for one job, never a new resume ─────────────────────────────
+
+@router.get("/jobs/{job_id:int}/ats")
+def ats_preview(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """Free and instant: the ATS estimate, keyword coverage and top rule-based pointers. No model, no credits."""
+    return resume_studio.ats_preview(db, user, job_id)
+
+
+@router.get("/jobs/{job_id:int}/resume-review")
+def get_review(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.review_state(db, user, job_id)
+
+
+@router.post("/jobs/{job_id:int}/resume-review", status_code=202)
+def start_review(job_id: int, regenerate: bool = False, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """Line-by-line pointers (paid, queued for the worker, polled through GET). Refunded when no line could be rewritten."""
+    return resume_studio.start_review(db, user, job_id, regenerate=regenerate)
+
+
+@router.patch("/jobs/{job_id:int}/resume-review/pointers/{pointer_id:path}")
+def mark_pointer(job_id: int, pointer_id: str, body: PointerBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    return resume_studio.mark_pointer(db, user, job_id, pointer_id, body.status)

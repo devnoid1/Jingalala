@@ -285,7 +285,7 @@ def test_the_query_log_keeps_counts_but_never_the_question(db):
 # --- HTTP API ---------------------------------------------------------------------------------------
 
 @pytest.fixture
-def client(db, clerk_auth):
+def client(db, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db
@@ -293,17 +293,17 @@ def client(db, clerk_auth):
     app.dependency_overrides.pop(get_db, None)
 
 
-def test_api_requires_auth_and_reports_unavailable_when_not_configured(client, clerk_auth, monkeypatch):
+def test_api_requires_auth_and_reports_unavailable_when_not_configured(client, supabase_auth, monkeypatch):
     assert client.post("/api/rag/ask", json={"question": "hello there"}).status_code == 401
     monkeypatch.setattr(settings, "rag_base_url", "")
     monkeypatch.setattr(settings, "chat_custom_base_url", "")
-    h = clerk_auth.headers("user_a", "a@example.com")
+    h = supabase_auth.headers("user_a", "a@example.com")
     r = client.post("/api/rag/ask", headers=h, json={"question": "hello there"})
     assert r.status_code == 503 and r.json()["error"]["code"] == "RAG_UNAVAILABLE"
     assert client.get("/api/rag/status", headers=h).json()["configured"] is False
 
 
-def test_api_answers_from_the_callers_data_only(client, db, clerk_auth, monkeypatch):
+def test_api_answers_from_the_callers_data_only(client, db, supabase_auth, monkeypatch):
     monkeypatch.setattr(settings, "rag_base_url", "http://fake")
     monkeypatch.setattr(answer, "chat_complete", lambda m: "zebra migration [1]")
     a, b = user(db, 1), user(db, 2)
@@ -312,8 +312,8 @@ def test_api_answers_from_the_callers_data_only(client, db, clerk_auth, monkeypa
     add_profile(db, a, "I led the zebra migration at Quartz Labs")
     add_profile(db, b, "I built ferret analytics for Nimbus")
     q = {"question": "zebra migration Quartz Labs ferret analytics Nimbus", "scope": "me"}
-    ra = client.post("/api/rag/ask", headers=clerk_auth.headers("user_a", "a@example.com"), json=q)
-    rb = client.post("/api/rag/ask", headers=clerk_auth.headers("user_b", "b@example.com"), json=q)
+    ra = client.post("/api/rag/ask", headers=supabase_auth.headers("user_a", "a@example.com"), json=q)
+    rb = client.post("/api/rag/ask", headers=supabase_auth.headers("user_b", "b@example.com"), json=q)
     assert ra.status_code == 200 and rb.status_code == 200
     snippets_a = " ".join(s["snippet"] for s in ra.json()["sources"]).lower()
     snippets_b = " ".join(s["snippet"] for s in rb.json()["sources"]).lower()
@@ -321,9 +321,9 @@ def test_api_answers_from_the_callers_data_only(client, db, clerk_auth, monkeypa
     assert "ferret" in snippets_b and "zebra" not in snippets_b
 
 
-def test_api_validates_the_question(client, clerk_auth, monkeypatch):
+def test_api_validates_the_question(client, supabase_auth, monkeypatch):
     monkeypatch.setattr(settings, "rag_base_url", "http://fake")
-    h = clerk_auth.headers("user_a", "a@example.com")
+    h = supabase_auth.headers("user_a", "a@example.com")
     assert client.post("/api/rag/ask", headers=h, json={"question": "hi"}).status_code == 422
     assert client.post("/api/rag/ask", headers=h, json={"question": "x" * 501}).status_code == 422
     assert client.post("/api/rag/ask", headers=h, json={"question": "valid question", "scope": "everyone"}).status_code == 422

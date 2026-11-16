@@ -4,7 +4,7 @@ import { useAuthState } from "../lib/auth.jsx";
 import { prefetchRoute } from "./prefetch.js";
 import { useLocation } from "react-router-dom";
 import { usePersisted, uid } from "../lib/storage.js";
-import { DEMO_USER, fromClerkUser } from "../services/authService.js";
+import { DEMO_USER, fromAuthUser } from "../services/authService.js";
 import { getPlan } from "../data/plans.js";
 import { api, isLive, setLiveMode, setTokenGetter } from "../lib/apiClient.js";
 
@@ -12,7 +12,7 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 /**
- * App-wide state: user (Clerk or demo), mode, subscription, credits, toasts.
+ * App-wide state: user (account or demo), mode, subscription, credits, toasts.
  * Mode is derived from the route: /demo/* is demo mode, /app/* is authenticated mode.
  * Live (/app + VITE_API_BASE_URL): subscription and credits come from GET /me/subscription and
  * the server decides credit spend, so spendCredits() refetches instead of decrementing locally.
@@ -20,20 +20,20 @@ export const useApp = () => useContext(Ctx);
  */
 export function AppProvider({ children }) {
   const { pathname, search } = useLocation();
-  const { user: clerkUser, isLoaded, isSignedIn, signOut, getToken } = useAuthState();   // Clerk, when mounted (see ClerkGate)
-  // Give the API client access to the Clerk session JWT (used once services call the backend).
+  const { user: authUser, isLoaded, isSignedIn, signOut, getToken } = useAuthState();   // when mounted (see AuthGate)
+  // Give the API client access to the session JWT (used once services call the backend).
   setTokenGetter(getToken);
   const mode = pathname.startsWith("/demo") ? "demo" : "app";
   setLiveMode(mode === "app");
   const live = isLive();
-  const user = mode === "demo" ? DEMO_USER : fromClerkUser(clerkUser);
+  const user = mode === "demo" ? DEMO_USER : fromAuthUser(authUser);
 
   const [serverSub, setServerSub] = useState(null);
   const refreshSubscription = useCallback(() => {
     if (!isLive() || !isSignedIn) return Promise.resolve(null);
     return api("/me/subscription").then((s) => { setServerSub(s); return s; }).catch(() => null);
   }, [isSignedIn]);
-  useEffect(() => { if (live && isSignedIn) refreshSubscription(); }, [live, isSignedIn, clerkUser?.id, refreshSubscription]);
+  useEffect(() => { if (live && isSignedIn) refreshSubscription(); }, [live, isSignedIn, authUser?.id, refreshSubscription]);
   // Landing straight on Jobs: request the first page the moment auth is ready, not after the screen has downloaded and mounted.
   useEffect(() => { if (live && isSignedIn && pathname.startsWith("/app/jobs")) prefetchRoute("jobs"); }, [live, isSignedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
