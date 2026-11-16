@@ -28,7 +28,7 @@ def db():
 
 
 @pytest.fixture
-def client(db, clerk_auth):
+def client(db, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db
@@ -36,8 +36,8 @@ def client(db, clerk_auth):
     app.dependency_overrides.pop(get_db, None)
 
 
-def auth(clerk_auth, who="a"):
-    return clerk_auth.headers(f"user_{who}", f"{who}@example.com")
+def auth(supabase_auth, who="a"):
+    return supabase_auth.headers(f"user_{who}", f"{who}@example.com")
 
 
 def job(**kw):
@@ -127,11 +127,11 @@ def seed(db, n=30):
     db.commit()
 
 
-def test_listing_never_selects_descriptions_and_cards_are_slim(client, clerk_auth, db):
+def test_listing_never_selects_descriptions_and_cards_are_slim(client, supabase_auth, db):
     seed(db)
-    client.get("/api/me", headers=auth(clerk_auth))
+    client.get("/api/me", headers=auth(supabase_auth))
     with Spy(db.bind_engine) as spy:
-        body = client.get("/api/jobs", headers=auth(clerk_auth), params={"pageSize": 20}).json()
+        body = client.get("/api/jobs", headers=auth(supabase_auth), params={"pageSize": 20}).json()
     assert len(body["items"]) == 20 and body["total"] == 30
     assert all("description" not in c and "responsibilities" not in c for c in body["items"])
     jobs_selects = [s for s in spy.sql if "FROM jobs" in s]
@@ -139,18 +139,18 @@ def test_listing_never_selects_descriptions_and_cards_are_slim(client, clerk_aut
     assert len(json.dumps(body)) < 12_000                                                       # was ~5 KB per card with descriptions
 
 
-def test_detail_still_returns_the_full_posting(client, clerk_auth, db):
+def test_detail_still_returns_the_full_posting(client, supabase_auth, db):
     seed(db, 1)
     jid = db.query(Job).first().id
-    full = client.get(f"/api/jobs/{jid}", headers=auth(clerk_auth)).json()
+    full = client.get(f"/api/jobs/{jid}", headers=auth(supabase_auth)).json()
     assert full["description"].startswith("Long posting text.") and "responsibilities" in full
 
 
-def test_pagination_covers_everything_once(client, clerk_auth, db):
+def test_pagination_covers_everything_once(client, supabase_auth, db):
     seed(db, 45)
     seen = []
     for page in (1, 2, 3):
-        seen += [c["id"] for c in client.get("/api/jobs", headers=auth(clerk_auth), params={"page": page, "pageSize": 20, "sort": "recent"}).json()["items"]]
+        seen += [c["id"] for c in client.get("/api/jobs", headers=auth(supabase_auth), params={"page": page, "pageSize": 20, "sort": "recent"}).json()["items"]]
     assert len(seen) == 45 and len(set(seen)) == 45
 
 
@@ -184,9 +184,9 @@ def scans(spy):
     return [s for s in spy.sql if "FROM jobs" in s and "LIMIT" in s and "id IN" not in s and "jobs.id IN" not in s]
 
 
-def test_a_second_page_and_a_revisit_do_not_rescan(client, clerk_auth, db, redis):
+def test_a_second_page_and_a_revisit_do_not_rescan(client, supabase_auth, db, redis):
     seed(db, 45)
-    h = auth(clerk_auth)
+    h = auth(supabase_auth)
     client.get("/api/me", headers=h)
     with Spy(db.bind_engine) as first:
         p1 = client.get("/api/jobs", headers=h, params={"page": 1, "pageSize": 20}).json()
@@ -198,11 +198,11 @@ def test_a_second_page_and_a_revisit_do_not_rescan(client, clerk_auth, db, redis
     assert p1b == p1 and p2["total"] == p1["total"] == 45 and not set(c["id"] for c in p1["items"]) & set(c["id"] for c in p2["items"])
 
 
-def test_different_filters_and_different_users_get_different_rankings(client, clerk_auth, db, redis):
+def test_different_filters_and_different_users_get_different_rankings(client, supabase_auth, db, redis):
     seed(db, 10)
     db.add(job(title="Rust Engineer", skill_keys='["rust"]', location="Berlin, Germany", has_remote=False))
     db.commit()
-    a, b = auth(clerk_auth, "a"), auth(clerk_auth, "b")
+    a, b = auth(supabase_auth, "a"), auth(supabase_auth, "b")
     client.get("/api/me", headers=a), client.get("/api/me", headers=b)
     assert client.get("/api/jobs", headers=a).json()["total"] == 11
     assert client.get("/api/jobs", headers=a, params={"countries": ["Germany"]}).json()["total"] == 1
@@ -210,9 +210,9 @@ def test_different_filters_and_different_users_get_different_rankings(client, cl
     assert len({k for k in redis.data if k.startswith("jobify:rank:")}) == 3
 
 
-def test_a_new_catalog_version_makes_cached_rankings_unreachable(client, clerk_auth, db, redis):
+def test_a_new_catalog_version_makes_cached_rankings_unreachable(client, supabase_auth, db, redis):
     seed(db, 5)
-    h = auth(clerk_auth)
+    h = auth(supabase_auth)
     client.get("/api/me", headers=h)
     assert client.get("/api/jobs", headers=h).json()["total"] == 5
     db.add(job(title="Python Engineer new", skill_keys='["python"]'))
@@ -222,7 +222,7 @@ def test_a_new_catalog_version_makes_cached_rankings_unreachable(client, clerk_a
     assert client.get("/api/jobs", headers=h).json()["total"] == 6
 
 
-def test_redis_trouble_never_fails_a_request(client, clerk_auth, db, monkeypatch):
+def test_redis_trouble_never_fails_a_request(client, supabase_auth, db, monkeypatch):
     seed(db, 3)
     monkeypatch.setattr(settings, "jobs_rank_cache_seconds", 600)
     monkeypatch.setattr(settings, "redis_url", "redis://fake")
@@ -232,7 +232,7 @@ def test_redis_trouble_never_fails_a_request(client, clerk_auth, db, monkeypatch
             raise ConnectionError("redis is down")
 
     monkeypatch.setattr(rank_cache, "_redis", lambda: Broken())
-    h = auth(clerk_auth)
+    h = auth(supabase_auth)
     client.get("/api/me", headers=h)
     assert client.get("/api/jobs", headers=h).json()["total"] == 3
 

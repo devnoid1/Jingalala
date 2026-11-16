@@ -28,7 +28,7 @@ def db_session():
 
 
 @pytest.fixture
-def client(db_session, clerk_auth, monkeypatch):
+def client(db_session, supabase_auth, monkeypatch):
     from main import app
 
     monkeypatch.setattr(settings, "chat_echo_delay_ms", 0)
@@ -40,8 +40,8 @@ def client(db_session, clerk_auth, monkeypatch):
     app.dependency_overrides.pop(chat_provider, None)
 
 
-def _auth(clerk_auth, who="a"):
-    return clerk_auth.headers(f"user_{who}", f"{who}@example.com")
+def _auth(supabase_auth, who="a"):
+    return supabase_auth.headers(f"user_{who}", f"{who}@example.com")
 
 
 def _events(text):
@@ -63,7 +63,7 @@ def _send(client, h, cid, content="hello world", mode="agent"):
 
 
 def _user(db, who="a"):
-    return db.query(User).filter(User.clerk_user_id == f"user_{who}").one()
+    return db.query(User).filter(User.auth_user_id == f"user_{who}").one()
 
 
 class ScriptedProvider:
@@ -89,8 +89,8 @@ def test_requires_auth(client):
     assert client.post("/api/conversations/1/messages", json={"content": "hi"}).status_code == 401
 
 
-def test_crud_and_shape(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_crud_and_shape(client, supabase_auth):
+    h = _auth(supabase_auth)
     c = _new(client, h, "ask")
     assert set(c) == {"id", "title", "mode", "updatedAt", "messages"}
     assert (c["title"], c["mode"], c["messages"]) == ("New chat", "ask", [])
@@ -107,8 +107,8 @@ def test_crud_and_shape(client, clerk_auth):
     assert client.get("/api/conversations", headers=h).json()["total"] == 0
 
 
-def test_send_streams_echo_and_persists(client, clerk_auth, db_session):
-    h = _auth(clerk_auth)
+def test_send_streams_echo_and_persists(client, supabase_auth, db_session):
+    h = _auth(supabase_auth)
     c = _new(client, h)
     before = _user(db_session).credits_balance
     r = _send(client, h, c["id"], "Find founders hiring React devs")
@@ -127,10 +127,10 @@ def test_send_streams_echo_and_persists(client, clerk_auth, db_session):
     assert [(m["role"], m["status"]) for m in conv["messages"]] == [("user", "complete"), ("assistant", "complete")]
 
 
-def test_title_only_from_first_message_and_history_sent(client, clerk_auth):
+def test_title_only_from_first_message_and_history_sent(client, supabase_auth):
     from main import app
 
-    h = _auth(clerk_auth)
+    h = _auth(supabase_auth)
     c = _new(client, h)
     provider = ScriptedProvider(["ok"])
     app.dependency_overrides[chat_provider] = lambda: provider
@@ -143,8 +143,8 @@ def test_title_only_from_first_message_and_history_sent(client, clerk_auth):
     assert [m["content"] for m in last_prompt[1:]] == ["first", "ok", "second"]
 
 
-def test_402_when_out_of_credits_stores_nothing(client, clerk_auth, db_session):
-    h = _auth(clerk_auth)
+def test_402_when_out_of_credits_stores_nothing(client, supabase_auth, db_session):
+    h = _auth(supabase_auth)
     c = _new(client, h)
     user = _user(db_session)
     user.credits_balance = 4
@@ -154,8 +154,8 @@ def test_402_when_out_of_credits_stores_nothing(client, clerk_auth, db_session):
     assert db_session.query(ChatMessage).count() == 0
 
 
-def test_validation(client, clerk_auth):
-    h = _auth(clerk_auth)
+def test_validation(client, supabase_auth):
+    h = _auth(supabase_auth)
     c = _new(client, h)
     assert _send(client, h, c["id"], "   ").status_code == 422
     assert _send(client, h, c["id"], "x" * 8001).status_code == 422
@@ -163,10 +163,10 @@ def test_validation(client, clerk_auth):
                        json={"content": "hi", "mode": "send-it"}).status_code == 422
 
 
-def test_provider_failure_before_text_is_refunded(client, clerk_auth, db_session):
+def test_provider_failure_before_text_is_refunded(client, supabase_auth, db_session):
     from main import app
 
-    h = _auth(clerk_auth)
+    h = _auth(supabase_auth)
     c = _new(client, h)
     before = _user(db_session).credits_balance
     app.dependency_overrides[chat_provider] = lambda: ScriptedProvider([], fail=cp.ChatProviderError("quota exceeded"))
@@ -178,20 +178,20 @@ def test_provider_failure_before_text_is_refunded(client, clerk_auth, db_session
     assert db_session.query(ChatMessage).filter(ChatMessage.role == "assistant").count() == 0
 
 
-def test_unexpected_provider_crash_is_not_leaked(client, clerk_auth):
+def test_unexpected_provider_crash_is_not_leaked(client, supabase_auth):
     from main import app
 
-    h = _auth(clerk_auth)
+    h = _auth(supabase_auth)
     c = _new(client, h)
     app.dependency_overrides[chat_provider] = lambda: ScriptedProvider([], fail=KeyError("secret-internal"))
     ev = _events(_send(client, h, c["id"]).text)
     assert ev[-1][0] == "error" and "secret-internal" not in json.dumps(ev[-1][1])
 
 
-def test_provider_failure_after_text_keeps_partial_and_charge(client, clerk_auth, db_session):
+def test_provider_failure_after_text_keeps_partial_and_charge(client, supabase_auth, db_session):
     from main import app
 
-    h = _auth(clerk_auth)
+    h = _auth(supabase_auth)
     c = _new(client, h)
     before = _user(db_session).credits_balance
     app.dependency_overrides[chat_provider] = lambda: ScriptedProvider(["half "], fail=cp.ChatProviderError("timeout"))
@@ -202,10 +202,10 @@ def test_provider_failure_after_text_keeps_partial_and_charge(client, clerk_auth
     assert _user(db_session).credits_balance == before - 5
 
 
-def test_empty_reply_is_refunded(client, clerk_auth, db_session):
+def test_empty_reply_is_refunded(client, supabase_auth, db_session):
     from main import app
 
-    h = _auth(clerk_auth)
+    h = _auth(supabase_auth)
     c = _new(client, h)
     before = _user(db_session).credits_balance
     app.dependency_overrides[chat_provider] = lambda: ScriptedProvider([])
@@ -262,8 +262,8 @@ def test_disconnect_check_stops_and_saves(db_session):
     assert (msg.content, msg.status) == ("a ", "stopped")
 
 
-def test_tenant_isolation(client, clerk_auth, db_session):
-    a, b = _auth(clerk_auth, "a"), _auth(clerk_auth, "b")
+def test_tenant_isolation(client, supabase_auth, db_session):
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
     c = _new(client, a)
     _send(client, a, c["id"], "private question")
     assert client.get("/api/conversations", headers=b).json()["total"] == 0
@@ -276,8 +276,8 @@ def test_tenant_isolation(client, clerk_auth, db_session):
     assert db_session.query(ChatMessage).count() == 2                # A's two turns only
 
 
-def test_unknown_provider_is_503(client, clerk_auth, monkeypatch, db_session):
-    h = _auth(clerk_auth)
+def test_unknown_provider_is_503(client, supabase_auth, monkeypatch, db_session):
+    h = _auth(supabase_auth)
     c = _new(client, h)
     before = _user(db_session).credits_balance
     monkeypatch.setattr(settings, "chat_provider", "gpt-nonexistent")
@@ -287,11 +287,11 @@ def test_unknown_provider_is_503(client, clerk_auth, monkeypatch, db_session):
     assert _user(db_session).credits_balance == before
 
 
-def test_fallback_records_the_provider_that_answered_and_usage(client, clerk_auth, db_session):
+def test_fallback_records_the_provider_that_answered_and_usage(client, supabase_auth, db_session):
     import httpx
     from main import app
 
-    h = _auth(clerk_auth)
+    h = _auth(supabase_auth)
     c = _new(client, h)
     body = ('data: {"choices":[{"delta":{"content":"real answer"}}]}\n\n'
             'data: {"choices":[],"usage":{"total_tokens":9}}\n\ndata: [DONE]\n\n')
@@ -306,11 +306,11 @@ def test_fallback_records_the_provider_that_answered_and_usage(client, clerk_aut
     assert row.content == "real answer" and json.loads(row.usage) == {"total_tokens": 9}
 
 
-def test_prompt_is_grounded_in_own_profile_only(client, clerk_auth, db_session):
+def test_prompt_is_grounded_in_own_profile_only(client, supabase_auth, db_session):
     from main import app
     from src.models import Application
 
-    a, b = _auth(clerk_auth, "a"), _auth(clerk_auth, "b")
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
     client.put("/api/me/profile", headers=a, json={"skills": ["React", "TypeScript"], "targetRoles": ["Frontend Engineer"],
                                                    "yearsOfExperience": 3, "locations": ["Remote"]})
     p = client.get("/api/portfolio", headers=a).json()
@@ -337,8 +337,8 @@ def test_prompt_is_grounded_in_own_profile_only(client, clerk_auth, db_session):
     assert "Asha" not in system_b and "Razorpay" not in system_b and "none saved yet" in system_b
 
 
-def test_rate_limit_is_429_and_not_charged(client, clerk_auth, db_session, monkeypatch):
-    h = _auth(clerk_auth)
+def test_rate_limit_is_429_and_not_charged(client, supabase_auth, db_session, monkeypatch):
+    h = _auth(supabase_auth)
     c = _new(client, h)
     monkeypatch.setattr(settings, "chat_rate_per_minute", 2)
     assert _send(client, h, c["id"], "1").status_code == 200

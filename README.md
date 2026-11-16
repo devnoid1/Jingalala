@@ -17,7 +17,7 @@ job-finder/
 │   ├── services/        shared services (credits, billing, catalog runs, email classifier) + legacy
 │   ├── agents/          core agents 1-15 + orchestrator.py
 │   ├── experimental/    agents 16-26 + their services (unwired; audit before use)
-│   ├── auth/            Supabase Auth (JWKS) + Clerk (being retired) + legacy HS256 JWT verification
+│   ├── auth/            Supabase Auth (JWKS) + legacy HS256 JWT verification
 │   ├── job_sources/     the one job-fetch entry point: 52 sources (31 keyless), concurrent, deduped (`python -m src.job_sources --list`)
 │   ├── company_sources/ registries/ (curated company lists) + miners/ (careers/contact miners)
 │   ├── models.py        SQLAlchemy models    database.py  engine/session

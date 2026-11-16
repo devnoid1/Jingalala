@@ -235,7 +235,7 @@ def test_on_demand_search_skips_pay_per_use_sources(monkeypatch):
 # ----------------------------------------------------------------------------- API hooks
 
 @pytest.fixture
-def client(db, clerk_auth):
+def client(db, supabase_auth):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db
@@ -243,10 +243,10 @@ def client(db, clerk_auth):
     app.dependency_overrides.pop(get_db, None)
 
 
-def test_profile_save_triggers_only_for_newly_added_roles(client, clerk_auth, monkeypatch):
+def test_profile_save_triggers_only_for_newly_added_roles(client, supabase_auth, monkeypatch):
     calls = []
     monkeypatch.setattr(catalog_fetch, "request_fetch", lambda db, **kw: calls.append(kw) or {})
-    h = clerk_auth.headers("user_roles", "roles@example.com")
+    h = supabase_auth.headers("user_roles", "roles@example.com")
     role_calls = lambda: [c["roles"] for c in calls if c["reason"] == "roles"]   # the first request also records a "signup" call
 
     client.put("/api/me/profile", headers=h, json={"skills": ["python"], "targetRoles": ["Data Engineer"]})
@@ -261,18 +261,18 @@ def test_profile_save_triggers_only_for_newly_added_roles(client, clerk_auth, mo
     assert len(role_calls()) == 2                                # clearing roles never fetches
 
 
-def test_a_failing_trigger_does_not_fail_the_profile_save(client, clerk_auth, monkeypatch):
+def test_a_failing_trigger_does_not_fail_the_profile_save(client, supabase_auth, monkeypatch):
     # request_fetch itself never raises; even if the module import path breaks, saving must still work.
     monkeypatch.setattr(catalog_fetch, "request_fetch", lambda db, **kw: {"queued": 0, "error": "X"})
-    res = client.put("/api/me/profile", headers=clerk_auth.headers("user_ok", "ok@example.com"),
+    res = client.put("/api/me/profile", headers=supabase_auth.headers("user_ok", "ok@example.com"),
                      json={"skills": ["python"], "targetRoles": ["Data Engineer"]})
     assert res.status_code == 200 and res.json()["targetRoles"] == ["Data Engineer"]
 
 
-def test_first_request_of_a_new_user_triggers_the_signup_fetch_exactly_once(client, clerk_auth, monkeypatch):
+def test_first_request_of_a_new_user_triggers_the_signup_fetch_exactly_once(client, supabase_auth, monkeypatch):
     calls = []
     monkeypatch.setattr(catalog_fetch, "request_fetch", lambda db, **kw: calls.append(kw) or {})
-    h = clerk_auth.headers("user_brand_new", "brandnew@example.com")
+    h = supabase_auth.headers("user_brand_new", "brandnew@example.com")
     assert client.get("/api/me", headers=h).status_code == 200
     assert client.get("/api/me", headers=h).status_code == 200
     assert [c["reason"] for c in calls] == ["signup"]            # provisioned once, not on every request

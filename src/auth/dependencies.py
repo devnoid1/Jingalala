@@ -1,7 +1,7 @@
 """
 FastAPI authentication and current user dependency injection.
 Supports:
-- Clerk session JWTs (RS256) with auto-provisioning
+- Supabase Auth session JWTs (see supabase_auth.py) with auto-provisioning
 - Backend JWTs (HS256)
 - Global router-level auth enforcement with public allowlist
 - Admin role-gated dependencies
@@ -12,18 +12,15 @@ from __future__ import annotations
 import base64
 import json
 import logging
-import time
 from typing import Any, Dict, Optional, Set
 
-import jwt
-from jwt import PyJWKClient
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from src.config import settings
 from src.database import get_db
-from src.models import CreditTransaction, User
+from src.models import User
 from src.auth import supabase_auth
 from src.auth.jwt_handler import decode_access_token
 
@@ -49,8 +46,6 @@ PUBLIC_EXACT_PATHS: Set[str] = {
     "/api/auth/login",
     "/api/auth/register",
     "/api/auth/refresh",
-    "/api/auth/webhook/clerk",
-    "/api/auth/clerk/webhook",
     "/api/gmail/callback",  # Google OAuth redirect; protected by the signed `state`
     "/api/inbound/email",   # Cloudflare Email Worker delivery; protected by HMAC signature
 }
@@ -106,35 +101,13 @@ def _decode_unverified_jwt(token: str) -> tuple[Dict[str, Any], Dict[str, Any]]:
     return header, payload
 
 
-_clerk_jwks_client: Optional[PyJWKClient] = None
-
-
-def get_clerk_jwks_client() -> Optional[PyJWKClient]:
-    """Retrieve or initialize the PyJWKClient for Clerk cryptographic RS256 token verification."""
-    global _clerk_jwks_client
-    jwks_url = settings.clerk_jwks_url
-    if not jwks_url and settings.clerk_issuer:
-        jwks_url = f"{settings.clerk_issuer.rstrip('/')}/.well-known/jwks.json"
-    if jwks_url:
-        if _clerk_jwks_client is None:
-            _clerk_jwks_client = PyJWKClient(jwks_url, cache_jwk_set=True, lifespan=3600)
-        return _clerk_jwks_client
-    return _clerk_jwks_client
-
-
-def set_clerk_jwks_client(client: Optional[PyJWKClient]) -> None:
-    """Set or reset the Clerk PyJWKClient singleton (used for testing and mock injection)."""
-    global _clerk_jwks_client
-    _clerk_jwks_client = client
-
-
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Security(security_bearer),
     db: Session = Depends(get_db),
 ) -> User:
     """
     Strict dependency: Requires a valid Bearer JWT token in Authorization header.
-    Supports both Clerk session tokens (RS256) and local backend tokens (HS256).
+    Supports Supabase session tokens and local backend tokens (HS256).
     Returns the authenticated User model.
     """
     if not credentials or not credentials.credentials:
@@ -170,130 +143,11 @@ def get_current_user(
 
     alg = header.get("alg", "HS256")
 
-    # 0. Supabase Auth session token (checked first: a Supabase project may sign with RS256 too).
+    # 1. Supabase Auth session token.
     if supabase_auth.is_supabase_token(payload):
         return supabase_auth.user_for(db, supabase_auth.verify(token, alg))
 
-    # 1. Clerk session token (RS256)
-    if alg == "RS256" or (isinstance(payload.get("sub"), str) and payload.get("sub", "").startswith("user_")):
-        jwks_client = get_clerk_jwks_client()
-        if jwks_client is not None:
-            try:
-                signing_key = jwks_client.get_signing_key_from_jwt(token)
-                decode_kwargs: Dict[str, Any] = {
-                    "algorithms": ["RS256"],
-                    "options": {"verify_aud": False},
-                }
-                if settings.clerk_issuer:
-                    decode_kwargs["issuer"] = settings.clerk_issuer
-                payload = jwt.decode(token, signing_key.key, **decode_kwargs)
-            except jwt.PyJWTError as exc:
-                log.warning(f"Clerk RS256 token verification failed: {exc}")
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail=f"Invalid Clerk token: {exc}",
-                    headers={"WWW-Authenticate": "Bearer"},
-                ) from exc
-        else:
-            # Fail closed: without JWKS the signature can't be checked, and accepting an
-            # unverified token would let anyone mint one for any Clerk user id.
-            log.error("Clerk token received but CLERK_ISSUER / CLERK_JWKS_URL is not configured")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Clerk token verification is not configured on this server",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        # azp = origin the token was minted for; blocks tokens issued to other apps
-        # on the same Clerk instance.
-        allowed_parties = settings.clerk_authorized_parties_list
-        azp = payload.get("azp")
-        if allowed_parties and azp and azp not in allowed_parties:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token not issued for this app",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        clerk_user_id = str(payload.get("sub", "")).strip()
-        if not clerk_user_id:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Clerk token missing 'sub' subject claim",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        # Lookup by clerk_user_id
-        user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-
-        # Lookup by email if clerk_user_id not yet linked
-        email = (
-            payload.get("email")
-            or payload.get("primary_email")
-            or payload.get("primary_email_address")
-            or payload.get("email_address")
-        )
-        if email and isinstance(email, str):
-            email = email.strip().lower()
-
-        if not user and email:
-            user = db.query(User).filter(User.email == email).first()
-            if user:
-                user.clerk_user_id = clerk_user_id
-                db.commit()
-                db.refresh(user)
-
-        # Auto-provision user on first request
-        if not user:
-            user_email = email or f"{clerk_user_id}@clerk.user"
-            full_name = (
-                payload.get("name")
-                or payload.get("full_name")
-                or f"{payload.get('first_name', '')} {payload.get('last_name', '')}".strip()
-                or user_email.split("@")[0].replace(".", " ").title()
-            )
-            initial_credits = settings.default_signup_credits
-            user = User(
-                clerk_user_id=clerk_user_id,
-                email=user_email,
-                full_name=full_name,
-                hashed_password="",
-                subscription_tier="free",
-                credits_balance=initial_credits,
-                is_active=True,
-                is_superuser=False,
-            )
-            db.add(user)
-            db.flush()
-
-            # Record initial welcome bonus
-            welcome_tx = CreditTransaction(
-                user_id=user.id,
-                amount=initial_credits,
-                balance_after=initial_credits,
-                action="welcome_bonus",
-                notes="Complimentary Clerk signup credits",
-            )
-            db.add(welcome_tx)
-            db.commit()
-            db.refresh(user)
-            log.info(f"Auto-provisioned new Clerk user {clerk_user_id} ({user_email}) with {initial_credits} credits")
-            # A new user's Jobs page shouldn't start empty: nudge the worker once (bounded, never raises).
-            try:
-                from src.services import catalog_fetch
-
-                catalog_fetch.request_fetch(db, user_id=user.id, reason="signup")
-            except Exception:  # noqa: BLE001 - signup must never fail because of a job-fetch hint
-                log.warning("signup job-fetch trigger failed", exc_info=True)
-
-        if not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="User account is deactivated",
-            )
-        return user
-
-    # 2. Local backend JWT token (HS256)
+    # 2. Local backend JWT token (HS256). Any other token (e.g. a stale Clerk RS256 one) fails here with a 401.
     try:
         verified_payload = decode_access_token(token)
     except ValueError as exc:
@@ -315,7 +169,7 @@ def get_current_user(
         uid = int(user_id)
         user = db.query(User).filter(User.id == uid).first()
     except (ValueError, TypeError):
-        user = db.query(User).filter(User.clerk_user_id == str(user_id)).first()
+        user = db.query(User).filter(User.auth_user_id == str(user_id)).first()
 
     if not user:
         raise HTTPException(
