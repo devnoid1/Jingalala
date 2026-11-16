@@ -112,8 +112,10 @@ def upsert_sources(db: Session, scope: str, user: User | None, sources: list[Sou
              "embedding_model": settings.rag_embedding_model, "meta": json.dumps(s.meta)} for s, n, p in flat]
     if rows and has_pgvector(db):
         # A real vector column rejects anything bound as text (psycopg2 types the parameter, even NULL), so the
-        # embedding is left out of the INSERT and written by an explicit CAST right after it.
-        ids = db.execute(insert(RagChunk).returning(RagChunk.id), rows).scalars().all()
+        # embedding is left out of the INSERT and written by an explicit CAST right after it. The ids are matched to the
+        # vectors by position, so they must come back in parameter order: a batched INSERT ... RETURNING doesn't
+        # promise that unless asked, and a mismatch would silently give passages each other's embeddings.
+        ids = db.execute(insert(RagChunk).returning(RagChunk.id, sort_by_parameter_order=True), rows).scalars().all()
         db.execute(text("UPDATE rag_chunks SET embedding = CAST(:e AS vector) WHERE id = :id"),
                    [{"id": i, "e": emb.to_text(v)} for i, v in zip(ids, vectors, strict=True)])
     elif rows:
