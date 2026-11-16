@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -37,7 +37,7 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
       - name: Secret Scan with TruffleHog OSS
-        uses: trufflesecurity/trufflehog@v3.99.7  # pinned release (was @main: mutable, supply-chain risk)
+        uses: trufflesecurity/trufflehog@v3.99.9  # pinned release (was @main: mutable, supply-chain risk)
         with:
           path: ./
           base: ${{ steps.range.outputs.base }}

@@ -51,7 +51,8 @@ module.exports = {
       ...common,
       name: "jobify-worker",
       script: `${VENV}/celery`,
-      args: "-A src.tasks worker --loglevel=info --concurrency=2 --queues=celery",
+      // --without-*: gossip/mingle/heartbeat are cluster chatter we do not need with one worker, and each is Redis traffic.
+      args: "-A src.tasks worker --loglevel=info --concurrency=2 --queues=celery --without-gossip --without-mingle --without-heartbeat",
       max_memory_restart: "1200M",
       out_file: `${LOG_DIR}/worker.out.log`,
       error_file: `${LOG_DIR}/worker.err.log`,

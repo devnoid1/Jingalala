@@ -390,7 +390,7 @@ def test_import_rejects_tiny_text_before_charging(db, sent):
 # ---- API -------------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def client(db, clerk_auth, sent):
+def client(db, supabase_auth, sent):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db
@@ -407,12 +407,12 @@ def test_every_route_needs_a_login(client, db):
         assert getattr(client, method)(path).status_code == 401, (method, path)
 
 
-def test_api_flow_validation_and_isolation(client, db, clerk_auth):
+def test_api_flow_validation_and_isolation(client, db, supabase_auth):
     j = job(db)
-    a = clerk_auth.headers("user_ra", "ra@example.com")
-    b = clerk_auth.headers("user_rb", "rb@example.com")
+    a = supabase_auth.headers("user_ra", "ra@example.com")
+    b = supabase_auth.headers("user_rb", "rb@example.com")
     got = client.get("/api/me/resume-profile", headers=a).json()
-    assert got["source"] == "bootstrap" and got["usable"] is False and got["costs"] == {"import": 5, "tailor": 10, "refine": 2}
+    assert got["source"] == "bootstrap" and got["usable"] is False and got["costs"] == {"import": 5, "tailor": 10, "refine": 2, "review": 5}
 
     assert client.post(f"/api/jobs/{j.id}/resume", headers=a).status_code == 422             # profile not usable yet
     assert client.put("/api/me/resume-profile", headers=a, json=PROFILE).json()["usable"] is True
@@ -429,35 +429,35 @@ def test_api_flow_validation_and_isolation(client, db, clerk_auth):
     assert client.put("/api/me/resume-profile", headers=b, json={"skills": [{"id": str(i), "name": "x"} for i in range(500)]}).status_code == 422
 
 
-def test_api_402_when_out_of_credits(client, db, clerk_auth):
+def test_api_402_when_out_of_credits(client, db, supabase_auth):
     j = job(db)
-    h = clerk_auth.headers("user_rp", "rp@example.com")
+    h = supabase_auth.headers("user_rp", "rp@example.com")
     client.put("/api/me/resume-profile", headers=h, json=PROFILE)
-    u = db.query(User).filter_by(clerk_user_id="user_rp").one()
+    u = db.query(User).filter_by(auth_user_id="user_rp").one()
     u.credits_balance = 1
     db.commit()
     res = client.post(f"/api/jobs/{j.id}/resume", headers=h)
     assert res.status_code == 402 and res.json()["error"]["code"] == "CREDITS_REQUIRED"
 
 
-def test_api_import_uploads_a_text_file_and_queues_it(client, db, clerk_auth):
-    h = clerk_auth.headers("user_ri", "ri@example.com")
+def test_api_import_uploads_a_text_file_and_queues_it(client, db, supabase_auth):
+    h = supabase_auth.headers("user_ri", "ri@example.com")
     res = client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", RESUME.encode(), "text/plain")})
     assert res.status_code == 202 and res.json()["kind"] == "import" and res.json()["creditsCharged"] == 0    # first read is free
     assert db.query(ResumeProfile).count() == 0                                              # nothing stored until the worker finishes
     assert client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", b"hi", "text/plain")}).status_code == 422
 
 
-def test_models_report_unavailable_before_any_charge(client, db, clerk_auth, monkeypatch):
+def test_models_report_unavailable_before_any_charge(client, db, supabase_auth, monkeypatch):
     monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
     j = job(db)
-    h = clerk_auth.headers("user_rm", "rm@example.com")
+    h = supabase_auth.headers("user_rm", "rm@example.com")
     client.put("/api/me/resume-profile", headers=h, json=PROFILE)
     assert client.post(f"/api/jobs/{j.id}/resume", headers=h).status_code == 503
     assert db.query(TailoredResume).count() == 0 and db.query(ResumeTask).count() == 0
 
 
-def test_api_linkedin_export_previews_without_saving_or_charging(client, db, clerk_auth):
+def test_api_linkedin_export_previews_without_saving_or_charging(client, db, supabase_auth):
     import io
     import zipfile
 
@@ -465,7 +465,7 @@ def test_api_linkedin_export_previews_without_saving_or_charging(client, db, cle
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("Profile.csv", "First Name,Last Name,Headline,Summary\nJane,Doe,Engineer,\n")
         z.writestr("Positions.csv", "Company Name,Title,Description,Location,Started On,Finished On\nNorthwind,Dev,Built things,,2020,\n")
-    h = clerk_auth.headers("user_li", "li@example.com")
+    h = supabase_auth.headers("user_li", "li@example.com")
     res = client.post("/api/me/resume-profile/import-linkedin", headers=h, files={"file": ("export.zip", buf.getvalue(), "application/zip")})
     assert res.status_code == 200
     body = res.json()

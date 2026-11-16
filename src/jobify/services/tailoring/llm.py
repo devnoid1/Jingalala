@@ -73,6 +73,11 @@ def llm_configured() -> bool:
     return True
 
 
+def _contract(schema: type[BaseModel]) -> str:
+    return ("Answer with one JSON object only, no prose and no Markdown, that matches this JSON Schema:\n"
+            + json.dumps(schema.model_json_schema()))
+
+
 class ChatChainLLM:
     """JsonLLM backed by settings.chat_provider."""
 
@@ -81,10 +86,7 @@ class ChatChainLLM:
             provider = _tuned_provider()
         except ChatProviderError as exc:
             raise LLMUnavailableError(str(exc)) from exc
-        contract = (
-            "Answer with one JSON object only, no prose and no Markdown, that matches this JSON Schema:\n"
-            + json.dumps(schema.model_json_schema())
-        )
+        contract = _contract(schema)
         messages = [{"role": "system", "content": f"{system}\n\n{contract}"}, {"role": "user", "content": user}]
         problem = ""
         for attempt in range(2):
@@ -100,3 +102,75 @@ class ChatChainLLM:
                 problem = str(exc)[:300]
                 log.info("tailoring reply rejected (attempt %s): %s", attempt + 1, problem)
         raise LLMBadOutputError(problem)
+
+
+# ── the small self-hosted model (the one behind RAG), used for the resume review ─────────────────────────
+
+class SmallModelLLM:
+    """JsonLLM for one OpenAI-compatible endpoint: the self-hosted small model (RAG_BASE_URL / RAG_CHAT_MODEL, else
+    CHAT_CUSTOM_*). Short, focused prompts only: the review asks it about one resume line at a time, because a 4B
+    model is far more reliable on one narrow task than on a whole resume. Asks for JSON mode; still parses defensively."""
+
+    def __init__(self, *, base_url: str, model: str, headers: dict[str, str], timeout: float, max_tokens: int,
+                 temperature: float, post=None):
+        self.base_url, self.model, self.headers = base_url.rstrip("/"), model, headers
+        self.timeout, self.max_tokens, self.temperature = timeout, max_tokens, temperature
+        self._post = post                                    # tests inject a fake transport
+
+    async def _chat(self, messages: list[dict]) -> str:
+        body = {"model": self.model, "messages": messages, "temperature": self.temperature,
+                "max_tokens": self.max_tokens, "stream": False, "response_format": {"type": "json_object"}}
+        if self._post is not None:
+            return await self._post(body)
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                r = await client.post(f"{self.base_url}/chat/completions", headers=self.headers, json=body)
+                r.raise_for_status()
+                return r.json()["choices"][0]["message"]["content"] or ""
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            raise LLMUnavailableError(f"Small model request failed: {type(exc).__name__}") from exc
+
+    async def complete(self, system: str, user: str, schema: type[T]) -> T:
+        messages = [{"role": "system", "content": f"{system}\n\n{_contract(schema)}"}, {"role": "user", "content": user}]
+        problem = ""
+        for attempt in range(2):
+            if problem:
+                messages = [*messages, {"role": "user", "content": f"That wasn't valid: {problem}. Answer again with only the JSON object."}]
+            reply = re.sub(r"<think>.*?</think>", "", await self._chat(messages), flags=re.S)
+            try:
+                return schema.model_validate(extract_json(reply))
+            except (ValueError, ValidationError) as exc:
+                problem = str(exc)[:300]
+                log.info("small model reply rejected (attempt %s): %s", attempt + 1, problem)
+        raise LLMBadOutputError(problem)
+
+
+def small_model_configured() -> bool:
+    from src.jobify.services.rag import embeddings as emb
+
+    return emb.configured() and bool(settings.rag_chat_model or settings.chat_custom_model)
+
+
+def review_llm() -> tuple[JsonLLM, str]:
+    """(model, label) for the resume review. ATS_REVIEW_MODEL: "small" = the self-hosted RAG model only, "chain" =
+    CHAT_PROVIDER only, "auto" (default) = the small model when it's configured, else the chain."""
+    choice = (settings.ats_review_model or "auto").lower()
+    if choice in ("small", "auto") and small_model_configured():
+        from src.jobify.services.rag import embeddings as emb
+
+        return SmallModelLLM(base_url=emb.base_url(), model=settings.rag_chat_model or settings.chat_custom_model,
+                             headers=emb.headers(), timeout=settings.ats_review_timeout_s,
+                             max_tokens=settings.ats_review_max_tokens, temperature=settings.ats_review_temperature), "small"
+    if choice in ("chain", "auto") and llm_configured():
+        return ChatChainLLM(), "chain"
+    raise LLMUnavailableError("No AI model is configured for the resume review.")
+
+
+def review_llm_configured() -> bool:
+    try:
+        review_llm()
+    except LLMUnavailableError:
+        return False
+    return True

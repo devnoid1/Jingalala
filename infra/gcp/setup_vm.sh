@@ -74,7 +74,7 @@ fi
 if [ ! -f "$APP_DIR/.env" ]; then
   sudo -u "$APP_USER" cp "$APP_DIR/.env.production.example" "$APP_DIR/.env"
   chmod 600 "$APP_DIR/.env"
-  echo "!! Fill in $APP_DIR/.env (DATABASE_URL, CLERK_*, TOKEN_ENCRYPTION_KEY, ...) before deploying."
+  echo "!! Fill in $APP_DIR/.env (DATABASE_URL, SUPABASE_URL, TOKEN_ENCRYPTION_KEY, ...) before deploying."
 fi
 
 if [ "$ROLE" = "api" ]; then

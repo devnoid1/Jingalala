@@ -138,8 +138,8 @@ def sample_jd_text():
     """
 
 # ---------------------------------------------------------------------------
-# Clerk auth for tests: real RS256 tokens verified against a stub JWKS client.
-# Usage: def test_x(clerk_auth): headers = clerk_auth.headers("user_a", "a@x.com")
+# Auth for tests: real asymmetric tokens in Supabase's shape, verified against a stub JWKS client.
+# Usage: def test_x(supabase_auth): headers = supabase_auth.headers("user_a", "a@x.com")
 # ---------------------------------------------------------------------------
 
 class _StubSigningKey:
@@ -155,8 +155,11 @@ class _StubJWKClient:
         return _StubSigningKey(self._public_pem)
 
 
-class ClerkTestAuth:
-    ISSUER = "https://test-clerk.example.com"
+class SupabaseTestAuth:
+    """Supabase-shaped session tokens: iss <url>/auth/v1, aud/role "authenticated", verified OAuth identity by default."""
+
+    URL = "https://testproj.supabase.co"
+    ISSUER = URL + "/auth/v1"
 
     def __init__(self):
         from cryptography.hazmat.primitives import serialization
@@ -170,33 +173,36 @@ class ClerkTestAuth:
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
         )
 
-    def token(self, sub="user_test", email="test@example.com", azp="http://localhost:3000", ttl=300, **claims):
+    def token(self, sub="sb-user-1", email="test@example.com", verified=True, ttl=300, alg="RS256", key=None, **claims):
         import time
         import jwt
 
         now = int(time.time())
-        payload = {"sub": sub, "email": email, "iss": self.ISSUER, "iat": now, "nbf": now - 5, "exp": now + ttl}
-        if azp:
-            payload["azp"] = azp
+        payload = {"sub": sub, "email": email, "iss": self.ISSUER, "aud": "authenticated", "role": "authenticated",
+                   "iat": now, "exp": now + ttl,
+                   "user_metadata": {"email_verified": verified, "full_name": "Test User"},
+                   "app_metadata": {"provider": "google"},
+                   "amr": [{"method": "oauth", "timestamp": now}] if verified else [{"method": "password", "timestamp": now}]}
         payload.update(claims)
-        return jwt.encode(payload, self.private_pem, algorithm="RS256")
+        return jwt.encode(payload, key or self.private_pem, algorithm=alg)
 
-    def headers(self, sub="user_test", email="test@example.com", **kw):
+    def headers(self, sub="sb-user-1", email="test@example.com", **kw):
         return {"Authorization": f"Bearer {self.token(sub, email, **kw)}"}
 
 
 @pytest.fixture
-def clerk_auth(monkeypatch):
-    from src.auth.dependencies import set_clerk_jwks_client
+def supabase_auth(monkeypatch):
+    from src.auth import supabase_auth as sa
     from src.config import settings
 
-    auth = ClerkTestAuth()
-    monkeypatch.setattr(settings, "clerk_issuer", auth.ISSUER)
-    monkeypatch.setattr(settings, "clerk_authorized_parties", "http://localhost:3000")
+    auth = SupabaseTestAuth()
+    monkeypatch.setattr(settings, "supabase_url", auth.URL)
+    monkeypatch.setattr(settings, "supabase_jwt_secret", None)
     monkeypatch.setattr(settings, "multi_tenant_enabled", True)
-    set_clerk_jwks_client(_StubJWKClient(auth.public_pem))
+    sa.set_jwks_client(_StubJWKClient(auth.public_pem))
     yield auth
-    set_clerk_jwks_client(None)
+    sa.set_jwks_client(None)
+
 
 def pytest_collection_modifyitems(config, items):
     """Live third-party calls make the suite slow or hang when that service is (Common
@@ -248,11 +254,11 @@ def _legacy_single_tenant_auth(request, monkeypatch):
     """Legacy endpoint tests predate global auth and call the API without a token.
 
     Run them in the backend's single-tenant dev mode (anonymous -> first user), which is
-    the documented local-dev behaviour. Tests that use `clerk_auth` or are marked
+    the documented local-dev behaviour. Tests that use `supabase_auth` or are marked
     `@pytest.mark.multi_tenant` keep strict auth. New Jobify-facing tests must use
-    `clerk_auth` and send real tokens.
+    `supabase_auth` and send real tokens.
     """
-    if "clerk_auth" in request.fixturenames or request.node.get_closest_marker("multi_tenant"):
+    if "supabase_auth" in request.fixturenames or request.node.get_closest_marker("multi_tenant"):
         return
     from src.config import settings
 

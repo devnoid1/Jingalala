@@ -1,0 +1,40 @@
+# Free Supabase projects are paused after about a week without activity, and sign-in would go down with them.
+# This calls the project's public endpoints once a day. It also fails (GitHub emails the repo owner) when the project is
+# paused or unreachable, so an outage is noticed before a user reports it. The URL and publishable key are public
+# values, kept as repository variables (Settings > Secrets and variables > Actions > Variables), not in this file.
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Supabase Auth and REST
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_KEY}" ]; then
+            echo "Set the SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY repository variables." >&2
+            exit 1
+          fi
+          for path in /auth/v1/health /auth/v1/settings /rest/v1/; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 --max-time 20 \
+              -H "apikey: ${SUPABASE_KEY}" "${SUPABASE_URL%/}${path}")
+            echo "${path} -> ${code}"
+            # 2xx is healthy. 401/404 from the bare REST root still means the project is awake and answering.
+            case "${code}" in
+              2??) ;;
+              401|404) [ "${path}" = "/rest/v1/" ] || exit 1 ;;
+              *) echo "Unexpected status ${code} for ${path}: the project may be paused." >&2; exit 1 ;;
+            esac
+          done

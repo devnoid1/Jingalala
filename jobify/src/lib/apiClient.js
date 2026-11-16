@@ -3,7 +3,7 @@ import { env } from "../config/env.js";
 /**
  * Thin fetch wrapper for the Jingalala backend. Services call this instead of fetch().
  *
- * - Attaches the Clerk session JWT:  Authorization: Bearer <token>
+ * - Attaches the session JWT:  Authorization: Bearer <token>
  * - Errors are normalised to ApiError { status, code, message } (backend shape: { error: { code, message } })
  * - Supports AbortSignal and a default timeout
  *

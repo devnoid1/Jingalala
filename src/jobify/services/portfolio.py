@@ -34,6 +34,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc
+from src.auth.supabase_auth import is_placeholder_email
 from src.jobify.services import jobs as jj
 from src.models import CandidateExperience, CandidateProject, Portfolio, User
 
@@ -131,19 +132,20 @@ class PortfolioContent(_Base):
 # --- persistence ------------------------------------------------------------------------
 
 def _real_name(user: User, name: str | None) -> str:
-    """Auto-provisioning stores the Clerk id as the name when the session token has none
-    ("User_3Lhdz..."); that's a placeholder, not something to publish."""
+    """A name equal to the account's provider id ("User_3Lhdz..." from the old Clerk login) is a placeholder, not
+    something to publish."""
     name = (name or "").strip()
     if not name:
         return ""
-    return "" if user.clerk_user_id and name.lower() == user.clerk_user_id.lower() else name
+    ids = {i.lower() for i in (user.clerk_user_id, user.auth_user_id) if i}
+    return "" if name.lower() in ids else name
 
 
 def _default_content(user: User) -> PortfolioContent:
     name = _real_name(user, user.full_name)
     email = user.email or ""
     return PortfolioContent(identity=Identity(fullName=name[:120], firstName=name.split(" ")[0][:60] if name else ""),
-                            contact=Contact(email="" if email.endswith("@clerk.user") else email[:254]))
+                            contact=Contact(email="" if is_placeholder_email(email) else email[:254]))
 
 
 def get_or_create(db: Session, user: User) -> Portfolio:
@@ -297,7 +299,7 @@ def regenerate(db: Session, user: User, row: Portfolio) -> Portfolio:
             setattr(obj, field, str(value).strip()[:limit])
 
     def real_email(value: str | None) -> str | None:
-        return value if value and not value.endswith("@clerk.user") else None  # Clerk placeholder, not an address
+        return value if value and not is_placeholder_email(value) else None  # placeholder, not an address
 
     fill(ident, "fullName", _real_name(user, profile.full_name if profile else None) or _real_name(user, user.full_name), 120)
     fill(ident, "firstName", ident.fullName.split(" ")[0] if ident.fullName else None, 60)

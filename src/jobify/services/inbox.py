@@ -28,6 +28,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc
+from src.auth.supabase_auth import is_placeholder_email
 from src.config import settings
 from src.jobify.services.mail_ingest import ParsedMessage, ingest_message
 from src.models import Application, InboundRecruiterMessage, MailboxAccount, User
@@ -62,12 +63,12 @@ _CLERK_ID = re.compile(r"^user_[a-z0-9]{10,}$", re.I)
 
 
 def _base_name(user: User) -> str:
-    # Auto-provisioned users without a Clerk name/email claim get full_name derived from the
-    # Clerk id ("User_3Lhdz48..."); never put that on someone's permanent address.
+    # Auto-provisioned users without a name/email claim got a placeholder (an old Clerk id such as "User_3Lhdz48...", or
+    # a `<sub>@auth.user` address); never put either on someone's permanent address.
     source = user.full_name or ""
     if _CLERK_ID.match(source.strip()):
         source = ""
-    if not source and user.email and not user.email.endswith("@clerk.user"):
+    if not source and user.email and not is_placeholder_email(user.email):
         source = user.email.split("@", 1)[0]
     base = re.sub(r"[^a-z0-9]+", ".", source.lower()).strip(".")
     base = re.sub(r"\.{2,}", ".", base)[:24].strip(".")
@@ -194,7 +195,7 @@ def notify_reply(db: Session, mb: MailboxAccount, row) -> None:
     try:
         user = db.query(User).filter(User.id == mb.user_id).first()
         if (row is None or row.application_id is None or row.sender_verified is False or user is None
-                or not user.email or user.email.endswith("@clerk.user") or not sending_configured()):
+                or not user.email or is_placeholder_email(user.email) or not sending_configured()):
             return
         app = db.query(Application).filter(Application.id == row.application_id).first()
         company = (app.company if app else "") or "one of your applications"

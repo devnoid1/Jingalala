@@ -182,7 +182,7 @@ def test_status_flags_stale_and_stuck(run_db):
         assert out["runs"][2]["failures"] == [{"query": "B", "error": "Timeout"}]
 
 
-def test_admin_endpoint_requires_superuser(run_db, clerk_auth):
+def test_admin_endpoint_requires_superuser(run_db, supabase_auth):
     from fastapi.testclient import TestClient
     from main import app
     from src.database import get_db
@@ -192,7 +192,7 @@ def test_admin_endpoint_requires_superuser(run_db, clerk_auth):
     try:
         client = TestClient(app)
         assert client.get("/api/admin/catalog-runs").status_code == 401
-        h = clerk_auth.headers("user_ops", "ops@example.com")
+        h = supabase_auth.headers("user_ops", "ops@example.com")
         assert client.get("/api/admin/catalog-runs", headers=h).status_code == 403
         db.query(User).filter(User.email == "ops@example.com").update({"is_superuser": True})
         db.commit()
