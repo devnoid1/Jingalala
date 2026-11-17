@@ -1,5 +1,7 @@
+import os
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from typing import List, Optional
 
 class Settings(BaseSettings):
@@ -331,6 +333,22 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
+
+    @field_validator("env", mode="before")
+    @classmethod
+    def _exact_env(cls, value):
+        """The exact-case ENV variable wins when it is set.
+
+        Settings are read case-insensitively, so `env` and `ENV` both feed this field. PM2 copies its own app options
+        into each process's environment, including `env=[object Object]` (its env block as a string); whichever came
+        later in the environment won, so the production worker sometimes ran as "[object Object]": development log
+        format, the wrong Sentry environment, and Gmail read-sync allowed despite its flag (2026-11-17).
+        On Windows os.environ is case-insensitive, which only means both names agree there.
+        """
+        exact = os.environ.get("ENV")
+        if exact and exact.strip():
+            return exact.strip()
+        return value.strip() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
