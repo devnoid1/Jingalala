@@ -58,11 +58,12 @@ export default function PlansPage() {
             const price = isFree ? 0 : interval === "yearly" ? pl.yearly / 12 : pl.monthly;
             return (
               <article key={pl.id} aria-label={`${pl.name} plan`} className={cn("rounded-2xl bg-white border overflow-hidden", selected === pl.id ? "border-[#141414]" : "border-[#E7E7E7]")}>
-                {pl.highlight && <div className="bg-[#141414] text-white text-center text-[11px] font-semibold tracking-wide uppercase py-1.5">{pl.highlight}</div>}
                 <div className="p-6 border-b border-[#EEE]">
                   <h2 className="text-[15px] font-medium">{pl.name}</h2>
-                  <div className="mt-3 flex items-baseline gap-2">{!isFree && <s className="text-[13px] text-[#888]">{formatMoney(pl.listMonthly)}</s>}<span className="text-[34px] font-semibold leading-none">{formatMoney(price)}</span>{pl.badge && <Badge>{pl.badge}</Badge>}<span className="text-[13px] text-[#707070]">{isFree ? "forever" : "/month"}</span></div>
-                  {!isFree && interval === "yearly" && <p className="mt-2 text-[12px] text-[#13A875]">Billed {formatMoney(pl.yearly)} yearly · save {formatMoney(yearlySavings(pl))}</p>}
+                  {/* No struck-through "list price" or "% off" badge: no one has been charged that price, so it would be a fictitious reference price. */}
+                  <div className="mt-3 flex items-baseline gap-2"><span className="text-[34px] font-semibold leading-none">{formatMoney(price)}</span><span className="text-[13px] text-[#707070]">{isFree ? "forever" : "/month"}</span></div>
+                  {!isFree && interval === "yearly" && <p className="mt-2 text-[12px] text-[#13A875]">Billed {formatMoney(pl.yearly)} once a year (or {formatMoney(pl.monthly)} billed monthly) · save {formatMoney(yearlySavings(pl))}</p>}
+                  {!isFree && interval !== "yearly" && <p className="mt-2 text-[12px] text-[#707070]">Billed {formatMoney(pl.monthly)} monthly. Renews until you cancel.</p>}
                   <p className="mt-2 text-[12.5px] text-[#707070]">{pl.description}</p>
                 </div>
                 <ul className="p-6 flex flex-col gap-2.5 text-[13px] text-[#444]">

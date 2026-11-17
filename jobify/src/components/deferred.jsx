@@ -18,7 +18,9 @@ export function deferred(importer, { id, minHeight, order = 0 }) {
   const Section = lazy(importer);
 
   return function DeferredSection() {
-    const [go, setGo] = useState(false);
+    // import.meta.env.SSR is true only in the build step that pre-renders pages to static HTML (scripts/prerender.mjs):
+    // there every section renders for real so crawlers read it. In the browser it is false and nothing changes.
+    const [go, setGo] = useState(import.meta.env.SSR === true);
     const holder = useRef(null);
 
     useEffect(() => {

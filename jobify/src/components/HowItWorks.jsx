@@ -90,7 +90,7 @@ export default function HowItWorks() {
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 text-left">
-                    <div className="text-[13px] font-bold text-white">Linear</div>
+                    <div className="text-[13px] font-bold text-white">Northwind Labs</div>
                     <div className="text-[12px] text-white/70">UI/UX Systems Engineer · Remote</div>
                     <div className="mt-2 flex items-center gap-1 text-[11px] text-[#4ADE80]">
                       <Star className="w-3 h-3 fill-current" /> 95% Profile Match
@@ -104,18 +104,18 @@ export default function HowItWorks() {
               <div className="w-full max-w-[720px] grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-left text-[12px]">
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10">
                   <div className="text-white/50 text-[11px] mb-2 font-medium">SAVED (12)</div>
-                  <div className="p-2 rounded bg-white/10 mb-1.5 font-medium text-white">Stripe</div>
-                  <div className="p-2 rounded bg-white/10 font-medium text-white">Figma</div>
+                  <div className="p-2 rounded bg-white/10 mb-1.5 font-medium text-white">Harbor Systems</div>
+                  <div className="p-2 rounded bg-white/10 font-medium text-white">Bluepeak</div>
                 </div>
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10">
                   <div className="text-[#60A5FA] text-[11px] mb-2 font-medium">APPLIED (8)</div>
-                  <div className="p-2 rounded bg-white/10 mb-1.5 font-medium text-white">Notion</div>
-                  <div className="p-2 rounded bg-white/10 font-medium text-white">Vercel</div>
+                  <div className="p-2 rounded bg-white/10 mb-1.5 font-medium text-white">Cedar Works</div>
+                  <div className="p-2 rounded bg-white/10 font-medium text-white">Summit Labs</div>
                 </div>
                 <div className="p-3 rounded-xl bg-white/10 border border-white/20">
                   <div className="text-[#FBBF24] text-[11px] mb-2 font-medium">INTERVIEW (3)</div>
                   <div className="p-2 rounded bg-white/20 mb-1.5 font-medium text-white">Acme Corp</div>
-                  <div className="p-2 rounded bg-white/20 font-medium text-white">Linear</div>
+                  <div className="p-2 rounded bg-white/20 font-medium text-white">Northwind Labs</div>
                 </div>
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10">
                   <div className="text-[#4ADE80] text-[11px] mb-2 font-medium">OFFER (1)</div>
@@ -136,11 +136,11 @@ export default function HowItWorks() {
                 <div className="space-y-1.5 text-[12px] text-white/70">
                   <div className="flex items-center gap-2">
                     <CheckCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
-                    <span>Keyword alignment checked for 14 saved engineering job descriptions</span>
+                    <span>Keyword coverage for this job: 12 of 15 requirements matched</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
-                    <span>Portfolio and GitHub project links verified</span>
+                    <span>Every line checked against your own profile; unsupported claims removed</span>
                   </div>
                 </div>
               </div>
@@ -162,15 +162,16 @@ export default function HowItWorks() {
                   <div className="flex items-center gap-3">
                     <Bell className="w-4 h-4 text-[#60A5FA]" />
                     <div>
-                      <div className="text-[13px] font-medium text-white">Follow-up with Linear Recruiter</div>
-                      <div className="text-[11px] text-white/60">Sent 4 days ago · Gentle nudge scheduled for Thursday</div>
+                      <div className="text-[13px] font-medium text-white">Reply from Northwind Labs recruiter</div>
+                      <div className="text-[11px] text-white/60">Received in your Jingalala inbox · Card moved to Interview</div>
                     </div>
                   </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-white/10 text-white/80">Template</span>
+                  <span className="text-[11px] px-2 py-0.5 rounded bg-white/10 text-white/80">Inbox</span>
                 </div>
               </div>
             )}
           </div>
+          <p className="relative z-10 mt-2 text-right text-[11px] text-white/40 font-body italic">Illustrative sample data</p>
         </div>
       </div>
 

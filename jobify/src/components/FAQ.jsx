@@ -3,7 +3,9 @@ import { Plus, Minus, HelpCircle } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
+import { Link } from "react-router-dom";
 import { SITE_CONTENT } from "../data/siteContent.js";
+import { SUPPORT_EMAIL } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
 export default function FAQ() {
@@ -57,10 +59,11 @@ export default function FAQ() {
               </div>
               <div className="text-[12.5px] text-[#626262] font-body mt-1">
                 Reach out anytime via our{" "}
-                <a href="#contact" className="underline hover:text-[#161616]">
-                  contact form
-                </a>{" "}
-                or email us at hello@jingalala.work.
+                <Link to="/contact" className="underline hover:text-[#161616]">
+                  contact page
+                </Link>{" "}
+                or email us at{" "}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="underline hover:text-[#161616]">{SUPPORT_EMAIL}</a>.
               </div>
             </div>
           </Reveal>
@@ -119,6 +122,12 @@ export default function FAQ() {
                       <div className="pt-3 pb-2 pr-6 sm:pr-8">
                         <p className="font-body text-[14px] text-[#626262] leading-relaxed">
                           {item.a}
+                          {item.link && (
+                            <>
+                              {" "}
+                              <Link to={item.link.to} className="underline text-[#161616] hover:no-underline">{item.link.label}</Link>.
+                            </>
+                          )}
                         </p>
                       </div>
                     </motion.div>

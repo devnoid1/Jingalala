@@ -5,10 +5,9 @@
   "buildCommand": "npm run build --prefix jobify",
   "outputDirectory": "jobify/dist",
   "rewrites": [
-    {
-      "source": "/((?!assets/).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/(app|demo)", "destination": "/spa.html" },
+    { "source": "/(app|demo)/:path*", "destination": "/spa.html" },
+    { "source": "/(signin|login|signup|plans|checkout)", "destination": "/spa.html" }
   ],
   "headers": [
     {

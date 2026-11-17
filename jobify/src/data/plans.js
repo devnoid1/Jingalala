@@ -47,6 +47,18 @@ export const PLANS = [
   },
 ];
 
+/**
+ * What the credit-spending actions cost, shown on /pricing. The server decides the real cost
+ * (src/services/credit_service.py CREDIT_COSTS); tests/test_site_compliance.py fails if this list drifts from it.
+ */
+export const CREDIT_COSTS = [
+  { id: "resume_import", label: "Read an uploaded resume into your profile (your first successful read is free)", credits: 5 },
+  { id: "resume_tailor", label: "Tailor your resume to one job", credits: 10 },
+  { id: "resume_review", label: "Line-by-line ATS pointers for one job", credits: 5 },
+  { id: "resume_refine", label: "Ask the AI to revise a tailored resume", credits: 2 },
+  { id: "founder_unlock", label: "Unlock the contact details on file for one company's founders", credits: 5 },
+];
+
 /** Plans that can be bought (the backend sells these; "free" is the no-subscription state). */
 export const PAID_PLANS = PLANS.filter((p) => p.monthly > 0);
 
