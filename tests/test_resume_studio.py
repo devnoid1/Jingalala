@@ -11,10 +11,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from src.database import get_db
-from src.jobify.services import resume_studio as rs
-from src.jobify.services.tailoring import intake, resume_parse, revise
-from src.jobify.services.tailoring import llm as llm_mod
-from src.jobify.services.tailoring import pipeline as pl
+from src.jobify.resume import studio as rs
+from src.jobify.resume.tailoring import intake, resume_parse, revise
+from src.jobify.resume.tailoring import llm as llm_mod
+from src.jobify.resume.tailoring import pipeline as pl
 from src.models import Base, CandidateProfile, CreditTransaction, Job, ResumeProfile, ResumeTask, TailoredResume, User
 from src.services import catalog_fetch, task_dispatch
 

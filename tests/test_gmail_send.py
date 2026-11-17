@@ -15,9 +15,9 @@ from sqlalchemy.pool import StaticPool
 
 from src.config import settings
 from src.database import get_db
-from src.jobify.services import gmail_send as gsend
-from src.jobify.services import gmail_sync as gs
-from src.jobify.services import inbox as ib
+from src.jobify.mail import gmail_send as gsend
+from src.jobify.mail import gmail_sync as gs
+from src.jobify.mail import inbox as ib
 from src.models import Application, Base, GmailSendAccount, InboundRecruiterMessage, OutreachSend, User
 
 DOMAIN = "mail.jobify.test"

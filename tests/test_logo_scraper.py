@@ -68,7 +68,7 @@ def test_importer_copies_logo_and_api_returns_it(monkeypatch):
     from sqlalchemy.orm import sessionmaker
     from sqlalchemy.pool import StaticPool
 
-    from src.jobify.services.founders import company_ui
+    from src.jobify.founders.service import company_ui
     from src.models import Base, PortfolioCompany
     from src.vc_intelligence import import_founder_data as imp
 

@@ -196,7 +196,7 @@ def test_route_policy(monkeypatch):
     import main
     from src.auth.dependencies import enforce_route_policy
     from src.config import settings
-    from src.jobify.routers import me_jobs
+    from src.jobify.jobs import router as me_jobs
 
     customer, admin = SimpleNamespace(is_superuser=False), SimpleNamespace(is_superuser=True)
     product, legacy = me_jobs.list_jobs, main.capture_job

@@ -9,7 +9,7 @@ from .base import Base
 
 
 class RagChunk(Base):
-    """One retrievable passage for the RAG assistant (src/jobify/services/rag/).
+    """One retrievable passage for the RAG assistant (src/jobify/rag/).
 
     scope='catalog': shared public data (jobs, companies, founder names/roles; never emails), user_id NULL.
     scope='user':    one user's own data (resume profile, applications), user_id required, only ever read through

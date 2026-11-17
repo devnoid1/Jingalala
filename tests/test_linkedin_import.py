@@ -4,8 +4,8 @@ import zipfile
 
 import pytest
 
-from src.jobify.services import linkedin_import as li
-from src.jobify.services.resume_import import ResumeError
+from src.jobify.resume import linkedin_import as li
+from src.jobify.resume.file_import import ResumeError
 
 
 def make_zip(files: dict[str, str], prefix: str = "") -> bytes:

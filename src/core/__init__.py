@@ -10,7 +10,7 @@
 
 How a request reaches the database:
   HTTP -> src/api/customer_app.py -> auth/dependencies.py (who is it? may they call this route?)
-       -> a router in src/jobify/routers/ -> a service in src/jobify/services/ -> models/ via database.get_db
+       -> a feature router (src/jobify/<feature>/router.py) -> that features service module -> models/ via database.get_db
 
 Rules:
   * core imports nothing from features (src/jobify, src/workers, legacy packages): it is the bottom layer.

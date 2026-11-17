@@ -4,9 +4,9 @@ from datetime import date
 
 import pytest
 
-from src.jobify.services.tailoring import llm as llm_mod
-from src.jobify.services.tailoring import pipeline as pl
-from src.jobify.services.tailoring.profile import (
+from src.jobify.resume.tailoring import llm as llm_mod
+from src.jobify.resume.tailoring import pipeline as pl
+from src.jobify.resume.tailoring.profile import (
     Basics, Certification, Education, Experience, Highlight, Language, Profile, Project, Skill,
 )
 
@@ -314,7 +314,7 @@ def test_complete_gives_up_after_two_bad_replies(monkeypatch):
 
 
 def test_the_echo_stub_is_reported_as_unavailable(monkeypatch):
-    from src.jobify.services.chat_providers import EchoProvider
+    from src.jobify.chat.providers import EchoProvider
 
     monkeypatch.setattr(llm_mod, "get_chat_provider", lambda: EchoProvider(0))
     with pytest.raises(llm_mod.LLMUnavailableError):

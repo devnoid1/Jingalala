@@ -75,7 +75,7 @@ class PaymentEvent(Base):
 
 class UserOnboarding(Base):
     """Jobify welcome flow: what the user told us about their search (validated choices, see
-    src/jobify/services/onboarding.py). `answers` is JSON; one row per user, saved step by step."""
+    src/jobify/onboarding/service.py). `answers` is JSON; one row per user, saved step by step."""
     __tablename__ = "user_onboarding"
 
     id = Column(Integer, primary_key=True)

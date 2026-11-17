@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from src.jobify.services import founders as jf
+from src.jobify.founders import service as jf
 from src.models import Base, CompanyFounder, FounderUnlock, Job, PortfolioCompany, User, VCFirm
 
 

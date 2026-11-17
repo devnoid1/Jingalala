@@ -139,15 +139,18 @@ def test_an_old_import_path_is_the_same_module_as_its_new_home(old, new):
 
 def test_the_core_layer_imports_no_feature_code():
     """src/core is the bottom layer: it may not depend on the product, the workers or legacy packages."""
-    allowed_outside = (
-        "src.services.task_dispatch",     # one TLS rule shared with the worker; tiny, no feature logic
-        # KNOWN EXCEPTION (to remove in step 4): signup nudges the worker to fetch a new user's jobs from inside
-        # supabase_auth._provision. It should become a "user created" hook the jobs feature subscribes to; it stays
-        # until then because this restructure moves code without changing behaviour.
-        "src.services.catalog_fetch",
-    )
+    # Features that need to act on signup register a hook (src.core.auth.supabase_auth.on_user_created) instead.
+    allowed_outside = ("src.services.task_dispatch",)     # one TLS rule shared with the worker; tiny, no feature logic
     bad = [f"{p.relative_to(ROOT).as_posix()}:{ln} imports {mod}"
            for p in sorted((ROOT / "src" / "core").rglob("*.py"))
            for ln, mod in _imports(p)
            if not mod.startswith("src.core") and mod not in allowed_outside]
     assert bad == [], "src/core must not depend on feature code:\n  " + "\n  ".join(bad)
+
+
+def test_signup_runs_the_jobs_features_hook():
+    """Both apps mount the jobs router, which registers the signup job-fetch on the auth layer's hook."""
+    import src.api.customer_app  # noqa: F401  (mounting the routers registers the hooks)
+    from src.core.auth import supabase_auth
+
+    assert "fetch_jobs_for_new_user" in [h.__name__ for h in supabase_auth._USER_CREATED_HOOKS]

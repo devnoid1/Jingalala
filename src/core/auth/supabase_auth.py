@@ -12,6 +12,7 @@ someone else's address would inherit that person's data and credits.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 import jwt
@@ -32,6 +33,28 @@ PLACEHOLDER_SUFFIXES = ("@auth.user", "@clerk.user")
 
 def is_placeholder_email(email: str | None) -> bool:
     return bool(email) and email.strip().lower().endswith(PLACEHOLDER_SUFFIXES)
+
+
+# ── "a user was just created" hooks ──────────────────────────────────────────────────────────────────────
+# Auth is part of the foundation (src/core) and must not know about features. A feature that wants to act on signup
+# registers here instead (e.g. src/jobify/jobs/router.py nudges the worker to fetch jobs so a new user's Jobs page
+# isn't empty). Hooks run after the user row is committed, in registration order; one failing never fails signup.
+_USER_CREATED_HOOKS: list[Callable[[Session, User], None]] = []
+
+
+def on_user_created(hook: Callable[[Session, User], None]) -> Callable[[Session, User], None]:
+    """Register `hook(db, user)` to run once, right after an account is auto-provisioned. Usable as a decorator."""
+    if hook not in _USER_CREATED_HOOKS:
+        _USER_CREATED_HOOKS.append(hook)
+    return hook
+
+
+def _run_user_created_hooks(db: Session, user: User) -> None:
+    for hook in list(_USER_CREATED_HOOKS):
+        try:
+            hook(db, user)
+        except Exception:  # noqa: BLE001 - signup must never fail because of a feature's follow-up
+            log.warning("user-created hook %s failed", getattr(hook, "__qualname__", hook), exc_info=True)
 
 
 _ASYMMETRIC = ("ES256", "RS256", "EdDSA")
@@ -155,10 +178,5 @@ def _provision(db: Session, sub: str, email: str, claims: dict[str, Any]) -> Use
         return existing
     db.refresh(user)
     log.info("Auto-provisioned user %s with %s credits", sub, credits)
-    try:                            # a new user's Jobs page shouldn't start empty: nudge the worker once (never raises)
-        from src.services import catalog_fetch
-
-        catalog_fetch.request_fetch(db, user_id=user.id, reason="signup")
-    except Exception:  # noqa: BLE001 - signup must never fail because of a job-fetch hint
-        log.warning("signup job-fetch trigger failed", exc_info=True)
+    _run_user_created_hooks(db, user)          # features' follow-ups (see on_user_created); never raises
     return user

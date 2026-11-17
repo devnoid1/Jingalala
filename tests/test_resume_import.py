@@ -10,11 +10,11 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from src.database import get_db
-from src.jobify.routers import resume as resume_router
-from src.jobify.services import resume_import as ri
+from src.jobify.resume import profile_import_router as resume_router
+from src.jobify.resume import file_import as ri
 from src.models import Base, CandidateProfile, ResumeProfile
-from src.jobify.services.tailoring.profile import Profile
-from src.jobify.services.tailoring import resume_parse
+from src.jobify.resume.tailoring.profile import Profile
+from src.jobify.resume.tailoring import resume_parse
 from src.services import catalog_fetch
 
 RESUME = """Priya Sharma

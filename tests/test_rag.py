@@ -17,9 +17,9 @@ from sqlalchemy.pool import StaticPool
 
 from src.config import settings
 from src.database import get_db
-from src.jobify.services.rag import answer, indexer, store
-from src.jobify.services.rag import embeddings as emb
-from src.jobify.services.rag.chunking import chunk_text
+from src.jobify.rag import answer, indexer, store
+from src.jobify.rag import embeddings as emb
+from src.jobify.rag.chunking import chunk_text
 from src.models import (Application, Base, CompanyFounder, Job, PortfolioCompany, RagChunk, RagQuery, ResumeProfile,
                         User, VCFirm)
 
