@@ -100,22 +100,22 @@ export default function FoundersPage() {
                   </div>
                 </div>
                 <p className="mt-3 text-[13px] text-ink-2">{co.description}</p>
-                <p className="mt-2 text-[11.5px] text-muted">{co.industry}</p>
+                <p className="mt-2 text-[12px] text-muted">{co.industry}</p>
               </div>
               {co.founders.length === 0 && <p className="border-t border-line-soft px-4 py-2.5 text-[12px] text-muted">Founders not on file yet.</p>}
               <ul className="border-t border-line-soft">
                 {shown.map((f) => (
                   <li key={f.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-cream-2 last:border-0">
                     <Avatar label={f.initials} size={32} />
-                    <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">{f.name}</div><div className="text-[11.5px] text-muted">{f.role}</div>
+                    <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">{f.name}</div><div className="text-[12px] text-muted">{f.role}</div>
                       {unlocked && (f.email
-                        ? <span className="text-[11.5px] flex items-center gap-1.5 flex-wrap">
+                        ? <span className="text-[12px] flex items-center gap-1.5 flex-wrap">
                             <a href={`mailto:${f.email}`} className="text-[#2685E8] inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
-                            {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[10.5px]">Unverified</Badge></span>}
+                            {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
                             <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: "", body: "" } })}
                               className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
                           </span>
-                        : <div className="text-[11.5px] text-muted flex items-center gap-1"><Mail className="w-3 h-3" />{live ? "No email on file" : "No email in demo data"}</div>)}</div>
+                        : <div className="text-[12px] text-muted flex items-center gap-1"><Mail className="w-3 h-3" />{live ? "No email on file" : "No email in demo data"}</div>)}</div>
                     {f.linkedin && <a href={f.linkedin} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on LinkedIn`} className="w-7 h-7 rounded-md bg-[#0A66C2]/10 text-[#0A66C2] flex items-center justify-center"><Linkedin className="w-3.5 h-3.5" /></a>}
                     {f.x && <a href={f.x} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on X`} className="w-7 h-7 rounded-md bg-forest/10 text-ink flex items-center justify-center"><XIcon /></a>}
                   </li>

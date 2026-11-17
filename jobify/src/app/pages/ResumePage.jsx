@@ -27,14 +27,14 @@ function MatchPanel({ match }) {
               <Badge tone={tone} className="shrink-0 mt-0.5">{label}</Badge>
               <span>
                 <span className="font-medium">{m.requirement}</span>
-                {m.note && <span className="block text-[11.5px] text-muted">{m.note}</span>}
-                {m.evidence?.slice(0, 1).map((e) => <span key={e.quote} className="block text-[11.5px] text-muted italic">“{e.quote}”</span>)}
+                {m.note && <span className="block text-[12px] text-muted">{m.note}</span>}
+                {m.evidence?.slice(0, 1).map((e) => <span key={e.quote} className="block text-[12px] text-muted italic">“{e.quote}”</span>)}
               </span>
             </li>
           );
         })}
       </ul>
-      <p className="mt-2 text-[11.5px] text-muted">A gap stays a gap: the resume never claims what your profile doesn't show.</p>
+      <p className="mt-2 text-[12px] text-muted">A gap stays a gap: the resume never claims what your profile doesn't show.</p>
     </section>
   );
 }
@@ -55,16 +55,16 @@ function UnitEditor({ unit, entry, onSave }) {
       </label>
       <Textarea id={`unit-${unit.id}`} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} className="min-h-[64px] text-[12.5px]" />
       {unit.repaired > 0 && (
-        <p className="mt-1 text-[11.5px] text-muted">{unit.repaired === 1 ? "One line was" : `${unit.repaired} lines were`} put back to your own wording because the rewrite added things your profile doesn't show.</p>
+        <p className="mt-1 text-[12px] text-muted">{unit.repaired === 1 ? "One line was" : `${unit.repaired} lines were`} put back to your own wording because the rewrite added things your profile doesn't show.</p>
       )}
       {unit.weak?.length > 0 && (
-        <p role="note" className="mt-1 flex items-start gap-1.5 text-[11.5px] text-[#9A6A00]">
+        <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-[#9A6A00]">
           <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
           Check wording: {unit.weak.length === 1 ? "a line says" : `${unit.weak.length} lines say`} more than the profile line it came from.
         </p>
       )}
       {unit.sources?.some((i) => i !== null && entry?.bullets?.[i]) && (
-        <details className="mt-1 text-[11.5px] text-muted">
+        <details className="mt-1 text-[12px] text-muted">
           <summary className="cursor-pointer">Where each line came from</summary>
           <ol className="mt-1 pl-4 list-decimal space-y-0.5">
             {text.split("\n").map((line, n) => (
@@ -74,7 +74,7 @@ function UnitEditor({ unit, entry, onSave }) {
         </details>
       )}
       {unit.unverified?.length > 0 && (
-        <p role="note" className="mt-1 flex items-start gap-1.5 text-[11.5px] text-[#9A6A00]">
+        <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-[#9A6A00]">
           <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
           Check this: {unit.unverified.join(", ")} isn't in your profile or the job posting. Edit or remove it before you use this resume.
         </p>
@@ -244,7 +244,7 @@ export default function ResumePage() {
                 ? <Button onClick={() => write(false)}>Write my resume · {costs.tailor} credits</Button>
                 : <Button onClick={() => setEditing(true)}>Set up your resume profile</Button>}
             </div>
-            <p className="mt-3 text-[11.5px] text-muted">{costs.tailor} credits, restored if it can't be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
+            <p className="mt-3 text-[12px] text-muted">{costs.tailor} credits, restored if it can't be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
           </div>
         )}
 
@@ -263,7 +263,7 @@ export default function ResumePage() {
                 <Textarea aria-label="Describe the change" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="e.g. Make the summary shorter, or lead with my API work" className="min-h-[64px] text-[12.5px]" />
                 <div className="mt-2 flex items-center gap-2">
                   <Button size="sm" onClick={refine} disabled={working || request.trim().length < 3}><Send className="w-3.5 h-3.5" />Send · {costs.refine} credits</Button>
-                  <span className="text-[11.5px] text-muted">Credits are restored if nothing changes.</span>
+                  <span className="text-[12px] text-muted">Credits are restored if nothing changes.</span>
                 </div>
                 {resume.lastReply && <p role="status" className="mt-2 text-[12.5px] text-ink-2 flex items-start gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" />{resume.lastReply}</p>}
               </section>
@@ -273,7 +273,7 @@ export default function ResumePage() {
                   <UnitEditor key={u.id} unit={u} onSave={saveUnit}
                     entry={[...(profile?.experience || []).map((x) => ({ key: `experience:${x.id}`, ...x })), ...(profile?.projects || []).map((x) => ({ key: `project:${x.id}`, ...x }))].find((x) => x.key === u.id)} />
                 ))}
-                <p className="text-[11.5px] text-muted">Your own edits are free and can be undone. {isLive() ? "" : "(Demo data.)"}</p>
+                <p className="text-[12px] text-muted">Your own edits are free and can be undone. {isLive() ? "" : "(Demo data.)"}</p>
               </section>
             </div>
             <div className="rounded-xl border border-line bg-cream-2 p-3 overflow-x-auto">

@@ -222,11 +222,11 @@ export default function PortfolioPage() {
           <section className={card} aria-label="Source freshness">
             <h2 className="text-[14px] font-semibold">Source freshness</h2><p className="text-[12px] text-muted mb-3">What the current portfolio is grounded in.</p>
             <ul className="flex flex-col gap-2 text-[12.5px]">
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-[11px] text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-[11px] text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-[11px] text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-[12px] text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-[12px] text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-[12px] text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
             </ul>
-            <p className="text-[11px] text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren't available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
+            <p className="text-[12px] text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren't available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
           </section>
           <section className={card} aria-label="Regenerate">
             <div className="flex items-center"><h2 className="text-[14px] font-semibold">Regenerate</h2>{live && <Badge tone="success" className="ml-auto">Published</Badge>}</div>
@@ -275,7 +275,7 @@ export default function PortfolioPage() {
           {tab === "socials" && (
             <div className="grid sm:grid-cols-2 gap-4">
               {[["github", "GitHub URL"], ["linkedin", "LinkedIn URL"], ["x", "X URL"]].map(([k, l]) => <Field key={k} label={l} htmlFor={`s-${k}`} error={errors[k]}><Input id={`s-${k}`} placeholder="https://" value={p.socials[k]} onChange={soc(k)} onBlur={validateContact} /></Field>)}
-              <p className="sm:col-span-2 text-[11.5px] text-muted">Links are saved only. GitHub OAuth and repo analysis are not connected.</p>
+              <p className="sm:col-span-2 text-[12px] text-muted">Links are saved only. GitHub OAuth and repo analysis are not connected.</p>
             </div>
           )}
           {tab === "custom" && (

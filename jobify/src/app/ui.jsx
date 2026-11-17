@@ -7,7 +7,7 @@ import { useApp } from "./AppProvider.jsx";
 
 export function Button({ variant = "primary", size = "md", className, type = "button", ...p }) {
   const v = {
-    primary: "bg-brand text-forest hover:bg-brand-hover",
+    primary: "bg-brand text-white hover:bg-brand-hover",
     outline: "bg-white text-ink border border-line hover:bg-cream-2",
     ghost: "text-muted hover:bg-cream-2 hover:text-ink",
     danger: "bg-[#DC4C5C] text-white hover:bg-[#c43f4e]",
@@ -30,7 +30,7 @@ export function Badge({ tone = "neutral", className, children }) {
     info: "bg-[#E6F0FD] text-[#1B66C0]",
     danger: "bg-[#FCE8EA] text-[#B53545]",
   }[tone];
-  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
+  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
 }
 
 export function Avatar({ label, color = "#E6E3DE", fg = "#3F4A55", size = 32, square, className, src }) {
@@ -64,16 +64,16 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-[11.5px] text-[#DC4C5C]">{error}</p>
+        <p role="alert" className="text-[12px] text-[#DC4C5C]">{error}</p>
       ) : hint ? (
-        <p className="text-[11.5px] text-muted">{hint}</p>
+        <p className="text-[12px] text-muted">{hint}</p>
       ) : null}
     </div>
   );
 }
 
 export const inputCls =
-  "w-full h-10 rounded-lg border border-line bg-white px-3 text-[13.5px] text-ink placeholder:text-faint focus:border-ink focus:outline-none";
+  "w-full h-10 rounded-lg border border-line bg-white px-3 text-[13.5px] text-ink placeholder:text-muted focus:border-ink focus:outline-none";
 
 export const Input = React.forwardRef(({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} {...p} />);
 export const Textarea = ({ className, ...p }) => <textarea className={cn(inputCls, "h-auto py-2 min-h-[88px] resize-y", className)} {...p} />;
@@ -172,7 +172,7 @@ export function Pagination({ page, total, pageSize, onChange }) {
           <span key={`gap-${i}`} className="w-8 h-8 flex items-center justify-center text-[13px] text-faint" aria-hidden="true">…</span>
         ) : (
           <button key={n} type="button" aria-current={n === page ? "page" : undefined} onClick={() => onChange(n)}
-            className={cn(btn, n === page && "bg-brand text-forest hover:bg-brand")}>{n}</button>
+            className={cn(btn, n === page && "bg-brand text-white hover:bg-brand")}>{n}</button>
         ))}
       <button type="button" aria-label="Next page" className={btn} disabled={page === pages} onClick={() => onChange(page + 1)}><ChevronRight className="w-4 h-4" /></button>
     </nav>
@@ -204,7 +204,7 @@ export function PageHeader({ icon: Icon, title, children, sub }) {
 }
 
 export function DemoNotice({ children }) {
-  return <p className="text-[11.5px] text-muted">{children}</p>;
+  return <p className="text-[12px] text-muted">{children}</p>;
 }
 
 export function ToastViewport() {

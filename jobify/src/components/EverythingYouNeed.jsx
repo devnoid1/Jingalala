@@ -33,7 +33,7 @@ export default function EverythingYouNeed() {
         <div className="rounded-2xl bg-white border border-line p-6 sm:p-7 flex flex-col justify-between shadow-subtle hover:border-line-strong transition-colors">
           {/* Mini UI Demonstration */}
           <div className="w-full rounded-xl bg-forest text-white p-4 mb-6 shadow-inner text-left font-body">
-            <div className="flex items-center justify-between text-[11px] text-white/60 mb-3 pb-2 border-b border-white/10">
+            <div className="flex items-center justify-between text-[12px] text-white/60 mb-3 pb-2 border-b border-white/10">
               <span className="font-medium text-white/80">Application Pipeline</span>
               <span className="text-[#4ADE80]">Active Synced</span>
             </div>
@@ -41,22 +41,22 @@ export default function EverythingYouNeed() {
               <div className="p-2 rounded bg-white/5 border border-white/10 flex items-center justify-between">
                 <div>
                   <div className="font-medium text-white">Harbor Systems · Full Stack</div>
-                  <div className="text-[11px] text-white/50">Applied 3 days ago</div>
+                  <div className="text-[12px] text-white/50">Applied 3 days ago</div>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[11px]">Under Review</span>
+                <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[12px]">Under Review</span>
               </div>
               <div className="p-2 rounded bg-white/5 border border-white/10 flex items-center justify-between">
                 <div>
                   <div className="font-medium text-white">Northwind Labs · Product Design</div>
-                  <div className="text-[11px] text-white/50">Applied 1 week ago</div>
+                  <div className="text-[12px] text-white/50">Applied 1 week ago</div>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px]">Interview Round 2</span>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[12px]">Interview Round 2</span>
               </div>
             </div>
           </div>
 
           <div>
-            <span className="text-[11.5px] font-body font-semibold text-brand-deep tracking-wider uppercase">
+            <span className="text-[12px] font-body font-semibold text-brand-deep tracking-wider uppercase">
               {everythingYouNeed.cards[0].eyebrow}
             </span>
             <h3 className="font-display font-medium text-card-h3 text-ink mt-1 mb-2">
@@ -77,18 +77,18 @@ export default function EverythingYouNeed() {
               <span className="text-[12px] font-medium text-ink">Search Preferences</span>
             </div>
             <div className="flex flex-wrap gap-1.5 mb-3">
-              <span className="px-2.5 py-1 rounded-full bg-white border border-line text-[11px] text-ink font-medium">Remote only</span>
-              <span className="px-2.5 py-1 rounded-full bg-white border border-line text-[11px] text-ink font-medium">Software Engineer</span>
-              <span className="px-2.5 py-1 rounded-full bg-forest text-white text-[11px] font-medium">$120k+</span>
+              <span className="px-2.5 py-1 rounded-full bg-white border border-line text-[12px] text-ink font-medium">Remote only</span>
+              <span className="px-2.5 py-1 rounded-full bg-white border border-line text-[12px] text-ink font-medium">Software Engineer</span>
+              <span className="px-2.5 py-1 rounded-full bg-forest text-white text-[12px] font-medium">$120k+</span>
             </div>
             <div className="p-2.5 rounded-lg bg-white border border-line text-[12px]">
               <div className="font-medium text-ink">18 roles match your preferences</div>
-              <div className="text-[11px] text-muted">Ranked by how well each fits your profile</div>
+              <div className="text-[12px] text-muted">Ranked by how well each fits your profile</div>
             </div>
           </div>
 
           <div>
-            <span className="text-[11.5px] font-body font-semibold text-brand-deep tracking-wider uppercase">
+            <span className="text-[12px] font-body font-semibold text-brand-deep tracking-wider uppercase">
               {everythingYouNeed.cards[1].eyebrow}
             </span>
             <h3 className="font-display font-medium text-card-h3 text-ink mt-1 mb-2">
@@ -109,9 +109,9 @@ export default function EverythingYouNeed() {
                 <FileText className="w-4 h-4 text-ink" />
                 <span className="text-[12px] font-medium text-ink">Targeted Career Profile</span>
               </div>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-medium">Updated</span>
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-medium">Updated</span>
             </div>
-            <div className="space-y-1.5 p-2.5 rounded-lg bg-white border border-line text-[11px] text-muted">
+            <div className="space-y-1.5 p-2.5 rounded-lg bg-white border border-line text-[12px] text-muted">
               <div className="flex items-center gap-1.5 text-ink font-medium">
                 <Check className="w-3 h-3 text-success" />
                 <span>Primary: Full Stack & React Specialist Resume</span>
@@ -124,7 +124,7 @@ export default function EverythingYouNeed() {
           </div>
 
           <div>
-            <span className="text-[11.5px] font-body font-semibold text-brand-deep tracking-wider uppercase">
+            <span className="text-[12px] font-body font-semibold text-brand-deep tracking-wider uppercase">
               {everythingYouNeed.cards[2].eyebrow}
             </span>
             <h3 className="font-display font-medium text-card-h3 text-ink mt-1 mb-2">
@@ -145,14 +145,14 @@ export default function EverythingYouNeed() {
                 <Calendar className="w-4 h-4 text-ink" />
                 <span className="text-[12px] font-medium text-ink">Upcoming Milestones</span>
               </div>
-              <span className="text-[11px] text-muted">This Week</span>
+              <span className="text-[12px] text-muted">This Week</span>
             </div>
             <div className="space-y-1.5">
-              <div className="p-2 rounded bg-white border border-line flex items-center justify-between text-[11.5px]">
+              <div className="p-2 rounded bg-white border border-line flex items-center justify-between text-[12px]">
                 <span className="font-medium text-ink">Acme Corp Technical Interview</span>
                 <span className="text-[#D99A22] font-medium">Tomorrow 10 AM</span>
               </div>
-              <div className="p-2 rounded bg-white border border-line flex items-center justify-between text-[11.5px]">
+              <div className="p-2 rounded bg-white border border-line flex items-center justify-between text-[12px]">
                 <span className="text-muted">Follow up with Cedar Works recruiter</span>
                 <span className="text-muted">Friday</span>
               </div>
@@ -160,7 +160,7 @@ export default function EverythingYouNeed() {
           </div>
 
           <div>
-            <span className="text-[11.5px] font-body font-semibold text-brand-deep tracking-wider uppercase">
+            <span className="text-[12px] font-body font-semibold text-brand-deep tracking-wider uppercase">
               {everythingYouNeed.cards[3].eyebrow}
             </span>
             <h3 className="font-display font-medium text-card-h3 text-ink mt-1 mb-2">

@@ -20,7 +20,7 @@
   --color-line-strong: #D5D1CB;
   /* Brand */
   --color-brand: #FF6106;        /* the one action colour */
-  --color-brand-hover: #E85A00;
+  --color-brand-hover: #CC4A00;
   --color-brand-deep: #9A3412;   /* orange as TEXT on cream (6.4:1) */
   --color-brand-tint: #FEC3B0;   /* secondary button / soft highlight */
   /* Forest (dark bands and raised dark surfaces) */
@@ -52,7 +52,7 @@
   --border: #E6E3DE;
   --border-light: #EDEAE5;
   --btn: #FF6106;
-  --btn-hover: #E85A00;
+  --btn-hover: #CC4A00;
   --subtle-accent: #EDEAE5;
   --status-success: #118D57;
   --status-warning: #D99A22;

@@ -43,7 +43,7 @@ export function ProgressBar({ sections, current, fraction, overall }) {
               <div className="h-[3px] rounded-full bg-[#E9E9E5] overflow-hidden">
                 <div className="h-full bg-ink transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
               </div>
-              <div className={cn("mt-1.5 flex items-center gap-1 text-[11px] leading-none truncate", last && "justify-end", i === current ? "text-ink font-medium" : "text-muted")}>
+              <div className={cn("mt-1.5 flex items-center gap-1 text-[12px] leading-none truncate", last && "justify-end", i === current ? "text-ink font-medium" : "text-muted")}>
                 {i < current && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
                 <span className="truncate">{s.label}</span>
                 {i < current && <span className="sr-only"> (done)</span>}

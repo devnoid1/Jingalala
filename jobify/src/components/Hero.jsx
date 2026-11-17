@@ -38,7 +38,7 @@ export default function Hero() {
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
           <Link
             to={hero.primaryCta.href}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-[10px] bg-brand text-forest text-[14.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-[10px] bg-brand text-white text-[14.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-sm"
           >
             <span>{hero.primaryCta.label}</span>
             <ArrowRight className="w-4 h-4" />
@@ -64,7 +64,7 @@ export default function Hero() {
                   jingalala.work/app
                 </span>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-body text-muted bg-white border border-line">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[12px] font-body text-muted bg-white border border-line">
                 <span>Demo Workspace</span>
               </div>
             </div>
@@ -75,7 +75,7 @@ export default function Hero() {
               <div className="hidden md:flex w-[200px] bg-cream border-r border-line p-4 flex-col justify-between shrink-0">
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 px-2 py-1 text-[13px] font-bold text-ink">
-                    <div className="w-4 h-4 rounded bg-forest text-white flex items-center justify-center text-[10px]">J</div>
+                    <div className="w-4 h-4 rounded bg-forest text-white flex items-center justify-center text-[11px]">J</div>
                     <span>My Job Hunt</span>
                   </div>
                   <nav className="space-y-1 text-[13px] font-body">
@@ -84,7 +84,7 @@ export default function Hero() {
                         <Briefcase className="w-3.5 h-3.5" />
                         Applications
                       </span>
-                      <span className="text-[11px] px-1.5 py-0.2 rounded bg-white border border-line">5</span>
+                      <span className="text-[12px] px-1.5 py-0.2 rounded bg-white border border-line">5</span>
                     </div>
                     <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-muted hover:bg-cream-2">
                       <Search className="w-3.5 h-3.5" />
@@ -97,7 +97,7 @@ export default function Hero() {
                   </nav>
                 </div>
 
-                <div className="p-2.5 rounded-lg bg-cream-2 border border-line text-[11px] text-muted">
+                <div className="p-2.5 rounded-lg bg-cream-2 border border-line text-[12px] text-muted">
                   <div className="font-medium text-ink">Active Tracker</div>
                   <div>3 in progress, 1 offer</div>
                 </div>
@@ -140,7 +140,7 @@ export default function Hero() {
                       {/* Company & Role */}
                       <div className="flex items-center gap-3 min-w-[180px]">
                         <div
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[11px] font-bold shrink-0"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[12px] font-bold shrink-0"
                           style={{ backgroundColor: app.companyBg }}
                         >
                           {app.companyInitials}
@@ -149,7 +149,7 @@ export default function Hero() {
                           <div className="font-medium text-ink leading-snug">
                             {app.title}
                           </div>
-                          <div className="text-[11.5px] text-muted">
+                          <div className="text-[12px] text-muted">
                             {app.company} · {app.type}
                           </div>
                         </div>
@@ -168,24 +168,24 @@ export default function Hero() {
                       {/* Status Badge */}
                       <div className="shrink-0 flex items-center gap-2">
                         {app.status === "Interview" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#FEF3C7] text-[#92400E]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#FEF3C7] text-[#92400E]">
                             <Clock className="w-3 h-3" />
                             {app.status}
                           </span>
                         )}
                         {app.status === "Offer" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#DCFCE7] text-[#15803D]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#DCFCE7] text-[#15803D]">
                             <CheckCircle2 className="w-3 h-3" />
                             {app.status}
                           </span>
                         )}
                         {app.status === "Applied" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#EFF6FF] text-[#1D4ED8]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#EFF6FF] text-[#1D4ED8]">
                             {app.status}
                           </span>
                         )}
                         {app.status === "Review" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#F3E8FF] text-[#7E22CE]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-lilac/50 text-ink">
                             {app.status}
                           </span>
                         )}
@@ -198,7 +198,7 @@ export default function Hero() {
 
             {/* Dashboard Footer Note */}
             <div className="px-4 py-2 bg-cream border-t border-line text-right">
-              <span className="text-[11px] text-muted font-body italic">
+              <span className="text-[12px] text-muted font-body italic">
                 Illustrative preview interface with sample records
               </span>
             </div>

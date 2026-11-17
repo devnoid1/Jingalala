@@ -71,7 +71,7 @@ function LiveCheckout() {
               : <>Then {formatMoney(plan.yearly)} every year. Renews automatically until you cancel.</>}
           </p>
         </div>
-        <p className="mt-2 text-[11.5px] text-muted">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
+        <p className="mt-2 text-[12px] text-muted">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
         {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-[#FFF7E6] border border-[#F3DFAE] text-[#7A5A00] px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
         {hasPlan && <p role="status" className="mt-3 text-[12.5px] rounded-lg bg-[#FDF3DC] text-[#7a5600] px-3 py-2">You already have a plan. To change it, cancel it first (see the <Link to="/refund#how-to-cancel" className={legalLink}>cancellation steps</Link>) or contact support.</p>}
 
@@ -88,7 +88,7 @@ function LiveCheckout() {
         <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || hasPlan || !accepted}>
           {state === "redirecting" ? <><Loader2 className="w-4 h-4 animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
         </Button>
-        <p className="mt-3 text-[11.5px] text-muted text-center">You will pay on our payment partner's hosted page. We never see or store card details.</p>
+        <p className="mt-3 text-[12px] text-muted text-center">You will pay on our payment partner's hosted page. We never see or store card details.</p>
       </div>
     </div>
   );
@@ -189,15 +189,15 @@ function DemoCheckout() {
             <div className="flex items-center gap-2"><label htmlFor="code" className="sr-only">Discount code</label>
               <Input id="code" placeholder="Have a discount code?" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && applyCode()} className="border-0 h-9" />
               <Button variant="outline" size="sm" onClick={applyCode}>Apply</Button></div>
-            {codeErr && <p role="alert" className="text-[11.5px] text-[#DC4C5C] px-1 pt-1">{codeErr}</p>}
-            {applied && <p className="text-[11.5px] text-success px-1 pt-1">{applied} applied. Try WELCOME10 or STUDENT20 (demo codes).</p>}
+            {codeErr && <p role="alert" className="text-[12px] text-[#DC4C5C] px-1 pt-1">{codeErr}</p>}
+            {applied && <p className="text-[12px] text-success px-1 pt-1">{applied} applied. Try WELCOME10 or STUDENT20 (demo codes).</p>}
           </div>
           <div className="mt-6 flex flex-col gap-3">
             <div className={row}><span className="text-muted">Subtotal</span><span>{formatMoney(totals.list, currency)}</span></div>
             <div className={row}><span className="text-muted">Discount</span><span>-{formatMoney(totals.planDiscount + totals.codeDiscount, currency)}</span></div>
             <div className={row}><span className="text-muted">GST ({form.country === "India" ? "18%" : "n/a"})</span><span>{formatMoney(totals.gst, currency)}</span></div>
             <div className="flex justify-between border-t border-line pt-4 text-[15px] font-semibold"><span>Total</span><span>{formatMoney(totals.total, currency)}</span></div>
-            <p className="text-[11.5px] text-muted">Preview only: figures are estimates and no payment provider is connected.</p>
+            <p className="text-[12px] text-muted">Preview only: figures are estimates and no payment provider is connected.</p>
           </div>
         </div>
       </section>
@@ -220,7 +220,7 @@ function DemoCheckout() {
             <button type="button" className="underline text-muted" onClick={() => pay("fail")}>Simulate failure</button>
             <button type="button" className="underline text-muted" onClick={() => setState("cancelled")}>Cancel checkout</button>
           </div>
-          <p className="text-[11.5px] text-muted">Simulated checkout. Do not enter card details; none are requested or stored.</p>
+          <p className="text-[12px] text-muted">Simulated checkout. Do not enter card details; none are requested or stored.</p>
         </form>
       </section>
     </div>

@@ -25,7 +25,7 @@ function Feature({ feature }) {
  * data/plans.js: the "first week" price is the paid trial configured on the Dodo product, the struck-through yearly
  * price is exactly twelve months at the monthly price, and the percentage is computed from the two.
  */
-function PlanCard({ plan, defaultYearly, reserveBanner }) {
+function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
   const [yearly, setYearly] = useState(defaultYearly);
   const Icon = ICONS[plan.id] ?? Command;
   const href = `/checkout?plan=${plan.id}&interval=${yearly ? "yearly" : "monthly"}`;
@@ -48,13 +48,13 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
           </button>
           <span className="font-body text-[13px] text-ink">Annually</span>
         </div>
-        <span className="rounded-full bg-white px-2.5 py-1 font-body text-[11.5px] text-ink whitespace-nowrap">
+        <span className="rounded-full bg-white px-2.5 py-1 font-body text-[12px] text-ink whitespace-nowrap">
           {yearlyMonthsFree(plan)} months free with yearly billing
         </span>
       </div>
 
       {plan.banner ? (
-        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-white">{plan.banner}</div>
+        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-[11px] font-bold uppercase tracking-[0.14em] text-white">{plan.banner}</div>
       ) : (
         // Same height as the banner on the other card, so the two cards' content lines up.
         reserveBanner && <div className="hidden md:block h-[27px]" aria-hidden="true" />
@@ -62,7 +62,7 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
 
       <div className="flex-1 flex flex-col p-5 sm:p-6">
         <Icon className="w-4 h-4 text-ink" aria-hidden="true" />
-        <h3 className="mt-3 font-display text-[28px] text-ink tracking-tight">{plan.name}</h3>
+        <NameTag className="mt-3 font-display text-[28px] text-ink tracking-tight">{plan.name}</NameTag>
 
         {/* Price */}
         <div className="mt-5 min-h-[88px]">
@@ -71,7 +71,7 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <s className="font-mono text-[13px] text-muted" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
                 <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-ink">${plan.yearly}</span>
-                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide text-ink">{yearlyOffPercent(plan)}% OFF</span>
+                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wide text-ink">{yearlyOffPercent(plan)}% OFF</span>
                 <span className="font-body text-[13px] text-muted">/year</span>
               </div>
               <p className="mt-2 font-body text-[12.5px] leading-relaxed text-muted">
@@ -100,12 +100,12 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
             to={href}
             className={cn(
               "w-full h-[44px] rounded-[10px] flex items-center justify-center font-body text-[14.5px] font-medium transition-all duration-150 active:scale-[0.98]",
-              primary ? "bg-brand text-forest hover:bg-brand-hover shadow-sm" : "bg-white text-ink border border-line hover:bg-cream-2"
+              primary ? "bg-brand text-white hover:bg-brand-hover shadow-sm" : "bg-white text-ink border border-line hover:bg-cream-2"
             )}
           >
             Get Started
           </Link>
-          <p className="mt-3 text-center font-body text-[11.5px] leading-relaxed text-muted">
+          <p className="mt-3 text-center font-body text-[12px] leading-relaxed text-muted">
             All payments are final and non-refundable.{" "}
             <Link to="/refund" className="underline hover:text-ink">Read the policy</Link>
           </p>
@@ -116,13 +116,13 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
 }
 
 /** The two plan cards. Shared by the home page, /pricing and /plans. */
-export function PlanCards({ defaultYearly = false }) {
+export function PlanCards({ defaultYearly = false, NameTag = "h3" }) {
   const [params] = useSearchParams();
   const yearly = defaultYearly || params.get("billing") === "yearly";   // /pricing?billing=yearly opens on yearly prices
   const reserveBanner = PLANS.some((p) => p.banner);
   return (
     <div className="mx-auto max-w-[860px] grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
-      {PLANS.map((plan) => <PlanCard key={plan.id} plan={plan} defaultYearly={yearly} reserveBanner={reserveBanner} />)}
+      {PLANS.map((plan) => <PlanCard key={plan.id} plan={plan} defaultYearly={yearly} reserveBanner={reserveBanner} NameTag={NameTag} />)}
     </div>
   );
 }
@@ -150,7 +150,7 @@ export default function Pricing({ page = false }) {
       </div>
 
       <div className="mt-10 md:mt-12">
-        <PlanCards />
+        <PlanCards NameTag={page ? "h2" : "h3"} />
       </div>
 
       <p className="mt-8 text-center font-body text-[12px] text-muted">

@@ -127,7 +127,7 @@ export default function PricingPage() {
             ))}
           </ul>
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <Link to="/refund" className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-forest text-[14px] font-medium hover:bg-brand-hover transition-colors">
+            <Link to="/refund" className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-white text-[14px] font-medium hover:bg-brand-hover transition-colors">
               Refund &amp; Cancellation Policy <ArrowRight className="w-4 h-4" />
             </Link>
             <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center justify-center h-[44px] px-6 rounded-[10px] bg-cream-2 border border-line text-ink text-[14px] font-medium hover:bg-line-soft transition-colors">

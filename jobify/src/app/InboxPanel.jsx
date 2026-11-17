@@ -86,7 +86,7 @@ export default function InboxPanel({ open, onClose, sending, onChanged }) {
                   <span className={cn("text-[13px] truncate", m.direction === "in" && !m.read && "font-semibold")}>
                     {m.direction === "out" ? `To ${m.to}` : m.from.name || m.from.email}
                   </span>
-                  <span className="ml-auto text-[11.5px] text-muted shrink-0">{fmt(m.receivedAt)}</span>
+                  <span className="ml-auto text-[12px] text-muted shrink-0">{fmt(m.receivedAt)}</span>
                 </div>
                 <div className={cn("text-[13px] truncate", m.direction === "in" && !m.read ? "text-ink" : "text-ink-2")}>{m.subject}</div>
                 <div className="text-[12px] text-muted truncate">{m.snippet}</div>

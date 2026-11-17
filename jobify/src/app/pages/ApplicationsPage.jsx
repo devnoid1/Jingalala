@@ -37,9 +37,9 @@ function AppCard({ a, onOpen, onDragStart }) {
         </div>
         <div className="mt-2.5 rounded-lg bg-cream-2 px-2.5 py-2 text-[12px]">
           <div className="flex items-start gap-1.5"><Mail className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted" /><span className="leading-snug">{a.subject}</span></div>
-          {a.sender && <div className="pl-5 text-[11px] text-muted">From {a.sender}</div>}
+          {a.sender && <div className="pl-5 text-[12px] text-muted">From {a.sender}</div>}
         </div>
-        <div className="mt-2.5 pt-2 border-t border-line-soft flex items-center text-[11px] text-muted">
+        <div className="mt-2.5 pt-2 border-t border-line-soft flex items-center text-[12px] text-muted">
           <Calendar className="w-3 h-3 mr-1" />{fmt(a.date)}
           {a.messages > 1 && <span className="ml-auto inline-flex items-center gap-1"><MessageSquare className="w-3 h-3" />{a.messages}</span>}
         </div>
@@ -183,7 +183,7 @@ export default function ApplicationsPage() {
         {inbox?.address && (
           <>
             <Button variant="outline" onClick={copyAddress} title="Use this address on applications"><Copy className="w-3.5 h-3.5" /><span className="hidden lg:inline max-w-[220px] truncate">{inbox.address}</span><span className="lg:hidden">Job email</span></Button>
-            <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-[11px] bg-[#2685E8] text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
+            <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-[12px] bg-[#2685E8] text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
           </>
         )}
         <Button variant="outline" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>
@@ -216,7 +216,7 @@ export default function ApplicationsPage() {
               onDragOver={(e) => { e.preventDefault(); setDragOver(s.id); }} onDragLeave={() => setDragOver(null)}
               onDrop={(e) => { e.preventDefault(); setDragOver(null); move(e.dataTransfer.getData("text/plain"), s.id); }}
               className={cn("rounded-2xl border bg-cream-2 p-3 min-w-[280px] md:w-[300px] md:shrink-0 w-full", s.id !== mobileStage && "hidden md:block", dragOver === s.id ? "border-ink" : "border-line")}>
-              <header className="flex items-center gap-2 mb-3 px-1"><span className="w-2 h-2 rounded-full" style={{ background: s.dot }} /><h2 className="text-[13px] font-medium">{s.label}</h2><span className="ml-auto text-[11.5px] bg-white border border-line rounded-full px-2">{list.length}</span></header>
+              <header className="flex items-center gap-2 mb-3 px-1"><span className="w-2 h-2 rounded-full" style={{ background: s.dot }} /><h2 className="text-[13px] font-medium">{s.label}</h2><span className="ml-auto text-[12px] bg-white border border-line rounded-full px-2">{list.length}</span></header>
               <div className="flex flex-col gap-2.5">
                 {list.map((a) => <AppCard key={a.id} a={a} onOpen={(x) => setDetailId(x.id)} onDragStart={(e, id) => e.dataTransfer.setData("text/plain", id)} />)}
                 {list.length === 0 && <EmptyState title={`No ${s.label.toLowerCase()} applications`} text={s.id === "ghosted" ? "Applications with no reply for 30 days land here." : "Drag a card here or add an application."} />}
@@ -247,9 +247,9 @@ export default function ApplicationsPage() {
             <Field label="Status" htmlFor="dst"><Select id="dst" value={detail.stage} onChange={(e) => move(detail.id, e.target.value)}>{STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Select></Field>
             <section><h3 className="text-[12.5px] font-semibold mb-2">Communication timeline</h3>
               <ol className="border-l border-line pl-4 space-y-3">
-                <li><div className="font-medium">{detail.subject}</div><div className="text-[11.5px] text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
-                {detail.events.map((e) => <li key={e.id}><div className="font-medium">Interview: {e.title}</div><div className="text-[11.5px] text-muted">{fmt(e.at)}</div></li>)}
-                {detail.source !== "demo" && <li className="text-[11.5px] text-muted">Added manually in Jingalala</li>}
+                <li><div className="font-medium">{detail.subject}</div><div className="text-[12px] text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
+                {detail.events.map((e) => <li key={e.id}><div className="font-medium">Interview: {e.title}</div><div className="text-[12px] text-muted">{fmt(e.at)}</div></li>)}
+                {detail.source !== "demo" && <li className="text-[12px] text-muted">Added manually in Jingalala</li>}
               </ol>
             </section>
             <section><h3 className="text-[12.5px] font-semibold mb-2">Notes</h3>

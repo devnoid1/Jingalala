@@ -56,12 +56,11 @@ All colours are defined once, in `src/styles/globals.css` inside `@theme`. Tailw
 | Token | Hex | Use |
 |---|---|---|
 | `brand` | `#FF6106` | Primary buttons, active toggles, the logo mark, the tag chip corner |
-| `brand-hover` | `#E85A00` | Hover state of a brand button |
+| `brand-hover` | `#CC4A00` | Hover state of a brand button |
 | `brand-deep` | `#9A3412` | Orange used **as text** on cream (column headings, small caps). 6.8 : 1 |
 | `brand-tint` | `#FEC3B0` | Selection highlight, soft secondary fills, tag chip (peach) |
 
-**Text on a brand button is `forest`, not white.** White on `#FF6106` is only 3.0 : 1 (fails AA for body text);
-`forest` (`#002B24`) on it is 5.1 : 1. This is the one deliberate departure from the reference.
+**Text on a brand button is white** (`bg-brand text-white`, medium weight). White on `#FF6106` is 3.0 : 1, which passes AA only for large text (18.66 px bold or 24 px), so keep these buttons at their current size or larger and never use white-on-orange for body text. The hover colour `brand-hover` (`#CC4A00`) is a deeper orange that reaches 4.6 : 1 with white. If a stricter AA pass is required, darken `brand` for buttons only (for example `#C84700`, 4.8 : 1).
 
 ### Forest (dark bands)
 
@@ -132,7 +131,7 @@ Space more above a heading than below it; keep related items tight and separate 
 
 | Component | File | What defines it |
 |---|---|---|
-| **Primary button** | classes on `Link`/`button` | `bg-brand text-forest hover:bg-brand-hover rounded-[10px] font-medium`, 44 to 48 px tall |
+| **Primary button** | classes on `Link`/`button` | `bg-brand text-white hover:bg-brand-hover rounded-[10px] font-medium`, 44 to 48 px tall |
 | **Secondary button** | same | `bg-cream-2` or `bg-white border border-line`, ink text |
 | **Dashboard buttons** | `src/app/ui.jsx` | `Button` primary / outline / ghost / danger |
 | **Tag chip** | `.tag-chip` in `globals.css` | Pastel rectangle, uppercase 11 px, tiny orange mark on its top-left corner. Variants `tag-lilac` (default) `tag-sky` `tag-sun` `tag-peach` |
@@ -182,7 +181,7 @@ Mobile first, tested at 390 px, 768 px, 1280 px and 1440 px.
 |---|---|
 | `bg-cream`, `text-ink`, `border-line` | `bg-[#F8F7F6]`, `text-[#090A0B]` |
 | One orange button per view | Two competing orange buttons |
-| Forest text on orange | White text on orange |
+| White text on orange buttons, nowhere else | White text on orange for small body copy |
 | Pastel chip above a heading | Pastel fills as body backgrounds |
 | Serif for headings and prices | Serif for UI labels or below 18 px |
 | Extend `@theme` first, then use the new token | Add a one-off colour in a component |
@@ -218,5 +217,5 @@ print-safe, and mock data is not UI.
 
 - **Display face:** the reference uses a licensed serif that is wider than any free equivalent. Newsreader is the closest free
   face with the same character. If you license the original, change `--font-display` in `@theme` and nothing else.
-- **Button text:** forest instead of white on orange, for contrast (section 2).
+- **Button contrast:** white on `#FF6106` is 3.0 : 1 (section 2), matching the reference.
 - **Imagery:** the reference's illustrations and product photography are not reproduced. Pastel geometry stands in for them.

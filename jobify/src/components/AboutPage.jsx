@@ -104,7 +104,7 @@ export default function AboutPage() {
           <IdentityList className="mt-4 rounded-2xl bg-cream border border-line px-5 py-2" />
 
           <div className="mt-10 flex flex-col sm:flex-row gap-3">
-            <Link to="/signup" className="inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-[10px] bg-brand text-forest text-[14.5px] font-medium hover:bg-brand-hover transition-colors">
+            <Link to="/signup" className="inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-[10px] bg-brand text-white text-[14.5px] font-medium hover:bg-brand-hover transition-colors">
               See plans <ArrowRight className="w-4 h-4" />
             </Link>
             <Link to="/demo/resume" className="inline-flex items-center justify-center h-[46px] px-6 rounded-[10px] bg-cream-2 border border-line text-ink text-[14.5px] font-medium hover:bg-line-soft transition-colors">

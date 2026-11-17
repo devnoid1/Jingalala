@@ -17,7 +17,7 @@ function Section({ id, title, hint, children }) {
   return (
     <section id={`job-sec-${id}`} data-sec={id} aria-labelledby={`job-sec-${id}-h`} className="px-6 py-5 border-b border-line-soft last:border-b-0">
       <h3 id={`job-sec-${id}-h`} className="text-[13px] font-semibold text-ink">{title}</h3>
-      {hint && <p className="text-[11.5px] text-muted mt-0.5">{hint}</p>}
+      {hint && <p className="text-[12px] text-muted mt-0.5">{hint}</p>}
       <div className="mt-3 text-[13px] text-ink-2">{children}</div>
     </section>
   );
@@ -39,7 +39,7 @@ function MatchSection({ job, onSetupMatching }) {
   }
   return (
     <div className="space-y-5">
-      <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium bg-[#E8F6F0] text-[#0B7A54]">
+      <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-medium bg-[#E8F6F0] text-[#0B7A54]">
         <Sparkles className="w-3 h-3" aria-hidden="true" />{d.score}% · {d.label}
       </span>
       {d.reasons.length > 0 && (
@@ -60,7 +60,7 @@ function MatchSection({ job, onSetupMatching }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11.5px] text-muted">Each signal is scored from your profile; the weights are what combine into the match.</p>
+        <p className="mt-2 text-[12px] text-muted">Each signal is scored from your profile; the weights are what combine into the match.</p>
       </div>
     </div>
   );
@@ -144,7 +144,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (
               <a href={posting} target="_blank" rel="noopener noreferrer" data-autofocus
-                className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-forest text-[12.5px] font-medium hover:bg-brand-hover">
+                className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover">
                 <ExternalLink className="w-3.5 h-3.5" />View posting<span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
@@ -161,7 +161,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             {sections.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
                 className={cn("h-9 px-3 rounded-lg text-[13px] flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-[#F1F1F1] font-medium text-ink" : "text-muted hover:bg-cream-2")}>
-                {s.label}{s.n != null && <span className="text-[10.5px] text-muted">{s.n}</span>}
+                {s.label}{s.n != null && <span className="text-[11px] text-muted">{s.n}</span>}
               </button>
             ))}
           </nav>
@@ -187,7 +187,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             <Section id="next" title="Next steps" hint="Things you can do with this role">
               <div className="space-y-3">
                 <AtsTeaser jobId={job.id} base={base} />
-                <p className="text-[11.5px] text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
+                <p className="text-[12px] text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
               </div>
             </Section>
           </div>

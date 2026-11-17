@@ -28,7 +28,7 @@ export default function Logo({
       {/* Sleek Jingalala Geometric Monogram */}
       <div
         style={{ width: iconSize, height: iconSize }}
-        className="rounded-lg bg-brand text-forest flex items-center justify-center shrink-0 shadow-xs"
+        className="rounded-lg bg-brand text-white flex items-center justify-center shrink-0 shadow-xs"
         aria-hidden="true"
       >
         <svg

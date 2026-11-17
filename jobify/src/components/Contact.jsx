@@ -67,7 +67,7 @@ export default function Contact({ page = false }) {
   };
 
   const field =
-    "w-full h-11 px-3.5 rounded-lg border border-line bg-cream text-[14px] text-ink placeholder:text-faint focus:border-ink focus:bg-white outline-none transition-all";
+    "w-full h-11 px-3.5 rounded-lg border border-line bg-cream text-[14px] text-ink placeholder:text-muted focus:border-ink focus:bg-white outline-none transition-all";
 
   return (
     <Section id="contact" className={cn("py-16 md:py-24 bg-cream", page ? "" : "border-t border-line-soft")}>
@@ -153,7 +153,7 @@ export default function Contact({ page = false }) {
               </label>
               <textarea id="contact-message" required rows={4} value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })} placeholder="How can we help?"
-                className="w-full p-3.5 rounded-lg border border-line bg-cream text-[14px] text-ink placeholder:text-faint focus:border-ink focus:bg-white outline-none transition-all resize-y" />
+                className="w-full p-3.5 rounded-lg border border-line bg-cream text-[14px] text-ink placeholder:text-muted focus:border-ink focus:bg-white outline-none transition-all resize-y" />
             </div>
 
             {status.message && (
@@ -171,7 +171,7 @@ export default function Contact({ page = false }) {
             )}
 
             <button type="submit" disabled={isSubmitting}
-              className="w-full h-[46px] rounded-[10px] bg-brand text-forest text-[14.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60">
+              className="w-full h-[46px] rounded-[10px] bg-brand text-white text-[14.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60">
               <span>{isSubmitting ? "Opening..." : "Send Message"}</span>
               <Send className="w-4 h-4" />
             </button>

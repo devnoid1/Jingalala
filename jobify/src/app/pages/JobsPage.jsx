@@ -30,7 +30,7 @@ function MatchBar({ value, none }) {
 
 const Chip = ({ active, onClick, children }) => (
   <button type="button" aria-pressed={active} onClick={onClick}
-    className={cn("h-8 px-3 rounded-full border text-[12.5px]", active ? "bg-brand text-forest border-ink" : "bg-white border-line hover:bg-cream-2")}>{children}</button>
+    className={cn("h-8 px-3 rounded-full border text-[12.5px]", active ? "bg-brand text-white border-ink" : "bg-white border-line hover:bg-cream-2")}>{children}</button>
 );
 
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
@@ -210,7 +210,7 @@ export default function JobsPage() {
         </Select>
         {live && profile?.complete && <Button variant="outline" onClick={openProfile}><Sparkles className="w-3.5 h-3.5" />Profile</Button>}
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>
-          <SlidersHorizontal className="w-3.5 h-3.5" />Filters{activeCount > 0 && <span className="ml-1 text-[11px] bg-forest text-white rounded-full px-1.5">{activeCount}</span>}
+          <SlidersHorizontal className="w-3.5 h-3.5" />Filters{activeCount > 0 && <span className="ml-1 text-[12px] bg-forest text-white rounded-full px-1.5">{activeCount}</span>}
         </Button>
       </PageHeader>
 

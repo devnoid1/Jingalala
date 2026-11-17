@@ -76,7 +76,7 @@ function AuthPanel({ redirect }) {
         ))}
       </div>
       {error && <p role="alert" className="mt-4 text-[12.5px] text-[#B42318]">{error}</p>}
-      <p className="mt-4 text-[11.5px] text-muted text-center">
+      <p className="mt-4 text-[12px] text-muted text-center">
         By continuing you agree to the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.
       </p>
     </div>

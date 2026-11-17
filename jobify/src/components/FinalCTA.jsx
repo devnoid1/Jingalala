@@ -32,7 +32,7 @@ export default function FinalCTA() {
           <div className="mt-8">
             <Link
               to={finalCta.buttonHref}
-              className="inline-flex items-center justify-center gap-2 h-[48px] px-8 rounded-[10px] bg-brand text-forest text-[15px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-sm"
+              className="inline-flex items-center justify-center gap-2 h-[48px] px-8 rounded-[10px] bg-brand text-white text-[15px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-sm"
             >
               <span>{finalCta.buttonLabel}</span>
               <ArrowRight className="w-4 h-4" />

@@ -131,7 +131,7 @@ export default function Navbar() {
               </Link>
               <Link
                 to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth}
-                className="inline-flex items-center justify-center h-[38px] px-5 rounded-[10px] bg-brand text-forest text-[13.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-xs"
+                className="inline-flex items-center justify-center h-[38px] px-5 rounded-[10px] bg-brand text-white text-[13.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-xs"
               >
                 {SITE_CONTENT.brand.navCta}
               </Link>
@@ -204,7 +204,7 @@ export default function Navbar() {
                 <Link
                   to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full h-[44px] flex items-center justify-center rounded-[10px] bg-brand text-forest text-[15px] font-medium shadow-sm"
+                  className="w-full h-[44px] flex items-center justify-center rounded-[10px] bg-brand text-white text-[15px] font-medium shadow-sm"
                 >
                   {SITE_CONTENT.brand.navCta}
                 </Link>

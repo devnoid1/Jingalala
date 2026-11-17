@@ -121,7 +121,7 @@ export default function ChatPage() {
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.role === "assistant" && (
                     <div className="mt-2 flex items-center gap-1 text-muted">
-                      <span className="text-[11px] mr-2">{[m.demo ? "Simulated reply" : m.provider === "echo" ? "Test reply (no AI model connected)" : "", m.mode === "agent" && !m.demo ? "Draft · not sent" : "", m.status === "stopped" ? "Stopped" : ""].filter(Boolean).join(" · ")}</span>
+                      <span className="text-[12px] mr-2">{[m.demo ? "Simulated reply" : m.provider === "echo" ? "Test reply (no AI model connected)" : "", m.mode === "agent" && !m.demo ? "Draft · not sent" : "", m.status === "stopped" ? "Stopped" : ""].filter(Boolean).join(" · ")}</span>
                       <button type="button" onClick={() => copy(m.content)} aria-label="Copy reply" className="w-7 h-7 rounded-md hover:bg-white flex items-center justify-center"><Copy className="w-3.5 h-3.5" /></button>
                       {i === messages.length - 1 && !busy && <button type="button" onClick={retry} aria-label="Retry" className="w-7 h-7 rounded-md hover:bg-white flex items-center justify-center"><RotateCcw className="w-3.5 h-3.5" /></button>}
                     </div>
@@ -141,7 +141,7 @@ export default function ChatPage() {
         <div className="max-w-[640px] mx-auto rounded-2xl border border-line bg-white shadow-sm focus-within:border-ink">
           <label htmlFor="chat-input" className="sr-only">Message</label>
           <textarea id="chat-input" rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey}
-            placeholder="Who should I email for you?" className="w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[13.5px] focus-visible:!outline-none placeholder:text-faint max-h-40" />
+            placeholder="Who should I email for you?" className="w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[13.5px] focus-visible:!outline-none placeholder:text-muted max-h-40" />
           <div className="flex items-center gap-2 px-2.5 pb-2.5">
             <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-full bg-cream-2 p-0.5 text-[12px]">
               {[["ask", Search, "Ask"], ["agent", Send, "Agent"]].map(([id, Icon, label]) => (
@@ -151,11 +151,11 @@ export default function ChatPage() {
                 </button>
               ))}
             </div>
-            <span className="ml-auto text-[11px] text-faint hidden sm:inline">{credits} credits</span>
+            <span className="ml-auto text-[12px] text-faint hidden sm:inline">{credits} credits</span>
             {busy ? (
-              <button type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop generating" className="w-8 h-8 rounded-full bg-brand text-forest flex items-center justify-center"><Square className="w-3 h-3 fill-current" /></button>
+              <button type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop generating" className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center"><Square className="w-3 h-3 fill-current" /></button>
             ) : (
-              <button type="button" onClick={() => send()} disabled={!text.trim()} aria-label="Send message" className="w-8 h-8 rounded-full bg-brand text-forest flex items-center justify-center disabled:bg-line disabled:text-faint"><Send className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => send()} disabled={!text.trim()} aria-label="Send message" className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center disabled:bg-line disabled:text-faint"><Send className="w-3.5 h-3.5" /></button>
             )}
           </div>
         </div>

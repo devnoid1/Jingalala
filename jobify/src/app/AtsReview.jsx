@@ -37,7 +37,7 @@ function Dial({ value, size = 76, caption, faded }) {
         </svg>
         <span className="absolute inset-0 flex items-center justify-center text-[20px] font-semibold tabular-nums">{value}</span>
       </div>
-      {caption && <figcaption className="text-[11px] text-muted">{caption}</figcaption>}
+      {caption && <figcaption className="text-[12px] text-muted">{caption}</figcaption>}
     </figure>
   );
 }
@@ -77,7 +77,7 @@ function ScoreCard({ score, projected }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[11px] text-muted">An estimate built from this posting's own words. Real ATS tools differ.</p>
+      <p className="mt-3 text-[12px] text-muted">An estimate built from this posting's own words. Real ATS tools differ.</p>
     </section>
   );
 }
@@ -97,15 +97,15 @@ function KeywordsCard({ keywords }) {
         if (!items.length) return null;
         return (
           <div key={status} className="mt-3">
-            <p className="text-[11.5px] text-muted mb-1.5">{label} · {items.length}</p>
+            <p className="text-[12px] text-muted mb-1.5">{label} · {items.length}</p>
             <div className="flex flex-wrap gap-1.5">
               {items.map((k) => (
                 <span key={k.term} title={k.evidence ? `“${k.evidence}”` : k.weight >= 3 ? "A core requirement" : undefined}>
-                  <Badge tone={tone} className={cn("text-[11.5px]", k.weight >= 3 && "ring-1 ring-inset ring-black/10")}>{k.term}</Badge>
+                  <Badge tone={tone} className={cn("text-[12px]", k.weight >= 3 && "ring-1 ring-inset ring-black/10")}>{k.term}</Badge>
                 </span>
               ))}
             </div>
-            {hint && <p className="mt-1.5 text-[11px] text-muted">{hint}</p>}
+            {hint && <p className="mt-1.5 text-[12px] text-muted">{hint}</p>}
           </div>
         );
       })}
@@ -138,17 +138,17 @@ function RewriteCard({ p, onCopy, onDismiss }) {
     <article className={cn("rounded-xl border bg-white p-4", applied ? "border-[#CDEBDC]" : "border-line")}>
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[12px] font-medium text-ink-2 mr-1">{p.title}</span>
-        {p.issues?.map((i) => <Badge key={i} tone="neutral" className="text-[10.5px]">{i}</Badge>)}
+        {p.issues?.map((i) => <Badge key={i} tone="neutral" className="text-[11px]">{i}</Badge>)}
       </div>
-      <p className="mt-3 text-[10.5px] uppercase tracking-wide text-faint">Your line</p>
+      <p className="mt-3 text-[11px] uppercase tracking-wide text-faint">Your line</p>
       <p className="text-[13px] text-muted leading-relaxed">{p.original}</p>
       <div className="mt-2.5 rounded-lg bg-[#F6FBF8] border border-[#DDF0E6] p-3">
-        <p className="text-[10.5px] uppercase tracking-wide text-success">Stronger</p>
+        <p className="text-[11px] uppercase tracking-wide text-success">Stronger</p>
         <p className="mt-0.5 text-[14px] text-ink leading-relaxed"><Highlighted text={p.suggestion} keywords={p.keywords} /></p>
       </div>
       {p.why && <p className="mt-2 text-[12px] text-muted">{p.why}</p>}
-      {p.speaksTo && <p className="mt-1 text-[11.5px] text-muted">Answers: “{p.speaksTo}”</p>}
-      {p.placeholders?.length > 0 && <p className="mt-1 text-[11.5px] text-[#9A6A00]">Put your real number in {p.placeholders.join(", ")}, or delete it. Never guess.</p>}
+      {p.speaksTo && <p className="mt-1 text-[12px] text-muted">Answers: “{p.speaksTo}”</p>}
+      {p.placeholders?.length > 0 && <p className="mt-1 text-[12px] text-[#9A6A00]">Put your real number in {p.placeholders.join(", ")}, or delete it. Never guess.</p>}
       <div className="mt-3 flex items-center gap-2">
         <Button size="sm" variant={applied ? "outline" : "primary"} onClick={() => onCopy(p)}>{applied ? <><Check className="w-3.5 h-3.5" />Copied</> : <><Copy className="w-3.5 h-3.5" />Copy line</>}</Button>
         {!applied && <Button size="sm" variant="ghost" onClick={() => onDismiss(p)}>Not for me</Button>}
@@ -198,7 +198,7 @@ export function AtsTeaser({ jobId, base }) {
       {(failed || (d && !d.usable)) && (
         <>
           <p className="mt-1.5 text-[12.5px] text-muted">{failed ? "Open your resume check to see how it scores against this posting." : "Upload your resume to see how it scores against this posting, and get pointers to raise it. Your resume and its format stay yours."}</p>
-          <Link to={failed ? go : `${base}/resume`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-brand text-forest text-[12.5px] font-medium hover:bg-brand-hover">{failed ? "Check my resume" : "Add my resume"}</Link>
+          <Link to={failed ? go : `${base}/resume`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover">{failed ? "Check my resume" : "Add my resume"}</Link>
         </>
       )}
       {d?.usable && (
@@ -212,11 +212,11 @@ export function AtsTeaser({ jobId, base }) {
           </div>
           {gaps.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {gaps.map((k) => <Badge key={k.term} tone={k.status === "skills" ? "warning" : "neutral"} className="text-[11.5px]">{k.term}{k.status === "skills" ? " · in Skills only" : ""}</Badge>)}
+              {gaps.map((k) => <Badge key={k.term} tone={k.status === "skills" ? "warning" : "neutral"} className="text-[12px]">{k.term}{k.status === "skills" ? " · in Skills only" : ""}</Badge>)}
             </div>
           )}
-          <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-forest text-[12.5px] font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
-          <p className="mt-2 text-[11px] text-muted">Free check. Pointers improve the lines you already have; your resume's format never changes.</p>
+          <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
+          <p className="mt-2 text-[12px] text-muted">Free check. Pointers improve the lines you already have; your resume's format never changes.</p>
         </>
       )}
     </div>
@@ -329,9 +329,9 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
             {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{state.task.error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button onClick={() => start(false)}><Sparkles className="w-3.5 h-3.5" />Get my pointers · {costs.review} credits</Button>
-              <span className="text-[11.5px] text-muted">Credits are restored if no line can be improved.</span>
+              <span className="text-[12px] text-muted">Credits are restored if no line can be improved.</span>
             </div>
-            <p className="mt-3 text-[11px] text-muted">Your resume lines and this posting are sent to an AI model to write the suggestions. Nothing is sent to {company}.</p>
+            <p className="mt-3 text-[12px] text-muted">Your resume lines and this posting are sent to an AI model to write the suggestions. Nothing is sent to {company}.</p>
           </section>
         )}
 
@@ -368,7 +368,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
               </button>
             )}
             {showDismissed && dismissed.map((p) => <TipCard key={p.id} p={{ ...p, text: p.suggestion || p.text }} onDone={(x) => mark(x, "open")} doneLabel="Bring back" />)}
-            <p className="text-[11px] text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what's true. Nothing is sent to {company}.</p>
+            <p className="text-[12px] text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what's true. Nothing is sent to {company}.</p>
           </>
         )}
       </div>

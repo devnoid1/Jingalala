@@ -14,7 +14,7 @@ export default function NotFound() {
       className="min-h-[65vh] flex items-center justify-center py-20 px-6 sm:px-8 bg-white"
     >
       <div className="max-w-[500px] w-full text-center flex flex-col items-center">
-        <span className="font-display text-[72px] font-bold text-ink/15 select-none leading-none">
+        <span aria-hidden="true" className="font-display text-[72px] text-brand-tint select-none leading-none">
           404
         </span>
 
@@ -30,7 +30,7 @@ export default function NotFound() {
         <div className="mt-8">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-forest font-body text-[14px] font-medium transition-all hover:bg-brand-hover active:scale-95 shadow-sm"
+            className="inline-flex items-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-white font-body text-[14px] font-medium transition-all hover:bg-brand-hover active:scale-95 shadow-sm"
           >
             <ArrowLeft className="w-4 h-4 stroke-[2]" />
             <span>Return to home</span>
