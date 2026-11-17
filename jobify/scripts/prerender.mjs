@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PAGES, fullTitle } from "../src/data/seo.js";
 import { PLANS } from "../src/data/plans.js";
+import { SITE_CONTENT } from "../src/data/siteContent.js";
 import { BRAND, SITE_URL, SUPPORT_EMAIL, IDENTITY, formatAddress, operatorName } from "../src/data/business.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,6 +48,18 @@ function product() {
   };
 }
 
+/** FAQ rich results: only on pages that actually show these questions, with the exact visible answers. */
+function faqPage() {
+  return {
+    "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: SITE_CONTENT.faq.items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } })),
+  };
+}
+
+function website() {
+  return { "@context": "https://schema.org", "@type": "WebSite", name: BRAND, url: SITE_URL };
+}
+
 function head(template, page, { noindex = false } = {}) {
   const title = page.fullTitle;
   const url = `${SITE_URL}${page.path === "/" ? "/" : page.path}`;
@@ -55,7 +68,7 @@ function head(template, page, { noindex = false } = {}) {
     .replace(/<meta\s+name="description"[^>]*>\s*/i, "")
     .replace(/<meta\s+property="og:(title|description|type)"[^>]*>\s*/gi, "")
     .replace(/<meta\s+name="twitter:card"[^>]*>\s*/i, "");
-  const ld = [organization(), ...(page.path === "/pricing" || page.path === "/" ? [product()] : [])];
+  const ld = [organization(), ...(page.path === "/pricing" || page.path === "/" ? [product()] : []), ...(page.path === "/" ? [website()] : []), ...(page.path === "/" || page.path === "/support" ? [faqPage()] : [])];
   const tags = [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
@@ -65,7 +78,12 @@ function head(template, page, { noindex = false } = {}) {
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    `<meta property="og:image" content="${SITE_URL}/og-image.png" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(`${BRAND}: your job search, all in one place`)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:image" content="${SITE_URL}/og-image.png" />`,
     ...ld.map((o) => `<script type="application/ld+json">${json(o)}</script>`),
   ];
   return t.replace("</head>", `    ${tags.join("\n    ")}\n  </head>`);

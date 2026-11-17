@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Calendar, Search, FileText, CheckCircle2, Clock, Filter, Briefcase } from "lucide-react";
+import { Link } from "react-router-dom";
 import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
 import { SITE_CONTENT } from "../data/siteContent.js";
@@ -171,6 +172,15 @@ export default function EverythingYouNeed() {
             </p>
           </div>
         </div>
+      </div>
+
+      <div className="mt-12 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <Link to="/demo/resume" className="inline-flex h-[46px] items-center justify-center rounded-[10px] border border-brand-200 bg-brand-50 px-6 font-body text-[14.5px] font-medium text-brand-800 transition-colors hover:bg-brand-100">
+          Try the demo workspace
+        </Link>
+        <Link to="/pricing" className="inline-flex h-[46px] items-center justify-center rounded-[10px] bg-white px-6 font-body text-[14.5px] font-medium text-ink border border-line transition-colors hover:bg-cream-2">
+          See plans and pricing
+        </Link>
       </div>
     </Section>
   );

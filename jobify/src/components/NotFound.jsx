@@ -14,7 +14,7 @@ export default function NotFound() {
       className="min-h-[65vh] flex items-center justify-center py-20 px-6 sm:px-8 bg-white"
     >
       <div className="max-w-[500px] w-full text-center flex flex-col items-center">
-        <span aria-hidden="true" className="font-display text-[72px] text-brand-tint select-none leading-none">
+        <span aria-hidden="true" className="font-display text-[72px] text-brand-600 select-none leading-none">
           404
         </span>
 

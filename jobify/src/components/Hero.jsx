@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Search, Filter, Briefcase, Calendar, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { SITE_CONTENT } from "../data/siteContent.js";
+import { PLANS } from "../data/plans.js";
 import { cn } from "../lib/utils.js";
 
 export default function Hero() {
@@ -45,11 +46,17 @@ export default function Hero() {
           </Link>
           <Link
             to={hero.secondaryCta.href}
-            className="w-full sm:w-auto inline-flex items-center justify-center h-[46px] px-6 rounded-[10px] bg-cream-2 border border-line text-ink text-[14.5px] font-medium transition-all duration-150 hover:bg-line-soft active:scale-[0.98]"
+            className="w-full sm:w-auto inline-flex items-center justify-center h-[46px] px-6 rounded-[10px] bg-brand-50 border border-brand-200 text-brand-800 text-[14.5px] font-medium transition-all duration-150 hover:bg-brand-100 active:scale-[0.98]"
           >
             {hero.secondaryCta.label}
           </Link>
         </div>
+
+        {/* The price and the terms sit right under the buttons: nothing about cost is hidden behind the click */}
+        <p className="mt-4 max-w-[520px] font-body text-[13.5px] leading-relaxed text-muted">
+          Basic is ${PLANS[0].intro.amount} for the first week, then ${PLANS[0].monthly}/month. All payments are final and non-refundable.{" "}
+          <Link to="/pricing" className="font-medium text-brand-800 underline underline-offset-4 hover:text-brand-900">See plans</Link>
+        </p>
 
         {/* Product Demonstration: Large Realistic Jingalala Dashboard Preview */}
         <div className="mt-14 md:mt-18 w-full max-w-[980px]">
@@ -168,24 +175,24 @@ export default function Hero() {
                       {/* Status Badge */}
                       <div className="shrink-0 flex items-center gap-2">
                         {app.status === "Interview" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#FEF3C7] text-[#92400E]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-warning-soft text-warning-deep">
                             <Clock className="w-3 h-3" />
                             {app.status}
                           </span>
                         )}
                         {app.status === "Offer" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#DCFCE7] text-[#15803D]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-success-soft text-success-deep">
                             <CheckCircle2 className="w-3 h-3" />
                             {app.status}
                           </span>
                         )}
                         {app.status === "Applied" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#EFF6FF] text-[#1D4ED8]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-info-soft text-info-deep">
                             {app.status}
                           </span>
                         )}
                         {app.status === "Review" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-lilac/50 text-ink">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-lilac-soft text-lilac-deep">
                             {app.status}
                           </span>
                         )}

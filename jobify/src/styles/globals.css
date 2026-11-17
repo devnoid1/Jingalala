@@ -35,6 +35,42 @@
   /* Status */
   --color-success: #118D57;
 
+  /* ---- Shades (hierarchy). Each tint/deep pair below is verified >= 4.5:1; see docs/design-system/README.md ---- */
+  /* Brand scale: 50-200 soft fills, 300-400 accents on dark, 500 = brand, 700 = hover/pressed background (white text 4.6:1),
+     800 = orange as TEXT, 900 = text on brand-100 */
+  --color-brand-50: #FFF4ED;
+  --color-brand-100: #FFE6D5;
+  --color-brand-200: #FFCBAA;
+  --color-brand-300: #FFA66E;
+  --color-brand-400: #FF8433;
+  --color-brand-500: #FF6106;
+  --color-brand-600: #E85A00;
+  --color-brand-700: #CC4A00;
+  --color-brand-800: #9A3412;
+  --color-brand-900: #7C2D12;
+  /* Forest tints (light surfaces that belong to the dark family) */
+  --color-forest-50: #ECF4F2;
+  --color-forest-100: #D3E6E1;
+  --color-forest-200: #A6CDC4;
+  --color-forest-300: #6FAEA0;
+  --color-forest-400: #338B7A;
+  /* Pastel pairs: -soft is a background, -deep is the matching text */
+  --color-sky-soft: #E6F3FD;
+  --color-sky-deep: #1D5F8F;
+  --color-sun-soft: #FFF6CF;
+  --color-sun-deep: #7A5B00;
+  --color-lilac-soft: #FAE8FF;
+  --color-lilac-deep: #7A2A8A;
+  /* Status pairs */
+  --color-success-soft: #E6F4EE;
+  --color-success-deep: #0B6B42;
+  --color-warning-soft: #FDF3DC;
+  --color-warning-deep: #7A5600;
+  --color-danger-soft: #FCE8EA;
+  --color-danger-deep: #B42318;
+  --color-info-soft: #E6F0FD;
+  --color-info-deep: #1B66C0;
+
   /* Type */
   --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -164,14 +200,6 @@ body {
 /* One large corner on a card, the reference's signature silhouette. */
 .card-corner-tr { border-top-right-radius: 56px; }
 .card-corner-bl { border-bottom-left-radius: 56px; }
-
-/* Grid paper used on the forest bands */
-.pattern-grid-forest {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
 
 /* Subtle background dot pattern for hero flanks (kept for markup that still uses it) */
 .bg-halftone-left {

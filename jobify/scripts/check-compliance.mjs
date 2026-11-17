@@ -67,6 +67,25 @@ check(PAGES.every((p) => sitemap.includes(`<loc>${SITE_URL}${p.path === "/" ? "/
 const robots = existsSync(path.join(dist, "robots.txt")) ? await readFile(path.join(dist, "robots.txt"), "utf8") : "";
 check(/Sitemap:\s*https:\/\/jingalala\.work\/sitemap\.xml/.test(robots) && !/Disallow:\s*\/(about|pricing|contact|support|terms|privacy|refund|delivery)/.test(robots), "Pages", "robots.txt points to the sitemap and does not block any policy page");
 
+// ---- 1b. images and social assets (traffic and click-through, without layout shift or licensing surprises) ------
+check(["og-image.png", "favicon.svg", "manifest.webmanifest", "apple-touch-icon.png"].every((f) => existsSync(path.join(dist, f))), "Assets", "Social image, favicon, app icon and web manifest exist");
+check(Object.values(pages).every(({ html }) => html.includes('property="og:image"') && html.includes("summary_large_image") && html.includes('rel="canonical"')), "Assets", "Every page has a large social card (og:image) and a canonical link");
+{
+  const problems = [];
+  for (const [p, { html }] of Object.entries(pages)) {
+    for (const tag of html.match(/<img\b[^>]*>/g) ?? []) {
+      if (!/\balt=/.test(tag)) problems.push(`${p}: <img> without alt`);
+      if (!/\bwidth="\d+"/.test(tag) || !/\bheight="\d+"/.test(tag)) problems.push(`${p}: <img> without width/height (layout shift)`);
+      const src = tag.match(/\bsrc="([^"]+)"/)?.[1] ?? "";
+      if (/^https?:/.test(src)) problems.push(`${p}: hotlinked image ${src} (self-host it)`);
+      else if (src && !existsSync(path.join(dist, src))) problems.push(`${p}: missing file ${src}`);
+    }
+  }
+  check(!problems.length, "Assets", `Every <img> has alt, intrinsic size and a self-hosted file${problems.length ? " (" + problems.slice(0, 3).join("; ") + ")" : ""}`);
+}
+const faqJsonLd = (html) => /"@type":"FAQPage"/.test(html);
+check(faqJsonLd(pages["/"]?.html ?? "") && faqJsonLd(pages["/support"]?.html ?? ""), "Assets", "FAQ structured data is present on the pages that show the FAQ");
+
 // ---- 2. the nine items on the gateway checklist, plus the ones gateways add -------------------------------------
 const C = "Checklist";
 check(has("/about", "Jingalala", "what we do", "what we never do", "Who operates Jingalala"), C, "About Us explains what Jingalala does and who operates it");
@@ -96,6 +115,7 @@ const BAD = [
   [/\btest mode\b/i, "'test mode' wording on a public page"],
   [/jingalala\.app/i, "reference to a domain you do not own (jingalala.app)"],
   [/\d[\d,]*\+ roles/i, "unverifiable job-count claims"],
+  [/trusted by|loved by|join (thousands|millions|\d)|thousands of|millions of|\d[\d,]* (happy )?(users|customers|job ?seekers|members)|#1 |best-in-class|world.?class|award.winning|as seen (on|in)/i, "unverifiable marketing claims (social proof must be real and verifiable)"],
   // Business rules: no free plan, no refunds. A negated mention ("there is no free plan") is fine.
   [/(?<!no )(?<!\bno\b )free (plan|tier|forever|version|trial)|get started free|start for free|no card needed|\$0\b/i, "a free plan or free trial (Jingalala has none)"],
   [/money[- ]back|full refund|refund(ed)? in full|\d+[- ]day refund|eligible for a refund|(?<!non-)refundable|satisfaction guarantee|risk[- ]free|cancel(lation)? (within|for a) refund/i, "a refund promise (Jingalala has a no-refund policy)"],

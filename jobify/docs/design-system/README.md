@@ -62,6 +62,23 @@ All colours are defined once, in `src/styles/globals.css` inside `@theme`. Tailw
 
 **Text on a brand button is white** (`bg-brand text-white`, medium weight). White on `#FF6106` is 3.0 : 1, which passes AA only for large text (18.66 px bold or 24 px), so keep these buttons at their current size or larger and never use white-on-orange for body text. The hover colour `brand-hover` (`#CC4A00`) is a deeper orange that reaches 4.6 : 1 with white. If a stricter AA pass is required, darken `brand` for buttons only (for example `#C84700`, 4.8 : 1).
 
+### Shades (hierarchy)
+
+Use the base token for the default, a lighter step for a soft fill, a deeper step for text on that fill. Every pair below was
+measured; do not mix pairs that are not listed.
+
+| Family | Tokens | Use | Verified pair (contrast) |
+|---|---|---|---|
+| **Brand scale** | `brand-50 #FFF4ED`, `100 #FFE6D5`, `200 #FFCBAA`, `300 #FFA66E`, `400 #FF8433`, `500 #FF6106` (= `brand`), `600 #E85A00`, `700 #CC4A00` (= `brand-hover`), `800 #9A3412` (= `brand-deep`), `900 #7C2D12` | 50 to 200: soft fills and borders (secondary button, hover). 300 to 400: accents on dark. 700: pressed / hover **background**. 800 to 900: orange as **text** | `brand-800` on `brand-50` 6.8 : 1; `brand-900` on `brand-100` 7.8 : 1; white on `brand-700` 4.6 : 1; `brand-300` on `forest-3` 9.0 : 1 |
+| **Forest tints** | `forest-50 #ECF4F2`, `100 #D3E6E1`, `200 #A6CDC4`, `300 #6FAEA0`, `400 #338B7A` | Light surfaces that belong to the dark family | `forest` on `forest-50` 13.7 : 1; `forest` on `forest-100` 11.8 : 1 |
+| **Sky** | `sky` (chip / shape), `sky-soft #E6F3FD`, `sky-deep #1D5F8F` | Informational chips | `sky-deep` on `sky-soft` 6.0 : 1 |
+| **Sun** | `sun`, `sun-soft #FFF6CF`, `sun-deep #7A5B00` | Highlights, warnings | `sun-deep` on `sun-soft` 5.8 : 1 |
+| **Lilac** | `lilac`, `lilac-soft #FAE8FF`, `lilac-deep #7A2A8A` | Tags, "Review" badge | `lilac-deep` on `lilac-soft` 7.2 : 1 |
+| **Status** | `success-soft/-deep`, `warning-soft/-deep`, `danger-soft/-deep`, `info-soft/-deep` | `Badge` tones (`src/app/ui.jsx`), hero status badges | 5.8 / 6.0 / 5.6 / 4.9 : 1 |
+
+Rules of thumb: **never** put `brand-700` or lighter orange as text on cream (4.3 : 1 or lower); use `brand-800`. Use
+the numbered brand steps and the `-soft` / `-deep` pairs; never invent an in-between hex.
+
 ### Forest (dark bands)
 
 | Token | Hex | Use |
@@ -201,7 +218,9 @@ Mobile first, tested at 390 px, 768 px, 1280 px and 1440 px.
 jobify/
   index.html                       fonts, page shell (bg-cream)
   src/styles/globals.css           @theme tokens, type classes, tag chip, shapes, shadows, focus, scrollbars
-  src/components/                  public site sections and pages
+  src/components/                  public site sections and pages (Photo.jsx, Audiences.jsx, MobileCta.jsx ...)
+  src/data/images.js               photo registry (size, alt, credit)
+  public/assets/images/            self-hosted photos; public/ also holds the favicon, icons, manifest and og-image.png
   src/app/                         signed-in app and demo workspace (same tokens)
   docs/design-system/README.md     this file
 ```
@@ -213,7 +232,61 @@ print-safe, and mock data is not UI.
 
 ---
 
-## 11. Known differences from the reference
+## 11. Imagery
+
+- **Source:** Pexels only (free for commercial use, attribution not required). Files are **self-hosted** in
+  `public/assets/images/<name>-<width>.jpg` (640 / 960 / 1440 px) and registered in `src/data/images.js` with intrinsic size, alt
+  text and credit. Never hotlink, and never add Pinterest images (not licensed for reuse).
+- **Component:** `src/components/Photo.jsx`: responsive `srcSet` + `sizes`, intrinsic `width`/`height` (no layout shift), lazy loading,
+  `decoding="async"`, `priority` only for an above-the-fold image, soft fallback if the file fails.
+- **Content:** product context only (desks, laptops, planners, study spaces). A stock person is **never** shown as a customer,
+  quoted, or named; photos carry no testimonials. Content photos get real alt text; ornamental ones are `decorative`.
+- **Shape:** 14 px radius inside a white card (audience cards), 22 to 28 px for a full-width band; one crop per image via
+  `position`. Hover zoom is `motion-safe` only.
+- **Brand assets** are generated, not stock: `public/favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,
+  `manifest.webmanifest` and the 1200 x 630 social card `og-image.png`.
+
+Credits: `desk-notebook`, `desk-planner` and `students-library` are Pexels photos (links in `src/data/images.js`).
+
+---
+
+## 12. Conversion and marketing rules
+
+These raise clicks and sign-ups **without** touching the rules of Dodo Payments, Cashfree or Razorpay.
+
+| Do | Why it is safe | Don't |
+|---|---|---|
+| State the price and renewal next to every call to action ("First week $2, then $5/month", hero line, mobile bar) | Gateways require clear price and billing disclosure before checkout | Hide terms behind the click |
+| Repeat "All payments are final and non-refundable" near purchase buttons | Pre-purchase disclosure of the refund policy | Use "risk free", "money back", "guarantee" |
+| Send visitors into the no-sign-up demo (`/demo/...`) from cards and buttons | Shows the product instead of promising it; the only "free" thing is a demo with sample data | Offer a free plan or free trial |
+| Audience cards describe what the product does for that search | Factual, verifiable from the product | Promise interviews, offers or outcomes |
+| FAQ rich results (`FAQPage` JSON-LD) built from the visible FAQ text | Structured data must match visible content | Mark up content that is not on the page |
+| Social card, favicon, manifest, per-page title / description / canonical | Better click-through from search and shares | Reuse one title everywhere |
+| Mobile sticky bar that steps aside near the footer | Never covers policy links or contact details | Fake urgency, countdowns, "only N left" |
+
+Forbidden on every public page (enforced by `npm run compliance`): invented reviews, "trusted by", user counts, "#1", "award winning",
+third-party logos that imply customers, free-plan wording, refund promises, test-mode wording.
+
+---
+
+## 13. Pitfalls handled
+
+| Pitfall | How it is handled |
+|---|---|
+| Images cause layout shift | Intrinsic `width`/`height` on every `<img>` and a cream placeholder; checked by the compliance script |
+| Large photos slow the page (SEO, bounce) | Three widths with `srcSet`/`sizes`, lazy below the fold, only the About band loads eagerly |
+| Hotlinked images break or leak visitor data | Everything is self-hosted; the checker fails on any `http(s)` image source |
+| Licence ambiguity | One source (Pexels), credits in the registry; Pinterest and unlicensed images are banned |
+| Stock people read as testimonials | Alt text describes the scene; no names, quotes or "our users" captions |
+| A sticky bar covers content or the footer | Shown only after the first screen, hidden near the end of the page, `inert` while hidden, off on `md` and up |
+| Motion sickness | Reveal, hover zoom and the bar's slide are all `motion-safe`/reduced-motion aware |
+| Shade sprawl | Only listed tokens exist; pairs are measured; `brand-700` is background-only |
+| Structured data drift | `FAQPage` is generated from the same text the page renders |
+| Misleading price claims | Percent off, struck-through prices and "BEST VALUE" are derived from `plans.js`, never typed |
+
+---
+
+## 14. Known differences from the reference
 
 - **Display face:** the reference uses a licensed serif that is wider than any free equivalent. Newsreader is the closest free
   face with the same character. If you license the original, change `--font-display` in `@theme` and nothing else.

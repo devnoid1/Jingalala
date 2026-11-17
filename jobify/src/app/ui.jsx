@@ -24,11 +24,11 @@ export function Button({ variant = "primary", size = "md", className, type = "bu
 
 export function Badge({ tone = "neutral", className, children }) {
   const t = {
-    neutral: "bg-line-soft text-ink-2",
-    success: "bg-[#E4F6EE] text-success",
-    warning: "bg-[#FDF3DC] text-[#9A6A00]",
-    info: "bg-[#E6F0FD] text-[#1B66C0]",
-    danger: "bg-[#FCE8EA] text-[#B53545]",
+    neutral: "bg-cream-2 text-ink-2",
+    success: "bg-success-soft text-success-deep",
+    warning: "bg-warning-soft text-warning-deep",
+    info: "bg-info-soft text-info-deep",
+    danger: "bg-danger-soft text-danger-deep",
   }[tone];
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
 }

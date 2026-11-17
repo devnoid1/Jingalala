@@ -78,7 +78,7 @@ export default function JobCategories() {
                 "group inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full text-[13.5px] sm:text-[14px] font-body font-medium transition-all duration-150 border cursor-pointer focus-visible:rounded-full",
                 isSelected
                   ? "bg-forest text-white border-ink shadow-xs"
-                  : "bg-white text-ink border-line hover:border-line-strong hover:bg-cream"
+                  : "bg-white text-ink border-line hover:border-brand-300 hover:bg-brand-50"
               )}
               aria-pressed={isSelected}
             >

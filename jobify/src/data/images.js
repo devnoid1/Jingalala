@@ -1,106 +1,27 @@
 /**
- * Image Registry for Jingalala
- * Defines intrinsic dimensions, semantic alt descriptions, and slot keys.
+ * Photo registry. Self-hosted files in public/assets/images/<name>-<width>.jpg (three widths each), all from Pexels
+ * (free for commercial use, no attribution required; credits kept here and in docs/design-system/README.md).
+ *
+ * Rules for photos on this site:
+ *  - Product context only (desks, laptops, planners, study spaces). Never presented as customers, never a testimonial,
+ *    never with a name or a quote: stock people are not users and implying otherwise is misleading.
+ *  - `width`/`height` are the intrinsic size of the default file: they reserve the space, so images cause no layout shift.
+ *  - Content photos get real alt text; purely decorative uses pass alt="" (the component then hides them from assistive tech).
  */
-
-export const IMAGE_SLOTS = {
-  "hero-landscape": {
-    slot: "hero-landscape",
-    src: "/assets/images/hero-landscape.webp",
-    width: 2400,
-    height: 1400,
-    alt: "",
-    ariaHidden: true,
-    aspectRatio: "24/14",
+export const PHOTOS = {
+  "students-library": {
+    width: 960, height: 640, widths: [640, 960],
+    alt: "A student typing on a laptop next to an open book in a library",
+    credit: { author: "Ludovic Delot", url: "https://www.pexels.com/photo/a-student-sitting-in-a-library-and-with-a-laptop-and-studying-16420237/" },
   },
-  "hero-portrait": {
-    slot: "hero-portrait",
-    src: "/assets/images/hero-portrait.png",
-    width: 900,
-    height: 1100,
-    alt: "Profile silhouette of team member representing focus and flow",
-    ariaHidden: false,
-    aspectRatio: "9/11",
+  "desk-planner": {
+    width: 960, height: 1438, widths: [640, 960],
+    alt: "A laptop and an open planner with a pen on a clean glass desk",
+    credit: { author: "Pexels contributor", url: "https://www.pexels.com/photo/workplace-with-laptop-and-opened-notebook-with-pen-5712142/" },
   },
-  "feature-automation-bg": {
-    slot: "feature-automation-bg",
-    src: "/assets/images/feature-automation-bg.webp",
-    width: 1400,
-    height: 1000,
-    alt: "",
-    ariaHidden: true,
-    aspectRatio: "1.4/1",
-  },
-  "feature-analytics-bg": {
-    slot: "feature-analytics-bg",
-    src: "/assets/images/feature-analytics-bg.webp",
-    width: 1400,
-    height: 1000,
-    alt: "",
-    ariaHidden: true,
-    aspectRatio: "1.4/1",
-  },
-  "benefits-bg": {
-    slot: "benefits-bg",
-    src: "/assets/images/benefits-bg.webp",
-    width: 2400,
-    height: 900,
-    alt: "",
-    ariaHidden: true,
-    aspectRatio: "8/3",
-  },
-  "integration-bg": {
-    slot: "integration-bg",
-    src: "/assets/images/integration-bg.webp",
-    width: 1200,
-    height: 1100,
-    alt: "",
-    ariaHidden: true,
-    aspectRatio: "1.09/1",
-  },
-  "usecase-marketing": {
-    slot: "usecase-marketing",
-    src: "/assets/images/usecase-marketing.webp",
-    width: 900,
-    height: 1100,
-    alt: "Alpine meadow landscape representing expansive marketing automation",
-    ariaHidden: false,
-    aspectRatio: "9/11",
-  },
-  "footer-landscape": {
-    slot: "footer-landscape",
-    src: "/assets/images/footer-landscape.webp",
-    width: 2400,
-    height: 900,
-    alt: "",
-    ariaHidden: true,
-    aspectRatio: "8/3",
-  },
-  "avatar-1": {
-    slot: "avatar-1",
-    src: "/assets/images/avatar-1.webp",
-    width: 200,
-    height: 200,
-    alt: "Lead analyst avatar",
-    ariaHidden: false,
-    aspectRatio: "1/1",
-  },
-  "avatar-2": {
-    slot: "avatar-2",
-    src: "/assets/images/avatar-2.webp",
-    width: 200,
-    height: 200,
-    alt: "Support specialist avatar",
-    ariaHidden: false,
-    aspectRatio: "1/1",
-  },
-  "avatar-3": {
-    slot: "avatar-3",
-    src: "/assets/images/avatar-3.webp",
-    width: 200,
-    height: 200,
-    alt: "Technical engineer avatar",
-    ariaHidden: false,
-    aspectRatio: "1/1",
+  "desk-notebook": {
+    width: 960, height: 1439, widths: [640, 960, 1440],
+    alt: "A closed laptop, a green notebook and a cup of coffee on a wooden desk",
+    credit: { author: "Pexels contributor", url: "https://www.pexels.com/photo/minimalist-desk-setup-with-laptop-and-notebook-30234378/" },
   },
 };

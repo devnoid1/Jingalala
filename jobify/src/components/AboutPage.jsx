@@ -4,6 +4,7 @@ import { Search, FileText, SquareKanban, Inbox, Users, Check, X, ArrowRight } fr
 import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
 import PageHeader from "./PageHeader.jsx";
+import Photo from "./Photo.jsx";
 import IdentityList from "./BusinessIdentity.jsx";
 import { PLANS } from "../data/plans.js";
 import { POLICY } from "../data/business.js";
@@ -44,6 +45,17 @@ export default function AboutPage() {
           eyebrow="About us"
           title="A calmer way to run a job search."
           intro="Jingalala is a job-search workspace. It brings finding roles, tailoring resumes, tracking applications and reading replies into one place, so you spend your time applying instead of juggling spreadsheets and tabs."
+        />
+      </Section>
+
+      <Section className="pb-12 md:pb-16 bg-cream">
+        <Photo
+          name="desk-notebook"
+          decorative
+          priority
+          sizes="(min-width: 1120px) 1040px, 92vw"
+          position="center 18%"
+          className="mx-auto max-w-[1040px] aspect-[16/9] md:aspect-[16/6] rounded-[22px] md:rounded-[28px] shadow-subtle"
         />
       </Section>
 
