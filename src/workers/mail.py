@@ -1,7 +1,7 @@
 """Gmail sync (hourly, read-only): pulls mail for connected mailboxes and matches it to the user's applications.
 
 Only mailboxes whose next_scan_at is due are synced. Matching, storing and moving cards forward live in
-src/jobify/services/gmail_sync.py; email only ever moves a card FORWARD, and only messages that match one of the
+src/jobify/mail/gmail_sync.py; email only ever moves a card FORWARD, and only messages that match one of the
 user's own applications are stored.
 """
 
@@ -17,7 +17,7 @@ def sync_gmail_mailboxes() -> dict:
 
     from src.core.database import SessionLocal
     from src.core.models import MailboxAccount
-    from src.jobify.services import gmail_sync as gs
+    from src.jobify.mail import gmail_sync as gs
 
     if not gs.configured():
         return {"skipped": "gmail not configured"}

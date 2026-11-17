@@ -198,7 +198,7 @@ class Settings(BaseSettings):
     ondemand_profile_cooldown_minutes: int = 60   # per user, for the role-change trigger
     ondemand_exclude_sources: str = "theirstack,jsearch,firecrawl"   # pay-per-use / quota-billed: scheduled refresh only
     resume_import_per_hour: int = 20         # POST /api/me/profile/resume per user (local parse; abuse guard)
-    # Jobify chat (src/jobify/services/chat_providers.py). Comma-separated fallback chain, tried in
+    # Jobify chat (src/jobify/chat/providers.py). Comma-separated fallback chain, tried in
     # order until one starts replying, e.g. "ollama" (dev) or "openrouter,hf". "echo" = stub.
     chat_provider: str = "echo"
     chat_echo_delay_ms: int = 40  # per streamed word, so Stop is testable against the stub
@@ -229,7 +229,7 @@ class Settings(BaseSettings):
     chat_custom_api_key: Optional[str] = None
     chat_custom_model: str = ""
 
-    # RAG assistant (src/jobify/services/rag/). Defaults to the self-hosted Ollama gateway the chat `custom`
+    # RAG assistant (src/jobify/rag/). Defaults to the self-hosted Ollama gateway the chat `custom`
     # provider points at (CHAT_CUSTOM_BASE_URL / _API_KEY / _MODEL); set RAG_* only to use a different server.
     rag_base_url: str = ""                       # OpenAI-compatible, e.g. https://llm.example.com/v1
     rag_api_key: Optional[str] = None
@@ -244,7 +244,7 @@ class Settings(BaseSettings):
     rag_rate_per_minute: int = 4
     rag_rate_per_day: int = 100
     rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
-    # Resume review (ATS pointers, src/jobify/services/tailoring/ats_review.py). Runs on the worker, one short model
+    # Resume review (ATS pointers, src/jobify/resume/tailoring/ats_review.py). Runs on the worker, one short model
     # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
     ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain
     ats_review_max_lines: int = 6                # resume lines rewritten per review (the rest get rule-based pointers)

@@ -1,7 +1,7 @@
 import asyncio
 
-from src.jobify.services.tailoring import intake, resume_parse
-from src.jobify.services.tailoring.profile import Experience, Profile
+from src.jobify.resume.tailoring import intake, resume_parse
+from src.jobify.resume.tailoring.profile import Experience, Profile
 
 
 RESUME = """Jane Doe

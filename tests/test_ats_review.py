@@ -9,12 +9,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from src.jobify.services import resume_studio as rs
-from src.jobify.services.tailoring import ats, ats_review, exemplars
-from src.jobify.services.tailoring import llm as llm_mod
-from src.jobify.services.tailoring.grounding import Grounding
-from src.jobify.services.tailoring.profile import Profile
-from src.jobify.services.tailoring.skills import vocab_hits
+from src.jobify.resume import studio as rs
+from src.jobify.resume.tailoring import ats, ats_review, exemplars
+from src.jobify.resume.tailoring import llm as llm_mod
+from src.jobify.resume.tailoring.grounding import Grounding
+from src.jobify.resume.tailoring.profile import Profile
+from src.jobify.resume.tailoring.skills import vocab_hits
 from src.models import Base, CreditTransaction, Job, ResumeReview, ResumeTask, User
 from src.services import task_dispatch
 

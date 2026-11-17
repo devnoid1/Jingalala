@@ -2,9 +2,9 @@
 import asyncio
 from datetime import date
 
-from src.jobify.services.tailoring import intake, revise
-from src.jobify.services.tailoring.pipeline import Extracted
-from src.jobify.services.tailoring.profile import Basics, Certification, Education, Experience, Profile, Skill
+from src.jobify.resume.tailoring import intake, revise
+from src.jobify.resume.tailoring.pipeline import Extracted
+from src.jobify.resume.tailoring.profile import Basics, Certification, Education, Experience, Profile, Skill
 
 RESUME = """Jane Doe
 Backend Engineer | Pune, India | jane@example.com | +91 99999 11111

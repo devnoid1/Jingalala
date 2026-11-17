@@ -684,8 +684,8 @@ def cmd_digest(_args):
 def cmd_backfill_skill_keys(args):
     """Fill jobs.skill_keys (skills derived from each posting) for rows that have none yet."""
     from src.database import SessionLocal
-    from src.jobify.services import rank_cache
-    from src.jobify.services.job_facets import backfill_skill_keys, pending_count
+    from src.jobify.jobs import rank_cache
+    from src.jobify.jobs.facets import backfill_skill_keys, pending_count
 
     db = SessionLocal()
     try:

@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from src.jobify.services import onboarding as ob
+from src.jobify.onboarding import service as ob
 from src.models import Base, ResumeTask, User
 
 

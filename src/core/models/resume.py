@@ -11,7 +11,7 @@ from .base import Base
 
 class ResumeProfile(Base):
     """A user's structured profile for resume writing (Jobify). `data` is a Profile JSON document
-    (src/jobify/services/tailoring/profile.py): the only source of facts for tailored resumes."""
+    (src/jobify/resume/tailoring/profile.py): the only source of facts for tailored resumes."""
     __tablename__ = "resume_profiles"
 
     id = Column(Integer, primary_key=True)
@@ -39,7 +39,7 @@ class TailoredResume(Base):
 
 
 class ResumeReview(Base):
-    """ATS pointers for one user's resume against one job (src/jobify/services/tailoring/ats_review.py). `result` is
+    """ATS pointers for one user's resume against one job (src/jobify/resume/tailoring/ats_review.py). `result` is
     the review JSON; each pointer carries the user's verdict (open / applied / dismissed), which is how suggestion
     quality is measured."""
     __tablename__ = "resume_reviews"

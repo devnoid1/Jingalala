@@ -122,8 +122,8 @@ def catalog_refresh_done(results: list[dict], run_id: int | None = None) -> dict
         log.warning("[catalog] could not record run %s: %s", run_id, exc)
     try:  # new jobs: derive their skills if ingest left any behind, then make every cached ranking unreachable
         from src.core.database import SessionLocal
-        from src.jobify.services import rank_cache
-        from src.jobify.services.job_facets import backfill_skill_keys
+        from src.jobify.jobs import rank_cache
+        from src.jobify.jobs.facets import backfill_skill_keys
 
         with SessionLocal() as db:
             backfill_skill_keys(db, limit=2000)
