@@ -11,7 +11,7 @@ import { hasApi } from "../config/env.js";
  */
 export const billingService = {
   /** -> { checkoutUrl, sessionId } */
-  createCheckout: async ({ plan, interval }) => {
+  createCheckout: async ({ plan, interval, acceptedPolicy = false }) => {
     if (!hasApi) throw new Error("Checkout is not connected in this build.");
     const origin = window.location.origin;
     const res = await api("/billing/create-checkout-session", {
@@ -19,6 +19,8 @@ export const billingService = {
       body: {
         target: plan,
         interval: interval === "yearly" ? "year" : "month",
+        // The customer ticked "all payments are final and non-refundable"; the server records it with the payment.
+        accepted_policy: acceptedPolicy === true,
         success_url: `${origin}/app/resume?checkout=success`,
         cancel_url: `${origin}/plans?checkout=cancelled`,
       },

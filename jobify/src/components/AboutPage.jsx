@@ -9,6 +9,7 @@ import { PLANS } from "../data/plans.js";
 import { POLICY } from "../data/business.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 
+const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
 const card = "rounded-2xl bg-white border border-[#E8E8E8] p-6 shadow-subtle text-left";
 
@@ -88,10 +89,12 @@ export default function AboutPage() {
         <div className="mx-auto max-w-[760px]">
           <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">How Jingalala earns money</h2>
           <p className="mt-3 font-body text-[15px] text-[#444444] leading-relaxed">
-            Jingalala is free to start. Free accounts get a starter balance of credits. Pro costs ${PRO.monthly} per month or ${PRO.yearly} per year and adds{" "}
-            {PRO.credits.toLocaleString("en-US")} credits a month plus outreach tools. That subscription is our only source of income: we do not sell data, run ads or take
-            commission from employers. Payments are handled by {POLICY.paymentPartner}. See{" "}
-            <Link to="/pricing" className="underline hover:text-[#161616]">Pricing</Link> for exactly what you receive.
+            Jingalala is a paid service with no free plan. Basic costs ${BASIC.monthly} per month or ${BASIC.yearly} per year and adds{" "}
+            {BASIC.credits.toLocaleString("en-US")} credits a month; Pro costs ${PRO.monthly} per month or ${PRO.yearly} per year and adds{" "}
+            {PRO.credits.toLocaleString("en-US")}. Those subscriptions are our only source of income: we do not sell data, run ads or take
+            commission from employers. All payments are final and non-refundable, and you can cancel any time to stop future charges. Payments are handled
+            by {POLICY.paymentPartner}. See <Link to="/pricing" className="underline hover:text-[#161616]">Pricing</Link> for exactly what you receive, and try the
+            demo workspace first.
           </p>
 
           <h2 className="mt-12 font-display text-card-h3 text-[#161616] tracking-tight">Who operates Jingalala</h2>
@@ -102,7 +105,7 @@ export default function AboutPage() {
 
           <div className="mt-10 flex flex-col sm:flex-row gap-3">
             <Link to="/signup" className="inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-full bg-[#141414] text-white text-[14.5px] font-medium hover:bg-[#2A2A2A] transition-colors">
-              Get started free <ArrowRight className="w-4 h-4" />
+              See plans <ArrowRight className="w-4 h-4" />
             </Link>
             <Link to="/demo/resume" className="inline-flex items-center justify-center h-[46px] px-6 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[#161616] text-[14.5px] font-medium hover:bg-[#EFEFEF] transition-colors">
               Try the demo workspace

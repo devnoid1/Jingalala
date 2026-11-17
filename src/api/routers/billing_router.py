@@ -47,8 +47,9 @@ class SpendCreditsRequest(BaseModel):
 
 
 class CheckoutSessionRequest(BaseModel):
-    target: str = Field(..., description="Plan ('pro') or credit pack ('pack_100')")
+    target: str = Field(..., description="Plan ('basic' or 'pro') or credit pack ('pack_100')")
     interval: str = Field("month", pattern="^(month|year)$", description="Billing interval for plans")
+    accepted_policy: bool = Field(False, description="The customer confirmed they read the Refund & Cancellation Policy (all payments are final). Required for real checkouts; recorded with the payment.")
     success_url: Optional[str] = Field(None, description="Redirect URL upon successful payment")
     cancel_url: Optional[str] = Field(None, description="Redirect URL if customer cancels checkout")
 
@@ -134,6 +135,7 @@ def create_session(
         success_url=req.success_url,
         cancel_url=req.cancel_url,
         interval=req.interval,
+        accepted_policy=req.accepted_policy,
     )
 
 

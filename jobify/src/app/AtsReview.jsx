@@ -329,7 +329,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
             {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{state.task.error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button onClick={() => start(false)}><Sparkles className="w-3.5 h-3.5" />Get my pointers · {costs.review} credits</Button>
-              <span className="text-[11.5px] text-[#888]">Refunded if no line can be improved.</span>
+              <span className="text-[11.5px] text-[#888]">Credits are restored if no line can be improved.</span>
             </div>
             <p className="mt-3 text-[11px] text-[#888]">Your resume lines and this posting are sent to an AI model to write the suggestions. Nothing is sent to {company}.</p>
           </section>

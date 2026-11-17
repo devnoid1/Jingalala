@@ -44,8 +44,8 @@ def fetch_jobs_for_new_user(db: Session, user: User) -> None:
 # the catalog outgrows it.
 
 # subscription_tier values (billing_service) -> Jobify plan ids (jobify/src/data/plans.js)
-# Basic was retired (Free + Pro only); legacy tier names resolve to Pro.
-PLAN_BY_TIER = {"basic": "pro", "starter": "pro", "pro": "pro", "unlimited": "pro"}
+# Basic and Pro are the two sold plans; there is no free plan ("free" means no plan). Legacy tier names map to the nearest one.
+PLAN_BY_TIER = {"basic": "basic", "starter": "basic", "pro": "pro", "unlimited": "pro"}
 STATUS_BY_SUB = {"active": "active", "trialing": "active", "past_due": "past_due",
                  "canceled": "cancelled", "cancelled": "cancelled", "expired": "cancelled"}
 
@@ -71,6 +71,9 @@ def get_subscription(user: User = CURRENT_USER) -> dict[str, Any]:
         "plan": plan,
         "interval": "monthly",  # no interval column yet; set by the Phase 7 billing webhook
         "status": status,
+        # There is no free plan: the app is open only to an active plan (admins excepted). A payment that failed
+        # (past_due) pauses access until it succeeds, as the Terms say. The frontend sends everyone else to /plans.
+        "access": bool(user.is_superuser or (plan and status == "active")),
         "creditsRemaining": user.credits_balance or 0,
         "renewsAt": iso_utc(user.current_period_end),
     }

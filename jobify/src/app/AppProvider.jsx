@@ -29,9 +29,14 @@ export function AppProvider({ children }) {
   const user = mode === "demo" ? DEMO_USER : fromAuthUser(authUser);
 
   const [serverSub, setServerSub] = useState(null);
+  const [subState, setSubState] = useState("loading");   // loading | ready | error (an API failure never locks people out)
+  // Returning from hosted checkout: the plan arrives by webhook a few seconds later, so don't treat "no plan yet" as final.
+  const [checkoutPending, setCheckoutPending] = useState(() => new URLSearchParams(search).get("checkout") === "success");
   const refreshSubscription = useCallback(() => {
     if (!isLive() || !isSignedIn) return Promise.resolve(null);
-    return api("/me/subscription").then((s) => { setServerSub(s); return s; }).catch(() => null);
+    return api("/me/subscription")
+      .then((s) => { setServerSub(s); setSubState("ready"); return s; })
+      .catch(() => { setSubState("error"); return null; });
   }, [isSignedIn]);
   useEffect(() => { if (live && isSignedIn) refreshSubscription(); }, [live, isSignedIn, authUser?.id, refreshSubscription]);
   // Landing straight on Jobs: request the first page the moment auth is ready, not after the screen has downloaded and mounted.
@@ -60,12 +65,17 @@ export function AppProvider({ children }) {
     if (!live || !isSignedIn || new URLSearchParams(search).get("checkout") !== "success") return undefined;
     let tries = 0;
     let stopped = false;
+    setCheckoutPending(true);
     const tick = async () => {
       const sub = await refreshSubscription();
       if (stopped) return;
-      if (sub?.plan === "pro") return toast("Payment received. Your Pro plan is active.");
+      if (sub?.access) {
+        setCheckoutPending(false);
+        const name = getPlan(sub.plan)?.name;
+        return toast(name ? `Payment received. Your ${name} plan is active.` : "Payment received. Your plan is active.");
+      }
       if (++tries < 12) setTimeout(tick, 2500);
-      else toast("Your payment is still processing. Your plan and credits will appear shortly.");
+      else setCheckoutPending(false);   // gives up: the app sends them to /plans?checkout=pending with an explanation
     };
     tick();
     return () => { stopped = true; };
@@ -81,6 +91,10 @@ export function AppProvider({ children }) {
       isSignedIn: mode === "demo" || !!isSignedIn,
       signOut: () => { clearAll(); return signOut({ redirectUrl: "/" }); },
       subscription: activeSub,
+      // There is no free plan: a signed-in account without an active plan (admins excepted, the server says so) is sent to /plans.
+      subscriptionLoading: mode === "app" && live && !!isSignedIn && subState === "loading",
+      needsPlan: mode === "app" && live && !!isSignedIn && subState === "ready" && serverSub?.access === false && !checkoutPending,
+      checkoutPending,
       setSubscription,
       refreshSubscription,
       plan: effectivePlan,
@@ -91,7 +105,7 @@ export function AppProvider({ children }) {
       dismissToast: (id) => setToasts((t) => t.filter((x) => x.id !== id)),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, live, user?.id, isLoaded, isSignedIn, activeSub, credits, toasts, toast, refreshSubscription, spendCredits]
+    [mode, live, user?.id, isLoaded, isSignedIn, activeSub, subState, serverSub, checkoutPending, credits, toasts, toast, refreshSubscription, spendCredits]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

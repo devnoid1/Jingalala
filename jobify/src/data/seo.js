@@ -5,7 +5,9 @@
  */
 import { PLANS } from "./plans.js";
 
+const basic = PLANS.find((p) => p.id === "basic");
 const pro = PLANS.find((p) => p.id === "pro");
+const n = (v) => v.toLocaleString("en-US");
 
 export const HOME_TITLE = "Jingalala - Job Search & Application Management";
 
@@ -14,8 +16,8 @@ export const PAGES = [
     path: "/",
     title: HOME_TITLE,
     description:
-      "Find jobs, tailor your resume to each one, track every application and keep replies in one inbox. Free to start; Pro is $" +
-      `${pro.monthly}/month or $${pro.yearly}/year.`,
+      "Find jobs, tailor your resume to each one, track every application and keep replies in one inbox. " +
+      `Basic is $${basic.monthly}/month, Pro is $${pro.monthly}/month. Try the demo workspace first.`,
   },
   {
     path: "/about",
@@ -27,8 +29,8 @@ export const PAGES = [
     path: "/pricing",
     title: "Pricing",
     description:
-      `Jingalala is free to start with 50 credits. Pro is $${pro.monthly} per month or $${pro.yearly} per year with ${pro.credits.toLocaleString("en-US")} credits a month. ` +
-      "See exactly what you receive after payment, how credits work, and how to cancel.",
+      `Basic is $${basic.monthly} per month or $${basic.yearly} per year with ${n(basic.credits)} credits a month. Pro is $${pro.monthly} per month or $${pro.yearly} per year with ${n(pro.credits)} credits a month. ` +
+      "See exactly what you receive after payment, how credits work, and that all payments are final.",
   },
   {
     path: "/contact",
@@ -38,7 +40,7 @@ export const PAGES = [
   {
     path: "/support",
     title: "Customer Support",
-    description: "Get help with Jingalala: billing, cancellation, refunds, your account, Gmail connections and data requests, with response times.",
+    description: "Get help with Jingalala: billing, cancellation, your account, Gmail connections and data requests, with response times.",
   },
   {
     path: "/terms",
@@ -53,12 +55,12 @@ export const PAGES = [
   {
     path: "/refund",
     title: "Refund & Cancellation Policy",
-    description: "How to cancel a Jingalala subscription, who is eligible for a refund, how to ask for one, and how long it takes.",
+    description: "Jingalala's refund and cancellation policy: all payments are final and non-refundable; how to cancel to stop future charges; how billing errors are handled.",
   },
   {
     path: "/delivery",
     title: "Delivery Policy",
-    description: "Jingalala is a digital service. What you receive after signing up or paying, how quickly, and what to do if it does not arrive.",
+    description: "Jingalala is a digital service. What you receive after paying, how quickly, and what to do if it does not arrive.",
   },
 ];
 

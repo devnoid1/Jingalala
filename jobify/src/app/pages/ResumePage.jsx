@@ -244,7 +244,7 @@ export default function ResumePage() {
                 ? <Button onClick={() => write(false)}>Write my resume · {costs.tailor} credits</Button>
                 : <Button onClick={() => setEditing(true)}>Set up your resume profile</Button>}
             </div>
-            <p className="mt-3 text-[11.5px] text-[#888]">{costs.tailor} credits, refunded if it can't be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
+            <p className="mt-3 text-[11.5px] text-[#888]">{costs.tailor} credits, restored if it can't be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
           </div>
         )}
 
@@ -263,7 +263,7 @@ export default function ResumePage() {
                 <Textarea aria-label="Describe the change" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="e.g. Make the summary shorter, or lead with my API work" className="min-h-[64px] text-[12.5px]" />
                 <div className="mt-2 flex items-center gap-2">
                   <Button size="sm" onClick={refine} disabled={working || request.trim().length < 3}><Send className="w-3.5 h-3.5" />Send · {costs.refine} credits</Button>
-                  <span className="text-[11.5px] text-[#888]">Refunded if nothing changes.</span>
+                  <span className="text-[11.5px] text-[#888]">Credits are restored if nothing changes.</span>
                 </div>
                 {resume.lastReply && <p role="status" className="mt-2 text-[12.5px] text-[#444] flex items-start gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#13A875]" />{resume.lastReply}</p>}
               </section>

@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthState } from "../../lib/auth.jsx";
 import { ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
-import { CURRENCIES, DISCOUNT_CODES, GST_RATE, formatMoney, getPlan } from "../../data/plans.js";
+import { CURRENCIES, DISCOUNT_CODES, GST_RATE, featureText, formatMoney, getPlan, introPeriod, yearlyListPrice } from "../../data/plans.js";
 import { env, hasApi } from "../../config/env.js";
 import { billingService } from "../../services/billingService.js";
 import { useApp } from "../AppProvider.jsx";
 import { Button, Field, Input, Select } from "../ui.jsx";
 
 const COUNTRIES = ["India", "United States", "United Kingdom", "Germany", "Singapore", "Canada", "Australia"];
+const legalLink = "underline hover:text-[#161616]";
 
 /**
  * Two checkouts. Live builds (VITE_API_BASE_URL set): LiveCheckout asks the backend for a hosted
@@ -24,23 +25,26 @@ function LiveCheckout() {
   const [params] = useSearchParams();
   const { isLoaded, isSignedIn, user } = useAuthState();
   const { subscription } = useApp();
-  const plan = getPlan("pro");
+  const plan = getPlan(params.get("plan"));
   const yearly = params.get("interval") === "yearly";
   const [state, setState] = useState("form"); // form | redirecting
   const [error, setError] = useState("");
+  const [accepted, setAccepted] = useState(false);
   useEffect(() => { document.title = "Checkout · Jingalala"; }, []);
 
   if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
-  if (params.get("plan") !== "pro") return <Navigate to="/plans" replace />;
+  if (!plan) return <Navigate to="/plans" replace />;
 
-  const alreadyPro = subscription?.plan === "pro" && subscription?.status === "active";
-  const total = yearly ? plan.yearly : plan.monthly;
+  // One subscription per account: a second one would bill the customer twice for the same service.
+  const hasPlan = Boolean(subscription?.plan) && ["active", "past_due"].includes(subscription?.status);
+  const intro = yearly ? null : plan.intro;
+  const dueToday = intro ? intro.amount : yearly ? plan.yearly : plan.monthly;
 
   const go = async () => {
     setError("");
     setState("redirecting");
     try {
-      const { checkoutUrl } = await billingService.createCheckout({ plan: plan.id, interval: yearly ? "yearly" : "monthly" });
+      const { checkoutUrl } = await billingService.createCheckout({ plan: plan.id, interval: yearly ? "yearly" : "monthly", acceptedPolicy: accepted });
       if (!checkoutUrl) throw new Error("The payment provider did not return a checkout page.");
       window.location.assign(checkoutUrl);
     } catch (e) {
@@ -51,19 +55,37 @@ function LiveCheckout() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] p-6 font-body">
-      <div className="w-full max-w-[460px] bg-white border border-[#E7E7E7] rounded-2xl p-7">
+      <div className="w-full max-w-[480px] bg-white border border-[#E7E7E7] rounded-2xl p-7">
         <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-[#444]"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
         <h1 className="mt-6 text-[18px] font-semibold">Jingalala {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
-        <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
-        <div className="mt-6 flex justify-between items-baseline border-t border-[#E7E7E7] pt-4">
-          <span className="text-[13px] text-[#626262]">Due today</span>
-          <span className="text-[20px] font-semibold">{formatMoney(total)}<span className="text-[12px] text-[#888] font-normal"> / {yearly ? "year" : "month"}</span></span>
+        <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
+
+        <div className="mt-6 border-t border-[#E7E7E7] pt-4">
+          <div className="flex justify-between items-baseline">
+            <span className="text-[13px] text-[#626262]">Due today</span>
+            <span className="text-[20px] font-semibold">{formatMoney(dueToday)}{intro ? <span className="text-[12px] text-[#888] font-normal"> intro {introPeriod(plan)}</span> : <span className="text-[12px] text-[#888] font-normal"> / year</span>}</span>
+          </div>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-[#444]" data-testid="renewal-terms">
+            {intro
+              ? <>Then {formatMoney(plan.monthly)} every month, starting after the first {intro.days} days. Renews automatically until you cancel. Cancel before the {intro.days} days end to avoid the full price.</>
+              : <>Then {formatMoney(plan.yearly)} every year. Renews automatically until you cancel.</>}
+          </p>
         </div>
-        <p className="mt-1 text-[11.5px] text-[#888]">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || "your account email"}.</p>
+        <p className="mt-2 text-[11.5px] text-[#888]">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
         {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-[#FFF7E6] border border-[#F3DFAE] text-[#7A5A00] px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
-        {alreadyPro && <p role="status" className="mt-3 text-[12.5px] text-[#13A875]">You are already on Pro.</p>}
+        {hasPlan && <p role="status" className="mt-3 text-[12.5px] rounded-lg bg-[#FDF3DC] text-[#7a5600] px-3 py-2">You already have a plan. To change it, cancel it first (see the <Link to="/refund#how-to-cancel" className={legalLink}>cancellation steps</Link>) or contact support.</p>}
+
+        {/* Acceptance of the no-refund policy: required before we create the payment, and recorded with it. */}
+        <label className="mt-5 flex items-start gap-2.5 text-[12.5px] leading-relaxed text-[#444] cursor-pointer">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#141414]" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} aria-describedby="policy-terms" />
+          <span id="policy-terms">
+            I have read the <Link to="/terms" target="_blank" className={legalLink}>Terms of Service</Link> and the <Link to="/refund" target="_blank" className={legalLink}>Refund &amp; Cancellation Policy</Link>.
+            I understand that <strong>all payments are final and non-refundable</strong>, and that my plan renews automatically until I cancel.
+          </span>
+        </label>
+
         {error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{error}</p>}
-        <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || alreadyPro}>
+        <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || hasPlan || !accepted}>
           {state === "redirecting" ? <><Loader2 className="w-4 h-4 animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
         </Button>
         <p className="mt-3 text-[11.5px] text-[#888] text-center">You will pay on our payment partner's hosted page. We never see or store card details.</p>
@@ -76,9 +98,10 @@ function LiveCheckout() {
 function DemoCheckout() {
   const nav = useNavigate();
   const { isLoaded, isSignedIn, user } = useAuthState();
-  const { subscription, setSubscription, toast } = useApp();
-  const plan = getPlan("pro");
-  const yearly = subscription.interval === "yearly";
+  const { setSubscription, toast } = useApp();
+  const [params] = useSearchParams();
+  const plan = getPlan(params.get("plan"));
+  const yearly = params.get("interval") === "yearly";
   const [currency, setCurrency] = useState("INR");
   const [code, setCode] = useState("");
   const [applied, setApplied] = useState(null);
@@ -93,8 +116,9 @@ function DemoCheckout() {
   useEffect(() => { document.title = "Checkout · Jingalala"; }, []);
 
   const totals = useMemo(() => {
+    if (!plan) return { list: 0, planDiscount: 0, codeDiscount: 0, gst: 0, total: 0 };
     const subtotal = yearly ? plan.yearly : plan.monthly;
-    const list = yearly ? plan.listMonthly * 12 : plan.listMonthly;
+    const list = yearly ? yearlyListPrice(plan) : plan.monthly;
     const planDiscount = list - subtotal;
     const codeDiscount = applied ? subtotal * DISCOUNT_CODES[applied] : 0;
     const taxable = subtotal - codeDiscount;
@@ -103,7 +127,7 @@ function DemoCheckout() {
   }, [plan, yearly, applied, form.country]);
 
   if (isLoaded && !isSignedIn) return <Navigate to="/signin?redirect_to=%2Fcheckout" replace />;
-  if (!subscription.plan) return <Navigate to="/plans" replace />;
+  if (!plan) return <Navigate to="/plans" replace />;
 
   const applyCode = () => {
     const c = code.trim().toUpperCase();
@@ -125,7 +149,7 @@ function DemoCheckout() {
     setState("processing");
     await new Promise((r) => setTimeout(r, 1400));
     if (outcome === "fail") return setState("failed");
-    setSubscription({ plan: plan.id, interval: subscription.interval, status: "demo" });
+    setSubscription({ plan: plan.id, interval: yearly ? "yearly" : "monthly", status: "demo" });
     setState("success");
   };
 
@@ -159,8 +183,8 @@ function DemoCheckout() {
             <Select id="cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-[130px] h-9 text-[12.5px]">{Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>Pay in {c}</option>)}</Select>
           </div>
           <div className="mt-10 flex justify-between items-baseline"><h1 className="text-[15px] font-semibold">Jingalala {plan.name} <span className="text-[#888] font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
-            <div><s className="text-[12px] text-[#888] mr-1.5">{formatMoney(plan.listMonthly, currency)}</s><span className="text-[15px] font-semibold">{formatMoney(yearly ? plan.yearly / 12 : plan.monthly, currency)}</span><span className="text-[12px] text-[#888]">/mo</span></div></div>
-          <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.slice(0, 3).map((f) => <li key={f}>{f}</li>)}</ul>
+            <div><span className="text-[15px] font-semibold">{formatMoney(yearly ? plan.yearly / 12 : plan.monthly, currency)}</span><span className="text-[12px] text-[#888]">/mo</span></div></div>
+          <ul className="mt-3 text-[13px] text-[#626262] list-disc pl-5 space-y-1">{plan.features.slice(0, 3).map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
           <div className="mt-6 rounded-xl border border-[#E7E7E7] p-3">
             <div className="flex items-center gap-2"><label htmlFor="code" className="sr-only">Discount code</label>
               <Input id="code" placeholder="Have a discount code?" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && applyCode()} className="border-0 h-9" />
@@ -190,6 +214,7 @@ function DemoCheckout() {
           <Field label="Country" htmlFor="cc"><Select id="cc" value={form.country} onChange={set("country")}>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
           <Field label="Address" htmlFor="ca" error={errors.address}><Input id="ca" autoComplete="street-address" placeholder="Street, city, postal code" value={form.address} onChange={set("address")} /></Field>
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={form.business} onChange={set("business")} />Purchasing as a business</label>
+          <p className="text-[12px] text-[#626262]">All payments are final and non-refundable. See the <Link to="/refund" className={legalLink}>Refund &amp; Cancellation Policy</Link>.</p>
           <Button type="submit" size="lg" disabled={state === "processing"}>{state === "processing" ? <><Loader2 className="w-4 h-4 animate-spin" />Processing…</> : "Continue to Payment"}</Button>
           <div className="flex gap-2 text-[12px]">
             <button type="button" className="underline text-[#626262]" onClick={() => pay("fail")}>Simulate failure</button>

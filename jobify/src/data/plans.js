@@ -1,56 +1,17 @@
 /**
- * Central plan + entitlement configuration: Free + Pro $4/month (2026-11-10; Basic was retired).
- * The home-page pricing section and /plans both derive from this list.
- * The backend mirrors id/monthly/yearly/credits in src/services/billing_service.py PLANS and
- * is authoritative for charging and credit grants; tests/test_billing_catalog.py fails if the
- * two drift. Frontend flags are UX hints only; the backend enforces entitlements.
+ * Plans. Jingalala has NO free plan: Basic and Pro are the only ways in (new accounts get no credits; see
+ * DEFAULT_SIGNUP_CREDITS in the backend). The home page, /pricing, /plans and checkout all render from this list.
+ *
+ * The backend mirrors id / monthly / yearly / credits / intro in src/services/plan_catalog.py and is authoritative for
+ * charging and granting; tests/test_billing_catalog.py fails if the two drift. The Dodo products must match too: the
+ * monthly product needs `trial_period_days` = intro.days and `trial_amount` = intro.amount (in cents) on its recurring
+ * price, otherwise the "first week" price shown here would not be what a customer is charged.
+ *
+ * Only list what the product really does. Nothing is gated by plan except the monthly credit allowance, so that is the
+ * one thing Pro adds. Prices, percentages and counts below are derived, never typed, so they cannot drift or be inflated.
  */
-export const PLANS = [
-  {
-    id: "free",
-    name: "Free",
-    description: "Try Jingalala with a starter balance of AI credits.",
-    monthly: 0,
-    yearly: 0,
-    listMonthly: 0,
-    badge: null,
-    highlight: null,
-    credits: 50, // one-time signup credits (backend default_signup_credits); not a sold plan
-    features: [
-      "50 AI credits to get started",
-      "Browse startup jobs",
-      "Track every application on one board",
-      "Resume and portfolio builder",
-    ],
-    limits: ["No HR outreach at large companies"],
-    cta: "Start for free",
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    description: "Everything you need to run a focused job search, with room to do more outreach.",
-    monthly: 4,
-    yearly: 40,
-    listMonthly: 20,
-    badge: "80% off",
-    highlight: "Limited offer",
-    credits: 1500,
-    features: [
-      "1,500 AI credits every month",
-      "Everything in Free",
-      "Company dossiers",
-      "Cold email drafts to startup founders",
-      "Outreach to HR teams at larger companies",
-    ],
-    limits: [],
-    cta: "Continue with Pro",
-  },
-];
 
-/**
- * What the credit-spending actions cost, shown on /pricing. The server decides the real cost
- * (src/services/credit_service.py CREDIT_COSTS); tests/test_site_compliance.py fails if this list drifts from it.
- */
+/** What the credit-spending actions cost, shown on /pricing. tests/test_site_compliance.py ties it to credit_service. */
 export const CREDIT_COSTS = [
   { id: "resume_import", label: "Read an uploaded resume into your profile (your first successful read is free)", credits: 5 },
   { id: "resume_tailor", label: "Tailor your resume to one job", credits: 10 },
@@ -59,10 +20,68 @@ export const CREDIT_COSTS = [
   { id: "founder_unlock", label: "Unlock the contact details on file for one company's founders", credits: 5 },
 ];
 
-/** Plans that can be bought (the backend sells these; "free" is the no-subscription state). */
-export const PAID_PLANS = PLANS.filter((p) => p.monthly > 0);
+const TAILOR_COST = CREDIT_COSTS.find((c) => c.id === "resume_tailor").credits;
+const n = (v) => v.toLocaleString("en-US");
 
-export const getPlan = (id) => PLANS.find((p) => p.id === id) || PLANS[0];
+const RAW_PLANS = [
+  {
+    id: "basic",
+    name: "Basic",
+    description: "Everything you need to run a focused job search.",
+    monthly: 5,
+    yearly: 50,
+    credits: 500,
+    // Paid first period: `amount` USD for the first `days` days, then the monthly price. `credits` is the allowance for that
+    // first period; the full monthly allowance is added when the first full-price payment succeeds.
+    intro: { amount: 2, days: 7, credits: 125 },
+    banner: null,
+    features: (p) => [
+      { text: `${n(p.credits)} AI credits every month`, href: "/pricing#credits" },
+      `Up to ${Math.floor(p.credits / TAILOR_COST)} tailored resumes a month`,
+      "Job board with match scores and filters",
+      "Application board with notes, interviews and offers",
+      "Your own Jingalala inbox: replies move your cards",
+      "ATS keyword pointers for every job",
+      "Founder profiles and email drafts (contact details unlock with credits)",
+      "Portfolio builder",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    description: "Three times the credits for a heavier search.",
+    monthly: 8,
+    yearly: 80,
+    credits: 1500,
+    intro: { amount: 3, days: 7, credits: 375 },
+    // Honest label: credits per dollar really are higher on Pro (see creditsPerDollar). Never "limited offer" unless it is.
+    banner: "BEST VALUE",
+    features: (p) => [
+      "Same as Basic, plus",
+      { text: `${n(p.credits)} AI credits every month (${p.credits / RAW_PLANS[0].credits}x Basic)`, href: "/pricing#credits" },
+      `Up to ${Math.floor(p.credits / TAILOR_COST)} tailored resumes a month`,
+    ],
+  },
+];
+
+/** `features` above are written as functions of the plan so every figure comes from the plan's own numbers. */
+export const PLANS = RAW_PLANS.map((p) => ({ ...p, features: p.features(p) }));
+
+export const getPlan = (id) => PLANS.find((p) => p.id === id) || null;
+/** A feature is a string, or { text, href } when part of it links somewhere. */
+export const featureText = (f) => (typeof f === "string" ? f : f.text);
+
+// ---- derived figures (no typed-in prices) -------------------------------------------------------------------------
+/** What twelve months cost at the monthly price: the honest "was" price for the yearly plan. */
+export const yearlyListPrice = (plan) => plan.monthly * 12;
+export const yearlySavings = (plan) => yearlyListPrice(plan) - plan.yearly;
+export const yearlyOffPercent = (plan) => Math.round((yearlySavings(plan) / yearlyListPrice(plan)) * 100);
+/** Whole months of the monthly price that the yearly price saves ("2 months free"). */
+export const yearlyMonthsFree = (plan) => Math.round(yearlySavings(plan) / plan.monthly);
+export const creditsPerDollar = (plan) => Math.round(plan.credits / plan.monthly);
+export const introPeriod = (plan) => (plan.intro.days === 7 ? "week" : `${plan.intro.days} days`);
+/** "First week, then $5/Mo" */
+export const introLabel = (plan) => `First ${introPeriod(plan)}, then $${plan.monthly}/Mo`;
 
 export const CURRENCIES = {
   USD: { rate: 1, locale: "en-US" },
@@ -78,8 +97,6 @@ export const formatMoney = (usd, currency = "USD") => {
     maximumFractionDigits: 2,
   }).format(v);
 };
-
-export const yearlySavings = (plan) => plan.monthly * 12 - plan.yearly;
 
 /** Demo discount codes (frontend simulation only). */
 export const DISCOUNT_CODES = { WELCOME10: 0.1, STUDENT20: 0.2 };

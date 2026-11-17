@@ -161,14 +161,15 @@ def user_for(db: Session, claims: dict[str, Any]) -> User:
 
 
 def _provision(db: Session, sub: str, email: str, claims: dict[str, Any]) -> User:
-    credits = settings.default_signup_credits
+    credits = settings.signup_credits   # 0 in production: no free plan
     user = User(auth_user_id=sub, email=email or f"{sub}@auth.user", full_name=_display_name(claims, email),
                 hashed_password="", subscription_tier="free", credits_balance=credits, is_active=True, is_superuser=False)
     try:
         db.add(user)
         db.flush()
-        db.add(CreditTransaction(user_id=user.id, amount=credits, balance_after=credits, action="welcome_bonus",
-                                 notes="Complimentary signup credits"))
+        if credits > 0:   # no free plan: by default there is no welcome balance, so no "welcome bonus" row either
+            db.add(CreditTransaction(user_id=user.id, amount=credits, balance_after=credits, action="welcome_bonus",
+                                     notes="Complimentary signup credits"))
         db.commit()
     except IntegrityError:          # two first requests raced: the other one created the user
         db.rollback()

@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PAGES, fullTitle } from "../src/data/seo.js";
+import { PLANS } from "../src/data/plans.js";
 import { IDENTITY, SITE_URL, SUPPORT_EMAIL, identityGaps } from "../src/data/business.js";
 
 const args = new Set(process.argv.slice(2));
@@ -71,11 +72,15 @@ const C = "Checklist";
 check(has("/about", "Jingalala", "what we do", "what we never do", "Who operates Jingalala"), C, "About Us explains what Jingalala does and who operates it");
 check(has("/contact", SUPPORT_EMAIL, "Response time"), C, "Contact Us shows a support email and a response time");
 check(Boolean(IDENTITY.phone) && has("/contact", IDENTITY.phone), C, "Contact Us shows a working phone number (IDENTITY.phone)", { soft: true });
-check(has("/pricing", "$4", "$40", "per month", "per year", "renews") || (has("/pricing", "$4", "$40") && /billed (monthly|annually)/i.test(pages["/pricing"]?.text ?? "")), C, "Pricing shows each plan, its price and its billing frequency");
+const priced = PLANS.every((p) => has("/pricing", p.name, `$${p.monthly}`, `$${p.yearly}`, `First week, then $${p.monthly}/Mo`));
+check(priced && /billed monthly/i.test(pages["/pricing"]?.text ?? "") && has("/pricing", "per year", "Annually", "renews"), C, "Pricing shows each plan (Basic, Pro), its price, the intro week and its billing frequency, both monthly and yearly");
+check(["/", "/pricing"].every((p) => has(p, "All payments are final and non-refundable")), C, "Pricing (home and /pricing) says, before checkout, that all payments are final and non-refundable");
 check(has("/pricing", "What you get after you pay", "How credits work"), C, "Product demonstration: Pricing explains exactly what customers receive after payment and what credits cost");
 check(has("/terms", "Plans, credits and billing", "Service limitations", "obligations"), C, "Terms & Conditions cover customer obligations and service limitations");
 check(has("/privacy", "Gmail and Google user data", "Limited Use", "Who we share data with"), C, "Privacy Policy explains user data and Gmail-connected data");
-check(has("/refund", "How to cancel", "When you are eligible for a refund", "How to ask for a refund", "business days"), C, "Refund & Cancellation Policy states eligibility, procedure and timelines");
+check(has("/refund", "No refunds", "non-refundable", "How to cancel", "What happens when you cancel", "Billing errors and your legal rights", "business days"), C, "Refund & Cancellation Policy states the no-refund rule, how to cancel, what happens after, and how billing errors and legal rights are handled");
+const checkout = existsSync(path.join(dist, "..", "src/app/pages/CheckoutPage.jsx")) ? await readFile(path.join(dist, "..", "src/app/pages/CheckoutPage.jsx"), "utf8") : "";
+check(/non-refundable/.test(checkout) && /!accepted/.test(checkout) && /acceptedPolicy/.test(checkout), C, "Checkout requires an explicit, recorded acknowledgement that payments are final and non-refundable");
 check(has("/support", "Common requests", "Response time"), C, "Customer Support is a real page with channels and response times");
 check(has("/delivery", "digital", "What you receive", "When you receive it"), C, "Delivery Policy explains digital delivery (Razorpay asks for a shipping/delivery policy)");
 const home = pages["/"]?.html ?? "";
@@ -91,9 +96,19 @@ const BAD = [
   [/\btest mode\b/i, "'test mode' wording on a public page"],
   [/jingalala\.app/i, "reference to a domain you do not own (jingalala.app)"],
   [/\d[\d,]*\+ roles/i, "unverifiable job-count claims"],
+  // Business rules: no free plan, no refunds. A negated mention ("there is no free plan") is fine.
+  [/(?<!no )(?<!\bno\b )free (plan|tier|forever|version|trial)|get started free|start for free|no card needed|\$0\b/i, "a free plan or free trial (Jingalala has none)"],
+  [/money[- ]back|full refund|refund(ed)? in full|\d+[- ]day refund|eligible for a refund|(?<!non-)refundable|satisfaction guarantee|risk[- ]free|cancel(lation)? (within|for a) refund/i, "a refund promise (Jingalala has a no-refund policy)"],
 ];
+// The business-rule patterns look at affirmative sentences only: "we do not give refunds or money back" and "there is no
+// free plan" are exactly what the pages must say, so sentences containing a negation are ignored for those patterns.
+const NEGATION = /\b(no|not|non|never|cannot|without|nothing)\b|n't/i;
+const affirmative = (text) => text.split(/(?<=[.!?])\s+/).filter((s) => !NEGATION.test(s)).join(" ");
+// For "free", drop only the negated phrase itself, so "Free plan, no card needed" is still caught.
+const withoutNegatedFree = (text) => text.replace(/\b(no|not a|isn't a|without a)\s+free\s+(plan|tier|version|trial)s?\b/gi, "");
 for (const [re, label] of BAD) {
-  const hit = Object.entries(pages).find(([, v]) => re.test(v.text));
+  const view = /refund/.test(label) ? affirmative : /free/.test(label) ? withoutNegatedFree : (t) => t;
+  const hit = Object.entries(pages).find(([, v]) => re.test(view(v.text)));
   check(!hit, "Content", `No ${label}${hit ? ` (found on ${hit[0]})` : ""}`);
 }
 const brandHit = ["/", "/about", "/pricing"].find((p) => /\b(Stripe|Figma|Notion|Vercel|Linear)\b/.test(pages[p]?.text ?? ""));

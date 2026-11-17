@@ -37,23 +37,28 @@ export const IDENTITY = {
 };
 
 /**
- * Commercial terms quoted by the policy pages. Changing a number here changes every page that mentions it.
+ * Commercial terms quoted by the policy pages. Changing a value here changes every page that mentions it.
  * These are business decisions (they are promises to customers): review them before publishing.
+ *
+ * Jingalala has a NO-REFUND policy: every payment is final. The only money that goes back is (a) a charge made in error
+ * (for example the same period billed twice) or for a service that was never delivered, and (b) anything the law of the
+ * customer's country gives them a non-waivable right to. Nothing else is refunded, and the pages say so before checkout.
  */
 export const POLICY = {
-  /** Billing / checkout provider named in the Terms, Privacy and Refund pages. Change this if you switch gateways. */
+  /** Billing / checkout provider named in the Terms, Privacy, Refund and Delivery pages. Change this if you switch gateways. */
   paymentPartner: "Dodo Payments",
   paymentPartnerRole: "our merchant of record",
   /** Where a customer manages or cancels a subscription with that provider. Verify it works for your account first. */
   customerPortalUrl: "https://customer.dodopayments.com",
   currency: "USD",
   supportResponse: "within 1 business day",
-  /** First-payment refund window and the most credits that payment's grant may have been used for. */
-  refundWindowDays: 7,
-  refundMaxUsedPercent: 10,
-  refundDecisionBusinessDays: 3,
-  refundPayoutBusinessDays: "5 to 10",
-  /** If a paid plan is not active after payment and we cannot fix it in this time, the payment is refunded. */
+  /** Version tag recorded with each checkout (Dodo payment metadata) as proof the customer accepted the no-refund policy. */
+  policyVersion: "no-refunds-v1",
+  /** A charge made in error is reversed within this many business days of us confirming it. */
+  billingErrorBusinessDays: 5,
+  /** After a reversal, how long the money takes to reach the original payment method. */
+  payoutBusinessDays: "5 to 10",
+  /** If a paid plan is not active after payment and we cannot fix it in this time, that payment is returned. */
   deliveryFixBusinessDays: 3,
   cancelByEmailBusinessDays: 2,
   grievanceAckHours: 48,
