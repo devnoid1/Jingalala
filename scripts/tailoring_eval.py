@@ -27,9 +27,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from src.jobify.services.tailoring.pipeline import Extracted, Requirement
-from src.jobify.services.tailoring.profile import Profile, claims_text, paid_years
-from src.jobify.services.tailoring.skills import mentions, vocab_hits
+from src.jobify.resume.tailoring.pipeline import Extracted, Requirement
+from src.jobify.resume.tailoring.profile import Profile, claims_text, paid_years
+from src.jobify.resume.tailoring.skills import mentions, vocab_hits
 
 TODAY = date(2026, 11, 10)
 
@@ -281,7 +281,7 @@ def dump(tag: str, case: Case, extracted, match_items, units) -> None:
 
 
 async def run_case(case: Case, llm) -> Result:
-    from src.jobify.services.tailoring import pipeline
+    from src.jobify.resume.tailoring import pipeline
 
     profile = Profile.model_validate(case.profile)
     counted = CountingLLM(llm)
@@ -397,7 +397,7 @@ def guard_scores(make_checker) -> str:
 
 
 def grounding_checker(profile: Profile, job: dict, posting: str):
-    from src.jobify.services.tailoring.grounding import Grounding
+    from src.jobify.resume.tailoring.grounding import Grounding
 
     g = Grounding(profile, job, TODAY)
     return lambda text: g.check(text).flagged()
@@ -413,7 +413,7 @@ def main(argv: list[str]) -> None:
     if argv[0] == "guard":
         print(guard_benchmark())
         return
-    from src.jobify.services.tailoring.llm import ChatChainLLM
+    from src.jobify.resume.tailoring.llm import ChatChainLLM
 
     only = set(argv[argv.index("--cases") + 1].split(",")) if "--cases" in argv else None
     repeat = int(argv[argv.index("--repeat") + 1]) if "--repeat" in argv else 1

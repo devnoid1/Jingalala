@@ -915,25 +915,25 @@ except Exception as e:
 
 # Jobify product API (jobify/docs/INTEGRATION.md). Not wrapped in try/except: the
 # product UI depends on it, so an import error should stop startup, not hide it.
-from src.jobify.routers.me_jobs import router as jobify_router
+from src.jobify.jobs.router import router as jobify_router
 app.include_router(jobify_router)
-from src.jobify.routers.applications import router as jobify_applications_router
+from src.jobify.applications.router import router as jobify_applications_router
 app.include_router(jobify_applications_router)
-from src.jobify.routers.gmail import router as jobify_gmail_router
+from src.jobify.mail.gmail_router import router as jobify_gmail_router
 app.include_router(jobify_gmail_router)
-from src.jobify.routers.inbox import router as jobify_inbox_router
+from src.jobify.mail.inbox_router import router as jobify_inbox_router
 app.include_router(jobify_inbox_router)
-from src.jobify.routers.founders import router as jobify_founders_router
+from src.jobify.founders.router import router as jobify_founders_router
 app.include_router(jobify_founders_router)
-from src.jobify.routers.portfolio import router as jobify_portfolio_router
+from src.jobify.portfolio.router import router as jobify_portfolio_router
 app.include_router(jobify_portfolio_router)
-from src.jobify.routers.chat import router as jobify_chat_router
+from src.jobify.chat.router import router as jobify_chat_router
 app.include_router(jobify_chat_router)
-from src.jobify.routers.resume import router as jobify_resume_router
+from src.jobify.resume.profile_import_router import router as jobify_resume_router
 app.include_router(jobify_resume_router)
-from src.jobify.routers.resume_studio import router as jobify_resume_studio_router
+from src.jobify.resume.router import router as jobify_resume_studio_router
 app.include_router(jobify_resume_studio_router)
-from src.jobify.routers.rag import router as jobify_rag_router
+from src.jobify.rag.router import router as jobify_rag_router
 app.include_router(jobify_rag_router)
 from src.api.routers.ops_router import router as ops_router
 app.include_router(ops_router)
@@ -2275,7 +2275,7 @@ async def market_intelligence():
 
 # ── Jobs ──────────────────────────────────────────────────────────────────────
 
-# GET /api/jobs and GET /api/jobs/{job_id} moved to src/jobify/routers/me_jobs.py (Jobify contract).
+# GET /api/jobs and GET /api/jobs/{job_id} moved to src/jobify/jobs/router.py (Jobify contract).
 
 
 @app.get("/api/jobs/pending-outreach", tags=["jobs"], response_model=PendingOutreachResponse)
