@@ -11,14 +11,12 @@ import { PLANS } from "./plans.js";
 
 const UPDATED = "17 November 2026";
 
+const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
-const FREE = PLANS.find((p) => p.id === "free");
-const usd = (n) => `$${n}`;
+const usd = (v) => `$${v}`;
 const n = (v) => v.toLocaleString("en-US");
 const operator = operatorName();
 const partner = POLICY.paymentPartner;
-const maxUsedMonthly = Math.floor((PRO.credits * POLICY.refundMaxUsedPercent) / 100);
-const maxUsedYearly = Math.floor((PRO.credits * 12 * POLICY.refundMaxUsedPercent) / 100);
 
 const operatedBy = operator
   ? [`Jingalala is operated by ${operator}${formatAddress() ? `, ${formatAddress()}` : ""}.`]
@@ -157,7 +155,8 @@ export const TERMS = {
     {
       heading: "The service",
       paragraphs: [
-        "Jingalala is a digital service delivered online. It provides job search, resume tailoring, application tracking, an application inbox, founder contact lookup and related tools. We do not apply to jobs for you and we do not send email unless you press Send. We are not an employer or recruiter and do not guarantee interviews, offers or any outcome.",
+        "Jingalala is a paid digital service delivered online. It provides job search, resume tailoring, application tracking, an application inbox, founder contact lookup and related tools. You need an active Basic or Pro plan to use the app; there is no free plan. The demo workspace is open to everyone and uses sample data only.",
+        "We do not apply to jobs for you and we do not send email unless you press Send. We are not an employer or recruiter and do not guarantee interviews, offers or any outcome.",
       ],
     },
     {
@@ -173,12 +172,14 @@ export const TERMS = {
     {
       heading: "Plans, credits and billing",
       items: [
-        `There is a Free plan and one paid plan, Pro. Free gives a one-time balance of ${FREE.credits} credits. Pro costs ${usd(PRO.monthly)} per month or ${usd(PRO.yearly)} per year and adds ${n(PRO.credits)} credits for each month of the plan (a yearly payment adds twelve months of credits at once).`,
+        `Basic costs ${usd(BASIC.monthly)} per month or ${usd(BASIC.yearly)} per year and adds ${n(BASIC.credits)} credits for each month of the plan. Pro costs ${usd(PRO.monthly)} per month or ${usd(PRO.yearly)} per year and adds ${n(PRO.credits)} credits for each month of the plan. A yearly payment adds twelve months of credits at once.`,
+        `Intro offer: a new monthly subscriber can pay ${usd(BASIC.intro.amount)} (Basic) or ${usd(PRO.intro.amount)} (Pro) for the first ${BASIC.intro.days} days, with an introductory allowance of ${n(BASIC.intro.credits)} or ${n(PRO.intro.credits)} credits. After those ${BASIC.intro.days} days the plan renews automatically at the monthly price, and that month's credits are added when the payment is confirmed. The intro offer is for a customer's first subscription only. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
         `Some actions cost credits (for example resume tailoring and founder unlock). The cost is shown before you spend it and is decided by our servers. Credits have no cash value, cannot be transferred or sold, and do not expire while your account is active.`,
-        `Prices are in ${POLICY.currency}. Paid plans are billed in advance through ${partner}, ${POLICY.paymentPartnerRole}, and renew automatically every month or year until cancelled. Taxes are added at checkout where they apply. If a renewal payment fails, your Pro access may be paused until it succeeds.`,
+        `Prices are in ${POLICY.currency}. Plans are billed in advance through ${partner}, ${POLICY.paymentPartnerRole}, and renew automatically every month or year until cancelled. Taxes are added at checkout where they apply. If a renewal payment fails, your plan may be paused until it succeeds.`,
         "We will tell you before a price change and it applies from your next renewal, not to a period you have already paid for.",
-        "Credits are refunded automatically when a paid task fails or produces nothing.",
-        "You can cancel at any time and may be eligible for a refund as set out in the Refund & Cancellation Policy, which is part of these terms.",
+        "All payments are final and non-refundable, as set out in the Refund & Cancellation Policy, which is part of these terms. You must confirm that you have read it at checkout.",
+        "Credits are restored automatically when a paid task fails or produces nothing. This restores credits; it is not a refund of money.",
+        "You can cancel at any time to stop future charges. Cancelling does not refund anything already paid.",
       ],
     },
     {
@@ -186,7 +187,7 @@ export const TERMS = {
       items: [
         "Do not scrape, resell or bulk-export our data, probe or disrupt the service, bypass credits or limits, or use it to break the law or others' rights.",
         "Founder and contact details, including emails, may be unverified or incomplete. Use them respectfully, for individual and relevant messages, and in line with the anti-spam and privacy laws that apply to you.",
-        "Sending is capped per day and may be limited or stopped if it looks abusive. We may suspend or end accounts that break these terms.",
+        "Sending is capped per day and may be limited or stopped if it looks abusive. We may suspend or end accounts that break these terms, and no payment is refunded when we do.",
       ],
     },
     {
@@ -207,7 +208,7 @@ export const TERMS = {
     {
       heading: "Liability",
       paragraphs: [
-        "To the extent the law allows, Jingalala is not liable for indirect or consequential loss, lost opportunities or lost data, and our total liability for any claim is limited to what you paid us in the 12 months before it. Nothing here limits liability that cannot be limited by law.",
+        "To the extent the law allows, Jingalala is not liable for indirect or consequential loss, lost opportunities or lost data, and our total liability for any claim is limited to what you paid us in the 12 months before it. Nothing here limits liability that cannot be limited by law, or any right you have under the law where you live that cannot be waived by agreement.",
       ],
     },
     ...(IDENTITY.governingLaw || IDENTITY.jurisdiction
@@ -221,7 +222,7 @@ export const TERMS = {
     {
       heading: "Ending your use",
       paragraphs: [
-        `You can stop using Jingalala and delete your account at any time. Questions or notices: ${SUPPORT_EMAIL}.`,
+        `You can stop using Jingalala, cancel your plan and delete your account at any time. Cancelling or deleting your account does not entitle you to a refund. Questions or notices: ${SUPPORT_EMAIL}.`,
       ],
     },
   ],
@@ -231,19 +232,41 @@ export const REFUND = {
   title: "Refund & Cancellation Policy",
   updated: UPDATED,
   intro:
-    "You can cancel Jingalala at any time. This page explains how to cancel, when we refund, how to ask, and how long it takes. It applies to the Pro plan; the Free plan is free and has nothing to refund.",
+    "Jingalala is a paid digital service. All payments are final and non-refundable. We do not give refunds or money back after any payment, including the intro-week payment, monthly and yearly renewals, unused time and unused credits, whatever the reason. You can cancel at any time to stop future charges.",
   highlights: [
-    ["Cancel any time", "You will not be charged again once your cancellation is in. There is no cancellation fee."],
-    [`${POLICY.refundWindowDays}-day refund`, `Ask within ${POLICY.refundWindowDays} days of your first Pro payment, having used no more than ${POLICY.refundMaxUsedPercent}% of the credits it added, and we refund it in full.`],
-    ["Failed tasks", "Credits are given back automatically when a paid task fails or produces nothing."],
-    ["How long", `We decide within ${POLICY.refundDecisionBusinessDays} business days. Money reaches your original payment method in ${POLICY.refundPayoutBusinessDays} business days.`],
+    ["No refunds", "Every payment is final, whether or not you used the service."],
+    ["Cancel any time", "Cancelling stops future charges. It does not refund anything you have already paid."],
+    ["Check before you pay", "Open the demo workspace first (sample data, no sign-up). At checkout you confirm that you have read this policy."],
+    ["Billing errors", `A charge made in error, such as the same period billed twice, is reversed. Write to us and we reply ${POLICY.supportResponse}.`],
   ],
   sections: [
     {
+      heading: "No refunds",
+      paragraphs: ["All fees are non-refundable once paid. We do not refund, credit back or otherwise return money for:"],
+      items: [
+        "The intro-week payment, whether or not you cancel afterwards.",
+        "Monthly renewals and yearly plans, including a renewal you forgot to cancel before it was charged.",
+        "The unused part of a billing period, including after you cancel or delete your account.",
+        "Unused credits. Credits have no cash value.",
+        "Change of mind, not using the service, or not needing it any more.",
+        "Not getting interviews, offers or replies, or disagreeing with the content of an AI-generated result. We do not guarantee outcomes.",
+        "An account suspended or closed for breaking the Terms of Service.",
+      ],
+    },
+    {
+      heading: "Before you pay",
+      items: [
+        "Try the demo workspace first. It uses sample data and needs no sign-up.",
+        "The pricing cards, this page and the checkout page show the price, how often you are billed, and that payments are final.",
+        "At checkout you must tick a box confirming that you have read this policy and understand that your payment is non-refundable. The version of the policy you accepted is recorded with the payment.",
+        `Intro offer: you pay ${usd(BASIC.intro.amount)} (Basic) or ${usd(PRO.intro.amount)} (Pro) today and the plan renews at the full monthly price after ${BASIC.intro.days} days. The intro payment is final. To avoid the full price, cancel before the ${BASIC.intro.days} days end.`,
+      ],
+    },
+    {
       heading: "How to cancel",
       items: [
-        `Yourself, any time: open the ${partner} customer portal at ${POLICY.customerPortalUrl}, sign in with the email you paid with, open Subscriptions and choose Cancel.`,
-        `By email: write to ${SUPPORT_EMAIL} from your Jingalala account email with the subject "Cancel subscription". We cancel it within ${POLICY.cancelByEmailBusinessDays} business days and confirm by email. Send it at least ${POLICY.cancelByEmailBusinessDays} business days before your renewal date to be sure it takes effect first.`,
+        `Yourself, any time: open the ${partner} customer portal at ${POLICY.customerPortalUrl}, sign in with the email you paid with, open Subscriptions and choose Cancel. You can cancel at the next billing date, so the plan stays active until the period you paid for ends, or cancel immediately, so it ends at once and the unused time is not refunded.`,
+        `By email: write to ${SUPPORT_EMAIL} from your Jingalala account email with the subject "Cancel subscription". We cancel it at your next billing date within ${POLICY.cancelByEmailBusinessDays} business days and confirm by email. Send it at least ${POLICY.cancelByEmailBusinessDays} business days before your renewal date to be sure it takes effect first.`,
         "To avoid the next charge, cancel before your renewal date. Deleting your Jingalala account does not by itself stop a subscription; cancel it first.",
       ],
     },
@@ -251,55 +274,29 @@ export const REFUND = {
       heading: "What happens when you cancel",
       items: [
         "You will not be charged again.",
-        "When the cancellation takes effect you move to the Free plan. You can keep using Free and sign in as before.",
-        "Credits already in your balance stay in your account.",
+        "Your plan ends when the period you paid for ends, or at once if you cancel immediately. Nothing already paid is refunded.",
+        "After your plan ends the app is locked until you subscribe again. Your profile, applications and resumes are kept, and your remaining credits stay in your balance. You can delete your account and data at any time.",
       ],
     },
     {
-      heading: "When you are eligible for a refund",
+      heading: "Billing errors and your legal rights",
       items: [
-        `First payment: within ${POLICY.refundWindowDays} days of your first Pro payment, if you have used no more than ${POLICY.refundMaxUsedPercent}% of the credits that payment added (${n(maxUsedMonthly)} credits on a monthly plan, ${n(maxUsedYearly)} on a yearly plan). Refund: the full amount.`,
-        "Duplicate or accidental charge: you were charged twice for the same period, or charged after you cancelled in time. Refund: the extra or wrongly taken amount.",
-        `Not delivered: you paid but Pro and its credits did not appear on your account and we could not fix it within ${POLICY.deliveryFixBusinessDays} business days of you telling us. Refund: the full amount.`,
-        "Where the law gives you a right to a refund, that right is not affected by this policy.",
-      ],
-    },
-    {
-      heading: "When we do not refund",
-      items: [
-        "A renewal you did not cancel before it was charged, unless it is one of the cases above.",
-        "The unused part of a billing period after you cancel. Pro features end when the cancellation takes effect; no part of the period is refunded.",
-        `A first payment where more than ${POLICY.refundMaxUsedPercent}% of its credits are already used, or a request made after ${POLICY.refundWindowDays} days.`,
-        "Disagreement with the content of an AI-generated result, or not getting interviews or offers. We do not guarantee outcomes.",
-        "An account closed for breaking the Terms of Service.",
-      ],
-    },
-    {
-      heading: "How to ask for a refund",
-      items: [
-        `Email ${SUPPORT_EMAIL} from your account email with the subject "Refund request", or use the form on the Contact page.`,
-        "Include the date and amount of the payment and the receipt or payment ID from the email you received when you paid. Tell us briefly why.",
-        `We reply ${POLICY.supportResponse} and decide within ${POLICY.refundDecisionBusinessDays} business days of having what we need.`,
-      ],
-    },
-    {
-      heading: "How refunds are paid",
-      items: [
-        `Refunds go back to the card or method you paid with, through ${partner}. We cannot send them anywhere else.`,
-        `Once approved, it usually reaches you in ${POLICY.refundPayoutBusinessDays} business days, depending on your bank or card issuer. Your statement may show it under the payment partner's name.`,
-        "The refund includes any tax charged on that payment. If your bank converted currency, the amount you get back can differ slightly with exchange rates; we cannot control that.",
+        `A charge made in error is not a purchase, so the no-refund rule does not cover it. Examples: the same period charged twice, an amount different from the price shown at checkout, or a charge after a cancellation that took effect before the renewal. Tell us; we reply ${POLICY.supportResponse} and reverse confirmed errors within ${POLICY.billingErrorBusinessDays} business days.`,
+        `If you paid and your plan did not activate, and we cannot fix it within ${POLICY.deliveryFixBusinessDays} business days of you telling us, we return that payment, because we did not provide what you paid for.`,
+        "Nothing in this policy limits a right you have under the law where you live that cannot be waived by agreement.",
+        `Money returned under this section goes back to the card or method used for the payment, through ${partner}, including any tax charged on it. It usually reaches you in ${POLICY.payoutBusinessDays} business days, depending on your bank. If your bank converted currency, the amount can differ slightly.`,
       ],
     },
     {
       heading: "Credits",
       paragraphs: [
-        "When a paid task fails, times out or produces nothing, the credits it cost are returned to your balance automatically. Credits have no cash value and are not paid out as money.",
+        "When a paid task fails, times out or produces nothing, the credits it cost are returned to your balance automatically. This restores credits; it is not a refund of money, and credits have no cash value.",
       ],
     },
     {
       heading: "Disputes and chargebacks",
       paragraphs: [
-        "If you think a charge is wrong, please write to us first; we usually fix it faster than a bank dispute. If a chargeback is filed we may pause the account while it is looked into.",
+        "If you think a charge is wrong, please write to us first; we fix confirmed errors quickly, usually faster than a bank dispute. If a chargeback is filed for a payment that is final under this policy, we may pause the account while it is looked into, and we will give the payment provider this policy, the version you accepted at checkout and the records needed to respond.",
       ],
     },
   ],
@@ -311,17 +308,17 @@ export const DELIVERY = {
   intro:
     "Jingalala is a digital service delivered online. Nothing is shipped, so there are no shipping charges and no delivery address is needed. This page explains what you receive, when, and what to do if it does not arrive.",
   highlights: [
-    ["Free plan", `Available as soon as you sign in, with ${FREE.credits} credits.`],
-    ["Pro plan", `Active in your account shortly after payment is confirmed, with ${n(PRO.credits)} credits for each month you paid for.`],
+    ["Basic and Pro", "Active in your account shortly after your payment is confirmed."],
+    ["Intro week", `${n(BASIC.intro.credits)} credits (Basic) or ${n(PRO.intro.credits)} (Pro) for the first ${BASIC.intro.days} days, then the full monthly credits.`],
     ["Access", "In your browser at jingalala.work. No download or installation."],
-    ["Problem?", `Tell us and we will fix it or refund you within ${POLICY.deliveryFixBusinessDays} business days.`],
+    ["Problem?", `Tell us and we will fix it within ${POLICY.deliveryFixBusinessDays} business days. If we cannot, we return that payment.`],
   ],
   sections: [
     {
       heading: "What you receive",
       items: [
-        `Free: an account with ${FREE.credits} credits, the job board, the application board, the resume and portfolio builder, and a personal Jingalala inbox address for replies.`,
-        `Pro: everything in Free, plus ${n(PRO.credits)} credits for every month you have paid for (a yearly payment adds ${n(PRO.credits * 12)} credits at once), company dossiers, cold email drafts to startup founders, and outreach to HR teams at larger companies.`,
+        `Basic: ${n(BASIC.credits)} credits for every month you have paid for, the job board with match scores, the application board, your personal Jingalala inbox address for replies, the resume studio with ATS pointers, founder profiles and email drafts, and the portfolio builder.`,
+        `Pro: everything in Basic, with ${n(PRO.credits)} credits for every month you have paid for. A yearly payment adds twelve months of credits at once (${n(BASIC.credits * 12)} for Basic, ${n(PRO.credits * 12)} for Pro).`,
         "A payment receipt by email from our payment partner.",
       ],
     },
@@ -329,8 +326,8 @@ export const DELIVERY = {
       heading: "When you receive it",
       items: [
         "Your plan and credits are applied automatically when our payment partner confirms your payment. This is usually within a few minutes.",
-        "Each monthly renewal adds that month's credits when the renewal payment is confirmed.",
-        "Open the app and refresh the page if Pro is not showing yet.",
+        `If you take the intro offer, the first ${BASIC.intro.days} days include an introductory allowance of credits. The full monthly credits are added when the first full-price payment is confirmed. Each later monthly renewal adds that month's credits when the renewal payment is confirmed.`,
+        "Open the app and refresh the page if your plan is not showing yet.",
       ],
     },
     {
@@ -342,7 +339,7 @@ export const DELIVERY = {
     {
       heading: "If something is missing",
       paragraphs: [
-        `If Pro or its credits have not appeared after 30 minutes, email ${SUPPORT_EMAIL} with the email you paid with and your receipt. If we cannot fix it within ${POLICY.deliveryFixBusinessDays} business days, we refund the payment in full, as described in the Refund & Cancellation Policy.`,
+        `If your plan or its credits have not appeared after 30 minutes, email ${SUPPORT_EMAIL} with the email you paid with and your receipt. We will fix it. If we cannot fix it within ${POLICY.deliveryFixBusinessDays} business days, we return that payment, as described in the Refund & Cancellation Policy.`,
       ],
     },
     {

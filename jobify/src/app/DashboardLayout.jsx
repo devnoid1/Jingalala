@@ -6,7 +6,6 @@ import { onboardingService } from "../services/onboardingService.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
-import { env } from "../config/env.js";
 import Logo from "../components/Logo.jsx";
 
 const CAREER = [
@@ -125,8 +124,8 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
 }
 
 export default function DashboardLayout() {
-  const { mode, base, authLoaded, isSignedIn, plan, credits } = useApp();
-  const { pathname } = useLocation();
+  const { mode, base, authLoaded, isSignedIn, plan, credits, needsPlan, subscriptionLoading } = useApp();
+  const { pathname, search } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
@@ -152,6 +151,13 @@ export default function DashboardLayout() {
 
   if (!authLoaded) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname)}`} replace />;
+  // No free plan: until the account has an active Basic or Pro plan the app is closed and the plans page opens instead.
+  // (Someone who has just paid is waiting for the payment webhook: AppProvider holds `needsPlan` back while it polls.)
+  if (mode === "app" && subscriptionLoading) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
+  if (mode === "app" && needsPlan) {
+    const justPaid = new URLSearchParams(search).get("checkout") === "success";
+    return <Navigate to={`/plans?checkout=${justPaid ? "pending" : "required"}`} replace />;
+  }
 
   return (
     <div className="h-screen flex bg-[#FAFAFA] text-[#161616] font-body overflow-hidden">
@@ -179,10 +185,10 @@ export default function DashboardLayout() {
             Demo workspace: sample data only. No real email, AI, billing or job listings are connected.
           </div>
         )}
-        {mode === "app" && !plan && (
+        {mode === "app" && plan && credits <= 0 && (
           <div className="shrink-0 bg-[#E6F0FD] text-[#1B66C0] text-[12px] px-4 py-1.5 text-center">
-            {credits > 0 ? `You're on the free plan with ${credits} AI credits.` : "You're out of AI credits."}{" "}
-            <Link to="/plans" className="underline font-medium">Choose a plan</Link>{env.paymentsLive ? "" : " (simulated checkout)"} for more, or <Link to="/demo/resume" className="underline font-medium">try the demo</Link>.
+            You're out of AI credits. Your plan adds more when it renews.{" "}
+            <Link to="/pricing#credits" className="underline font-medium">See what each action costs</Link>.
           </div>
         )}
         <main id="dash-main" className="flex-1 min-h-0 overflow-y-auto">

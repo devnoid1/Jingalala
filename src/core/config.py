@@ -157,6 +157,12 @@ class Settings(BaseSettings):
         return self.env.lower() == "production"
 
     @property
+    def signup_credits(self) -> int:
+        """Credits a brand-new account starts with. There is no free plan, so in production it is always 0 whatever
+        DEFAULT_SIGNUP_CREDITS says (a stale env value must not hand out free credits); development and tests keep the setting."""
+        return 0 if self.is_production else self.default_signup_credits
+
+    @property
     def background_tasks_enabled(self) -> bool:
         if self.run_background_tasks is not None:
             return self.run_background_tasks
@@ -273,6 +279,8 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "job-finder-super-secret-production-key-2026-change-in-env"
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
+    # Starting balance in development and tests. There is no free plan, so production ignores this and always uses 0
+    # (see `signup_credits`): a new account must subscribe (Basic or Pro) before the app opens.
     default_signup_credits: int = 50
 
     # Supabase Auth (the customer login). Tokens are verified against the project's public JWKS, so the
@@ -326,7 +334,11 @@ class Settings(BaseSettings):
     dodo_payments_api_key: Optional[str] = None
     dodo_payments_webhook_secret: Optional[str] = None
     dodo_payments_environment: str = "test_mode"  # "test_mode" | "live_mode"
-    # Dodo product ids (dashboard -> Products) for the one paid plan. Monthly and yearly are separate Dodo products.
+    # Dodo product ids (dashboard -> Products) for the two paid plans (Basic, Pro). Monthly and yearly are separate Dodo
+    # products. The MONTHLY product needs a paid trial on its recurring price: trial_period_days = 7 and trial_amount in
+    # cents (Basic 200, Pro 300), or the "first week" price shown on the website would not be what customers are charged.
+    dodo_product_basic_monthly: Optional[str] = None
+    dodo_product_basic_yearly: Optional[str] = None
     dodo_product_pro_monthly: Optional[str] = None
     dodo_product_pro_yearly: Optional[str] = None
     billing_provider: str = "dodo"  # "dodo" | "stripe" | "mock"

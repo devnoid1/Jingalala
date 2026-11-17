@@ -332,9 +332,9 @@ Possible, but you would then rebuild: Google login, password reset, email verifi
 
 | Source | Plans |
 |---|---|
-| Frontend `src/data/plans.js` | Free (50 signup credits) + Pro $4/month or $40/year (1,500 credits). Single source for /plans, the home page pricing and checkout; `tests/test_billing_catalog.py` fails if the backend catalog drifts |
-| Backend `billing_service.py` | free $0 (50 credits), starter $29 (300), pro $59 (1,000), unlimited $99 (9,999), credit packs 100 and 300 |
-| Marketing site (`siteContent.js`) | Free and Pro, monthly/annual (Save 20%) |
+| Frontend `src/data/plans.js` | **No free plan.** Basic $5/month or $50/year (500 credits) and Pro $8/month or $80/year (1,500 credits), each with a paid intro week ($2 / $3 for 7 days, then the monthly price). Single source for the home page, /pricing, /plans and checkout; `tests/test_plan_catalog.py` and `tests/test_billing_catalog.py` fail if the backend catalog drifts |
+| Backend `src/services/plan_catalog.py` | The same plans as pure data (`billing_service.py` builds checkout and webhooks on it). Prices live on the Dodo products; the two monthly products need `trial_period_days=7` and `trial_amount` 200 / 300 cents |
+| Policy | **All payments are final and non-refundable** (shown on the pricing cards, /pricing, /refund, the Terms and checkout; checkout requires a recorded acknowledgement). Copy lives in `src/data/legal.js`, numbers in `src/data/business.js` |
 
 **Decide one price list.** Then make the backend the **single source of truth**: `GET /api/billing/plans` returns it, and `PlansPage`, `CheckoutPage` and the marketing pricing section read from it (or from one shared config generated at build time). Frontend flags never grant access.
 

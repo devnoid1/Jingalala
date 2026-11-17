@@ -63,7 +63,7 @@ export default function ChatPage() {
       if (e.name === "AbortError") toast("Generation stopped.");
       else if (e.status === 402) toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
       else if (!isLive) toast("Something went wrong (simulated).", "error");
-      else toast(`${e.message || "The assistant could not reply."}${e.refunded ? " Your credits were refunded." : ""}`, "error");
+      else toast(`${e.message || "The assistant could not reply."}${e.refunded ? " Your credits were restored." : ""}`, "error");
     } finally {
       spendCredits(CREDIT_COST); // live: refetches the server balance (charges and refunds); demo: local count
       setBusy(false);

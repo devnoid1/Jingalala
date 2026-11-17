@@ -94,7 +94,7 @@ def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
             detail="An account with this email already exists",
         )
     
-    initial_credits = settings.default_signup_credits
+    initial_credits = settings.signup_credits   # 0 in production: no free plan
     new_user = User(
         email=clean_email,
         hashed_password=hash_password(req.password),

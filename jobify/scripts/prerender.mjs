@@ -35,8 +35,6 @@ function organization() {
 }
 
 function product() {
-  const pro = PLANS.find((p) => p.id === "pro");
-  const free = PLANS.find((p) => p.id === "free");
   const offer = (name, price, unit) => ({
     "@type": "Offer", name, price: String(price), priceCurrency: "USD", availability: "https://schema.org/InStock", url: `${SITE_URL}/pricing`,
     priceSpecification: { "@type": "UnitPriceSpecification", price: String(price), priceCurrency: "USD", ...(unit ? { unitCode: unit, billingDuration: 1 } : {}) },
@@ -44,7 +42,8 @@ function product() {
   return {
     "@context": "https://schema.org", "@type": "SoftwareApplication", name: BRAND, applicationCategory: "BusinessApplication", operatingSystem: "Web",
     description: "Job search, resume tailoring and application tracking in one workspace.", url: SITE_URL,
-    offers: [offer(`${free.name} plan`, 0), offer(`${pro.name} plan, monthly`, pro.monthly, "MON"), offer(`${pro.name} plan, yearly`, pro.yearly, "ANN")],
+    // No free plan: only Basic and Pro are sold, each monthly or yearly. (The intro week is a paid trial on the monthly price.)
+    offers: PLANS.flatMap((p) => [offer(`${p.name} plan, monthly`, p.monthly, "MON"), offer(`${p.name} plan, yearly`, p.yearly, "ANN")]),
   };
 }
 

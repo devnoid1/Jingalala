@@ -12,7 +12,7 @@ const card = "rounded-2xl bg-white border border-[#E8E8E8] p-6 shadow-subtle tex
 const TOPICS = [
   [CreditCard, "Billing and receipts", `Every payment comes with a receipt from ${POLICY.paymentPartner}. If you cannot find it, email us from your account email and we will resend it.`, null],
   [RotateCcw, "Cancel your subscription", `Cancel yourself in the ${POLICY.paymentPartner} customer portal, or email us and we will do it within ${POLICY.cancelByEmailBusinessDays} business days.`, ["/refund", "How to cancel"]],
-  [FileText, "Ask for a refund", `Refunds are decided within ${POLICY.refundDecisionBusinessDays} business days. Include your payment date, amount and receipt.`, ["/refund", "Refund policy"]],
+  [FileText, "A wrong or double charge", `All payments are final, but a charge made in error, such as the same period billed twice, is reversed. Write to us with your payment date, amount and receipt; we reply ${POLICY.supportResponse}.`, ["/refund#billing-errors-and-your-legal-rights", "Refund policy"]],
   [Trash2, "Delete your account and data", "Open the account menu in the app and choose Delete account, or email us. Cancel any paid subscription first, because deleting the account does not stop billing.", ["/privacy", "Privacy Policy"]],
   [Unplug, "Disconnect Gmail", "Disconnect Gmail in the app at any time. This revokes our access, and disconnecting the read connection also deletes the stored message bodies.", ["/privacy", "How Gmail data is handled"]],
   [UserMinus, "Remove a founder listing", "If you are listed in our founder data and want to be removed, email us with your name and company and we will remove you.", null],
@@ -90,8 +90,8 @@ export default function SupportPage() {
             We acknowledge complaints within {POLICY.grievanceAckHours} hours and aim to resolve them within {POLICY.grievanceResolveDays} days.
           </p>
           <p className="mt-4 font-body text-[14px] text-[#626262]">
-            Before you pay, you can try the product free: <Link to="/demo/resume" className="underline hover:text-[#161616]">open the demo workspace</Link> (no sign-up) or{" "}
-            <Link to="/signup" className="underline hover:text-[#161616]">start on the Free plan</Link>.
+            Not sure yet? <Link to="/demo/resume" className="underline hover:text-[#161616]">Open the demo workspace</Link> (sample data, no sign-up) before you pay.
+            All payments are final and non-refundable; see the <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>.
           </p>
         </div>
       </Section>

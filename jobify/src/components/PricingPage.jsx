@@ -8,22 +8,28 @@ import { PLANS, CREDIT_COSTS } from "../data/plans.js";
 import { POLICY, SUPPORT_EMAIL } from "../data/business.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 
+const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
-const FREE = PLANS.find((p) => p.id === "free");
 const n = (v) => v.toLocaleString("en-US");
 const card = "rounded-2xl bg-white border border-[#E8E8E8] p-6 sm:p-7 shadow-subtle text-left";
 
 const AFTER_PAYMENT = [
-  ["Your plan switches to Pro", "Shortly after your payment is confirmed, usually within a few minutes, your account shows Pro. Refresh the page if it has not updated yet."],
-  [`${n(PRO.credits)} credits are added`, `Every month of the plan adds ${n(PRO.credits)} credits (a yearly payment adds ${n(PRO.credits * 12)} at once). They stay in your account and do not expire while it is active.`],
-  ["Pro features unlock", PRO.features.filter((f) => f !== "Everything in Free" && !f.includes("AI credits")).join("; ") + "."],
+  ["Your plan switches on", "Shortly after your payment is confirmed, usually within a few minutes, your account shows Basic or Pro. Refresh the page if it has not updated yet."],
+  [
+    "Your credits are added",
+    `On the intro week you get ${n(BASIC.intro.credits)} credits (Basic) or ${n(PRO.intro.credits)} (Pro); the full ${n(BASIC.credits)} or ${n(PRO.credits)} are added when the first full-price payment is confirmed. A yearly payment adds twelve months at once (${n(BASIC.credits * 12)} or ${n(PRO.credits * 12)}). Credits stay in your account and do not expire while it is active.`,
+  ],
+  [
+    "The whole product opens",
+    "The job board with match scores, the application board, your personal Jingalala inbox, the resume studio with ATS pointers, founder profiles and email drafts, and the portfolio builder. Pro adds credits, not features.",
+  ],
   ["You get a receipt", `${POLICY.paymentPartner}, ${POLICY.paymentPartnerRole}, emails you a receipt for every payment.`],
   ["Nothing is shipped", "Jingalala is used online in your browser. There is nothing to download, install or wait for in the post."],
 ];
 
 /**
  * /pricing: the plans with their billing frequency, exactly what a customer receives after paying, what credits cost,
- * and the renewal / cancellation / refund terms in one place.
+ * and the renewal / cancellation / no-refund terms in one place.
  */
 export default function PricingPage() {
   usePageTitle("/pricing");
@@ -39,10 +45,11 @@ export default function PricingPage() {
             <div className="flex items-center gap-2 text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-3">
               <Zap className="w-3.5 h-3.5 text-[#161616]" /> What you get after you pay
             </div>
-            <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">Here is exactly what Pro delivers.</h2>
-            <p className="mt-2 font-body text-[14.5px] text-[#626262] leading-relaxed max-w-[620px]">
-              Jingalala is a digital service. After you pay for Pro, this is what you receive. You can see the product before paying with the Free plan or the{" "}
-              <Link to="/demo/resume" className="underline hover:text-[#161616]">demo workspace</Link>, which needs no sign-up.
+            <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">Here is exactly what a plan delivers.</h2>
+            <p className="mt-2 font-body text-[14.5px] text-[#626262] leading-relaxed max-w-[640px]">
+              Jingalala is a digital service. There is no free plan, so look before you pay: the{" "}
+              <Link to="/demo/resume" className="underline hover:text-[#161616]">demo workspace</Link> shows the product with sample data and needs no sign-up.
+              After you pay, this is what you receive.
             </p>
           </Reveal>
           <ol className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -55,8 +62,7 @@ export default function PricingPage() {
             ))}
           </ol>
           <p className="mt-4 font-body text-[13px] text-[#888888]">
-            Not what you expected? See the <Link to="/delivery" className="underline hover:text-[#161616]">Delivery Policy</Link> and the{" "}
-            <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>.
+            Nothing arrived? See the <Link to="/delivery" className="underline hover:text-[#161616]">Delivery Policy</Link>.
           </p>
         </div>
       </Section>
@@ -71,7 +77,7 @@ export default function PricingPage() {
             <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">Credits pay for AI actions. Everything else is included.</h2>
             <p className="mt-2 font-body text-[14.5px] text-[#626262] leading-relaxed max-w-[640px]">
               Browsing jobs, the application board and your inbox do not use credits. The cost of an action is always shown before you spend it, and credits come back automatically if a task fails.
-              Free starts you with {FREE.credits} credits.
+              Basic adds {n(BASIC.credits)} credits a month and Pro adds {n(PRO.credits)}.
             </p>
           </Reveal>
           <div className="mt-7 rounded-2xl bg-white border border-[#E8E8E8] shadow-subtle overflow-hidden">
@@ -107,13 +113,14 @@ export default function PricingPage() {
           </Reveal>
           <ul className="mt-6 space-y-3 font-body text-[14.5px] text-[#444444] leading-relaxed">
             {[
-              `Pro is $${PRO.monthly} per month, billed monthly, or $${PRO.yearly} per year, billed once a year (two months free). Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
-              "Pro renews automatically at the end of each month or year until you cancel. You pay in advance for the period.",
+              `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
+              `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
+              "Plans renew automatically at the end of each month or year until you cancel. You pay in advance for the period.",
               `Payments are taken by ${POLICY.paymentPartner}, ${POLICY.paymentPartnerRole}, on its secure checkout page. Jingalala never sees or stores your card details.`,
-              "Cancel any time, and you will not be charged again. You do not need to contact anyone if you use the customer portal.",
-              `First payment refunds: within ${POLICY.refundWindowDays} days, if you have used no more than ${POLICY.refundMaxUsedPercent}% of its credits, we refund it in full.`,
-            ].map((t) => (
-              <li key={t} className="flex gap-3">
+              "Cancel any time, and you will not be charged again. Cancelling stops future charges; it does not refund anything already paid.",
+              "All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm that you have read this before you pay.",
+            ].map((t, i, all) => (
+              <li key={t} className={`flex gap-3 ${i === all.length - 1 ? "font-medium text-[#161616]" : ""}`}>
                 <Check className="w-4 h-4 mt-1 shrink-0 text-[#238636]" />
                 <span>{t}</span>
               </li>

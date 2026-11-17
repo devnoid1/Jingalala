@@ -29,7 +29,7 @@ export default function Contact({ page = false }) {
   const contact = {
     eyebrow: "GET IN TOUCH",
     heading: page ? "Contact Us" : "Get in touch.",
-    description: "Have a question about your account, billing or a refund? Write to us and a person will reply.",
+    description: "Have a question about your account, billing or a cancellation? Write to us and a person will reply.",
   };
   const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState({ type: "idle", message: "" });
@@ -115,7 +115,7 @@ export default function Contact({ page = false }) {
             </div>
 
             <p className="mt-8 text-[13px] text-[#626262] font-body leading-relaxed max-w-[420px]">
-              For a refund or cancellation, include the email you paid with and your receipt. See our{" "}
+              For a billing problem or a cancellation, include the email you paid with and your receipt. All payments are final and non-refundable; see our{" "}
               <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>{" "}
               and <Link to="/support" className="underline hover:text-[#161616]">Customer Support</Link> page.
             </p>
@@ -144,7 +144,7 @@ export default function Contact({ page = false }) {
             <div>
               <label htmlFor="contact-subject" className="block text-[13px] font-medium text-[#161616] mb-1.5">Subject</label>
               <input id="contact-subject" type="text" value={formData.subject}
-                onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, refund, account..." className={field} />
+                onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, cancellation, account..." className={field} />
             </div>
 
             <div>

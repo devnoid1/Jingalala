@@ -100,6 +100,36 @@ def test_node_scripts_can_load_the_business_config():
     assert not re.search(r"^import ", code("src/data/business.js"), re.M), "business.js must have no imports"
 
 
+def test_there_is_no_free_plan_in_the_website_catalog():
+    """Owner's decision (2026-11-17): Basic and Pro are the only plans. A free plan would also contradict the pricing copy."""
+    src = _read("src/data/plans.js")
+    raw = src[src.index("const RAW_PLANS = ["):src.index("export const PLANS")]
+    assert re.findall(r'\n    id: "(\w+)"', raw) == ["basic", "pro"]
+    assert 'id: "free"' not in src
+
+
+def test_checkout_requires_and_records_the_no_refund_acknowledgement():
+    """All payments are final: the checkout button stays disabled until the box is ticked, and the choice is sent to the server."""
+    checkout = _read("src/app/pages/CheckoutPage.jsx")
+    assert "non-refundable" in checkout and "!accepted" in checkout and "acceptedPolicy" in checkout
+    assert "accepted_policy" in _read("src/services/billingService.js")
+    backend = (REPO / "src/services/billing_service.py").read_text(encoding="utf-8")
+    assert "accepted_policy" in backend and "NO_REFUND_POLICY_VERSION" in backend
+
+
+def test_the_no_refund_policy_version_matches_between_site_and_server():
+    site = re.search(r'policyVersion: "([^"]+)"', _read("src/data/business.js")).group(1)
+    backend = re.search(r'NO_REFUND_POLICY_VERSION = "([^"]+)"', (REPO / "src/services/billing_service.py").read_text(encoding="utf-8")).group(1)
+    assert site == backend
+
+
+def test_the_app_never_says_credits_are_refunded():
+    """Credits are restored; money is not refunded. The public demo workspace shows these strings to every visitor."""
+    for rel in ("src/app/AtsReview.jsx", "src/app/pages/ResumePage.jsx", "src/app/pages/ChatPage.jsx"):
+        text = _read(rel)
+        assert not re.search(r"\b[Rr]efunded if\b|credits were refunded", text), f"{rel} tells customers credits are refunded"
+
+
 def test_no_fabricated_social_proof_or_unfinished_pages_in_source():
     """Dodo lists 'coming soon' offerings as prohibited and every gateway rejects invented reviews."""
     forbidden = re.compile(r"Jingalala Preview|currently in development|Illustrative feedback|jingalala\.app", re.I)

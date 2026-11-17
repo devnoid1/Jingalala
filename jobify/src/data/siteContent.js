@@ -4,15 +4,16 @@
  *
  * Every claim here must be true of the shipped product (payment providers compare what a site says with what it
  * delivers). No invented customers, logos, review quotes or counts; sample UI is labelled as sample data.
- * Who operates the service and the policy numbers live in data/business.js.
+ * Plans and prices live in data/plans.js; who operates the service and the policy numbers live in data/business.js.
+ * There is no free plan and no refunds: do not add copy that implies either.
  */
 import { PLANS, CREDIT_COSTS } from "./plans.js";
 import { SUPPORT_EMAIL, POLICY, BRAND } from "./business.js";
 
 export { SUPPORT_EMAIL };
 
+const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
-const FREE = PLANS.find((p) => p.id === "free");
 const cost = (id) => CREDIT_COSTS.find((c) => c.id === id).credits;
 const n = (v) => v.toLocaleString("en-US");
 
@@ -108,7 +109,7 @@ export const SITE_CONTENT = {
     ],
     // Plain facts about how the product behaves (each is enforced in code), shown instead of a logo strip.
     trustPoints: [
-      `Free plan with ${FREE.credits} credits. No card needed.`,
+      "Try the full demo workspace first. No sign-up needed.",
       "You approve every email. Nothing is sent automatically.",
       "Delete your account and data any time.",
     ],
@@ -217,29 +218,6 @@ export const SITE_CONTENT = {
     ],
   },
 
-  pricing: {
-    eyebrow: "SIMPLE PRICING",
-    heading: "Choose the right plan for your job search.",
-    description: "Start free, then choose Pro when you want more credits and outreach tools.",
-    monthlyYearlyDiscount: "2 months free on annual",
-    // Derived from data/plans.js so the home page, /pricing, /plans and checkout can never disagree on price.
-    plans: PLANS.map((p) => ({
-      id: p.id,
-      name: p.name,
-      badge: p.id === "pro" ? "RECOMMENDED" : "STARTER",
-      description: p.description,
-      monthlyPrice: p.monthly,
-      yearlyPrice: p.yearly ? Math.round((p.yearly / 12) * 100) / 100 : 0, // per month, billed yearly
-      yearlyTotal: p.yearly,
-      period: p.monthly === 0 ? "forever" : "per month",
-      ctaLabel: p.id === "free" ? "Get started free" : "Start Pro",
-      ctaHref: p.id === "free" ? "/signup?plan=free" : "/signup?plan=pro",
-      isPopular: p.id === "pro",
-      features: p.features,
-    })),
-    disclaimer: `Prices in ${POLICY.currency}; taxes are added at checkout. Pro renews until you cancel, and you can cancel any time.`,
-  },
-
   faq: {
     eyebrow: "FAQ",
     heading: "Frequently asked questions.",
@@ -254,28 +232,38 @@ export const SITE_CONTENT = {
         a: "No. You decide where to apply. Jingalala never applies on your behalf and never sends an email unless you press Send. We do not guarantee interviews or offers.",
       },
       {
-        q: "What does the Free plan include?",
-        a: `Free gives you ${FREE.credits} credits when you sign up, the job board, the application board, the resume and portfolio builder, and your Jingalala inbox address. No card is needed.`,
-      },
-      {
-        q: "How much is Pro and how is it billed?",
-        a: `Pro is $${PRO.monthly} per month or $${PRO.yearly} per year, and adds ${n(PRO.credits)} credits for every month of the plan. It renews automatically until you cancel. Prices are in ${POLICY.currency}, taxes are added at checkout, and payments are handled by ${POLICY.paymentPartner}.`,
+        q: "How much does Jingalala cost?",
+        a: `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year with ${n(BASIC.credits)} credits a month. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year with ${n(PRO.credits)} credits a month. Prices are in ${POLICY.currency}, taxes are added at checkout, and payments are handled by ${POLICY.paymentPartner}. Plans renew automatically until you cancel.`,
         link: { to: "/pricing", label: "See full pricing" },
       },
       {
+        q: "What is the intro week?",
+        a: `A new monthly subscriber pays $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days. After that the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month unless you cancel before the ${BASIC.intro.days} days end. The intro payment is final and non-refundable.`,
+      },
+      {
+        q: "Can I try Jingalala before paying?",
+        a: `Yes, in two ways. Open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) before the plan renews. Jingalala has no free plan.`,
+        link: { to: "/demo/resume", label: "Open the demo workspace" },
+      },
+      {
         q: "What are credits?",
-        a: `Credits pay for AI actions. For example, tailoring your resume to one job costs ${cost("resume_tailor")} credits and unlocking a company's founder details costs ${cost("founder_unlock")}. The cost is shown before you spend it, and credits are returned automatically if a task fails.`,
+        a: `Credits pay for AI actions. For example, tailoring your resume to one job costs ${cost("resume_tailor")} credits and unlocking a company's founder details costs ${cost("founder_unlock")}. The cost is shown before you spend it, and credits are restored automatically if a task fails.`,
         link: { to: "/pricing#credits", label: "See what each action costs" },
       },
       {
         q: "What do I get after I pay?",
-        a: "Pro is switched on in your account shortly after your payment is confirmed, usually within a few minutes, and your credits are added. You get a receipt by email. Nothing is shipped; everything is used online.",
+        a: "Your plan is switched on in your account shortly after your payment is confirmed, usually within a few minutes, and your credits are added. You get a receipt by email. Nothing is shipped; everything is used online.",
         link: { to: "/delivery", label: "Read the Delivery Policy" },
       },
       {
-        q: "How do I cancel, and can I get a refund?",
-        a: `You can cancel any time and you will not be charged again. If you ask within ${POLICY.refundWindowDays} days of your first Pro payment and have used no more than ${POLICY.refundMaxUsedPercent}% of its credits, we refund it in full.`,
+        q: "Can I get a refund?",
+        a: "No. All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm this at checkout. Charges made in error, such as the same period billed twice, are reversed, and rights you have under the law where you live are not affected.",
         link: { to: "/refund", label: "Read the Refund & Cancellation Policy" },
+      },
+      {
+        q: "How do I cancel?",
+        a: "You can cancel any time, and you will not be charged again. Cancel in the payment customer portal, or email us. Cancelling stops future charges; it does not refund what you have already paid. Deleting your account does not cancel a subscription, so cancel first.",
+        link: { to: "/refund#how-to-cancel", label: "How to cancel" },
       },
       {
         q: "Can I track multiple job applications?",
