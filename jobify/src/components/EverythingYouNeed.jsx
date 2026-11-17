@@ -40,14 +40,14 @@ export default function EverythingYouNeed() {
             <div className="space-y-2 text-[12px]">
               <div className="p-2 rounded bg-white/5 border border-white/10 flex items-center justify-between">
                 <div>
-                  <div className="font-medium text-white">Stripe · Full Stack</div>
+                  <div className="font-medium text-white">Harbor Systems · Full Stack</div>
                   <div className="text-[11px] text-white/50">Applied 3 days ago</div>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[11px]">Under Review</span>
               </div>
               <div className="p-2 rounded bg-white/5 border border-white/10 flex items-center justify-between">
                 <div>
-                  <div className="font-medium text-white">Linear · Product Design</div>
+                  <div className="font-medium text-white">Northwind Labs · Product Design</div>
                   <div className="text-[11px] text-white/50">Applied 1 week ago</div>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[11px]">Interview Round 2</span>
@@ -82,8 +82,8 @@ export default function EverythingYouNeed() {
               <span className="px-2.5 py-1 rounded-full bg-[#141414] text-white text-[11px] font-medium">$120k+</span>
             </div>
             <div className="p-2.5 rounded-lg bg-white border border-[#E8E8E8] text-[12px]">
-              <div className="font-medium text-[#161616]">Found 18 matched opportunities this week</div>
-              <div className="text-[11px] text-[#888888]">Direct company postings verified</div>
+              <div className="font-medium text-[#161616]">18 roles match your preferences</div>
+              <div className="text-[11px] text-[#888888]">Ranked by how well each fits your profile</div>
             </div>
           </div>
 
@@ -153,7 +153,7 @@ export default function EverythingYouNeed() {
                 <span className="text-[#D99A22] font-medium">Tomorrow 10 AM</span>
               </div>
               <div className="p-2 rounded bg-white border border-[#E8E8E8] flex items-center justify-between text-[11.5px]">
-                <span className="text-[#626262]">Follow up with Notion hiring manager</span>
+                <span className="text-[#626262]">Follow up with Cedar Works recruiter</span>
                 <span className="text-[#888888]">Friday</span>
               </div>
             </div>

@@ -97,16 +97,30 @@ export default function Navbar() {
             aria-label="Primary"
             className="hidden md:flex items-center gap-7 text-[14px]"
           >
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                onClick={(e) => handleLinkClick(e, link)}
-                className="font-body text-[#626262] transition-colors duration-150 hover:text-[#161616] py-1"
-              >
-                {link.label}
-              </a>
-            ))}
+            {NAV_LINKS.map((link) =>
+              link.isAnchor ? (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  onClick={(e) => handleLinkClick(e, link)}
+                  className="font-body text-[#626262] transition-colors duration-150 hover:text-[#161616] py-1"
+                >
+                  {link.label}
+                </a>
+              ) : (
+                <Link
+                  key={link.label}
+                  to={link.href}
+                  aria-current={location.pathname === link.href ? "page" : undefined}
+                  className={cn(
+                    "font-body transition-colors duration-150 hover:text-[#161616] py-1",
+                    location.pathname === link.href ? "text-[#161616]" : "text-[#626262]"
+                  )}
+                >
+                  {link.label}
+                </Link>
+              )
+            )}
           </nav>
 
           {/* Right: Actions */}
@@ -158,16 +172,27 @@ export default function Navbar() {
             className="md:hidden fixed inset-x-0 top-[68px] bottom-0 bg-white z-40 border-t border-[#E8E8E8] flex flex-col justify-between p-6 overflow-y-auto"
           >
             <nav className="flex flex-col divide-y divide-[#F2F2F2]">
-              {NAV_LINKS.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  onClick={(e) => handleLinkClick(e, link)}
-                  className="flex items-center h-[52px] text-[16px] font-body text-[#161616]"
-                >
-                  {link.label}
-                </a>
-              ))}
+              {NAV_LINKS.map((link) =>
+                link.isAnchor ? (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    onClick={(e) => handleLinkClick(e, link)}
+                    className="flex items-center h-[52px] text-[16px] font-body text-[#161616]"
+                  >
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={link.label}
+                    to={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center h-[52px] text-[16px] font-body text-[#161616]"
+                  >
+                    {link.label}
+                  </Link>
+                )
+              )}
             </nav>
 
             <div className="pt-6 pb-6 border-t border-[#E8E8E8] flex flex-col gap-3">

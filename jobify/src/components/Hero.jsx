@@ -67,7 +67,7 @@ export default function Hero() {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E5E5E5]" />
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E5E5E5]" />
                 <span className="ml-3 text-[12px] font-body text-[#888888] font-medium hidden sm:inline">
-                  jingalala.app/dashboard
+                  jingalala.work/app
                 </span>
               </div>
               <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-body text-[#888888] bg-white border border-[#E8E8E8]">
@@ -211,21 +211,16 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* Hero Brand Strip */}
+        {/* Plain facts about how the product behaves (each is enforced in code) */}
         <div className="mt-12 md:mt-16 w-full pt-6 border-t border-[#F0F0F0]">
-          <p className="text-[12px] font-body uppercase tracking-wider text-[#888888] mb-4">
-            Track applications across industry leaders
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-8 md:gap-14 opacity-60">
-            {hero.supportingCompanies.map((c) => (
-              <span
-                key={c.name}
-                className="font-display text-[15px] md:text-[17px] font-bold tracking-tight text-[#161616]"
-              >
-                {c.label}
-              </span>
+          <ul className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-x-10 gap-y-3 font-body text-[13.5px] text-[#626262]">
+            {hero.trustPoints.map((t) => (
+              <li key={t} className="inline-flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#238636] shrink-0" />
+                <span>{t}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </div>
     </section>

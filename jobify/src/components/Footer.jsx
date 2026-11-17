@@ -2,6 +2,8 @@ import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import { SITE_CONTENT } from "../data/siteContent.js";
+import { OperatorLine } from "./BusinessIdentity.jsx";
+import { operatorName } from "../data/business.js";
 
 export default function Footer() {
   const { footer } = SITE_CONTENT;
@@ -69,15 +71,21 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* Who operates the service (shown once the legal name is set in data/business.js) */}
+        <OperatorLine className="mt-12 text-[12.5px] font-body text-[#888888] leading-relaxed" />
+
         {/* Bottom Row */}
-        <div className="mt-16 pt-8 border-t border-[#F0F0F0] flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-[13px] font-body text-[#888888]">
-          <p>{footer.copyright}</p>
-          <div className="flex items-center gap-6">
+        <div className="mt-8 pt-8 border-t border-[#F0F0F0] flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-[13px] font-body text-[#888888]">
+          <p>{`© ${new Date().getFullYear()} ${operatorName() ? operatorName().replace(/ \(.*\)$/, "") : "Jingalala"}. All rights reserved.`}</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link to="/privacy" className="hover:text-[#161616] transition-colors">
               Privacy Policy
             </Link>
             <Link to="/terms" className="hover:text-[#161616] transition-colors">
               Terms of Service
+            </Link>
+            <Link to="/refund" className="hover:text-[#161616] transition-colors">
+              Refund &amp; Cancellation
             </Link>
           </div>
         </div>

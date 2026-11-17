@@ -1,0 +1,111 @@
+"""Guards for the public website that payment gateways (Razorpay, Cashfree, Dodo Payments) review.
+
+The site is a React single-page app. Public pages are pre-rendered to static HTML at build time
+(jobify/scripts/prerender.mjs) so crawlers that do not run JavaScript can read them, and a few facts shown
+there must stay equal to what the server does. `npm run compliance` in jobify/ checks the built pages themselves.
+"""
+import ast
+import json
+import re
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+WEB = REPO / "jobify"
+
+
+def _read(rel: str) -> str:
+    return (WEB / rel).read_text(encoding="utf-8")
+
+
+def test_credit_costs_shown_on_pricing_match_the_server():
+    """/pricing lists what each action costs; the server (credit_service.CREDIT_COSTS) decides the real cost."""
+    # Read the dict from source instead of importing the service: no DB or app import for a static-file comparison.
+    tree = ast.parse((REPO / "src/services/credit_service.py").read_text(encoding="utf-8"))
+    CREDIT_COSTS = next(
+        ast.literal_eval(node.value) for node in tree.body
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "CREDIT_COSTS"
+    )
+
+    src = _read("src/data/plans.js")
+    start = src.index("export const CREDIT_COSTS")
+    block = src[start:src.index("];", start)]
+    shown = {m.group(1): int(m.group(2)) for m in re.finditer(r'id: "(\w+)",[^}]*?credits: (\d+)', block)}
+    assert len(shown) >= 4, "could not parse CREDIT_COSTS from plans.js"
+    for action, credits in shown.items():
+        assert CREDIT_COSTS.get(action) == credits, f"{action}: pricing page says {credits}, server charges {CREDIT_COSTS.get(action)}"
+
+
+def _public_paths() -> set[str]:
+    return set(re.findall(r'path="(/[^"]*)"', _read("src/PublicRoutes.jsx"))) - {"/404"}
+
+
+def test_every_page_in_seo_is_a_public_route_and_the_other_way_round():
+    """data/seo.js drives titles, the sitemap and the pre-render; PublicRoutes.jsx drives what the app serves."""
+    seo = set(re.findall(r'path: "(/[^"]*)"', _read("src/data/seo.js")))
+    assert seo == _public_paths()
+    for required in ("/about", "/contact", "/pricing", "/terms", "/privacy", "/refund", "/support", "/delivery"):
+        assert required in seo, f"{required} is a page payment gateways look for"
+
+
+def _rewrite_regexes(cfg: dict) -> list[re.Pattern]:
+    out = []
+    for rule in cfg["rewrites"]:
+        assert rule["destination"] == "/spa.html"
+        out.append(re.compile("^" + rule["source"].replace(":path*", ".*") + "$"))
+    return out
+
+
+def test_vercel_serves_prerendered_pages_and_only_rewrites_client_only_routes():
+    """No catch-all rewrite: unknown URLs must reach dist/404.html (a real 404), and every client-only route
+    (sign-in, plans, checkout, /app, /demo) must be rewritten to the app shell, or it would 404 in production."""
+    cfg = json.loads((WEB / "vercel.json").read_text(encoding="utf-8"))
+    root = json.loads((REPO / "vercel.json").read_text(encoding="utf-8"))
+    assert root["rewrites"] == cfg["rewrites"] and root.get("cleanUrls") == cfg.get("cleanUrls")
+    rules = _rewrite_regexes(cfg)
+
+    client_only = ["/app", "/app/welcome", "/app/resume/123", "/app/applications", "/demo", "/demo/welcome", "/demo/jobs",
+                   "/signin", "/login", "/signup", "/plans", "/checkout"]
+    for path in client_only:
+        assert any(r.match(path) for r in rules), f"{path} would 404: add it to the vercel.json rewrites"
+    for path in sorted(_public_paths()) + ["/", "/assets/index.js", "/robots.txt", "/sitemap.xml", "/does-not-exist"]:
+        assert not any(r.match(path) for r in rules), f"{path} must be served as a file or a real 404, not the app shell"
+
+    # Every top-level client route in App.jsx is covered (a new route added there must get a rewrite too).
+    app_paths = set(re.findall(r'path="(/[^"]*)"', _read("src/App.jsx"))) - {"/*"}
+    for path in app_paths:
+        assert any(r.match(path) for r in rules), f"App.jsx route {path} has no vercel.json rewrite"
+
+
+def test_backend_redirect_targets_exist_as_routes():
+    """Checkout success/cancel and the Gmail OAuth return land on these frontend paths."""
+    rules = _rewrite_regexes(json.loads((WEB / "vercel.json").read_text(encoding="utf-8")))
+    for path in ("/app/resume", "/plans", "/app/applications"):
+        assert any(r.match(path) for r in rules)
+
+
+def test_robots_points_at_the_sitemap_and_does_not_hide_policy_pages():
+    robots = _read("public/robots.txt")
+    assert "Sitemap: https://jingalala.work/sitemap.xml" in robots
+    for page in ("about", "pricing", "contact", "support", "terms", "privacy", "refund", "delivery"):
+        assert not re.search(rf"Disallow:\s*/{page}\b", robots)
+
+
+def test_node_scripts_can_load_the_business_config():
+    """prerender.mjs and check-compliance.mjs import these files directly in Node: they must stay plain ESM."""
+    def code(rel: str) -> str:  # without comments, which legitimately explain this very rule
+        return re.sub(r"//[^\n]*|/\*.*?\*/", "", _read(rel), flags=re.S)
+
+    for rel in ("src/data/business.js", "src/data/seo.js", "src/data/plans.js"):
+        assert "import.meta" not in code(rel), f"{rel} is loaded by Node scripts and cannot use import.meta"
+    assert not re.search(r"^import ", code("src/data/business.js"), re.M), "business.js must have no imports"
+
+
+def test_no_fabricated_social_proof_or_unfinished_pages_in_source():
+    """Dodo lists 'coming soon' offerings as prohibited and every gateway rejects invented reviews."""
+    forbidden = re.compile(r"Jingalala Preview|currently in development|Illustrative feedback|jingalala\.app", re.I)
+    for path in (WEB / "src").rglob("*.js*"):
+        if "/mocks/" in path.as_posix():
+            continue
+        assert not forbidden.search(path.read_text(encoding="utf-8")), f"{path.relative_to(REPO)} contains placeholder or invented content"
+    assert not (WEB / "src/components/Testimonials.jsx").exists()
+    assert not (WEB / "src/components/StubPage.jsx").exists()

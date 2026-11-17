@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Bot,
   Code,
@@ -97,8 +98,9 @@ export default function JobCategories() {
       {/* Dynamic filter feedback indicator */}
       <div className="mt-6 text-center">
         <span className="text-[12px] font-body text-[#888888]">
-          Selected: <strong className="text-[#161616] font-medium">{categories.chips.find((c) => c.id === selectedCategory)?.label}</strong> —{" "}
-          {categories.chips.find((c) => c.id === selectedCategory)?.count} currently tracked
+          Selected: <strong className="text-[#161616] font-medium">{categories.chips.find((c) => c.id === selectedCategory)?.label}</strong>
+          {" "}·{" "}
+          <Link to="/demo/jobs" className="underline hover:text-[#161616]">Browse roles in the demo workspace</Link>
         </span>
       </div>
     </Section>

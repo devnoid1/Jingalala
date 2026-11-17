@@ -5,10 +5,14 @@ import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { cn } from "../lib/utils.js";
+import { PLANS } from "../data/plans.js";
 
-export default function Pricing() {
+const PRO_MONTHLY = PLANS.find((p) => p.id === "pro").monthly;
+
+export default function Pricing({ page = false }) {
   const { pricing } = SITE_CONTENT;
   const [isYearly, setIsYearly] = useState(true);
+  const Heading = page ? "h1" : "h2";
 
   return (
     <Section id="pricing" className="py-16 md:py-24 bg-white">
@@ -20,9 +24,9 @@ export default function Pricing() {
 
         {/* Heading */}
         <Reveal>
-          <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
-            {pricing.heading}
-          </h2>
+          <Heading className="font-display text-section-h2 text-[#161616] tracking-tight">
+            {page ? "Pricing" : pricing.heading}
+          </Heading>
           <p className="mt-3.5 mx-auto max-w-[480px] font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed">
             {pricing.description}
           </p>
@@ -146,11 +150,18 @@ export default function Pricing() {
                       /{plan.id === "free" ? "forever" : "month"}
                     </span>
                   </div>
-                  {isYearly && plan.id !== "free" && (
-                    <div className="text-[11.5px] text-[#4ADE80] font-body mt-1">
-                      Billed annually (${plan.yearlyTotal}/year)
-                    </div>
-                  )}
+                  <div
+                    className={cn(
+                      "text-[11.5px] font-body mt-1",
+                      plan.isPopular ? "text-[#4ADE80]" : "text-[#888888]"
+                    )}
+                  >
+                    {plan.id === "free"
+                      ? "No card needed. 50 credits when you sign up."
+                      : isYearly
+                        ? `Billed once a year as $${plan.yearlyTotal} (or $${PRO_MONTHLY} billed monthly). Renews until you cancel.`
+                        : `Billed monthly ($${plan.monthlyPrice}/month). Renews each month until you cancel.`}
+                  </div>
                 </div>
 
                 {/* Features List */}
@@ -203,7 +214,14 @@ export default function Pricing() {
       {/* Transparent Disclaimer */}
       <div className="mt-8 text-center">
         <p className="text-[12px] font-body text-[#888888]">
-          {pricing.disclaimer}
+          {pricing.disclaimer}{" "}
+          <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>
+          {!page && (
+            <>
+              {" · "}
+              <Link to="/pricing" className="underline hover:text-[#161616]">Full pricing details</Link>
+            </>
+          )}
         </p>
       </div>
     </Section>
