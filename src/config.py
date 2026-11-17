@@ -175,6 +175,11 @@ class Settings(BaseSettings):
     # syntax). Default 02:30 + 14:30 UTC = 08:00 + 20:00 IST.
     catalog_refresh_hours_utc: str = "2,14"
     catalog_refresh_minute: int = 30
+    # Keep the serverless API warm: Celery beat (on the worker VM) GETs this URL every N minutes so customers rarely
+    # land on a cold start (a cold instance spends seconds booting Python before the first answer). Empty = off.
+    # Production: https://api.jingalala.work/readyz (also warms the DB pool and the Redis connection).
+    api_keepwarm_url: str = ""
+    api_keepwarm_minutes: int = 4
     # Comma-separated job-board title searches; empty = the defaults in src/tasks.py.
     catalog_queries: str = ""
     # GET /api/admin/catalog-runs reports stale when no run succeeded within this window.

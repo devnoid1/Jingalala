@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import HTTPException
@@ -175,7 +178,9 @@ def user_state(db: Session, user: User) -> dict[str, list[str]]:
     return {"saved": saved, "unlocked": unlocked}
 
 
-def load_companies(db: Session, user: User, ids: list[int] | None = None) -> list[dict[str, Any]]:
+def load_companies(db: Session, user: User | None, ids: list[int] | None = None) -> list[dict[str, Any]]:
+    """Companies in the UI shape. `user=None` builds the PUBLIC view (no founder emails at all); with a user, emails
+    are filled in only for the companies that user has unlocked."""
     query = db.query(PortfolioCompany)
     if ids is not None:
         query = query.filter(PortfolioCompany.id.in_(ids))
@@ -189,12 +194,95 @@ def load_companies(db: Session, user: User, ids: list[int] | None = None) -> lis
     firm_ids = {c.vc_firm_id for c in companies if c.vc_firm_id}
     firms = {f.id: f for f in db.query(VCFirm).filter(VCFirm.id.in_(firm_ids))} if firm_ids else {}
     hiring = hiring_names(db, [c.name for c in companies])
-    unlocked = {r.company_id for r in db.query(FounderUnlock).filter(FounderUnlock.user_id == user.id,
-                                                                      FounderUnlock.company_id.in_(cids))}
+    unlocked = set() if user is None else {
+        r.company_id for r in db.query(FounderUnlock).filter(FounderUnlock.user_id == user.id, FounderUnlock.company_id.in_(cids))}
     out = [company_ui(c, founders.get(c.id, []), firms.get(c.vc_firm_id), c.name.lower() in hiring, c.id in unlocked)
            for c in companies]
     out.sort(key=lambda c: (not c["founders"], c["name"].lower()))  # companies with founders first
     return out
+
+
+# ── the shared catalog: built once per instance, filtered per request ────────────────────────────────────
+#
+# Why: country, industry and "hiring" are DERIVED (normalize_country, tags, a jobs lookup), so filtering needs every
+# company built first. Doing that on every request meant each page, search keystroke, filter change and the facets
+# call loaded up to MAX_SCAN companies with all founders and ran a hiring query over every name, to return 10
+# (~330 ms warm, growing with the data). Now the public view is built once and reused until the catalog changes or
+# CATALOG_TTL_S passes; a request only filters a list in memory and loads the visible page's unlocked companies.
+#
+# Privacy: the cached view is built with user=None, so it never contains a founder email. Emails are added per
+# request, from the database, for the companies on the page that THIS user has unlocked (list_page).
+
+CATALOG_TTL_S = 300            # picks up logo/description edits and the jobs-based "hiring" flag within 5 minutes
+
+
+@dataclass(frozen=True)
+class Catalog:
+    key: tuple                 # (engine, companies count/max id, founders count/max id): changes when rows are added/removed
+    built_at: float
+    items: list[dict[str, Any]]
+    countries: list[str]
+    industries: list[str]
+
+
+class _Cache:
+    """Holds the one cached Catalog for this process (a holder object rather than a module global)."""
+
+    current: Catalog | None = None
+    lock = threading.Lock()
+
+
+_cache = _Cache()
+
+
+def _catalog_key(db: Session) -> tuple:
+    companies = db.query(func.count(PortfolioCompany.id), func.max(PortfolioCompany.id)).one()
+    founders = db.query(func.count(CompanyFounder.id), func.max(CompanyFounder.id)).one()
+    return (id(db.get_bind()), *companies, *founders)     # the engine too: two databases never share a view
+
+
+def catalog(db: Session) -> Catalog:
+    """The public company list, cached per process. Two cheap COUNT/MAX queries decide whether it is still current."""
+    key = _catalog_key(db)
+
+    def fresh(c: Catalog | None) -> bool:
+        return c is not None and c.key == key and time.monotonic() - c.built_at < CATALOG_TTL_S
+
+    if fresh(_cache.current):
+        return _cache.current
+    with _cache.lock:                            # one build at a time; the others wait and reuse it
+        if fresh(_cache.current):
+            return _cache.current
+        items = load_companies(db, None)
+        _cache.current = Catalog(key, time.monotonic(), items, sorted({c["country"] for c in items}),
+                                 sorted({c["industry"] for c in items}))
+        return _cache.current
+
+
+def reset_catalog() -> None:
+    """Drop the cached view (tests, and after an import in the same process)."""
+    _cache.current = None
+
+
+def list_page(db: Session, user: User, q: str, country: str, industry: str, hiring_only: bool,
+              page: int, page_size: int) -> dict[str, Any]:
+    """One page of the founders list for this user: filtered from the cached public view, then the page's unlocked
+    companies are re-read with their founder emails. Cached items are shared, so they are never modified."""
+    items = search(catalog(db).items, q, country, industry, hiring_only)
+    start = (page - 1) * page_size
+    window = items[start:start + page_size]
+    ids = [int(c["id"]) for c in window]
+    unlocked = {r.company_id for r in db.query(FounderUnlock.company_id)
+                .filter(FounderUnlock.user_id == user.id, FounderUnlock.company_id.in_(ids))} if ids else set()
+    if unlocked:
+        full = {c["id"]: c for c in load_companies(db, user, ids=sorted(unlocked))}
+        window = [full.get(c["id"], c) for c in window]
+    return {"items": window, "total": len(items), "page": page, "pageSize": page_size}
+
+
+def facets(db: Session) -> dict[str, Any]:
+    cat = catalog(db)
+    return {"countries": cat.countries, "industries": cat.industries, "unlockCost": unlock_cost()}
 
 
 def search(items: list[dict[str, Any]], q: str, country: str, industry: str, hiring_only: bool) -> list[dict[str, Any]]:

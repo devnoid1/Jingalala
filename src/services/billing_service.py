@@ -14,7 +14,6 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -24,6 +23,14 @@ from src.models import CreditTransaction, PaymentEvent, User
 from src.services.credit_service import add_credits
 
 log = logging.getLogger(__name__)
+
+
+def _http():
+    """An HTTP client for the payment provider. httpx is imported here, on the first checkout, not at start-up:
+    it costs ~0.5 s and every API cold start (every page after a quiet spell) would pay for it."""
+    import httpx
+
+    return httpx.Client(timeout=15.0)
 
 # Plan catalog = Jobify's jobify/src/data/plans.js (CLAUDE.md section 9: the frontend is the
 # spec). The server is what charges and grants, so these values are authoritative; keep the
@@ -292,7 +299,7 @@ def create_checkout_session(
             },
         }
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with _http() as client:
                 res = client.post(
                     f"{dodo_base}/checkouts",
                     headers={"Authorization": f"Bearer {settings.dodo_payments_api_key}", "Content-Type": "application/json"},
@@ -343,7 +350,7 @@ def create_checkout_session(
             data["line_items[0][price_data][recurring][interval]"] = interval
 
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with _http() as client:
                 res = client.post("https://api.stripe.com/v1/checkout/sessions", headers=headers, data=data)
                 res.raise_for_status()
                 session_data = res.json()
@@ -392,7 +399,7 @@ def create_customer_portal_session(
             "return_url": return_url,
         }
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with _http() as client:
                 res = client.post("https://api.stripe.com/v1/billing_portal/sessions", headers=headers, data=data)
                 res.raise_for_status()
                 portal_data = res.json()
