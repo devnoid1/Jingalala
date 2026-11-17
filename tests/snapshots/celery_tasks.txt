@@ -1,0 +1,13 @@
+src.tasks.catalog_refresh_done
+src.tasks.keep_api_warm
+src.tasks.refresh_job_catalog
+src.tasks.regenerate_tracker
+src.tasks.run_full_pipeline
+src.tasks.run_llm_pipeline
+src.tasks.run_resume_task
+src.tasks.score_new_jobs
+src.tasks.scrape_catalog_query
+src.tasks.scrape_query
+src.tasks.send_outreach
+src.tasks.sweep_ghosted_applications
+src.tasks.sync_gmail_mailboxes

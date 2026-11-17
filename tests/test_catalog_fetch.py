@@ -187,6 +187,7 @@ def test_a_broker_failure_never_breaks_the_caller(db, redis, monkeypatch):
 
 def test_scheduled_refresh_adds_role_driven_queries_and_marks_them_fresh(monkeypatch):
     import src.tasks as tasks
+    from src.workers import catalog as catalog_worker
 
     captured = {}
 
@@ -197,7 +198,7 @@ def test_scheduled_refresh_adds_role_driven_queries_and_marks_them_fresh(monkeyp
         captured["sigs"] = [s.args[0] for s in sigs]
         return lambda callback: FakeResult()
 
-    monkeypatch.setattr(tasks, "chord", fake_chord)
+    monkeypatch.setattr(catalog_worker, "chord", fake_chord)      # the refresh lives in src/workers/catalog.py
     monkeypatch.setattr(settings, "catalog_queries", "Software Engineer,Data Engineer")
     monkeypatch.setattr(catalog_fetch, "top_profile_roles", lambda db, limit=None: ["data engineer", "Quantum Plumber"])
     fresh = []

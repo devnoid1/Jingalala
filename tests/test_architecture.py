@@ -6,6 +6,11 @@
   2. Route snapshots  Every (method, path) the customer API and the full app serve is recorded in tests/snapshots/.
                       Moving code between folders must not add, drop or rename a route by accident; when a change is
                       meant to, regenerate the snapshot (UPDATE_ROUTE_SNAPSHOTS=1) and the diff shows up in review.
+  3. Task names       Every Celery task name (tests/snapshots/celery_tasks.txt). Queued jobs and the beat schedule
+                      find tasks BY NAME, so moving a task between modules must never rename it.
+  4. Moved modules    The foundation moved to src/core; its old paths are aliases that must be the SAME module object
+                      (otherwise there would be two copies of `settings`, the engine, the JWKS client...), and core
+                      must not depend on feature code.
 
 The cold-start budget (modules imported by the customer API, and the heavy ones it must never load) lives in
 tests/test_customer_app.py next to the app it measures.
@@ -26,9 +31,10 @@ SNAPSHOTS = ROOT / "tests" / "snapshots"
 # What the product is allowed to build on. Add here deliberately (it is reviewed), never by habit.
 FOUNDATION = (
     "src.jobify",                              # itself
-    "src.config", "src.database", "src.models", "src.model_registry", "src.observability",
+    "src.core",                                # config, database, models, auth, observability (src/core/__init__.py)
+    "src.config", "src.database", "src.models", "src.model_registry", "src.observability",   # old paths (aliases)
     "src.api.contract", "src.api.deps",        # the response envelope and route dependencies
-    "src.auth",                                # token verification, current user
+    "src.auth",                                # old path of src.core.auth (aliases)
     "src.services.credit_service", "src.services.inbound_email_classifier",
     "src.services.task_dispatch", "src.services.catalog_fetch",
 )
@@ -94,3 +100,54 @@ def test_full_app_routes_match_the_snapshot():
     from main import app
 
     _check("full", app)
+
+
+def test_celery_task_names_match_the_snapshot():
+    """The Celery app's registered task names. Same update rule as the route snapshots."""
+    from src import tasks
+
+    file = SNAPSHOTS / "celery_tasks.txt"
+    current = sorted(n for n in tasks.app.tasks if not n.startswith("celery."))
+    if os.environ.get("UPDATE_ROUTE_SNAPSHOTS") == "1" or not file.exists():
+        file.write_text("\n".join(current) + "\n", encoding="utf-8")
+        if os.environ.get("CI"):
+            pytest.fail(f"{file.name} was missing; generate it locally and commit it")
+        return
+    recorded = [ln for ln in file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert current == recorded, (f"Celery task names changed: added {sorted(set(current) - set(recorded))}, "
+                                 f"removed {sorted(set(recorded) - set(current))}. Queued jobs and beat find tasks by name.")
+
+
+# ── moved modules ─────────────────────────────────────────────────────────────────────────────────────────
+
+MOVED = {
+    "src.config": "src.core.config", "src.database": "src.core.database", "src.models": "src.core.models",
+    "src.model_registry": "src.core.model_registry", "src.observability": "src.core.observability",
+    "src.production_checks": "src.core.production_checks",
+    "src.auth.dependencies": "src.core.auth.dependencies", "src.auth.supabase_auth": "src.core.auth.supabase_auth",
+    "src.auth.jwt_handler": "src.core.auth.jwt_handler", "src.auth.crypto": "src.core.auth.crypto",
+    "src.auth.account_deletion": "src.core.auth.account_deletion",
+}
+
+
+@pytest.mark.parametrize(("old", "new"), sorted(MOVED.items()))
+def test_an_old_import_path_is_the_same_module_as_its_new_home(old, new):
+    import importlib
+
+    assert importlib.import_module(old) is importlib.import_module(new)
+
+
+def test_the_core_layer_imports_no_feature_code():
+    """src/core is the bottom layer: it may not depend on the product, the workers or legacy packages."""
+    allowed_outside = (
+        "src.services.task_dispatch",     # one TLS rule shared with the worker; tiny, no feature logic
+        # KNOWN EXCEPTION (to remove in step 4): signup nudges the worker to fetch a new user's jobs from inside
+        # supabase_auth._provision. It should become a "user created" hook the jobs feature subscribes to; it stays
+        # until then because this restructure moves code without changing behaviour.
+        "src.services.catalog_fetch",
+    )
+    bad = [f"{p.relative_to(ROOT).as_posix()}:{ln} imports {mod}"
+           for p in sorted((ROOT / "src" / "core").rglob("*.py"))
+           for ln, mod in _imports(p)
+           if not mod.startswith("src.core") and mod not in allowed_outside]
+    assert bad == [], "src/core must not depend on feature code:\n  " + "\n  ".join(bad)
