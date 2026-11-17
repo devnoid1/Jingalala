@@ -7,9 +7,9 @@ import { useApp } from "./AppProvider.jsx";
 
 export function Button({ variant = "primary", size = "md", className, type = "button", ...p }) {
   const v = {
-    primary: "bg-[#141414] text-white hover:bg-[#2A2A2A]",
-    outline: "bg-white text-[#161616] border border-[#E7E7E7] hover:bg-[#F4F4F4]",
-    ghost: "text-[#626262] hover:bg-[#F4F4F4] hover:text-[#161616]",
+    primary: "bg-brand text-forest hover:bg-brand-hover",
+    outline: "bg-white text-ink border border-line hover:bg-cream-2",
+    ghost: "text-muted hover:bg-cream-2 hover:text-ink",
     danger: "bg-[#DC4C5C] text-white hover:bg-[#c43f4e]",
   }[variant];
   const s = { sm: "h-8 px-3 text-[12.5px]", md: "h-9 px-4 text-[13px]", lg: "h-11 px-5 text-[14px]" }[size];
@@ -24,8 +24,8 @@ export function Button({ variant = "primary", size = "md", className, type = "bu
 
 export function Badge({ tone = "neutral", className, children }) {
   const t = {
-    neutral: "bg-[#F0F0F0] text-[#444]",
-    success: "bg-[#E4F6EE] text-[#0E7C57]",
+    neutral: "bg-line-soft text-ink-2",
+    success: "bg-[#E4F6EE] text-success",
     warning: "bg-[#FDF3DC] text-[#9A6A00]",
     info: "bg-[#E6F0FD] text-[#1B66C0]",
     danger: "bg-[#FCE8EA] text-[#B53545]",
@@ -33,7 +33,7 @@ export function Badge({ tone = "neutral", className, children }) {
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
 }
 
-export function Avatar({ label, color = "#E9E9E9", fg = "#444", size = 32, square, className, src }) {
+export function Avatar({ label, color = "#E6E3DE", fg = "#3F4A55", size = 32, square, className, src }) {
   // Optional image (e.g. a scraped company logo). A missing or broken image falls back to the label.
   const [broken, setBroken] = useState(false);
   const showImage = Boolean(src) && !broken;
@@ -42,7 +42,7 @@ export function Avatar({ label, color = "#E9E9E9", fg = "#444", size = 32, squar
       aria-hidden="true"
       style={{ width: size, height: size, background: showImage ? "#fff" : color, color: fg, fontSize: size * 0.38 }}
       className={cn("shrink-0 inline-flex items-center justify-center font-semibold", square ? "rounded-lg" : "rounded-full",
-        showImage && "overflow-hidden border border-[#E7E7E7]", className)}
+        showImage && "overflow-hidden border border-line", className)}
     >
       {showImage ? (
         <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
@@ -58,7 +58,7 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <label htmlFor={htmlFor} className="text-[12px] text-[#444] font-medium">
+        <label htmlFor={htmlFor} className="text-[12px] text-ink-2 font-medium">
           {label}
         </label>
       )}
@@ -66,14 +66,14 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
       {error ? (
         <p role="alert" className="text-[11.5px] text-[#DC4C5C]">{error}</p>
       ) : hint ? (
-        <p className="text-[11.5px] text-[#888]">{hint}</p>
+        <p className="text-[11.5px] text-muted">{hint}</p>
       ) : null}
     </div>
   );
 }
 
 export const inputCls =
-  "w-full h-10 rounded-lg border border-[#E7E7E7] bg-white px-3 text-[13.5px] text-[#161616] placeholder:text-[#A0A0A0] focus:border-[#161616] focus:outline-none";
+  "w-full h-10 rounded-lg border border-line bg-white px-3 text-[13.5px] text-ink placeholder:text-faint focus:border-ink focus:outline-none";
 
 export const Input = React.forwardRef(({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} {...p} />);
 export const Textarea = ({ className, ...p }) => <textarea className={cn(inputCls, "h-auto py-2 min-h-[88px] resize-y", className)} {...p} />;
@@ -125,14 +125,14 @@ export function Dialog({ open, onClose, title, children, footer, side, width = 4
         style={{ width: `min(${width}px, 100%)` }}
         className={cn("relative bg-white shadow-xl flex flex-col max-h-full", side ? "h-full" : "rounded-xl max-h-[90vh] mx-4")}
       >
-        <div className="flex items-center justify-between px-5 h-14 border-b border-[#E7E7E7] shrink-0">
+        <div className="flex items-center justify-between px-5 h-14 border-b border-line shrink-0">
           <h2 className="text-[15px] font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg hover:bg-[#F4F4F4] flex items-center justify-center">
+          <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg hover:bg-cream-2 flex items-center justify-center">
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="p-5 overflow-y-auto flex-1">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-[#E7E7E7] flex justify-end gap-2 shrink-0">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-line flex justify-end gap-2 shrink-0">{footer}</div>}
       </div>
     </div>
   );
@@ -142,7 +142,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Delete", o
   return (
     <Dialog open={open} onClose={onClose} title={title} width={400}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button></>}>
-      <p className="text-[13.5px] text-[#626262]">{message}</p>
+      <p className="text-[13.5px] text-muted">{message}</p>
     </Dialog>
   );
 }
@@ -163,16 +163,16 @@ function pageWindow(page, pages) {
 export function Pagination({ page, total, pageSize, onChange }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
-  const btn = "w-8 h-8 rounded-lg flex items-center justify-center text-[13px] hover:bg-[#F0F0F0] disabled:opacity-40 disabled:pointer-events-none";
+  const btn = "w-8 h-8 rounded-lg flex items-center justify-center text-[13px] hover:bg-line-soft disabled:opacity-40 disabled:pointer-events-none";
   return (
     <nav aria-label="Pagination" className="flex items-center gap-1">
       <button type="button" aria-label="Previous page" className={btn} disabled={page === 1} onClick={() => onChange(page - 1)}><ChevronLeft className="w-4 h-4" /></button>
       {pageWindow(page, pages).map((n, i) =>
         n === null ? (
-          <span key={`gap-${i}`} className="w-8 h-8 flex items-center justify-center text-[13px] text-[#A0A0A0]" aria-hidden="true">…</span>
+          <span key={`gap-${i}`} className="w-8 h-8 flex items-center justify-center text-[13px] text-faint" aria-hidden="true">…</span>
         ) : (
           <button key={n} type="button" aria-current={n === page ? "page" : undefined} onClick={() => onChange(n)}
-            className={cn(btn, n === page && "bg-[#141414] text-white hover:bg-[#141414]")}>{n}</button>
+            className={cn(btn, n === page && "bg-brand text-forest hover:bg-brand")}>{n}</button>
         ))}
       <button type="button" aria-label="Next page" className={btn} disabled={page === pages} onClick={() => onChange(page + 1)}><ChevronRight className="w-4 h-4" /></button>
     </nav>
@@ -182,20 +182,20 @@ export function Pagination({ page, total, pageSize, onChange }) {
 export function EmptyState({ icon: Icon = Inbox, title, text, action }) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-14 px-6 gap-2">
-      <Icon className="w-6 h-6 text-[#A0A0A0]" aria-hidden="true" />
+      <Icon className="w-6 h-6 text-faint" aria-hidden="true" />
       <p className="text-[14px] font-medium">{title}</p>
-      {text && <p className="text-[12.5px] text-[#888] max-w-sm">{text}</p>}
+      {text && <p className="text-[12.5px] text-muted max-w-sm">{text}</p>}
       {action}
     </div>
   );
 }
 
-export const Skeleton = ({ className }) => <div className={cn("animate-pulse rounded-md bg-[#EEEEEE]", className)} aria-hidden="true" />;
+export const Skeleton = ({ className }) => <div className={cn("animate-pulse rounded-md bg-line-soft", className)} aria-hidden="true" />;
 
 export function PageHeader({ icon: Icon, title, children, sub }) {
   return (
-    <div className="min-h-[52px] border-b border-[#E7E7E7] bg-white px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-      {Icon && <Icon className="w-4 h-4 text-[#707070]" aria-hidden="true" />}
+    <div className="min-h-[52px] border-b border-line bg-white px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+      {Icon && <Icon className="w-4 h-4 text-muted" aria-hidden="true" />}
       <h1 className="text-[14px] font-semibold">{title}</h1>
       {sub}
       <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
@@ -204,7 +204,7 @@ export function PageHeader({ icon: Icon, title, children, sub }) {
 }
 
 export function DemoNotice({ children }) {
-  return <p className="text-[11.5px] text-[#888]">{children}</p>;
+  return <p className="text-[11.5px] text-muted">{children}</p>;
 }
 
 export function ToastViewport() {
@@ -212,7 +212,7 @@ export function ToastViewport() {
   return (
     <div className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="flex items-center gap-2 bg-[#141414] text-white text-[13px] rounded-lg pl-3 pr-2 py-2 shadow-lg max-w-sm">
+        <div key={t.id} className="flex items-center gap-2 bg-forest text-white text-[13px] rounded-lg pl-3 pr-2 py-2 shadow-lg max-w-sm">
           {t.tone === "error" ? <AlertCircle className="w-4 h-4 text-[#ff8a95]" /> : <Check className="w-4 h-4 text-[#5fe0b0]" />}
           <span className="flex-1">{t.message}</span>
           <button type="button" aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="w-6 h-6 rounded hover:bg-white/10 flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>

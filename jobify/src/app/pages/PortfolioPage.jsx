@@ -39,16 +39,16 @@ function ListEditor({ kind, items, onChange }) {
   return (
     <div>
       <div className="flex justify-between items-center mb-3"><h3 className="text-[14px] font-semibold capitalize">{kind}</h3><Button size="sm" onClick={() => { setErr(""); setEdit({ title: "", subtitle: "", description: "" }); }}><Plus className="w-3.5 h-3.5" />{addLabel}</Button></div>
-      {items.length === 0 && <p className="text-[13px] text-[#707070] py-6 text-center border border-dashed border-[#E7E7E7] rounded-lg">Nothing here yet.</p>}
+      {items.length === 0 && <p className="text-[13px] text-muted py-6 text-center border border-dashed border-line rounded-lg">Nothing here yet.</p>}
       <ul className="flex flex-col gap-2">
         {items.map((it, i) => (
-          <li key={it.id} className="flex items-start gap-2 rounded-lg border border-[#E7E7E7] p-3">
-            <div className="flex-1 min-w-0"><div className="text-[13.5px] font-medium">{it.title}</div>{it.subtitle && <div className="text-[12px] text-[#707070] break-all">{it.subtitle}</div>}{it.description && <p className="text-[12.5px] text-[#444] mt-1">{it.description}</p>}</div>
+          <li key={it.id} className="flex items-start gap-2 rounded-lg border border-line p-3">
+            <div className="flex-1 min-w-0"><div className="text-[13.5px] font-medium">{it.title}</div>{it.subtitle && <div className="text-[12px] text-muted break-all">{it.subtitle}</div>}{it.description && <p className="text-[12.5px] text-ink-2 mt-1">{it.description}</p>}</div>
             <div className="flex gap-0.5 shrink-0">
-              <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="w-7 h-7 rounded hover:bg-[#F4F4F4] disabled:opacity-30 flex items-center justify-center"><ArrowUp className="w-3.5 h-3.5" /></button>
-              <button type="button" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)} className="w-7 h-7 rounded hover:bg-[#F4F4F4] disabled:opacity-30 flex items-center justify-center"><ArrowDown className="w-3.5 h-3.5" /></button>
-              <button type="button" aria-label={`Edit ${it.title}`} onClick={() => { setErr(""); setEdit(it); }} className="w-7 h-7 rounded hover:bg-[#F4F4F4] flex items-center justify-center"><Pencil className="w-3.5 h-3.5" /></button>
-              <button type="button" aria-label={`Delete ${it.title}`} onClick={() => onChange(items.filter((x) => x.id !== it.id))} className="w-7 h-7 rounded hover:bg-[#F4F4F4] flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
+              <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="w-7 h-7 rounded hover:bg-cream-2 disabled:opacity-30 flex items-center justify-center"><ArrowUp className="w-3.5 h-3.5" /></button>
+              <button type="button" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)} className="w-7 h-7 rounded hover:bg-cream-2 disabled:opacity-30 flex items-center justify-center"><ArrowDown className="w-3.5 h-3.5" /></button>
+              <button type="button" aria-label={`Edit ${it.title}`} onClick={() => { setErr(""); setEdit(it); }} className="w-7 h-7 rounded hover:bg-cream-2 flex items-center justify-center"><Pencil className="w-3.5 h-3.5" /></button>
+              <button type="button" aria-label={`Delete ${it.title}`} onClick={() => onChange(items.filter((x) => x.id !== it.id))} className="w-7 h-7 rounded hover:bg-cream-2 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
             </div>
           </li>
         ))}
@@ -67,19 +67,19 @@ function ListEditor({ kind, items, onChange }) {
 function Preview({ p }) {
   const i = p.identity;
   return (
-    <div className="bg-white text-[#161616] p-6 md:p-8">
-      <div className="w-16 h-16 rounded-full bg-[#F0F0F0] flex items-center justify-center mb-3"><User className="w-7 h-7 text-[#A0A0A0]" aria-hidden="true" /></div>
+    <div className="bg-white text-ink p-6 md:p-8">
+      <div className="w-16 h-16 rounded-full bg-line-soft flex items-center justify-center mb-3"><User className="w-7 h-7 text-faint" aria-hidden="true" /></div>
       <h2 className="text-[22px] font-semibold font-display">{i.fullName || "Your name"}</h2>
-      <p className="text-[#626262]">{i.jobTitle}</p>
-      {i.tagline && <p className="italic text-[13px] mt-2 text-[#444]">{i.tagline}</p>}
+      <p className="text-muted">{i.jobTitle}</p>
+      {i.tagline && <p className="italic text-[13px] mt-2 text-ink-2">{i.tagline}</p>}
       <div className="flex flex-wrap gap-1.5 mt-3">{i.skills.map((s) => <Badge key={s}>{s}</Badge>)}</div>
-      {i.bio && <p className="mt-4 text-[13.5px] leading-relaxed text-[#444]">{i.bio}</p>}
+      {i.bio && <p className="mt-4 text-[13.5px] leading-relaxed text-ink-2">{i.bio}</p>}
       {["projects", "experience", "education"].map((k) => p[k].length > 0 && (
-        <section key={k} className="mt-6"><h3 className="text-[12px] uppercase tracking-wide text-[#707070] mb-2">{k}</h3>
-          <ul className="space-y-2">{p[k].map((x) => <li key={x.id}><div className="text-[13.5px] font-medium">{x.title}</div><div className="text-[12px] text-[#707070]">{x.subtitle}</div>{x.description && <div className="text-[12.5px] text-[#444]">{x.description}</div>}</li>)}</ul></section>
+        <section key={k} className="mt-6"><h3 className="text-[12px] uppercase tracking-wide text-muted mb-2">{k}</h3>
+          <ul className="space-y-2">{p[k].map((x) => <li key={x.id}><div className="text-[13.5px] font-medium">{x.title}</div><div className="text-[12px] text-muted">{x.subtitle}</div>{x.description && <div className="text-[12.5px] text-ink-2">{x.description}</div>}</li>)}</ul></section>
       ))}
-      {p.custom.map((c) => <section key={c.id} className="mt-6"><h3 className="text-[12px] uppercase tracking-wide text-[#707070] mb-2">{c.title}</h3><p className="text-[13px] text-[#444] whitespace-pre-wrap">{c.body}</p></section>)}
-      <p className="mt-6 text-[12px] text-[#707070]">{p.contact.email}</p>
+      {p.custom.map((c) => <section key={c.id} className="mt-6"><h3 className="text-[12px] uppercase tracking-wide text-muted mb-2">{c.title}</h3><p className="text-[13px] text-ink-2 whitespace-pre-wrap">{c.body}</p></section>)}
+      <p className="mt-6 text-[12px] text-muted">{p.contact.email}</p>
     </div>
   );
 }
@@ -129,7 +129,7 @@ export default function PortfolioPage() {
     return (
       <div className="min-h-full">
         <PageHeader icon={AppWindow} title="Portfolio" />
-        <div className="max-w-[830px] mx-auto p-6 text-center text-[13px] text-[#707070]">
+        <div className="max-w-[830px] mx-auto p-6 text-center text-[13px] text-muted">
           {loadError
             ? <div className="flex flex-col items-center gap-3"><p>Couldn't load your portfolio.</p><Button variant="outline" onClick={load}>Try again</Button></div>
             : <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Loading portfolio…</span>}
@@ -193,7 +193,7 @@ export default function PortfolioPage() {
   const con = (k) => (e) => update((c) => ({ ...c, contact: { ...c.contact, [k]: e.target.value } }));
   const soc = (k) => (e) => update((c) => ({ ...c, socials: { ...c.socials, [k]: e.target.value } }));
 
-  const card = "rounded-xl border border-[#E7E7E7] bg-white p-5";
+  const card = "rounded-xl border border-line bg-white p-5";
 
   return (
     <div className="min-h-full">
@@ -204,14 +204,14 @@ export default function PortfolioPage() {
 
       <div className="max-w-[830px] mx-auto p-4 md:p-6 flex flex-col gap-5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[["Status", live ? "Live" : "Draft", live ? "#13A875" : "#EBAA20"], ["Projects", p.projects.length, "#2685E8"], ["Experiences", p.experience.length, "#8B5CF6"], ["Custom", p.custom.length, "#F59E0B"]].map(([k, v, c]) => (
-            <div key={k} className="rounded-xl border border-[#E7E7E7] bg-white p-4"><div className="flex items-center gap-1.5 text-[12px] text-[#707070]"><span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />{k}</div><div className="text-[20px] font-semibold mt-1.5">{v}</div></div>
+          {[["Status", live ? "Live" : "Draft", live ? "#118D57" : "#EBAA20"], ["Projects", p.projects.length, "#2685E8"], ["Experiences", p.experience.length, "#8B5CF6"], ["Custom", p.custom.length, "#F59E0B"]].map(([k, v, c]) => (
+            <div key={k} className="rounded-xl border border-line bg-white p-4"><div className="flex items-center gap-1.5 text-[12px] text-muted"><span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />{k}</div><div className="text-[20px] font-semibold mt-1.5">{v}</div></div>
           ))}
         </div>
 
         {live && (
           <div className="rounded-xl border border-[#BEE8D6] bg-[#EAF8F2] p-4 flex flex-wrap items-center gap-3">
-            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-[#444] break-all">{url}</div></div>
+            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div></div>
             <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast("Copy failed.", "error"); } }}><Copy className="w-3.5 h-3.5" />Copy</Button>
             <Button variant="outline" size="sm" onClick={() => setPreview("visitor")}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
             <Button variant="danger" size="sm" onClick={unpublish}><EyeOff className="w-3.5 h-3.5" />Unpublish</Button>
@@ -220,27 +220,27 @@ export default function PortfolioPage() {
 
         <div className="grid md:grid-cols-2 gap-4">
           <section className={card} aria-label="Source freshness">
-            <h2 className="text-[14px] font-semibold">Source freshness</h2><p className="text-[12px] text-[#707070] mb-3">What the current portfolio is grounded in.</p>
+            <h2 className="text-[14px] font-semibold">Source freshness</h2><p className="text-[12px] text-muted mb-3">What the current portfolio is grounded in.</p>
             <ul className="flex flex-col gap-2 text-[12.5px]">
-              <li className="flex items-center gap-2 rounded-lg border border-[#E7E7E7] p-2.5"><FileText className="w-4 h-4 text-[#707070]" /><span className="flex-1">Resume <span className="block text-[11px] text-[#888]">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-[#E7E7E7] p-2.5"><Github className="w-4 h-4 text-[#707070]" /><span className="flex-1">GitHub <span className="block text-[11px] text-[#888]">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-[#E7E7E7] p-2.5"><Sparkles className="w-4 h-4 text-[#707070]" /><span className="flex-1">Portfolio snapshot <span className="block text-[11px] text-[#888]">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-[11px] text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-[11px] text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-[11px] text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
             </ul>
-            <p className="text-[11px] text-[#888] mt-2">{isLive ? "Resume parsing and GitHub analysis aren't available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
+            <p className="text-[11px] text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren't available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
           </section>
           <section className={card} aria-label="Regenerate">
             <div className="flex items-center"><h2 className="text-[14px] font-semibold">Regenerate</h2>{live && <Badge tone="success" className="ml-auto">Published</Badge>}</div>
-            <p className="text-[12px] text-[#707070] mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "AI reads your resume and GitHub to build content (simulated in this build)."}</p>
+            <p className="text-[12px] text-muted mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "AI reads your resume and GitHub to build content (simulated in this build)."}</p>
             <Button className="w-full" disabled={busy === "regen"} onClick={() => setConfirmRegen(true)}>{busy === "regen" ? <><Loader2 className="w-4 h-4 animate-spin" />Regenerating…</> : <><Sparkles className="w-4 h-4" />Regenerate</>}</Button>
           </section>
         </div>
 
-        <div className="rounded-xl border border-[#E7E7E7] bg-white overflow-hidden"><Preview p={p} /></div>
+        <div className="rounded-xl border border-line bg-white overflow-hidden"><Preview p={p} /></div>
 
-        <div role="tablist" aria-label="Portfolio sections" className="flex gap-1 overflow-x-auto rounded-xl border border-[#E7E7E7] bg-white p-1">
+        <div role="tablist" aria-label="Portfolio sections" className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1">
           {TABS.map(({ id: tid, label, icon: Icon }) => (
             <button key={tid} type="button" role="tab" aria-selected={tab === tid} onClick={() => setTab(tid)}
-              className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] whitespace-nowrap", tab === tid ? "bg-[#F0F0F0] font-medium" : "text-[#707070] hover:bg-[#F7F7F7]")}><Icon className="w-3.5 h-3.5" />{label}</button>
+              className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] whitespace-nowrap", tab === tid ? "bg-line-soft font-medium" : "text-muted hover:bg-cream-2")}><Icon className="w-3.5 h-3.5" />{label}</button>
           ))}
         </div>
 
@@ -275,15 +275,15 @@ export default function PortfolioPage() {
           {tab === "socials" && (
             <div className="grid sm:grid-cols-2 gap-4">
               {[["github", "GitHub URL"], ["linkedin", "LinkedIn URL"], ["x", "X URL"]].map(([k, l]) => <Field key={k} label={l} htmlFor={`s-${k}`} error={errors[k]}><Input id={`s-${k}`} placeholder="https://" value={p.socials[k]} onChange={soc(k)} onBlur={validateContact} /></Field>)}
-              <p className="sm:col-span-2 text-[11.5px] text-[#888]">Links are saved only. GitHub OAuth and repo analysis are not connected.</p>
+              <p className="sm:col-span-2 text-[11.5px] text-muted">Links are saved only. GitHub OAuth and repo analysis are not connected.</p>
             </div>
           )}
           {tab === "custom" && (
             <div>
               <div className="flex justify-between items-center mb-3"><h3 className="text-[14px] font-semibold">Custom sections</h3><Button size="sm" onClick={() => update((c) => ({ ...c, custom: [...c.custom, { id: uid("cs"), title: "New section", body: "" }] }))}><Plus className="w-3.5 h-3.5" />Add section</Button></div>
-              {p.custom.length === 0 && <p className="text-[13px] text-[#707070] py-6 text-center border border-dashed border-[#E7E7E7] rounded-lg">No custom sections.</p>}
+              {p.custom.length === 0 && <p className="text-[13px] text-muted py-6 text-center border border-dashed border-line rounded-lg">No custom sections.</p>}
               <div className="flex flex-col gap-3">{p.custom.map((c) => (
-                <div key={c.id} className="rounded-lg border border-[#E7E7E7] p-3 flex flex-col gap-2">
+                <div key={c.id} className="rounded-lg border border-line p-3 flex flex-col gap-2">
                   <div className="flex gap-2"><Input aria-label="Section title" value={c.title} onChange={(e) => update((x) => ({ ...x, custom: x.custom.map((y) => (y.id === c.id ? { ...y, title: e.target.value } : y)) }))} />
                     <Button variant="outline" aria-label={`Delete ${c.title}`} onClick={() => update((x) => ({ ...x, custom: x.custom.filter((y) => y.id !== c.id) }))}><Trash2 className="w-4 h-4" /></Button></div>
                   <Textarea aria-label="Section content" value={c.body} onChange={(e) => update((x) => ({ ...x, custom: x.custom.map((y) => (y.id === c.id ? { ...y, body: e.target.value } : y)) }))} />
@@ -294,21 +294,21 @@ export default function PortfolioPage() {
 
         <section className={card} aria-label="Publish">
           <h2 className="text-[14px] font-semibold flex items-center gap-1.5"><Eye className="w-4 h-4" />Publish</h2>
-          <p className="text-[12px] text-[#707070] mb-3">{isLive ? "Publishing claims your username and snapshots this draft for your public page. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
+          <p className="text-[12px] text-muted mb-3">{isLive ? "Publishing claims your username and snapshots this draft for your public page. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-[12px] text-[#707070]">https://</span>
+            <span className="font-mono text-[12px] text-muted">https://</span>
             <Input aria-label="Username" className="w-[180px]" value={uname} onChange={(e) => setUname(e.target.value.toLowerCase())} placeholder="username" />
-            <span className="font-mono text-[12px] text-[#707070]">.{baseHost}</span>
+            <span className="font-mono text-[12px] text-muted">.{baseHost}</span>
           </div>
-          <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-[#13A875]" : "text-[#DC4C5C]")}>
-            {unameState === "checking" ? <span className="text-[#888]">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
+          <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-success" : "text-[#DC4C5C]")}>
+            {unameState === "checking" ? <span className="text-muted">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
           </p>
           <Button className="w-full mt-3 h-10" disabled={busy === "publish"} onClick={publish}>{busy === "publish" ? <><Loader2 className="w-4 h-4 animate-spin" />Publishing…</> : <><Eye className="w-4 h-4" />{live ? "Update & Publish" : "Publish"}</>}</Button>
         </section>
       </div>
 
       <Dialog open={!!preview} onClose={() => setPreview(null)} title={preview === "visitor" ? `Visitor view · ${url}` : "Draft preview"} width={720}>
-        <div className="rounded-lg border border-[#E7E7E7] overflow-hidden"><Preview p={p} /></div>
+        <div className="rounded-lg border border-line overflow-hidden"><Preview p={p} /></div>
       </Dialog>
       <ConfirmDialog open={confirmRegen} onClose={() => setConfirmRegen(false)} title="Regenerate portfolio?" confirmLabel="Regenerate" message="This refreshes the generated snapshot. Your manual edits stay in place." onConfirm={regenerate} />
     </div>

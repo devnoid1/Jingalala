@@ -18,12 +18,12 @@ const blank = {
 
 function Group({ title, hint, onAdd, addLabel, children }) {
   return (
-    <section className="border-t border-[#EEE] pt-4">
+    <section className="border-t border-line-soft pt-4">
       <div className="flex items-center gap-2 mb-2">
         <h3 className="text-[13px] font-semibold">{title}</h3>
         {onAdd && <Button size="sm" variant="outline" className="ml-auto" onClick={onAdd}><Plus className="w-3.5 h-3.5" />{addLabel}</Button>}
       </div>
-      {hint && <p className="text-[11.5px] text-[#888] mb-2">{hint}</p>}
+      {hint && <p className="text-[11.5px] text-muted mb-2">{hint}</p>}
       <div className="flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -31,7 +31,7 @@ function Group({ title, hint, onAdd, addLabel, children }) {
 
 function Card({ onRemove, label, children }) {
   return (
-    <div className="rounded-lg border border-[#E7E7E7] p-3 flex flex-col gap-2">
+    <div className="rounded-lg border border-line p-3 flex flex-col gap-2">
       {children}
       <button type="button" onClick={onRemove} className="self-end inline-flex items-center gap-1 text-[12px] text-[#DC4C5C]" aria-label={`Remove ${label}`}>
         <Trash2 className="w-3.5 h-3.5" />Remove
@@ -44,10 +44,10 @@ function ResumeSnapshot({ insights }) {
   if (!insights) return null;
   const { numbers, scores, skills, strengths, standouts, gaps } = insights;
   return (
-    <section aria-label="Resume evidence snapshot" className="rounded-lg border border-[#E7E7E7] p-3 flex flex-col gap-3">
+    <section aria-label="Resume evidence snapshot" className="rounded-lg border border-line p-3 flex flex-col gap-3">
       <div>
         <h3 className="text-[13px] font-semibold">Resume evidence snapshot · {insights.overall}/100</h3>
-        <p className="text-[11.5px] text-[#888]">A rule-based check of this profile, not an ATS prediction. Years are calculated from role dates; if the resume states a different total, review your Jobs matching profile.</p>
+        <p className="text-[11.5px] text-muted">A rule-based check of this profile, not an ATS prediction. Years are calculated from role dates; if the resume states a different total, review your Jobs matching profile.</p>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
@@ -56,9 +56,9 @@ function ResumeSnapshot({ insights }) {
           [numbers.quantified, `of ${numbers.lines} lines with numbers`],
           [`${numbers.skillsShown}/${numbers.skills}`, "Skills shown in work"],
         ].map(([value, label]) => (
-          <div key={label} className="rounded-md bg-[#F7F7F7] p-2">
+          <div key={label} className="rounded-md bg-cream-2 p-2">
             <p className="text-[13px] font-semibold">{value}</p>
-            <p className="text-[10.5px] text-[#777]">{label}</p>
+            <p className="text-[10.5px] text-muted">{label}</p>
           </div>
         ))}
       </div>
@@ -66,7 +66,7 @@ function ResumeSnapshot({ insights }) {
         {scores.map((score) => (
           <div key={score.id}>
             <div className="flex justify-between text-[11px]"><span>{score.label}</span><span>{score.value}</span></div>
-            <div className="h-1.5 rounded bg-[#EEE]"><div className="h-full rounded bg-[#13A875]" style={{ width: `${score.value}%` }} /></div>
+            <div className="h-1.5 rounded bg-line-soft"><div className="h-full rounded bg-success" style={{ width: `${score.value}%` }} /></div>
           </div>
         ))}
       </div>
@@ -77,7 +77,7 @@ function ResumeSnapshot({ insights }) {
             {strengths.slice(0, 4).map((item) => (
               <li key={item.id} className="text-[11.5px]">
                 <span className="font-medium">{item.label}:</span> {item.detail}
-                {item.quote && <span className="block text-[#777] italic">“{item.quote}”</span>}
+                {item.quote && <span className="block text-muted italic">“{item.quote}”</span>}
               </li>
             ))}
           </ul>
@@ -90,7 +90,7 @@ function ResumeSnapshot({ insights }) {
             {skills.slice(0, 8).map((skill) => (
               <li key={skill.name} className="text-[11.5px]">
                 <span className="font-medium">{skill.name}</span> · {skill.strength}
-                {skill.quote && <span className="block text-[#777] truncate">{skill.quote}</span>}
+                {skill.quote && <span className="block text-muted truncate">{skill.quote}</span>}
               </li>
             ))}
           </ul>
@@ -99,7 +99,7 @@ function ResumeSnapshot({ insights }) {
       {standouts.length > 0 && (
         <div>
           <h4 className="text-[11.5px] font-semibold mb-1">Quantified standouts</h4>
-          <ul className="list-disc pl-4 text-[11.5px] text-[#555]">
+          <ul className="list-disc pl-4 text-[11.5px] text-ink-2">
             {standouts.slice(0, 3).map((item) => <li key={item.quote}>{item.quote}</li>)}
           </ul>
         </div>
@@ -286,11 +286,11 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
   return (
     <Dialog open={open} onClose={onClose} title="Resume profile" side width={640}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={!data || saving}>{saving ? "Saving…" : "Save profile"}</Button></>}>
-      {!data ? <p className="text-[13px] text-[#888]">Loading…</p> : (
+      {!data ? <p className="text-[13px] text-muted">Loading…</p> : (
         <div className="flex flex-col gap-5 text-[13px]">
-          <p className="text-[12px] text-[#626262]">Every resume is written only from what's here: nothing is added that isn't in this profile. Keep it accurate.</p>
+          <p className="text-[12px] text-muted">Every resume is written only from what's here: nothing is added that isn't in this profile. Keep it accurate.</p>
 
-          <div className="rounded-lg bg-[#F7F7F7] p-3 flex flex-wrap items-center gap-3">
+          <div className="rounded-lg bg-cream-2 p-3 flex flex-wrap items-center gap-3">
             <p className="text-[12.5px] flex-1 min-w-[200px]">The quick read is free. If available, AI checks it too; later AI checks cost {costs.import} credits. Review the extracted details before saving.</p>
             <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" aria-label="Choose a resume file"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setConfirmFile(f); }} />
@@ -301,7 +301,7 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
           {importNotes.length > 0 && <ul role="status" className="list-disc pl-5 text-[11.5px] text-[#9A6A00]">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
           <ResumeSnapshot insights={insights} />
 
-          <div className="rounded-lg bg-[#F7F7F7] p-3 flex flex-col gap-2">
+          <div className="rounded-lg bg-cream-2 p-3 flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-[12.5px] flex-1 min-w-[200px]">Import from LinkedIn (free). On LinkedIn open Settings, Data privacy, Get a copy of your data, pick Profile, Positions, Education, Skills, then upload the .zip it emails you. We read only your own export; nothing is scraped.</p>
               <input ref={linkedinRef} type="file" accept=".zip" className="hidden" aria-label="Choose your LinkedIn export (.zip)"

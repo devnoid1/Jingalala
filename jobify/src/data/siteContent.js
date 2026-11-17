@@ -63,7 +63,7 @@ export const SITE_CONTENT = {
         location: "New York, NY (Remote)",
         type: "Full-time",
         status: "Offer",
-        statusVariant: "success", // status success color #238636
+        statusVariant: "success", // status success color #118D57
         appliedDate: "Oct 21",
         matchScore: "94%",
       },

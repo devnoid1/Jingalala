@@ -10,19 +10,19 @@ export default function HowItWorks() {
   const [activeStep, setActiveStep] = useState("search");
 
   return (
-    <Section id="how-it-works" className="py-16 md:py-24 bg-white">
+    <Section id="how-it-works" className="py-16 md:py-24 bg-forest-3 pattern-grid-forest">
       <div className="mx-auto max-w-[820px] text-center">
         {/* Eyebrow */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4">
+        <div className="tag-chip tag-sky mb-4">
           <span>{howItWorks.eyebrow}</span>
         </div>
 
         {/* Heading */}
         <Reveal>
-          <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
+          <h2 className="font-display text-section-h2 text-cream tracking-tight">
             {howItWorks.heading}
           </h2>
-          <p className="mt-3.5 mx-auto max-w-[480px] font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed">
+          <p className="mt-3.5 mx-auto max-w-[480px] font-body text-[15px] sm:text-[16px] text-white/70 leading-relaxed">
             {howItWorks.description}
           </p>
         </Reveal>
@@ -30,7 +30,7 @@ export default function HowItWorks() {
 
       {/* Main Interactive Product Preview Showcase */}
       <div className="mt-12 md:mt-16 mx-auto max-w-[960px]">
-        <div className="rounded-2xl bg-[#141414] text-white p-6 sm:p-8 shadow-app overflow-hidden relative">
+        <div className="rounded-[20px] bg-forest border border-white/10 text-white p-6 sm:p-8 shadow-app overflow-hidden relative">
           {/* Subtle glow / grid in the background */}
           <div
             className="absolute inset-0 opacity-15 pointer-events-none"
@@ -58,7 +58,7 @@ export default function HowItWorks() {
                   className={cn(
                     "px-3 py-1 rounded-md text-[12px] font-body font-medium transition-colors",
                     activeStep === s.id
-                      ? "bg-white text-[#141414]"
+                      ? "bg-white text-ink"
                       : "text-white/60 hover:text-white"
                   )}
                 >
@@ -119,7 +119,7 @@ export default function HowItWorks() {
                 </div>
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10">
                   <div className="text-[#4ADE80] text-[11px] mb-2 font-medium">OFFER (1)</div>
-                  <div className="p-2 rounded bg-[#238636]/40 font-medium text-[#86EFAC]">Studio North</div>
+                  <div className="p-2 rounded bg-success/40 font-medium text-[#86EFAC]">Studio North</div>
                 </div>
               </div>
             )}
@@ -187,17 +187,17 @@ export default function HowItWorks() {
               className={cn(
                 "cursor-pointer p-4 rounded-xl transition-all duration-200 text-left border",
                 isSelected
-                  ? "bg-[#F7F7F7] border-[#141414] shadow-xs"
-                  : "bg-white border-transparent hover:border-[#E8E8E8]"
+                  ? "bg-white/10 border-brand"
+                  : "bg-transparent border-white/10 hover:border-white/30"
               )}
             >
-              <div className="text-[12px] font-bold text-[#888888] font-body tracking-wider mb-2">
+              <div className="text-[12px] font-semibold text-brand-tint font-body tracking-wider mb-2">
                 {step.num}. {step.label}
               </div>
-              <h3 className="font-display font-medium text-[17px] text-[#161616] mb-2 leading-snug">
+              <h3 className="font-display text-[20px] text-cream mb-2 leading-snug">
                 {step.title}
               </h3>
-              <p className="font-body text-[13.5px] text-[#626262] leading-relaxed">
+              <p className="font-body text-[13.5px] text-white/70 leading-relaxed">
                 {step.description}
               </p>
             </div>

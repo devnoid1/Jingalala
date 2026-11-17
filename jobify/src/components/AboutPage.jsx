@@ -11,7 +11,7 @@ import { usePageTitle } from "../hooks/usePageTitle.js";
 
 const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
-const card = "rounded-2xl bg-white border border-[#E8E8E8] p-6 shadow-subtle text-left";
+const card = "rounded-2xl bg-white border border-line p-6 shadow-subtle text-left";
 
 const WHAT_IT_DOES = [
   [Search, "Find jobs", "Browse roles collected from public job feeds and employer career pages. Filter by work mode, type, country, skills and salary, and see how well each role matches the profile you save."],
@@ -39,7 +39,7 @@ export default function AboutPage() {
 
   return (
     <main id="main-content">
-      <Section className="pt-14 md:pt-20 pb-12 bg-white">
+      <Section className="pt-14 md:pt-20 pb-12 bg-cream">
         <PageHeader
           eyebrow="About us"
           title="A calmer way to run a job search."
@@ -47,36 +47,36 @@ export default function AboutPage() {
         />
       </Section>
 
-      <Section className="pb-16 md:pb-20 bg-white">
+      <Section className="pb-16 md:pb-20 bg-cream">
         <div className="mx-auto max-w-[1040px]">
-          <h2 className="font-display text-card-h3 text-[#161616] tracking-tight text-center">What Jingalala does</h2>
+          <h2 className="font-display text-card-h3 text-ink tracking-tight text-center">What Jingalala does</h2>
           <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5">
             {WHAT_IT_DOES.map(([Icon, title, body], i) => (
               <li key={title} className={`${card} ${i === WHAT_IT_DOES.length - 1 && WHAT_IT_DOES.length % 2 ? "md:col-span-2" : ""}`}>
-                <div className="w-9 h-9 rounded-lg bg-[#F7F7F7] border border-[#E8E8E8] flex items-center justify-center text-[#161616] mb-4">
+                <div className="w-9 h-9 rounded-lg bg-cream-2 border border-line flex items-center justify-center text-ink mb-4">
                   <Icon className="w-4 h-4" />
                 </div>
-                <h3 className="font-display font-medium text-[17px] text-[#161616] mb-1.5 leading-snug">{title}</h3>
-                <p className="font-body text-[14px] text-[#626262] leading-relaxed">{body}</p>
+                <h3 className="font-display font-medium text-[17px] text-ink mb-1.5 leading-snug">{title}</h3>
+                <p className="font-body text-[14px] text-muted leading-relaxed">{body}</p>
               </li>
             ))}
           </ul>
         </div>
       </Section>
 
-      <Section className="py-16 md:py-20 bg-[#FAFAFA] border-y border-[#F0F0F0]">
+      <Section className="py-16 md:py-20 bg-cream border-y border-line-soft">
         <div className="mx-auto max-w-[920px] grid grid-cols-1 md:grid-cols-2 gap-5">
           <Reveal className={card}>
-            <h2 className="font-display text-[18px] text-[#161616] tracking-tight">What we do</h2>
-            <ul className="mt-4 space-y-2.5 font-body text-[14px] text-[#444444]">
+            <h2 className="font-display text-[18px] text-ink tracking-tight">What we do</h2>
+            <ul className="mt-4 space-y-2.5 font-body text-[14px] text-ink-2">
               {DOES.map((t) => (
-                <li key={t} className="flex gap-2.5"><Check className="w-4 h-4 mt-0.5 shrink-0 text-[#238636]" /><span>{t}</span></li>
+                <li key={t} className="flex gap-2.5"><Check className="w-4 h-4 mt-0.5 shrink-0 text-success" /><span>{t}</span></li>
               ))}
             </ul>
           </Reveal>
           <Reveal className={card}>
-            <h2 className="font-display text-[18px] text-[#161616] tracking-tight">What we never do</h2>
-            <ul className="mt-4 space-y-2.5 font-body text-[14px] text-[#444444]">
+            <h2 className="font-display text-[18px] text-ink tracking-tight">What we never do</h2>
+            <ul className="mt-4 space-y-2.5 font-body text-[14px] text-ink-2">
               {DOES_NOT.map((t) => (
                 <li key={t} className="flex gap-2.5"><X className="w-4 h-4 mt-0.5 shrink-0 text-[#D94B4B]" /><span>{t}</span></li>
               ))}
@@ -85,29 +85,29 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <Section className="py-16 md:py-20 bg-white">
+      <Section className="py-16 md:py-20 bg-cream">
         <div className="mx-auto max-w-[760px]">
-          <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">How Jingalala earns money</h2>
-          <p className="mt-3 font-body text-[15px] text-[#444444] leading-relaxed">
+          <h2 className="font-display text-card-h3 text-ink tracking-tight">How Jingalala earns money</h2>
+          <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
             Jingalala is a paid service with no free plan. Basic costs ${BASIC.monthly} per month or ${BASIC.yearly} per year and adds{" "}
             {BASIC.credits.toLocaleString("en-US")} credits a month; Pro costs ${PRO.monthly} per month or ${PRO.yearly} per year and adds{" "}
             {PRO.credits.toLocaleString("en-US")}. Those subscriptions are our only source of income: we do not sell data, run ads or take
             commission from employers. All payments are final and non-refundable, and you can cancel any time to stop future charges. Payments are handled
-            by {POLICY.paymentPartner}. See <Link to="/pricing" className="underline hover:text-[#161616]">Pricing</Link> for exactly what you receive, and try the
+            by {POLICY.paymentPartner}. See <Link to="/pricing" className="underline hover:text-ink">Pricing</Link> for exactly what you receive, and try the
             demo workspace first.
           </p>
 
-          <h2 className="mt-12 font-display text-card-h3 text-[#161616] tracking-tight">Who operates Jingalala</h2>
-          <p className="mt-3 font-body text-[15px] text-[#444444] leading-relaxed">
+          <h2 className="mt-12 font-display text-card-h3 text-ink tracking-tight">Who operates Jingalala</h2>
+          <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
             Jingalala is an independent product. Here is who to contact and where the business is registered.
           </p>
-          <IdentityList className="mt-4 rounded-2xl bg-[#FAFAFA] border border-[#E8E8E8] px-5 py-2" />
+          <IdentityList className="mt-4 rounded-2xl bg-cream border border-line px-5 py-2" />
 
           <div className="mt-10 flex flex-col sm:flex-row gap-3">
-            <Link to="/signup" className="inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-full bg-[#141414] text-white text-[14.5px] font-medium hover:bg-[#2A2A2A] transition-colors">
+            <Link to="/signup" className="inline-flex items-center justify-center gap-2 h-[46px] px-7 rounded-[10px] bg-brand text-forest text-[14.5px] font-medium hover:bg-brand-hover transition-colors">
               See plans <ArrowRight className="w-4 h-4" />
             </Link>
-            <Link to="/demo/resume" className="inline-flex items-center justify-center h-[46px] px-6 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[#161616] text-[14.5px] font-medium hover:bg-[#EFEFEF] transition-colors">
+            <Link to="/demo/resume" className="inline-flex items-center justify-center h-[46px] px-6 rounded-[10px] bg-cream-2 border border-line text-ink text-[14.5px] font-medium hover:bg-line-soft transition-colors">
               Try the demo workspace
             </Link>
           </div>

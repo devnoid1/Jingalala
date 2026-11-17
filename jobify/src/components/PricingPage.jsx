@@ -11,7 +11,7 @@ import { usePageTitle } from "../hooks/usePageTitle.js";
 const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
 const n = (v) => v.toLocaleString("en-US");
-const card = "rounded-2xl bg-white border border-[#E8E8E8] p-6 sm:p-7 shadow-subtle text-left";
+const card = "rounded-2xl bg-white border border-line p-6 sm:p-7 shadow-subtle text-left";
 
 const AFTER_PAYMENT = [
   ["Your plan switches on", "Shortly after your payment is confirmed, usually within a few minutes, your account shows Basic or Pro. Refresh the page if it has not updated yet."],
@@ -39,61 +39,61 @@ export default function PricingPage() {
       <Pricing page />
 
       {/* What you receive after payment */}
-      <Section id="after-payment" className="pb-16 md:pb-24 bg-white">
+      <Section id="after-payment" className="pb-16 md:pb-24 bg-cream">
         <div className="mx-auto max-w-[920px]">
           <Reveal>
-            <div className="flex items-center gap-2 text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-3">
-              <Zap className="w-3.5 h-3.5 text-[#161616]" /> What you get after you pay
+            <div className="tag-chip tag-sky mb-3">
+              <Zap className="w-3.5 h-3.5 text-ink" /> What you get after you pay
             </div>
-            <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">Here is exactly what a plan delivers.</h2>
-            <p className="mt-2 font-body text-[14.5px] text-[#626262] leading-relaxed max-w-[640px]">
+            <h2 className="font-display text-card-h3 text-ink tracking-tight">Here is exactly what a plan delivers.</h2>
+            <p className="mt-2 font-body text-[14.5px] text-muted leading-relaxed max-w-[640px]">
               Jingalala is a digital service. There is no free plan, so look before you pay: the{" "}
-              <Link to="/demo/resume" className="underline hover:text-[#161616]">demo workspace</Link> shows the product with sample data and needs no sign-up.
+              <Link to="/demo/resume" className="underline hover:text-ink">demo workspace</Link> shows the product with sample data and needs no sign-up.
               After you pay, this is what you receive.
             </p>
           </Reveal>
           <ol className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
             {AFTER_PAYMENT.map(([title, body], i) => (
               <li key={title} className={card}>
-                <div className="text-[12px] font-bold text-[#888888] font-body tracking-wider mb-2">{String(i + 1).padStart(2, "0")}</div>
-                <h3 className="font-display font-medium text-[17px] text-[#161616] mb-1.5 leading-snug">{title}</h3>
-                <p className="font-body text-[13.5px] text-[#626262] leading-relaxed">{body}</p>
+                <div className="text-[12px] font-bold text-muted font-body tracking-wider mb-2">{String(i + 1).padStart(2, "0")}</div>
+                <h3 className="font-display font-medium text-[17px] text-ink mb-1.5 leading-snug">{title}</h3>
+                <p className="font-body text-[13.5px] text-muted leading-relaxed">{body}</p>
               </li>
             ))}
           </ol>
-          <p className="mt-4 font-body text-[13px] text-[#888888]">
-            Nothing arrived? See the <Link to="/delivery" className="underline hover:text-[#161616]">Delivery Policy</Link>.
+          <p className="mt-4 font-body text-[13px] text-muted">
+            Nothing arrived? See the <Link to="/delivery" className="underline hover:text-ink">Delivery Policy</Link>.
           </p>
         </div>
       </Section>
 
       {/* Credits */}
-      <Section id="credits" className="py-16 md:py-24 bg-[#FAFAFA] border-y border-[#F0F0F0]">
+      <Section id="credits" className="py-16 md:py-24 bg-cream border-y border-line-soft">
         <div className="mx-auto max-w-[920px]">
           <Reveal>
-            <div className="flex items-center gap-2 text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-3">
-              <CreditCard className="w-3.5 h-3.5 text-[#161616]" /> How credits work
+            <div className="tag-chip tag-sky mb-3">
+              <CreditCard className="w-3.5 h-3.5 text-ink" /> How credits work
             </div>
-            <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">Credits pay for AI actions. Everything else is included.</h2>
-            <p className="mt-2 font-body text-[14.5px] text-[#626262] leading-relaxed max-w-[640px]">
+            <h2 className="font-display text-card-h3 text-ink tracking-tight">Credits pay for AI actions. Everything else is included.</h2>
+            <p className="mt-2 font-body text-[14.5px] text-muted leading-relaxed max-w-[640px]">
               Browsing jobs, the application board and your inbox do not use credits. The cost of an action is always shown before you spend it, and credits come back automatically if a task fails.
               Basic adds {n(BASIC.credits)} credits a month and Pro adds {n(PRO.credits)}.
             </p>
           </Reveal>
-          <div className="mt-7 rounded-2xl bg-white border border-[#E8E8E8] shadow-subtle overflow-hidden">
+          <div className="mt-7 rounded-2xl bg-white border border-line shadow-subtle overflow-hidden">
             <table className="w-full text-left font-body text-[14px]">
               <caption className="sr-only">Credit cost of each action</caption>
               <thead>
-                <tr className="bg-[#F7F7F7] text-[12px] uppercase tracking-wider text-[#626262]">
+                <tr className="bg-cream-2 text-[12px] uppercase tracking-wider text-muted">
                   <th scope="col" className="px-5 py-3 font-medium">Action</th>
                   <th scope="col" className="px-5 py-3 font-medium text-right whitespace-nowrap">Credits</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F0F0]">
+              <tbody className="divide-y divide-line-soft">
                 {CREDIT_COSTS.map((c) => (
                   <tr key={c.id}>
-                    <td className="px-5 py-3.5 text-[#161616]">{c.label}</td>
-                    <td className="px-5 py-3.5 text-right font-medium text-[#161616]">{c.credits}</td>
+                    <td className="px-5 py-3.5 text-ink">{c.label}</td>
+                    <td className="px-5 py-3.5 text-right font-medium text-ink">{c.credits}</td>
                   </tr>
                 ))}
               </tbody>
@@ -103,15 +103,15 @@ export default function PricingPage() {
       </Section>
 
       {/* Billing terms */}
-      <Section id="billing" className="py-16 md:py-24 bg-white">
+      <Section id="billing" className="py-16 md:py-24 bg-cream">
         <div className="mx-auto max-w-[920px]">
           <Reveal>
-            <div className="flex items-center gap-2 text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-3">
-              <RotateCcw className="w-3.5 h-3.5 text-[#161616]" /> Billing, renewal and cancellation
+            <div className="tag-chip tag-sky mb-3">
+              <RotateCcw className="w-3.5 h-3.5 text-ink" /> Billing, renewal and cancellation
             </div>
-            <h2 className="font-display text-card-h3 text-[#161616] tracking-tight">Clear terms, no surprises.</h2>
+            <h2 className="font-display text-card-h3 text-ink tracking-tight">Clear terms, no surprises.</h2>
           </Reveal>
-          <ul className="mt-6 space-y-3 font-body text-[14.5px] text-[#444444] leading-relaxed">
+          <ul className="mt-6 space-y-3 font-body text-[14.5px] text-ink-2 leading-relaxed">
             {[
               `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
               `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
@@ -120,17 +120,17 @@ export default function PricingPage() {
               "Cancel any time, and you will not be charged again. Cancelling stops future charges; it does not refund anything already paid.",
               "All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm that you have read this before you pay.",
             ].map((t, i, all) => (
-              <li key={t} className={`flex gap-3 ${i === all.length - 1 ? "font-medium text-[#161616]" : ""}`}>
-                <Check className="w-4 h-4 mt-1 shrink-0 text-[#238636]" />
+              <li key={t} className={`flex gap-3 ${i === all.length - 1 ? "font-medium text-ink" : ""}`}>
+                <Check className="w-4 h-4 mt-1 shrink-0 text-success" />
                 <span>{t}</span>
               </li>
             ))}
           </ul>
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <Link to="/refund" className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-full bg-[#141414] text-white text-[14px] font-medium hover:bg-[#2A2A2A] transition-colors">
+            <Link to="/refund" className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-forest text-[14px] font-medium hover:bg-brand-hover transition-colors">
               Refund &amp; Cancellation Policy <ArrowRight className="w-4 h-4" />
             </Link>
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center justify-center h-[44px] px-6 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[#161616] text-[14px] font-medium hover:bg-[#EFEFEF] transition-colors">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center justify-center h-[44px] px-6 rounded-[10px] bg-cream-2 border border-line text-ink text-[14px] font-medium hover:bg-line-soft transition-colors">
               Questions about billing? {SUPPORT_EMAIL}
             </a>
           </div>

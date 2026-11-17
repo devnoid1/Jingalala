@@ -96,7 +96,7 @@ function HomePage() {
 export function PublicLayout() {
   useScrollToHash();
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#161616]">
+    <div className="min-h-screen flex flex-col bg-white text-ink">
       <Navbar />
       <div className="flex-1"><Outlet /></div>
       <Footer />

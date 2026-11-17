@@ -20,7 +20,7 @@ function Brand({ collapsed }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
       <Logo variant="nav" showWordmark={!collapsed} />
-      {!collapsed && <span className="text-[11px] text-[#707070] border border-[#E7E7E7] rounded-full px-1.5 py-0.5">Dashboard</span>}
+      {!collapsed && <span className="text-[11px] text-muted border border-line rounded-full px-1.5 py-0.5">Dashboard</span>}
     </div>
   );
 }
@@ -35,7 +35,7 @@ function NavItem({ item, base, collapsed, onNavigate }) {
       onFocus={() => prefetchRoute(item.to)}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        cn("flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13px] transition-colors", isActive ? "bg-[#EDEDED] text-[#161616] font-medium" : "text-[#444] hover:bg-[#F0F0F0]", collapsed && "justify-center px-0")
+        cn("flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13px] transition-colors", isActive ? "bg-line-soft text-ink font-medium" : "text-ink-2 hover:bg-line-soft", collapsed && "justify-center px-0")
       }
     >
       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -55,12 +55,12 @@ function ProfileMenu({ collapsed }) {
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, [open]);
-  const item = "flex items-center gap-2 w-full px-3 h-9 text-[13px] text-left hover:bg-[#F4F4F4]";
+  const item = "flex items-center gap-2 w-full px-3 h-9 text-[13px] text-left hover:bg-cream-2";
   return (
-    <div ref={ref} className="relative p-2 border-t border-[#E7E7E7]">
+    <div ref={ref} className="relative p-2 border-t border-line">
       {open && (
-        <div role="menu" className="absolute bottom-full left-2 right-2 mb-1 bg-white border border-[#E7E7E7] rounded-xl shadow-lg py-1 z-10 min-w-[200px]">
-          <div className="px-3 py-2 text-[12px] text-[#707070] border-b border-[#F0F0F0]">
+        <div role="menu" className="absolute bottom-full left-2 right-2 mb-1 bg-white border border-line rounded-xl shadow-lg py-1 z-10 min-w-[200px]">
+          <div className="px-3 py-2 text-[12px] text-muted border-b border-line-soft">
             {mode === "demo" ? "Demo account" : plan ? `${plan.name} plan` : "No plan"} · {credits} credits
           </div>
           {mode === "demo" ? (
@@ -78,15 +78,15 @@ function ProfileMenu({ collapsed }) {
         </div>
       )}
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className={cn("w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-[#F0F0F0] text-left", collapsed && "justify-center")}>
+        className={cn("w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-line-soft text-left", collapsed && "justify-center")}>
         {user?.avatar ? <img src={user.avatar} alt="" width={32} height={32} className="w-8 h-8 rounded-lg" /> : <Avatar label={initialsOf(user?.name)} square />}
         {!collapsed && (
           <>
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block text-[13px] font-medium truncate">{user?.name}</span>
-              <span className="block text-[11.5px] text-[#707070] truncate">{user?.email}</span>
+              <span className="block text-[11.5px] text-muted truncate">{user?.email}</span>
             </span>
-            <ChevronsUpDown className="w-4 h-4 text-[#707070]" aria-hidden="true" />
+            <ChevronsUpDown className="w-4 h-4 text-muted" aria-hidden="true" />
           </>
         )}
       </button>
@@ -101,20 +101,20 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         {!collapsed && <Brand />}
         {collapsed && <Brand collapsed />}
         {showToggle && !collapsed && (
-          <button type="button" onClick={onToggle} aria-label="Collapse sidebar" className="w-8 h-8 rounded-lg hover:bg-[#F0F0F0] flex items-center justify-center text-[#707070]">
+          <button type="button" onClick={onToggle} aria-label="Collapse sidebar" className="w-8 h-8 rounded-lg hover:bg-line-soft flex items-center justify-center text-muted">
             <PanelLeft className="w-4 h-4" />
           </button>
         )}
       </div>
       {showToggle && collapsed && (
-        <button type="button" onClick={onToggle} aria-label="Expand sidebar" className="mx-auto mb-2 w-8 h-8 rounded-lg hover:bg-[#F0F0F0] flex items-center justify-center text-[#707070]">
+        <button type="button" onClick={onToggle} aria-label="Expand sidebar" className="mx-auto mb-2 w-8 h-8 rounded-lg hover:bg-line-soft flex items-center justify-center text-muted">
           <PanelLeft className="w-4 h-4" />
         </button>
       )}
       <nav aria-label="Application" className="flex-1 overflow-y-auto px-2 pt-2">
-        {!collapsed && <p className="px-2.5 pb-1.5 text-[11px] tracking-wide text-[#707070] uppercase">Career</p>}
+        {!collapsed && <p className="px-2.5 pb-1.5 text-[11px] tracking-wide text-muted uppercase">Career</p>}
         <div className="flex flex-col gap-0.5">{CAREER.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
-        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-[11px] tracking-wide text-[#707070] uppercase">Tools</p>}
+        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-[11px] tracking-wide text-muted uppercase">Tools</p>}
         {collapsed && <div className="h-4" />}
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       </nav>
@@ -160,24 +160,24 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="h-screen flex bg-[#FAFAFA] text-[#161616] font-body overflow-hidden">
+    <div className="h-screen flex bg-cream text-ink font-body overflow-hidden">
       <a href="#dash-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:px-3 focus:py-2 focus:rounded-md">Skip to content</a>
-      <aside className={cn("hidden md:block shrink-0 border-r border-[#E7E7E7] bg-[#FAFAFA] transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
+      <aside className={cn("hidden md:block shrink-0 border-r border-line bg-cream transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
         <SidebarBody collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} base={base} />
       </aside>
 
       {drawer && (
         <div className="md:hidden fixed inset-0 z-[60] flex">
           <div className="absolute inset-0 bg-black/30" onClick={() => setDrawer(false)} aria-hidden="true" />
-          <aside role="dialog" aria-modal="true" aria-label="Navigation" className="relative w-[272px] max-w-[85vw] bg-[#FAFAFA] shadow-xl">
+          <aside role="dialog" aria-modal="true" aria-label="Navigation" className="relative w-[272px] max-w-[85vw] bg-cream shadow-xl">
             <SidebarBody base={base} showToggle={false} onNavigate={() => setDrawer(false)} />
           </aside>
         </div>
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <div className="md:hidden h-14 shrink-0 flex items-center gap-3 px-3 border-b border-[#E7E7E7] bg-white">
-          <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className="w-10 h-10 rounded-lg hover:bg-[#F4F4F4] flex items-center justify-center"><Menu className="w-5 h-5" /></button>
+        <div className="md:hidden h-14 shrink-0 flex items-center gap-3 px-3 border-b border-line bg-white">
+          <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className="w-10 h-10 rounded-lg hover:bg-cream-2 flex items-center justify-center"><Menu className="w-5 h-5" /></button>
           <Brand />
         </div>
         {mode === "demo" && (

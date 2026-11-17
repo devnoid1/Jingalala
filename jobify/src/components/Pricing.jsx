@@ -8,13 +8,13 @@ import { POLICY } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
 const ICONS = { basic: Command, pro: Flame };
-const dotted = "underline decoration-dotted decoration-[#9A9A9A] underline-offset-[5px] hover:decoration-[#161616] transition-colors";
+const dotted = "underline decoration-dotted decoration-faint underline-offset-[5px] hover:decoration-ink transition-colors";
 
 function Feature({ feature }) {
   const item = typeof feature === "string" ? { text: feature } : feature;
   return (
     <li className="flex items-start gap-2.5">
-      <Check className="w-4 h-4 mt-[3px] shrink-0 text-[#161616]" aria-hidden="true" />
+      <Check className="w-4 h-4 mt-[3px] shrink-0 text-ink" aria-hidden="true" />
       <span>{item.href ? <Link to={item.href} className={dotted}>{item.text}</Link> : item.text}</span>
     </li>
   );
@@ -32,9 +32,9 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
   const primary = plan.id === "pro";
 
   return (
-    <article aria-label={`${plan.name} plan`} className="rounded-2xl bg-white border border-[#E8E8E8] shadow-subtle overflow-hidden flex flex-col text-left">
+    <article aria-label={`${plan.name} plan`} className="rounded-2xl bg-white border border-line shadow-subtle overflow-hidden flex flex-col text-left">
       {/* Billing switch */}
-      <div className="flex items-center justify-between gap-3 bg-[#F4F4F4] border-b border-[#EDEDED] px-3.5 py-2">
+      <div className="flex items-center justify-between gap-3 bg-cream-2 border-b border-line-soft px-3.5 py-2">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -42,56 +42,56 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
             aria-checked={yearly}
             aria-label={`Bill ${plan.name} yearly`}
             onClick={() => setYearly(!yearly)}
-            className={cn("relative w-9 h-5 rounded-full shrink-0 cursor-pointer transition-colors duration-200", yearly ? "bg-[#141414]" : "bg-[#D2D2D2]")}
+            className={cn("relative w-9 h-5 rounded-full shrink-0 cursor-pointer transition-colors duration-200", yearly ? "bg-brand" : "bg-line-strong")}
           >
             <span className={cn("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200", yearly && "translate-x-4")} />
           </button>
-          <span className="font-body text-[13px] text-[#161616]">Annually</span>
+          <span className="font-body text-[13px] text-ink">Annually</span>
         </div>
-        <span className="rounded-full bg-white px-2.5 py-1 font-body text-[11.5px] text-[#161616] whitespace-nowrap">
+        <span className="rounded-full bg-white px-2.5 py-1 font-body text-[11.5px] text-ink whitespace-nowrap">
           {yearlyMonthsFree(plan)} months free with yearly billing
         </span>
       </div>
 
       {plan.banner ? (
-        <div className="flex h-[27px] items-center justify-center bg-[#141414] font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-white">{plan.banner}</div>
+        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-white">{plan.banner}</div>
       ) : (
         // Same height as the banner on the other card, so the two cards' content lines up.
         reserveBanner && <div className="hidden md:block h-[27px]" aria-hidden="true" />
       )}
 
       <div className="flex-1 flex flex-col p-5 sm:p-6">
-        <Icon className="w-4 h-4 text-[#161616]" aria-hidden="true" />
-        <h3 className="mt-3 font-display text-[18px] font-medium text-[#161616] tracking-tight">{plan.name}</h3>
+        <Icon className="w-4 h-4 text-ink" aria-hidden="true" />
+        <h3 className="mt-3 font-display text-[28px] text-ink tracking-tight">{plan.name}</h3>
 
         {/* Price */}
         <div className="mt-5 min-h-[88px]">
           {yearly ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <s className="font-mono text-[13px] text-[#888888]" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
-                <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-[#161616]">${plan.yearly}</span>
-                <span className="rounded-full bg-[#F2F2F2] border border-[#E5E5E5] px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide text-[#161616]">{yearlyOffPercent(plan)}% OFF</span>
-                <span className="font-body text-[13px] text-[#888888]">/year</span>
+                <s className="font-mono text-[13px] text-muted" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
+                <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-ink">${plan.yearly}</span>
+                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide text-ink">{yearlyOffPercent(plan)}% OFF</span>
+                <span className="font-body text-[13px] text-muted">/year</span>
               </div>
-              <p className="mt-2 font-body text-[12.5px] leading-relaxed text-[#888888]">
+              <p className="mt-2 font-body text-[12.5px] leading-relaxed text-muted">
                 Billed once a year. Twelve months at ${plan.monthly}/month would be ${yearlyListPrice(plan)}. Renews each year until you cancel.
               </p>
             </>
           ) : (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-[#161616]">${plan.intro.amount}</span>
-                <span className="font-mono text-[12px] text-[#626262]">{introLabel(plan)}</span>
+                <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-ink">${plan.intro.amount}</span>
+                <span className="font-mono text-[12px] text-muted">{introLabel(plan)}</span>
               </div>
-              <p className="mt-2 font-body text-[12.5px] leading-relaxed text-[#888888]">
+              <p className="mt-2 font-body text-[12.5px] leading-relaxed text-muted">
                 Billed monthly: ${plan.intro.amount} today, then ${plan.monthly} a month after the first week. Renews until you cancel.
               </p>
             </>
           )}
         </div>
 
-        <ul className="mt-5 pt-5 border-t border-[#F0F0F0] space-y-3 font-body text-[14px] leading-snug text-[#161616]">
+        <ul className="mt-5 pt-5 border-t border-line-soft space-y-3 font-body text-[14px] leading-snug text-ink">
           {plan.features.map((f, i) => <Feature key={i} feature={f} />)}
         </ul>
 
@@ -99,15 +99,15 @@ function PlanCard({ plan, defaultYearly, reserveBanner }) {
           <Link
             to={href}
             className={cn(
-              "w-full h-[44px] rounded-full flex items-center justify-center font-body text-[14.5px] font-medium transition-all duration-150 active:scale-[0.98]",
-              primary ? "bg-[#141414] text-white hover:bg-[#2A2A2A] shadow-sm" : "bg-white text-[#161616] border border-[#E0E0E0] hover:bg-[#F7F7F7]"
+              "w-full h-[44px] rounded-[10px] flex items-center justify-center font-body text-[14.5px] font-medium transition-all duration-150 active:scale-[0.98]",
+              primary ? "bg-brand text-forest hover:bg-brand-hover shadow-sm" : "bg-white text-ink border border-line hover:bg-cream-2"
             )}
           >
             Get Started
           </Link>
-          <p className="mt-3 text-center font-body text-[11.5px] leading-relaxed text-[#888888]">
+          <p className="mt-3 text-center font-body text-[11.5px] leading-relaxed text-muted">
             All payments are final and non-refundable.{" "}
-            <Link to="/refund" className="underline hover:text-[#161616]">Read the policy</Link>
+            <Link to="/refund" className="underline hover:text-ink">Read the policy</Link>
           </p>
         </div>
       </div>
@@ -131,20 +131,20 @@ export default function Pricing({ page = false }) {
   const Heading = page ? "h1" : "h2";
 
   return (
-    <Section id="pricing" className="py-16 md:py-24 bg-white">
+    <Section id="pricing" className="py-16 md:py-24 bg-cream">
       <div className="mx-auto max-w-[820px] text-center">
-        <div className="inline-flex items-center gap-2 font-body text-[14px] font-semibold text-[#161616] mb-5">
+        <div className="tag-chip tag-sky mb-5">
           <CreditCard className="w-4 h-4" aria-hidden="true" />
           <span>Simple pricing</span>
         </div>
 
         <Reveal>
-          <Heading className="font-display text-section-h2 text-[#161616] tracking-tight">
+          <Heading className="font-display text-section-h2 text-ink tracking-tight">
             Choose the plan for your whole job search.
           </Heading>
-          <p className="mt-4 mx-auto max-w-[520px] font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed">
+          <p className="mt-4 mx-auto max-w-[520px] font-body text-[15px] sm:text-[16px] text-muted leading-relaxed">
             Two plans, one difference: how many AI credits you get each month.{" "}
-            <Link to="/refund" className={cn(dotted, "text-[#161616]")}>Cancel any time</Link>.
+            <Link to="/refund" className={cn(dotted, "text-ink")}>Cancel any time</Link>.
           </p>
         </Reveal>
       </div>
@@ -153,13 +153,13 @@ export default function Pricing({ page = false }) {
         <PlanCards />
       </div>
 
-      <p className="mt-8 text-center font-body text-[12px] text-[#888888]">
+      <p className="mt-8 text-center font-body text-[12px] text-muted">
         Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel. All payments are final and non-refundable.{" "}
-        <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>
+        <Link to="/refund" className="underline hover:text-ink">Refund &amp; Cancellation Policy</Link>
         {!page && (
           <>
             {" · "}
-            <Link to="/pricing" className="underline hover:text-[#161616]">Full pricing details</Link>
+            <Link to="/pricing" className="underline hover:text-ink">Full pricing details</Link>
           </>
         )}
       </p>

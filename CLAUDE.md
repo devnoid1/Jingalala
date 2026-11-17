@@ -150,6 +150,8 @@ Goal: ship **Jobify** (`jobify/`, copied from `devnoid1/Jobify` @ `89b2570` on 2
 
 ### 6. Jobify frontend rules
 
+**Design system (2026-11-17):** colour, type and components follow `jobify/docs/design-system/README.md` (Pangram-derived: cream paper, forest bands, one orange action colour, Newsreader serif). Colours are `@theme` tokens in `src/styles/globals.css` (`bg-cream`, `text-ink`, `bg-brand`...): never put a raw hex in a component, and text on a `bg-brand` button is `text-forest` (white fails contrast). Design work never changes copy, prices or policies (`src/data/`).
+
 - Stack: React 19, Vite 8, Tailwind 4, React Router 7, `@supabase/supabase-js`, Motion, Lucide. TypeScript entry `src/main.tsx`; the rest is mostly `.jsx`. Node 22. Deploys to Vercel (`jobify/vercel.json`: SPA rewrite, security headers, report-only CSP). The Vercel project builds from the monorepo root: root `vercel.json` mirrors `jobify/vercel.json` (sync test in `tests/test_production_deployment.py`) and `.vercelignore` uploads only `jobify/`, else Vercel detects the FastAPI backend as a Python app.
 - Routes: `/` + `/about` `/pricing` `/contact` `/support` `/terms` `/privacy` `/refund` `/delivery` marketing/policy (pre-rendered, see below) · `/signin` (Supabase: Google + LinkedIn buttons) · `/plans` → `/checkout` · `/demo/{chat,jobs,applications,founders,portfolio}` (no auth, fixtures) · `/app/{…}` (signed-in session).
 - **Integration seam = `jobify/src/services/*.js`** (application, auth, chat, founder, job, newsletter, portfolio). Pages import services only, never `mocks/` or `fetch`.

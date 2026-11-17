@@ -30,10 +30,10 @@ const SECTIONS = [{ id: "search", label: "Your search" }];
 function Choice({ selected, onClick, children, sub }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={selected}
-      className={cn("text-left rounded-lg border px-3.5 py-2.5 transition-colors active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111]",
-        selected ? "border-[#111] bg-[#111] text-white" : "border-[#E4E4E0] bg-white hover:border-[#B5B5B0]")}>
+      className={cn("text-left rounded-lg border px-3.5 py-2.5 transition-colors active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+        selected ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-[#B5B5B0]")}>
       <span className="flex items-center justify-between gap-2 text-[14px] font-medium">{children}{selected && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}</span>
-      {sub && <span className={cn("block mt-0.5 text-[12px]", selected ? "text-white/70" : "text-[#7A7A76]")}>{sub}</span>}
+      {sub && <span className={cn("block mt-0.5 text-[12px]", selected ? "text-white/70" : "text-muted")}>{sub}</span>}
     </button>
   );
 }
@@ -50,7 +50,7 @@ function Chips({ items, onChange, placeholder, max = 5, label }) {
       {items.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-2.5">
           {items.map((x) => (
-            <span key={x} className="inline-flex items-center gap-1 rounded-full bg-[#111] text-white text-[13px] pl-3 pr-1.5 py-1">
+            <span key={x} className="inline-flex items-center gap-1 rounded-full bg-ink text-white text-[13px] pl-3 pr-1.5 py-1">
               {x}<button type="button" aria-label={`Remove ${x}`} onClick={() => onChange(items.filter((i) => i !== x))} className="rounded-full hover:bg-white/20 p-0.5"><X className="w-3 h-3" /></button>
             </span>
           ))}
@@ -59,8 +59,8 @@ function Chips({ items, onChange, placeholder, max = 5, label }) {
       <input aria-label={label} data-autofocus="" value={text} placeholder={items.length >= max ? `That's ${max}, nice` : placeholder} disabled={items.length >= max} maxLength={60}
         onChange={(e) => setText(e.target.value)} onBlur={add}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
-        className={cn("w-full h-11 rounded-lg border border-[#E4E4E0] px-3.5 text-[14px] outline-none placeholder:text-[#9B9B97]", PAPER)} />
-      <p className="mt-1.5 text-[12px] text-[#7A7A76]">Press Enter to add. Up to {max}.</p>
+        className={cn("w-full h-11 rounded-lg border border-line px-3.5 text-[14px] outline-none placeholder:text-[#9B9B97]", PAPER)} />
+      <p className="mt-1.5 text-[12px] text-muted">Press Enter to add. Up to {max}.</p>
     </div>
   );
 }
@@ -145,7 +145,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className={cn("min-h-screen text-[#111] font-body flex flex-col", PAPER)}>
+    <div className={cn("min-h-screen text-ink font-body flex flex-col", PAPER)}>
       <ProgressBar sections={SECTIONS} current={0} fraction={(step + 1) / STEPS.length} overall={((step + 1) / STEPS.length) * 100} />
 
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex-1 flex flex-col">
@@ -163,8 +163,8 @@ export default function OnboardingPage() {
                 <div className="mt-5 grid grid-cols-3 gap-2.5">{MODES.map(([k, l]) => <Choice key={k} selected={a.workModes.includes(k)} onClick={() => set({ workModes: toggle(a.workModes, k) })}>{l}</Choice>)}</div>
                 <p className="mt-5 text-[13px] font-medium">Cities or countries you'd work in</p>
                 <Chips label="Locations" items={a.locations} onChange={(locations) => set({ locations })} placeholder="e.g. Bengaluru, Remote - India" />
-                <label className="mt-6 pt-4 border-t border-[#E4E4E0] flex items-start gap-3 cursor-pointer text-[13.5px] leading-[1.5]">
-                  <input type="checkbox" checked={a.acceptedTerms} onChange={(e) => set({ acceptedTerms: e.target.checked })} className="mt-1 h-4 w-4 shrink-0 accent-[#111]" />
+                <label className="mt-6 pt-4 border-t border-line flex items-start gap-3 cursor-pointer text-[13.5px] leading-[1.5]">
+                  <input type="checkbox" checked={a.acceptedTerms} onChange={(e) => set({ acceptedTerms: e.target.checked })} className="mt-1 h-4 w-4 shrink-0 accent-ink" />
                   <span>I agree to the <Link to="/privacy" target="_blank" rel="noopener" className="underline">privacy policy</Link> and <Link to="/terms" target="_blank" rel="noopener" className="underline">terms of service</Link>, and understand that AI can make mistakes. <span className="sr-only">(required)</span></span>
                 </label>
               </Question>

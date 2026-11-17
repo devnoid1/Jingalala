@@ -6,15 +6,15 @@ import Reveal from "./ui/Reveal.jsx";
 import { IDENTITY, POLICY, SUPPORT_EMAIL, formatAddress, grievanceEmail, operatorName, phoneHref } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
-const iconBox = "w-8 h-8 rounded-lg bg-white border border-[#E8E8E8] flex items-center justify-center text-[#161616] shrink-0";
+const iconBox = "w-8 h-8 rounded-lg bg-white border border-line flex items-center justify-center text-ink shrink-0";
 
 function Row({ icon: Icon, label, children }) {
   return (
     <div className="flex items-start gap-3">
       <div className={iconBox}><Icon className="w-4 h-4" /></div>
       <div>
-        <div className="text-[12px] text-[#888888]">{label}</div>
-        <div className="font-medium text-[#161616]">{children}</div>
+        <div className="text-[12px] text-muted">{label}</div>
+        <div className="font-medium text-ink">{children}</div>
       </div>
     </div>
   );
@@ -67,20 +67,20 @@ export default function Contact({ page = false }) {
   };
 
   const field =
-    "w-full h-11 px-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all";
+    "w-full h-11 px-3.5 rounded-lg border border-line bg-cream text-[14px] text-ink placeholder:text-faint focus:border-ink focus:bg-white outline-none transition-all";
 
   return (
-    <Section id="contact" className={cn("py-16 md:py-24 bg-[#FAFAFA]", page ? "" : "border-t border-[#F0F0F0]")}>
+    <Section id="contact" className={cn("py-16 md:py-24 bg-cream", page ? "" : "border-t border-line-soft")}>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-10 lg:gap-16 items-start">
         {/* Left Column: Context & Contact Details */}
         <div className="flex flex-col text-left">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4 w-fit">
+          <div className="tag-chip tag-peach mb-4 w-fit">
             <span>{contact.eyebrow}</span>
           </div>
 
           <Reveal>
-            <Heading className="font-display text-section-h2 text-[#161616] tracking-tight">{contact.heading}</Heading>
-            <p className="mt-3.5 font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed max-w-[420px]">
+            <Heading className="font-display text-section-h2 text-ink tracking-tight">{contact.heading}</Heading>
+            <p className="mt-3.5 font-body text-[15px] sm:text-[16px] text-muted leading-relaxed max-w-[420px]">
               {contact.description}
             </p>
 
@@ -95,38 +95,38 @@ export default function Contact({ page = false }) {
               )}
               <Row icon={Clock} label="Response time">
                 We reply {POLICY.supportResponse}
-                {IDENTITY.supportHours && <span className="block font-normal text-[#626262]">{IDENTITY.supportHours}</span>}
+                {IDENTITY.supportHours && <span className="block font-normal text-muted">{IDENTITY.supportHours}</span>}
               </Row>
               {(address || operatorName()) && (
                 <Row icon={MapPin} label="Registered business">
                   {operatorName() && <span className="block">{operatorName()}</span>}
-                  {address && <span className="block font-normal text-[#626262]">{address}</span>}
+                  {address && <span className="block font-normal text-muted">{address}</span>}
                 </Row>
               )}
               {page && IDENTITY.grievanceOfficer.name && (
                 <Row icon={UserCheck} label="Grievance officer">
                   {IDENTITY.grievanceOfficer.name}
-                  <a href={`mailto:${grievanceEmail()}`} className="block font-normal text-[#626262] hover:underline">{grievanceEmail()}</a>
-                  <span className="block font-normal text-[#626262]">
+                  <a href={`mailto:${grievanceEmail()}`} className="block font-normal text-muted hover:underline">{grievanceEmail()}</a>
+                  <span className="block font-normal text-muted">
                     Acknowledged within {POLICY.grievanceAckHours} hours, resolved within {POLICY.grievanceResolveDays} days.
                   </span>
                 </Row>
               )}
             </div>
 
-            <p className="mt-8 text-[13px] text-[#626262] font-body leading-relaxed max-w-[420px]">
+            <p className="mt-8 text-[13px] text-muted font-body leading-relaxed max-w-[420px]">
               For a billing problem or a cancellation, include the email you paid with and your receipt. All payments are final and non-refundable; see our{" "}
-              <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>{" "}
-              and <Link to="/support" className="underline hover:text-[#161616]">Customer Support</Link> page.
+              <Link to="/refund" className="underline hover:text-ink">Refund &amp; Cancellation Policy</Link>{" "}
+              and <Link to="/support" className="underline hover:text-ink">Customer Support</Link> page.
             </p>
           </Reveal>
         </div>
 
         {/* Right Column: Contact Form */}
-        <div className="rounded-2xl bg-white border border-[#E8E8E8] p-6 sm:p-8 shadow-subtle text-left">
+        <div className="rounded-2xl bg-white border border-line p-6 sm:p-8 shadow-subtle text-left">
           <form onSubmit={handleSubmit} noValidate className="space-y-4 font-body">
             <div>
-              <label htmlFor="contact-name" className="block text-[13px] font-medium text-[#161616] mb-1.5">
+              <label htmlFor="contact-name" className="block text-[13px] font-medium text-ink mb-1.5">
                 Full Name <span className="text-[#D94B4B]">*</span>
               </label>
               <input id="contact-name" type="text" required autoComplete="name" value={formData.name}
@@ -134,7 +134,7 @@ export default function Contact({ page = false }) {
             </div>
 
             <div>
-              <label htmlFor="contact-email" className="block text-[13px] font-medium text-[#161616] mb-1.5">
+              <label htmlFor="contact-email" className="block text-[13px] font-medium text-ink mb-1.5">
                 Email Address <span className="text-[#D94B4B]">*</span>
               </label>
               <input id="contact-email" type="email" required autoComplete="email" value={formData.email}
@@ -142,18 +142,18 @@ export default function Contact({ page = false }) {
             </div>
 
             <div>
-              <label htmlFor="contact-subject" className="block text-[13px] font-medium text-[#161616] mb-1.5">Subject</label>
+              <label htmlFor="contact-subject" className="block text-[13px] font-medium text-ink mb-1.5">Subject</label>
               <input id="contact-subject" type="text" value={formData.subject}
                 onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, cancellation, account..." className={field} />
             </div>
 
             <div>
-              <label htmlFor="contact-message" className="block text-[13px] font-medium text-[#161616] mb-1.5">
+              <label htmlFor="contact-message" className="block text-[13px] font-medium text-ink mb-1.5">
                 Message <span className="text-[#D94B4B]">*</span>
               </label>
               <textarea id="contact-message" required rows={4} value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })} placeholder="How can we help?"
-                className="w-full p-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all resize-y" />
+                className="w-full p-3.5 rounded-lg border border-line bg-cream text-[14px] text-ink placeholder:text-faint focus:border-ink focus:bg-white outline-none transition-all resize-y" />
             </div>
 
             {status.message && (
@@ -162,7 +162,7 @@ export default function Contact({ page = false }) {
                   "p-3 rounded-lg text-[13px] font-medium flex items-start gap-2",
                   status.type === "success" && "bg-[#DCFCE7] text-[#15803D]",
                   status.type === "error" && "bg-[#FEE2E2] text-[#991B1B]",
-                  status.type === "loading" && "bg-[#F2F2F2] text-[#626262]"
+                  status.type === "loading" && "bg-cream-2 text-muted"
                 )}>
                 {status.type === "success" && <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />}
                 {status.type === "error" && <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
@@ -171,11 +171,11 @@ export default function Contact({ page = false }) {
             )}
 
             <button type="submit" disabled={isSubmitting}
-              className="w-full h-[46px] rounded-full bg-[#141414] text-white text-[14.5px] font-medium transition-all duration-150 hover:bg-[#2A2A2A] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60">
+              className="w-full h-[46px] rounded-[10px] bg-brand text-forest text-[14.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60">
               <span>{isSubmitting ? "Opening..." : "Send Message"}</span>
               <Send className="w-4 h-4" />
             </button>
-            <p className="text-[12px] text-[#888888] text-center">This opens your email app with your message ready to send.</p>
+            <p className="text-[12px] text-muted text-center">This opens your email app with your message ready to send.</p>
           </form>
         </div>
       </div>

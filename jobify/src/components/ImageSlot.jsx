@@ -91,14 +91,14 @@ export default function ImageSlot({
             >
               <defs>
                 <linearGradient id="torsoFade" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#111111" />
+                  <stop offset="0%" stopColor="#090A0B" />
                   <stop offset="70%" stopColor="#1A1A1A" />
                   <stop offset="100%" stopColor="#1A1A1A" stopOpacity="0" />
                 </linearGradient>
                 <radialGradient id="faceShade" cx="45%" cy="35%" r="60%">
-                  <stop offset="0%" stopColor="#EAEAEA" />
+                  <stop offset="0%" stopColor="#E6E3DE" />
                   <stop offset="60%" stopColor="#B3B3B3" />
-                  <stop offset="100%" stopColor="#555555" />
+                  <stop offset="100%" stopColor="#3F4A55" />
                 </radialGradient>
               </defs>
               {/* Torso & high collar silhouette */}
@@ -124,7 +124,7 @@ export default function ImageSlot({
               {/* Closed eyelid / calm facial contour */}
               <path
                 d="M200 126 C 206 130, 215 130, 222 125"
-                stroke="#444444"
+                stroke="#3F4A55"
                 strokeWidth="2.5"
                 strokeLinecap="round"
               />
@@ -266,8 +266,8 @@ export default function ImageSlot({
           <div
             className="w-full h-full flex items-center justify-center rounded-full text-xs font-semibold"
             style={{
-              backgroundColor: tints[slotKey] || "#EEEEEE",
-              color: accents[slotKey] || "#333333",
+              backgroundColor: tints[slotKey] || "#EDEAE5",
+              color: accents[slotKey] || "#3F4A55",
             }}
           >
             <svg

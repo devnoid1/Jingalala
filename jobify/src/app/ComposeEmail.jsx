@@ -87,18 +87,18 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
                 </Button>
               )}
           </div>
-          <span className="text-[12px] text-[#707070] flex items-center gap-1.5 justify-end"><ShieldCheck className="w-3.5 h-3.5" />Nothing is sent unless you press Send.</span>
+          <span className="text-[12px] text-muted flex items-center gap-1.5 justify-end"><ShieldCheck className="w-3.5 h-3.5" />Nothing is sent unless you press Send.</span>
         </div>
       )}>
       {conn === null ? null : (
         <div className="flex flex-col gap-3 text-[13.5px]">
-          <p className="text-[12.5px] text-[#707070]">
+          <p className="text-[12.5px] text-muted">
             {connected
               ? `From ${conn.email}. ${inbox?.address ? "Replies go to your Jingalala inbox and to this Gmail." : "Replies come to this Gmail."} Limit ${conn.dailyLimit} emails per day.`
               : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can't read your mail)."}
             {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jingalala."}
           </p>
-          {!connected && <p className="text-[12px] text-[#707070]">Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
+          {!connected && <p className="text-[12px] text-muted">Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
           <Field label="To"><Input type="email" value={form.to} onChange={set("to")} placeholder="founder@company.com" autoComplete="off" /></Field>
           <Field label="Subject"><Input value={form.subject} onChange={set("subject")} maxLength={300} /></Field>
           <Field label="Message" hint="Plain text. Write it yourself or edit your draft: only claim what's true.">
