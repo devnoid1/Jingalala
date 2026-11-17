@@ -105,7 +105,7 @@ class _FakeHttpx:
 @pytest.fixture
 def dodo_live(monkeypatch):
     _FakeHttpx.calls = []
-    monkeypatch.setattr(billing_service.httpx, "Client", _FakeHttpx)
+    monkeypatch.setattr("httpx.Client", _FakeHttpx)      # billing_service imports httpx on first use (billing_service._http)
     monkeypatch.setattr(settings, "dodo_payments_api_key", "dodo_test_abc.def")
     monkeypatch.setattr(settings, "dodo_payments_environment", "test_mode")
     return _FakeHttpx

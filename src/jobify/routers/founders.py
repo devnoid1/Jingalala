@@ -35,16 +35,12 @@ def _company_or_404(db: Session, company_id: int) -> PortfolioCompany:
 
 @router.get("/api/founders")
 def list_founders(user: User = CURRENT_USER, db: Session = DB_SESSION, q: str = "", country: str = "", industry: str = "", hiringOnly: bool = False, page: int = Query(default=1, ge=1), pageSize: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:
-    items = jf.search(jf.load_companies(db, user), q, country, industry, hiringOnly)
-    start = (page - 1) * pageSize
-    return {"items": items[start:start + pageSize], "total": len(items), "page": page, "pageSize": pageSize}
+    return jf.list_page(db, user, q, country, industry, hiringOnly, page, pageSize)
 
 
 @router.get("/api/founders/facets")
 def facets(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
-    items = jf.load_companies(db, user)
-    return {"countries": sorted({c["country"] for c in items}), "industries": sorted({c["industry"] for c in items}),
-            "unlockCost": jf.unlock_cost()}
+    return jf.facets(db)
 
 
 @router.post("/api/founders/{company_id:int}/unlock")

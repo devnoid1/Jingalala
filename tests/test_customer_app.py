@@ -73,11 +73,14 @@ def test_security_headers_and_trace_id_are_set(client):
 
 def test_cold_start_does_not_import_the_legacy_platform():
     """The reason this app exists. If one of these slips back into the import graph, every cold start pays for it."""
+    # The last four were found on 2026-11-17 adding ~1.8 s to every cold start (NextRaise/tsenta through the model
+    # registry, the Celery app through task_dispatch, the 1,600-line legacy api_models through the error handlers).
     code = ("import sys; import src.api.customer_app; "
             "bad = [m for m in ('src.job_processor','src.copilot','src.routes.startups_gallery','src.autonomous_job_crawler',"
-            "'src.agent_fleet','src.market_radar','svix','bs4') if m in sys.modules]; print(len(sys.modules), bad)")
+            "'src.agent_fleet','src.market_radar','svix','bs4','src.nextraise.client','src.tsenta.client','celery.app',"
+            "'src.api_models') if m in sys.modules]; print(len(sys.modules), bad)")
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120,
                          env={**__import__("os").environ, "ENV": "development"}).stdout.strip().splitlines()[-1]
     modules, bad = out.split(" ", 1)
     assert bad == "[]", f"heavy modules imported at start-up: {bad}"
-    assert int(modules) < 1600, f"import graph grew to {modules} modules (was ~1,090; main.py is ~2,390)"
+    assert int(modules) < 900, f"import graph grew to {modules} modules (810 on 2026-11-17; main.py is ~2,390)"

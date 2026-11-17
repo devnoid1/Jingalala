@@ -154,6 +154,11 @@ app.conf.update(
         },
     },
 )
+if settings.api_keepwarm_url:      # only where it is configured (the production worker VM)
+    app.conf.beat_schedule["jobify-api-keep-warm"] = {
+        "task": "src.tasks.keep_api_warm",
+        "schedule": crontab(minute=f"*/{max(1, settings.api_keepwarm_minutes)}"),
+    }
 
 # ── Queries to search across sources ─────────────────────────────────────────
 # Defaults for both the manual pipeline and the catalog refresh. Production overrides
@@ -613,6 +618,19 @@ if __name__ == "__main__":
         task_id = run_full_pipeline.delay()
         print(f"Dispatched. Task ID: {task_id}")
         print("Usage: python -m src.tasks [pipeline|catalog|email|scrape <query>]")
+
+
+@app.task(name="src.tasks.keep_api_warm", ignore_result=True)
+def keep_api_warm() -> int:
+    """Ping the API so a serverless instance stays loaded (see settings.api_keepwarm_url). Read-only, no user data,
+    never raises: a failed ping just means the next real request may be a cold start. Returns the HTTP status (0 on error)."""
+    import httpx
+
+    try:
+        return httpx.get(settings.api_keepwarm_url, timeout=20).status_code
+    except httpx.HTTPError as exc:
+        log.info("[keep-warm] ping failed: %s", type(exc).__name__)
+        return 0
 
 
 @app.task(name="src.tasks.sweep_ghosted_applications")
