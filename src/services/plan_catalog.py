@@ -97,6 +97,20 @@ def is_intro_payment(plan_id: str, interval: str, total_minor: Optional[int]) ->
     return int(total_minor) < plan["monthly"] * 100
 
 
+# Dodo has two API hosts and a key works on only one of them: a live key on the live host, a test key on the test one.
+# (The code once used api.dodopayments.com for live, which does not exist: every live checkout would have failed.)
+DODO_HOSTS = {"test_mode": "https://test.dodopayments.com", "live_mode": "https://live.dodopayments.com"}
+
+
+def dodo_base_url(environment: Optional[str]) -> str:
+    """The API host for DODO_PAYMENTS_ENVIRONMENT. An unknown value is refused rather than guessed, so a typo can't send
+    a live key to the test host (production_checks also stops the API at start-up)."""
+    try:
+        return DODO_HOSTS[environment or ""]
+    except KeyError:
+        raise ValueError(f"DODO_PAYMENTS_ENVIRONMENT must be one of {sorted(DODO_HOSTS)}, got {environment!r}") from None
+
+
 def dodo_product_ids(cfg: Any) -> Dict[str, Dict[str, Optional[str]]]:
     """Dodo product ids (dashboard -> Products) per plan and interval, read from settings. Monthly and yearly are separate
     Dodo products. A missing id is None (checkout answers 503 for it)."""

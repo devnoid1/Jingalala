@@ -1,11 +1,12 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
-import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight } from "lucide-react";
+import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
+import { POLICY } from "../data/business.js";
 import Logo from "../components/Logo.jsx";
 
 const CAREER = [
@@ -72,6 +73,8 @@ function ProfileMenu({ collapsed }) {
           ) : (
             <>
               <Link role="menuitem" to="/plans" className={item}><CreditCard className="w-4 h-4" />Subscription</Link>
+              {/* Cancelling and payment methods live in the payment provider's customer portal (the Refund & Cancellation Policy points there). */}
+              {plan && <a role="menuitem" href={POLICY.customerPortalUrl} target="_blank" rel="noopener noreferrer" className={item}><ExternalLink className="w-4 h-4" />Manage or cancel plan</a>}
               <Link role="menuitem" to="/demo/resume" className={item}><ArrowLeftRight className="w-4 h-4" />Open demo workspace</Link>
               <button role="menuitem" type="button" onClick={signOut} className={item}><LogOut className="w-4 h-4" />Sign out</button>
             </>

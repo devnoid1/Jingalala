@@ -294,7 +294,7 @@ def create_checkout_session(
     
     # ── Dodo Payments (Primary Merchant of Record for India & Global) ──────────
     if settings.billing_provider == "dodo" and settings.dodo_payments_api_key and not settings.dodo_payments_api_key.startswith("mock_"):
-        dodo_base = "https://api.dodopayments.com" if settings.dodo_payments_environment == "live_mode" else "https://test.dodopayments.com"
+        dodo_base = plan_catalog.dodo_base_url(settings.dodo_payments_environment)
         if not is_plan:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail="Credit packs are not available yet. Choose 'basic' or 'pro'.")
@@ -393,6 +393,12 @@ def create_checkout_session(
                 detail=f"Stripe billing gateway error: {exc}",
             ) from exc
 
+    if (settings.env or "").lower() == "production":
+        # Never send a customer to a simulated checkout: it takes no payment and grants nothing, which looks like a bug.
+        log.error("checkout requested in production but no payment provider is configured (BILLING_PROVIDER=%s)", settings.billing_provider)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Payments are not available right now. You weren't charged.")
+
     # ── Simulated Mock Checkout Session (Local dev & test environments) ──────
     mock_id = f"cs_mock_{uuid.uuid4().hex[:16]}"
     mock_url = f"{settings.frontend_url}/#mock-checkout?session_id={mock_id}&target={target_clean}&user_id={user.id}&provider={settings.billing_provider}"
@@ -411,10 +417,17 @@ def create_customer_portal_session(
     return_url: Optional[str] = None,
 ) -> Dict[str, str]:
     """
-    Create a Stripe Customer Portal session to manage payment methods, view invoices, or cancel.
+    Where the customer manages payment methods, views invoices or cancels.
+
+    Dodo (the live provider): their hosted customer portal, where the customer signs in with the email they paid with (it
+    is what the Refund & Cancellation Policy tells them to use). Stripe: a billing-portal session. Anything else outside
+    production gets a simulated URL for development; in production a fake URL is never returned.
     """
     return_url = return_url or f"{settings.frontend_url}/settings"
-    
+
+    if (settings.billing_provider or "").lower() == "dodo":
+        return {"portal_url": settings.dodo_customer_portal_url}
+
     if settings.stripe_secret_key and user.stripe_customer_id:
         headers = {
             "Authorization": f"Bearer {settings.stripe_secret_key}",
@@ -433,7 +446,10 @@ def create_customer_portal_session(
         except Exception as exc:
             log.warning(f"Could not open live Stripe billing portal: {exc}")
     
-    # Fallback simulation
+    if (settings.env or "").lower() == "production":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The billing portal is not available right now. Please email support to manage your plan.")
+    # Fallback simulation (development and tests only)
     mock_portal = f"{settings.frontend_url}/#mock-portal?customer_id={user.stripe_customer_id or 'cust_mock'}"
     return {"portal_url": mock_portal}
 

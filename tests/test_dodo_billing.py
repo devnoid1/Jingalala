@@ -138,7 +138,9 @@ def test_checkout_uses_real_dodo_endpoint_product_ids_and_metadata(client, db, d
 def test_checkout_live_mode_uses_the_live_host(client, db, dodo_live, monkeypatch):
     monkeypatch.setattr(settings, "dodo_payments_environment", "live_mode")
     client.post("/api/billing/create-checkout-session", json={"target": "pro", "accepted_policy": True}, headers=_auth(_user(db)))
-    assert dodo_live.calls[-1]["url"] == "https://api.dodopayments.com/checkouts"
+    # Dodo documents live mode as live.dodopayments.com (a live key only works there). This test used to pin
+    # api.dodopayments.com, a host that does not exist, so it passed while every live checkout would have failed.
+    assert dodo_live.calls[-1]["url"] == "https://live.dodopayments.com/checkouts"
 
 
 def test_checkout_without_a_configured_product_is_a_clear_503(client, db, dodo_live, monkeypatch):

@@ -34,6 +34,10 @@ def production_problems(s: Any) -> list[str]:
     provider = (getattr(s, "billing_provider", "") or "").lower()
     if provider == "dodo":
         need(bool(getattr(s, "dodo_payments_webhook_secret", None)), "DODO_PAYMENTS_WEBHOOK_SECRET is required (unsigned payment webhooks are rejected)")
+        key = getattr(s, "dodo_payments_api_key", None) or ""
+        need(bool(key) and not key.startswith("mock_"), "DODO_PAYMENTS_API_KEY is required (without it checkout cannot start)")
+        need(getattr(s, "dodo_payments_environment", "test_mode") in ("test_mode", "live_mode"),
+             "DODO_PAYMENTS_ENVIRONMENT must be 'test_mode' or 'live_mode' (a live key only works on the live host)")
     if provider == "stripe":
         need(bool(getattr(s, "stripe_webhook_secret", None)), "STRIPE_WEBHOOK_SECRET is required (unsigned payment webhooks are rejected)")
     need(provider != "mock", "BILLING_PROVIDER=mock is not allowed in production")

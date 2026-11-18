@@ -354,6 +354,9 @@ class Settings(BaseSettings):
     dodo_payments_api_key: Optional[str] = None
     dodo_payments_webhook_secret: Optional[str] = None
     dodo_payments_environment: str = "test_mode"  # "test_mode" | "live_mode"
+    # Where a Dodo customer manages or cancels a subscription (they sign in with the email they paid with). Same value as
+    # POLICY.customerPortalUrl in the frontend (jobify/src/data/business.js), which the legal pages quote.
+    dodo_customer_portal_url: str = "https://customer.dodopayments.com"
     # Dodo product ids (dashboard -> Products) for the two paid plans (Basic, Pro). Monthly and yearly are separate Dodo
     # products. The MONTHLY product needs a paid trial on its recurring price: trial_period_days = 7 and trial_amount in
     # cents (Basic 200, Pro 300), or the "first week" price shown on the website would not be what customers are charged.
