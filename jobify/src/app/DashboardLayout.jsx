@@ -16,11 +16,12 @@ const CAREER = [
 ];
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }];
 
+// Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
+// button, so the pill used to run underneath the toggle.
 function Brand({ collapsed }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
       <Logo variant="nav" showWordmark={!collapsed} />
-      {!collapsed && <span className="text-[12px] text-muted border border-line rounded-full px-1.5 py-0.5">Dashboard</span>}
     </div>
   );
 }
