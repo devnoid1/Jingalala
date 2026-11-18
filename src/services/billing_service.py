@@ -411,10 +411,17 @@ def create_customer_portal_session(
     return_url: Optional[str] = None,
 ) -> Dict[str, str]:
     """
-    Create a Stripe Customer Portal session to manage payment methods, view invoices, or cancel.
+    Where the customer manages payment methods, views invoices or cancels.
+
+    Dodo (the live provider): their hosted customer portal, where the customer signs in with the email they paid with (it
+    is what the Refund & Cancellation Policy tells them to use). Stripe: a billing-portal session. Anything else outside
+    production gets a simulated URL for development; in production a fake URL is never returned.
     """
     return_url = return_url or f"{settings.frontend_url}/settings"
-    
+
+    if (settings.billing_provider or "").lower() == "dodo":
+        return {"portal_url": settings.dodo_customer_portal_url}
+
     if settings.stripe_secret_key and user.stripe_customer_id:
         headers = {
             "Authorization": f"Bearer {settings.stripe_secret_key}",
@@ -433,7 +440,10 @@ def create_customer_portal_session(
         except Exception as exc:
             log.warning(f"Could not open live Stripe billing portal: {exc}")
     
-    # Fallback simulation
+    if (settings.env or "").lower() == "production":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The billing portal is not available right now. Please email support to manage your plan.")
+    # Fallback simulation (development and tests only)
     mock_portal = f"{settings.frontend_url}/#mock-portal?customer_id={user.stripe_customer_id or 'cust_mock'}"
     return {"portal_url": mock_portal}
 
