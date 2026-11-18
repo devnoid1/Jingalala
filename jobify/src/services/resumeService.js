@@ -19,7 +19,8 @@ import { api, isLive } from "../lib/apiClient.js";
  *            units: [{ id, label, text, sources?: (number|null)[], repaired?: number, weak?: string[], unverified?: string[] }] }
  *   sources[i] = index of the profile bullet line i was written from; repaired = lines put back to the profile's wording;
  *   weak = lines that say more than their source; unverified = claims the profile doesn't back (only on your own edits).
- * Task  = { id, kind, status, creditsCharged, refunded, reply?, error? }
+ * Task  = { id, kind, status, creditsCharged, refunded, reply?, error?, queue?: { position, etaSeconds } }   (queue only while queued)
+ *   Starting a run can fail with ApiError 503 code BUSY (+ retryAfter seconds): refused BEFORE charging, see app/BusyNotice.jsx
  *
  * ATS pointers (improve the user's OWN resume for one job; never a new resume, never a format change):
  *   ats(jobId)              -> { usable, score, keywords[], tips[], linesChecked }   (free, instant, no model)

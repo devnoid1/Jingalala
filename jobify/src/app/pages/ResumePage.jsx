@@ -6,6 +6,7 @@ import { resumeService } from "../../services/resumeService.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import AtsReview from "../AtsReview.jsx";
+import { BusyNotice, queueText, useBusyNotice } from "../BusyNotice.jsx";
 import ProfileEditor from "../ProfileEditor.jsx";
 import ResumeDocument, { PrintableResume, THEMES } from "../ResumeDocument.jsx";
 import { Badge, Button, EmptyState, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
@@ -96,6 +97,7 @@ export default function ResumePage() {
   const [profileVersion, setProfileVersion] = useState(0);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
+  const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
   const alive = useRef(true);
   const pollId = useRef(0);
   const refundSeen = useRef(new Set()); // refunded runs whose balance has already been refetched
@@ -141,7 +143,8 @@ export default function ResumePage() {
     toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
     return false;
   };
-  const failed = (e, fallback) => {
+  const failed = (e, fallback, retry) => {
+    if (noteBusy(e, retry)) return; // refused before charging: a persistent notice with a retry, not a toast
     if (e?.status === 402) toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
     else toast(e?.message || fallback, "error");
   };
@@ -154,7 +157,7 @@ export default function ResumePage() {
       setState(s);
       spendCredits(costs.tailor);
       if (s.status === "queued" || s.status === "running") poll(jobId);
-    } catch (e) { failed(e, "Couldn't start. You weren't charged."); } finally { setBusy(false); }
+    } catch (e) { failed(e, "Couldn't start. You weren't charged.", () => write(regenerate)); } finally { setBusy(false); }
   };
 
   const refine = async () => {
@@ -166,7 +169,7 @@ export default function ResumePage() {
       setRequest("");
       spendCredits(costs.refine);
       if (s.status === "queued" || s.status === "running") poll(jobId);
-    } catch (e) { failed(e, "Couldn't start. You weren't charged."); } finally { setBusy(false); }
+    } catch (e) { failed(e, "Couldn't start. You weren't charged.", refine); } finally { setBusy(false); }
   };
 
   const saveUnit = async (unitId, text) => {
@@ -229,6 +232,7 @@ export default function ResumePage() {
       <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6">
         {view === "pointers" && <AtsReview jobId={jobId} job={job} usable={usable} onEditProfile={() => setEditing(true)} profileVersion={profileVersion} />}
         {view === "tailored" && (<>
+        <BusyNotice busy={busyNotice} onClear={clearBusy} className="mb-4" />
         {!state && <div className="max-w-xl"><Skeleton className="h-8 w-64 mb-3" /><Skeleton className="h-40 w-full" /></div>}
 
         {state && !resume && !working && (
@@ -250,7 +254,11 @@ export default function ResumePage() {
 
         {working && (
           <p role="status" className="max-w-xl flex items-center gap-2 text-[13px] text-muted rounded-xl border border-line p-5">
-            <Loader2 className="w-4 h-4 animate-spin" />{resume ? "Applying your change…" : "Writing your resume. This can take a minute or two."}
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <span>
+              {resume ? "Applying your change…" : "Writing your resume. This can take a minute or two."}
+              {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}
+            </span>
           </p>
         )}
 

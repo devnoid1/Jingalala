@@ -10,6 +10,8 @@ Guarantees (each one is a test):
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from collections.abc import Callable
@@ -21,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from src.config import settings
 from src.jobify.rag import embeddings as emb
-from src.jobify.rag import store
+from src.jobify.rag import gate, store
 from src.jobify.rag.embeddings import RagError
 from src.models import RagQuery, User
 
@@ -84,13 +86,56 @@ def _log(db: Session, user: User, scope: str, used: int, answered: bool) -> None
     db.commit()
 
 
+ANSWER_CACHE_VERSION = "1"      # bump when SYSTEM, retrieval settings or the index layout change
+
+
+def _cache_key(question: str) -> str:
+    return f"jobify:rag:answer:{ANSWER_CACHE_VERSION}:{hashlib.sha256(question.lower().encode()).hexdigest()[:32]}"
+
+
+def _cache_get(scope: str, question: str) -> dict | None:
+    """Only catalog-scope answers are cached: they are built from public directory data alone, so one user's answer is
+    safe to give another. Anything that can include a user's own data is never cached."""
+    client = gate._client() if scope == "catalog" and settings.rag_answer_cache_seconds > 0 else None
+    if client is None:
+        return None
+    try:
+        raw = client.get(_cache_key(question))
+        return json.loads(raw) if raw else None
+    except Exception as exc:
+        gate._trouble(exc)
+        return None
+
+
+def _cache_put(scope: str, question: str, result: dict) -> None:
+    client = gate._client() if scope == "catalog" and settings.rag_answer_cache_seconds > 0 and result.get("answered") else None
+    if client is None:
+        return
+    try:
+        client.set(_cache_key(question), json.dumps(result), ex=settings.rag_answer_cache_seconds)
+    except Exception as exc:
+        gate._trouble(exc)
+
+
 def ask(db: Session, user: User, question: str, scope: store.Scope = "all", *,
         embed_query: Callable[[str], list[float]] | None = None,
         complete: Callable[[list[dict]], str] | None = None,
         index_user: Callable[[Session, User], object] | None = None) -> dict:
     question = " ".join(question.split())[:500]
     check_rate_limit(db, user)
+    if (cached := _cache_get(scope, question)) is not None:        # public-data answer another user already paid for
+        _log(db, user, scope, len(cached.get("sources", [])), True)
+        return cached
+    with gate.slot():                                              # 503 BUSY (no waiting) when the model is already full
+        result = _answer(db, user, question, scope, embed_query=embed_query, complete=complete, index_user=index_user)
+    _cache_put(scope, question, result)
+    return result
 
+
+def _answer(db: Session, user: User, question: str, scope: store.Scope, *,
+            embed_query: Callable[[str], list[float]] | None,
+            complete: Callable[[list[dict]], str] | None,
+            index_user: Callable[[Session, User], object] | None) -> dict:
     if scope in ("all", "me") and store.count(db, "user", user) == 0:      # first question: index their own data
         from src.jobify.rag.indexer import index_user as default_index
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -92,10 +93,14 @@ class ChatChainLLM:
         for attempt in range(2):
             if problem:
                 messages = [*messages, {"role": "user", "content": f"That wasn't valid: {problem}. Answer again with only the JSON object."}]
+            began = time.monotonic()
             try:
                 reply = "".join([chunk async for chunk in provider.stream(messages, mode="ask")])
             except ChatProviderError as exc:
                 raise LLMUnavailableError(str(exc)) from exc
+            log.info("llm_call schema=%s provider=%s attempt=%s ms=%d prompt_chars=%d reply_chars=%d", schema.__name__,
+                     getattr(provider, "name", "?"), attempt + 1, (time.monotonic() - began) * 1000,
+                     sum(len(m["content"]) for m in messages), len(reply))
             try:
                 return schema.model_validate(extract_json(reply))
             except (ValueError, ValidationError) as exc:

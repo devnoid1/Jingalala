@@ -10,13 +10,20 @@ import { env } from "../config/env.js";
  * The token getter is registered once by AppProvider via setTokenGetter(getToken).
  */
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, retryAfter) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter; // seconds the server asks us to wait (503 BUSY, 429), when it says
   }
 }
+
+// error.retryAfterSeconds in the body, else the Retry-After header; undefined when neither is a positive number.
+const retryAfterOf = (res, data) => {
+  const n = Number(data?.error?.retryAfterSeconds ?? res.headers.get("Retry-After"));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
 
 let getToken = async () => null;
 export const setTokenGetter = (fn) => { getToken = fn; };
@@ -59,7 +66,7 @@ export async function api(path, { method = "GET", query, body, signal, timeout =
     if (res.status === 204) return null;
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText);
+      throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText, retryAfterOf(res, data));
     }
     return data;
   } finally {
@@ -87,7 +94,7 @@ export async function apiStream(path, { method = "POST", body, signal, onEvent }
   });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText);
+    throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText, retryAfterOf(res, data));
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
