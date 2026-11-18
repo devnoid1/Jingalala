@@ -294,7 +294,7 @@ def create_checkout_session(
     
     # ── Dodo Payments (Primary Merchant of Record for India & Global) ──────────
     if settings.billing_provider == "dodo" and settings.dodo_payments_api_key and not settings.dodo_payments_api_key.startswith("mock_"):
-        dodo_base = "https://api.dodopayments.com" if settings.dodo_payments_environment == "live_mode" else "https://test.dodopayments.com"
+        dodo_base = plan_catalog.dodo_base_url(settings.dodo_payments_environment)
         if not is_plan:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail="Credit packs are not available yet. Choose 'basic' or 'pro'.")
@@ -392,6 +392,12 @@ def create_checkout_session(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=f"Stripe billing gateway error: {exc}",
             ) from exc
+
+    if (settings.env or "").lower() == "production":
+        # Never send a customer to a simulated checkout: it takes no payment and grants nothing, which looks like a bug.
+        log.error("checkout requested in production but no payment provider is configured (BILLING_PROVIDER=%s)", settings.billing_provider)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Payments are not available right now. You weren't charged.")
 
     # ── Simulated Mock Checkout Session (Local dev & test environments) ──────
     mock_id = f"cs_mock_{uuid.uuid4().hex[:16]}"

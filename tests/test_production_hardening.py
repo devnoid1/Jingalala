@@ -88,10 +88,23 @@ def test_production_settings_good_config_passes():
     ({"frontend_url": "http://app.example.com"}, "FRONTEND_URL"),
     ({"auto_send_emails": True}, "AUTO_SEND_EMAILS"),
     ({"inbox_domain": "mail.example.com"}, "INBOUND_WEBHOOK_SECRET"),
+    ({"billing_provider": "dodo", "dodo_payments_webhook_secret": "whsec_x", "dodo_payments_api_key": None}, "DODO_PAYMENTS_API_KEY"),
+    ({"billing_provider": "dodo", "dodo_payments_webhook_secret": "whsec_x", "dodo_payments_api_key": "mock_key"}, "DODO_PAYMENTS_API_KEY"),
+    ({"billing_provider": "dodo", "dodo_payments_webhook_secret": "whsec_x", "dodo_payments_api_key": "dodo_k",
+      "dodo_payments_environment": "live"}, "DODO_PAYMENTS_ENVIRONMENT"),
+    ({"billing_provider": "dodo", "dodo_payments_webhook_secret": None, "dodo_payments_api_key": "dodo_k",
+      "dodo_payments_environment": "live_mode"}, "DODO_PAYMENTS_WEBHOOK_SECRET"),
 ])
+
 def test_production_settings_each_unsafe_value_is_named(override, needle):
     problems = production_problems(SimpleNamespace(**{**GOOD, **override}))
     assert len(problems) == 1 and needle in problems[0]
+
+@pytest.mark.parametrize("environment", ["test_mode", "live_mode"])
+def test_a_complete_dodo_config_passes(environment):
+    cfg = {**GOOD, "billing_provider": "dodo", "dodo_payments_webhook_secret": "whsec_x", "dodo_payments_api_key": "dodo_k",
+           "dodo_payments_environment": environment}
+    assert production_problems(SimpleNamespace(**cfg)) == []
 
 
 def test_json_log_line_carries_trace_id_and_extras():

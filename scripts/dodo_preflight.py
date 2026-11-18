@@ -125,10 +125,14 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     from src.config import settings
-    from src.services.plan_catalog import PLANS, dodo_product_ids
+    from src.services.plan_catalog import PLANS, dodo_base_url, dodo_product_ids
 
     live = settings.dodo_payments_environment == "live_mode"
-    base = "https://api.dodopayments.com" if live else "https://test.dodopayments.com"
+    try:
+        base = dodo_base_url(settings.dodo_payments_environment)
+    except ValueError as exc:
+        print(f"FAIL  {exc}")
+        return 1
     key = settings.dodo_payments_api_key or ""
     r = Report()
     print(f"Dodo preflight: {'LIVE' if live else 'TEST'} mode ({base}); billing provider {settings.billing_provider!r}")

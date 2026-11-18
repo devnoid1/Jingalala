@@ -157,3 +157,45 @@ def test_development_keeps_the_simulated_portal(monkeypatch):
     monkeypatch.setattr(settings, "stripe_secret_key", None)
     monkeypatch.setattr(settings, "env", "development")
     assert "mock-portal" in billing_service.create_customer_portal_session(None, U())["portal_url"]
+
+
+# ---- the API hosts and "no simulated payments in production" -------------------------------------------------------
+
+def test_each_dodo_mode_uses_its_documented_host():
+    from src.services.plan_catalog import dodo_base_url
+    assert dodo_base_url("test_mode") == "https://test.dodopayments.com"
+    assert dodo_base_url("live_mode") == "https://live.dodopayments.com"      # not api.dodopayments.com: that host does not exist
+
+
+@pytest.mark.parametrize("bad", ["live", "production", "", None, "LIVE_MODE"])
+def test_an_unknown_environment_is_refused_not_guessed(bad):
+    from src.services.plan_catalog import dodo_base_url
+    with pytest.raises(ValueError):
+        dodo_base_url(bad)
+
+
+def test_the_preflight_asks_the_host_of_the_configured_mode():
+    import inspect
+    assert "dodo_base_url(settings.dodo_payments_environment)" in inspect.getsource(pf.main)
+
+
+def _buyer():
+    from types import SimpleNamespace
+    return SimpleNamespace(id=1, email="u@example.com", full_name=None, subscription_tier="free", subscription_status="active",
+                           credits_balance=0, dodo_subscription_id=None)
+
+
+def test_production_never_sends_a_customer_to_a_simulated_checkout(monkeypatch):
+    monkeypatch.setattr(settings, "billing_provider", "dodo")
+    monkeypatch.setattr(settings, "dodo_payments_api_key", None)
+    monkeypatch.setattr(settings, "env", "production")
+    with pytest.raises(HTTPException) as e:
+        billing_service.create_checkout_session(None, _buyer(), "pro", accepted_policy=True)
+    assert e.value.status_code == 503 and "mock" not in str(e.value.detail).lower()
+
+
+def test_development_without_a_key_still_gets_the_simulated_checkout(monkeypatch):
+    monkeypatch.setattr(settings, "billing_provider", "dodo")
+    monkeypatch.setattr(settings, "dodo_payments_api_key", None)
+    monkeypatch.setattr(settings, "env", "development")
+    assert "mock-checkout" in billing_service.create_checkout_session(None, _buyer(), "pro", accepted_policy=True)["checkout_url"]
