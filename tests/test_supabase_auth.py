@@ -212,7 +212,8 @@ def _prod(**over):
     base = dict(database_url="postgresql://x", multi_tenant_enabled=True, allow_dev_auth_tokens=False, seed_dev_admin=False,
                 supabase_url=None,
                 token_encryption_key="k", cors_origins="https://jingalala.work", frontend_url="https://jingalala.work",
-                auto_send_emails=False, billing_provider="dodo", dodo_payments_webhook_secret="s", inbox_domain=None)
+                auto_send_emails=False, billing_provider="dodo", dodo_payments_webhook_secret="s", inbox_domain=None,
+                dodo_payments_api_key="dodo_live_x.y", dodo_payments_environment="live_mode")
     base.update(over)
     return SimpleNamespace(**base)
 
