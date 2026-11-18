@@ -58,6 +58,18 @@ module.exports = {
       error_file: `${LOG_DIR}/worker.err.log`,
     },
     {
+      // Resume runs (the slow, model-bound ones) on their own queue: set RESUME_QUEUE=resume on the API and the
+      // worker env, then reload. Until then it idles and the main worker serves them from the shared "celery" queue.
+      // --concurrency must equal RESUME_WORKER_SLOTS (admission control uses it to estimate the wait).
+      ...common,
+      name: "jobify-worker-resume",
+      script: `${VENV}/celery`,
+      args: "-A src.tasks worker -n resume@%h --loglevel=info --concurrency=2 --queues=resume --without-gossip --without-mingle --without-heartbeat",
+      max_memory_restart: "1200M",
+      out_file: `${LOG_DIR}/worker-resume.out.log`,
+      error_file: `${LOG_DIR}/worker-resume.err.log`,
+    },
+    {
       ...common,
       name: "jobify-beat",
       // Exactly ONE beat process, or every scheduled job runs twice (CLAUDE.md).

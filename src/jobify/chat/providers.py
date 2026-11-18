@@ -38,6 +38,7 @@ from typing import Any, Protocol
 import httpx
 
 from src.config import settings
+from src.jobify.chat.breaker import breaker
 
 log = logging.getLogger(__name__)
 
@@ -210,26 +211,36 @@ class OpenAICompatibleProvider:
 # --- fallback chain ------------------------------------------------------------------------
 
 class FallbackProvider:
-    """Tries providers in order; moves on only if the current one fails before any text."""
+    """Tries providers in order; moves on only if the current one fails before any text. A provider whose circuit
+    breaker is open (it just failed several times in a row) is skipped, so a down provider costs one probe a minute
+    instead of a full timeout on every run; when every breaker is open the chain is tried anyway rather than refusing."""
 
     def __init__(self, providers: list[ChatProvider]):
         self.providers = providers
         self.name = providers[0].name
         self.last_usage: dict[str, Any] | None = None
 
+    @staticmethod
+    def _key(provider: ChatProvider) -> str:
+        return f"{provider.name}:{getattr(provider, 'model', '')}"
+
     async def stream(self, messages: list[Message], *, mode: str) -> AsyncIterator[str]:
         last_error: ChatProviderError | None = None
-        for provider in self.providers:
+        order = [p for p in self.providers if breaker.allow(self._key(p))] or self.providers
+        for provider in order:
             started = False
+            key = self._key(provider)
             try:
                 async for chunk in provider.stream(messages, mode=mode):
                     if not started:
                         started = True
                         self.name = provider.name  # recorded on the saved message
                     yield chunk
+                breaker.success(key)
                 self.last_usage = getattr(provider, "last_usage", None)
                 return
             except ChatProviderError as exc:
+                breaker.failure(key)
                 if started:
                     raise
                 log.warning("chat provider %s failed before replying, trying next: %s", provider.name, exc)
@@ -287,12 +298,29 @@ def _custom() -> ChatProvider | None:
                                     **_common())
 
 
+def _groq() -> ChatProvider | None:
+    if not (settings.groq_api_key and settings.chat_groq_model):
+        return None
+    return OpenAICompatibleProvider(name="groq", base_url="https://api.groq.com/openai/v1", model=settings.chat_groq_model,
+                                    api_key=settings.groq_api_key, **_common())
+
+
+def _gemini() -> ChatProvider | None:
+    if not (settings.gemini_api_key and settings.chat_gemini_model):
+        return None
+    return OpenAICompatibleProvider(
+        name="gemini", base_url="https://generativelanguage.googleapis.com/v1beta/openai", model=settings.chat_gemini_model,
+        api_key=settings.gemini_api_key, extra_body={"reasoning_effort": "none"}, **_common())   # thinking tokens would eat max_tokens
+
+
 PROVIDERS = {
     "echo": lambda: EchoProvider(settings.chat_echo_delay_ms),
     "ollama": _ollama,
     "openrouter": _openrouter,
     "hf": _hf,
     "custom": _custom,
+    "groq": _groq,
+    "gemini": _gemini,
 }
 
 

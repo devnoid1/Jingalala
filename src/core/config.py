@@ -223,6 +223,18 @@ class Settings(BaseSettings):
     tailor_temperature: float = 0.2          # structured output: stay close to the profile
     chat_temperature: float = 0.4
     chat_timeout_s: float = 60.0  # max wait for the next chunk
+    # Load protection for the paid resume runs (src/jobify/resume/capacity.py). RESUME_QUEUE stays "celery" until a
+    # worker that consumes the "resume" queue is running (infra/gcp/ecosystem.config.js), then set it on API + worker.
+    resume_queue: str = "celery"
+    resume_worker_slots: int = 2             # runs the worker executes at once (its --concurrency)
+    resume_queue_max: int = 40               # queued runs accepted before new ones get "busy" (and are never charged)
+    resume_avg_seconds: int = 90             # per-run estimate until enough finished runs exist to measure it
+    resume_max_wait_s: int = 300             # refuse when the estimated wait passes this (studio.STALE_AFTER is 480 s)
+    resume_stuck_after_s: int = 150          # queued this long with nothing running = the worker is down
+    resume_posting_cache_seconds: int = 604_800   # share posting readings between users for a week; 0 = off (posting_cache.py)
+    # Circuit breaker for the chat/resume provider chain (src/jobify/chat/breaker.py).
+    llm_breaker_failures: int = 3            # consecutive failures that open a provider's breaker
+    llm_breaker_cooldown_s: float = 60.0     # how long an open breaker is skipped
     chat_ollama_base_url: str = "http://localhost:11434/v1"
     chat_ollama_model: str = "qwen3:8b"
     openrouter_api_key: Optional[str] = None
@@ -230,6 +242,11 @@ class Settings(BaseSettings):
     # on 2026-11-10); OpenRouter tries the fallbacks in order when it is rate-limited or down.
     chat_openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
     chat_openrouter_fallbacks: str = "google/gemma-4-31b-it:free"
+    # Optional hosted providers for the chain (CHAT_PROVIDER=custom,groq,...). Free tiers are per-account, rate-limited and
+    # may log prompts: resumes are personal data, so enable them knowingly (the Resume page says text goes to a third party).
+    groq_api_key: Optional[str] = None
+    chat_groq_model: str = "llama-3.1-8b-instant"
+    chat_gemini_model: str = "gemini-2.5-flash-lite"   # uses GEMINI_API_KEY
     hf_token: Optional[str] = None
     chat_hf_model: str = ""  # Hugging Face router model id
     # Any other OpenAI-compatible API (Alibaba Qwen, Moonshot Kimi, MiniMax, NVIDIA NIM...)

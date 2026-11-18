@@ -19,11 +19,21 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from src.config import settings
 from src.jobify.jobs import service as jobs_service
 from src.jobify.onboarding import service as onboarding
+from src.jobify.resume import capacity
 from src.jobify.resume import insights as resume_insights
 from src.jobify.resume import sync as resume_sync
-from src.jobify.resume.tailoring import ats, ats_review, intake, pipeline, resume_parse, revise
+from src.jobify.resume.tailoring import (
+    ats,
+    ats_review,
+    intake,
+    pipeline,
+    posting_cache,
+    resume_parse,
+    revise,
+)
 from src.jobify.resume.tailoring import llm as llm_mod
 from src.jobify.resume.tailoring.grounding import Grounding
 from src.jobify.resume.tailoring.profile import Basics, Experience, Profile, Project, Skill
@@ -146,9 +156,11 @@ def profile_out(profile: Profile, source: str) -> dict[str, Any]:
 
 # ── paid tasks ───────────────────────────────────────────────────────────────────────────────────────────
 
-def task_out(t: ResumeTask) -> dict[str, Any]:
+def task_out(t: ResumeTask, db: Session | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {"id": t.id, "kind": t.kind, "jobId": t.job_id, "status": t.status,
                            "creditsCharged": t.credits_charged, "refunded": bool(t.credits_refunded)}
+    if db is not None and t.status == "queued":
+        out["queue"] = capacity.queue_info(db, t)             # {position, etaSeconds}: lets the UI say "you're 3rd in line"
     if t.reply:
         out["reply"] = t.reply
     if t.status == "failed":
@@ -175,7 +187,7 @@ def get_task(db: Session, user: User, task_id: int) -> dict[str, Any]:
     if t is None:
         raise HTTPException(status_code=404, detail="Task not found")
     _reap_if_stale(db, t)
-    return task_out(t)
+    return task_out(t, db)
 
 
 def require_model() -> None:
@@ -194,20 +206,21 @@ def start_task(db: Session, user: User, kind: str, *, job_id: int | None = None,
         return same                                                       # idempotent: already paid for and running
     if len(active) >= MAX_ACTIVE_PER_USER:
         raise HTTPException(status_code=429, detail="You have resume runs still in progress. Wait for them to finish.")
-    cost = CREDIT_COSTS[COST_KEY[kind]]
-    if kind == "import" and onboarding.free_import_available(db, user):
-        cost = 0                                                          # welcome gift: the first successful read is free
-    task = ResumeTask(user_id=user.id, kind=kind, job_id=job_id, status="queued", payload=json.dumps(payload) if payload else None)
-    db.add(task)
-    try:
-        db.flush()
-        deduct_credits(db, user.id, cost, action=COST_KEY[kind], reference_id=str(job_id or task.id))   # 402 when short
-        task.credits_charged = cost
-        db.commit()
-    except HTTPException:
-        db.rollback()
-        raise
-    if not task_dispatch.send("src.tasks.run_resume_task", args=[task.id]):
+    with capacity.admission(db):                                          # 503 BUSY before any charge; lock held until the run is committed
+        cost = CREDIT_COSTS[COST_KEY[kind]]
+        if kind == "import" and onboarding.free_import_available(db, user):
+            cost = 0                                                      # welcome gift: the first successful read is free
+        task = ResumeTask(user_id=user.id, kind=kind, job_id=job_id, status="queued", payload=json.dumps(payload) if payload else None)
+        db.add(task)
+        try:
+            db.flush()
+            deduct_credits(db, user.id, cost, action=COST_KEY[kind], reference_id=str(job_id or task.id))   # 402 when short
+            task.credits_charged = cost
+            db.commit()
+        except HTTPException:
+            db.rollback()
+            raise
+    if not task_dispatch.send("src.tasks.run_resume_task", args=[task.id], queue=settings.resume_queue):
         task.status, task.error, task.finished_at, task.payload = "failed", "We couldn't start this. Your credits were refunded.", _now(), None
         _refund(db, task, "could not queue")
         raise HTTPException(status_code=503, detail="Resume writing is unavailable right now. Your credits were refunded.")
@@ -246,6 +259,7 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
             _refund(db, t, "nothing produced")
         else:
             db.commit()
+        _log_run(t)
         return {"status": "done", "refunded": bool(t.credits_refunded)}
     except (llm_mod.LLMUnavailableError, llm_mod.LLMBadOutputError) as exc:
         return _fail(db, task_id, "The AI model couldn't finish this. Your credits were refunded.", exc)
@@ -259,7 +273,16 @@ def _fail(db: Session, task_id: int, message: str, exc: BaseException) -> dict[s
     t = db.get(ResumeTask, task_id)
     t.status, t.error, t.finished_at, t.payload = "failed", message, _now(), None
     _refund(db, t, f"failed: {type(exc).__name__}")
+    _log_run(t)
     return {"status": "failed", "refunded": True}
+
+
+def _log_run(t: ResumeTask) -> None:
+    """One line per finished run: how long it waited in the queue and how long it took (the numbers capacity.py needs)."""
+    started, finished = t.started_at or t.created_at, t.finished_at or _now()
+    log.info("resume_run kind=%s status=%s wait_s=%.1f run_s=%.1f refunded=%s", t.kind, t.status,
+             max(0.0, (started - t.created_at).total_seconds()) if t.created_at else 0.0,
+             max(0.0, (finished - started).total_seconds()), bool(t.credits_refunded))
 
 
 def _digest(data: str | None) -> str:
@@ -350,7 +373,7 @@ async def _run_tailor(db: Session, t: ResumeTask, llm: llm_mod.JsonLLM) -> bool:
     if job is None or not profile.usable():
         return False
     posting = posting_text(job)
-    extracted = await pipeline.read_posting(llm, posting)
+    extracted = await posting_cache.read(llm, posting)
     match = await pipeline.match_requirements(llm, extracted, profile, posting)
     units = await pipeline.write_resume(llm, profile, extracted, match, posting)
     row = db.query(TailoredResume).filter_by(user_id=t.user_id, job_id=t.job_id).first()
@@ -428,7 +451,7 @@ def review_state(db: Session, user: User, job_id: int) -> dict[str, Any]:
     latest = (db.query(ResumeTask).filter(ResumeTask.user_id == user.id, ResumeTask.job_id == job_id,
                                           ResumeTask.kind == "review").order_by(ResumeTask.id.desc()).first())
     _reap_if_stale(db, latest)
-    out: dict[str, Any] = {"jobId": job_id, "costs": costs(), "task": task_out(latest) if latest else None}
+    out: dict[str, Any] = {"jobId": job_id, "costs": costs(), "task": task_out(latest, db) if latest else None}
     if latest and latest.status in ACTIVE:
         out["status"] = latest.status
     elif row is not None:
@@ -489,7 +512,7 @@ def get_state(db: Session, user: User, job_id: int) -> dict[str, Any]:
     latest = (db.query(ResumeTask).filter(ResumeTask.user_id == user.id, ResumeTask.job_id == job_id,
                                           ResumeTask.kind.in_(("tailor", "refine"))).order_by(ResumeTask.id.desc()).first())
     _reap_if_stale(db, latest)
-    out: dict[str, Any] = {"jobId": job_id, "costs": costs(), "task": task_out(latest) if latest else None}
+    out: dict[str, Any] = {"jobId": job_id, "costs": costs(), "task": task_out(latest, db) if latest else None}
     if latest and latest.status in ACTIVE:
         out["status"] = latest.status
     elif row is not None:

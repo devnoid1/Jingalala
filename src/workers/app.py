@@ -104,6 +104,10 @@ app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,  # one task at a time per worker slot (fair queue)
 
+    # Resume runs can have their own queue + worker (RESUME_QUEUE, infra/gcp/ecosystem.config.js) so a burst of
+    # them can't starve Gmail sync or the catalog refresh. The default is the shared queue.
+    task_routes={"src.tasks.run_resume_task": {"queue": settings.resume_queue}},
+
     # Result TTL
     result_expires=86_400,         # 24 h
 
