@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check, Copy, FileSearch, Hash, Lightbulb, Loader2, RefreshCw, Sparkles, Tag, Type, Zap } from "lucide-react";
 import { resumeService } from "../services/resumeService.js";
 import { useApp } from "./AppProvider.jsx";
+import { BusyNotice, queueText, useBusyNotice } from "./BusyNotice.jsx";
 import { Badge, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 
@@ -228,6 +229,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
   const [preview, setPreview] = useState(null);
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
+  const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
   const [showDismissed, setShowDismissed] = useState(false);
   const alive = useRef(true);
   const pollId = useRef(0);
@@ -269,6 +271,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
       spendCredits(costs.review);
       if (ACTIVE.includes(s.status)) poll();
     } catch (e) {
+      if (noteBusy(e, () => start(regenerate))) return; // refused before charging: a persistent notice with a retry
       toast(e?.status === 402 ? (plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.") : e?.message || "Couldn't start. You weren't charged.", "error");
     } finally { setBusy(false); }
   };
@@ -320,6 +323,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
       </aside>
 
       <div className="flex flex-col gap-3 min-w-0">
+        <BusyNotice busy={busyNotice} onClear={clearBusy} />
         {!review && !working && (
           <section className="rounded-xl border border-line bg-white p-5">
             <h2 className="text-[15px] font-semibold">Make your resume land for {job ? job.title : "this job"}</h2>
@@ -338,7 +342,10 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
         {working && (
           <p role="status" className="flex items-start gap-2.5 text-[13px] text-muted rounded-xl border border-line bg-white p-5">
             <Loader2 className="w-4 h-4 mt-0.5 animate-spin shrink-0" />
-            <span>Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn't say. This takes a minute or two.</span>
+            <span>
+              Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn't say. This takes a minute or two.
+              {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}
+            </span>
           </p>
         )}
 

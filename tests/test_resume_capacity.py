@@ -416,3 +416,19 @@ def test_a_burst_cannot_all_pass_the_check(db, sent, monkeypatch):
     assert charged == 10 * results.count("ok")                                   # the refused users paid nothing
     check.close()
     engine.dispose()
+
+
+def test_busy_reaches_the_client_with_its_retry_delay():
+    """The Resume page reads error.retryAfterSeconds (or the Retry-After header) to show its countdown."""
+    import json
+
+    from starlette.requests import Request
+
+    from src.api import contract
+
+    req = Request({"type": "http", "method": "POST", "path": "/api/jobs/1/resume", "headers": [], "query_string": b""})
+    res = asyncio.run(contract.http_exception_handler(req, capacity._busy("Very busy. You weren't charged.", 90)))
+    body = json.loads(res.body)
+    assert res.status_code == 503 and res.headers["retry-after"] == "90"
+    assert body["error"]["code"] == "BUSY" and body["error"]["retryAfterSeconds"] == 90
+    assert body["error"]["message"] == "Very busy. You weren't charged."
