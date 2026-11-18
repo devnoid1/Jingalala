@@ -63,7 +63,7 @@ export const SITE_CONTENT = {
         location: "New York, NY (Remote)",
         type: "Full-time",
         status: "Offer",
-        statusVariant: "success", // status success color #238636
+        statusVariant: "success", // status success color #118D57
         appliedDate: "Oct 21",
         matchScore: "94%",
       },
@@ -85,7 +85,7 @@ export const SITE_CONTENT = {
         title: "UI/UX Designer",
         company: "Studio North",
         companyInitials: "SN",
-        companyBg: "#C026D3",
+        companyBg: "#004038",
         location: "London, UK (Remote)",
         type: "Contract",
         status: "Review",
@@ -98,7 +98,7 @@ export const SITE_CONTENT = {
         title: "Data Analyst",
         company: "Example Analytics",
         companyInitials: "EA",
-        companyBg: "#EA580C",
+        companyBg: "#C2410C",
         location: "Chicago, IL (On-site)",
         type: "Full-time",
         status: "Applied",

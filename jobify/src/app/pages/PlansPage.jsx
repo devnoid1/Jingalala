@@ -27,27 +27,27 @@ export default function PlansPage() {
     : "Pick a plan, then sign in to continue.";
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] font-body">
+    <div className="min-h-screen bg-cream-2 font-body">
       <header className="flex items-center justify-between px-5 h-14">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-[13px] text-[#444] hover:text-[#161616]"><ArrowLeft className="w-4 h-4" />Back to home</Link>
-        {isSignedIn && <button type="button" onClick={() => signOut({ redirectUrl: "/" })} className="inline-flex items-center gap-1.5 text-[13px] text-[#444]"><LogOut className="w-4 h-4" />Sign out</button>}
+        <Link to="/" className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="w-4 h-4" />Back to home</Link>
+        {isSignedIn && <button type="button" onClick={() => signOut({ redirectUrl: "/" })} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2"><LogOut className="w-4 h-4" />Sign out</button>}
       </header>
       <main className="max-w-[900px] mx-auto px-4 pb-16 pt-6 text-center">
         <h1 className="text-[28px] font-semibold font-display">Choose your plan</h1>
-        <p role={checkout ? "status" : undefined} className="mt-2 text-[13.5px] text-[#626262]">{message}</p>
+        <p role={checkout ? "status" : undefined} className="mt-2 text-[13.5px] text-muted">{message}</p>
 
         <div className="mt-8"><PlanCards /></div>
 
-        <p className="mt-6 text-[12px] text-[#888]">
+        <p className="mt-6 text-[12px] text-muted">
           {!hasApi
             ? "Prices shown are demo placeholders. No payment is taken in this build."
             : env.paymentsLive
               ? `Prices are in ${POLICY.currency}; taxes are added at checkout. Plans renew until you cancel.`
               : "Payments are in test mode right now: no real charge is made."}{" "}
           All payments are final and non-refundable.{" "}
-          <Link to="/refund" className="underline hover:text-[#161616]">Refund &amp; Cancellation Policy</Link>
+          <Link to="/refund" className="underline hover:text-ink">Refund &amp; Cancellation Policy</Link>
           {" · "}
-          <Link to="/demo/resume" className="underline hover:text-[#161616]">Try the demo workspace first</Link>
+          <Link to="/demo/resume" className="underline hover:text-ink">Try the demo workspace first</Link>
         </p>
       </main>
     </div>

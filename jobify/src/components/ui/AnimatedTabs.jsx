@@ -37,7 +37,7 @@ export default function AnimatedTabs({
     <div
       role="tablist"
       aria-label="FAQ categories"
-      className={cn("relative flex items-center justify-center border-b border-[#E6E6E6]", className)}
+      className={cn("relative flex items-center justify-center border-b border-line", className)}
     >
       <div className="flex gap-4 sm:gap-8">
         {tabs.map((tab, idx) => {

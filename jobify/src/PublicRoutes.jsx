@@ -5,6 +5,7 @@ import Hero from "./components/Hero.jsx";
 import { deferred } from "./components/deferred.jsx";
 import Footer from "./components/Footer.jsx";
 import NotFound from "./components/NotFound.jsx";
+import MobileCta from "./components/MobileCta.jsx";
 import { useScrollToHash } from "./hooks/useScrollToHash.js";
 import { fullTitle, metaFor } from "./data/seo.js";
 
@@ -55,10 +56,11 @@ export const preloadPublicPage = (pathname) =>
 const JobCategories = deferred(() => import("./components/JobCategories.jsx"), { id: "categories", minHeight: 598, order: 0 });
 const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 1072, order: 1 });
 const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { minHeight: 1187, order: 2 });
-const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1108, order: 3 });
-const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 894, order: 4 });
-const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 722, order: 5 });
-const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 646, order: 6 });
+const Audiences = deferred(() => import("./components/Audiences.jsx"), { id: "who-its-for", minHeight: 820, order: 3 });
+const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1108, order: 4 });
+const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 894, order: 5 });
+const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 722, order: 6 });
+const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 646, order: 7 });
 
 /**
  * Main Jingalala Landing Page
@@ -84,6 +86,7 @@ function HomePage() {
       <JobCategories />
       <HowItWorks />
       <EverythingYouNeed />
+      <Audiences />
       <Pricing />
       <FAQ />
       <Contact />
@@ -96,10 +99,11 @@ function HomePage() {
 export function PublicLayout() {
   useScrollToHash();
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#161616]">
+    <div className="min-h-screen flex flex-col bg-white text-ink">
       <Navbar />
       <div className="flex-1"><Outlet /></div>
       <Footer />
+      <MobileCta />
     </div>
   );
 }

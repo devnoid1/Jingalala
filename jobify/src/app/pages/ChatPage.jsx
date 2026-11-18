@@ -100,14 +100,14 @@ export default function ChatPage() {
         {!active || messages.length === 0 ? (
           <div className="min-h-full flex flex-col items-center justify-center px-4 py-10 text-center">
             <h2 className="text-[19px] font-semibold">Who should we email?</h2>
-            <p className="mt-3 max-w-[400px] text-[13px] leading-relaxed text-[#707070]">
+            <p className="mt-3 max-w-[400px] text-[13px] leading-relaxed text-muted">
               Agent finds founders who fit your profile, researches their company, and writes a short email you approve before it goes out from your Gmail with your resume.
             </p>
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-[520px]">
               {SUGGESTIONS.map(({ icon: Icon, text: s }) => (
                 <button key={s} type="button" onClick={() => { setText(s); document.getElementById("chat-input")?.focus(); }}
-                  className="flex items-center gap-2.5 text-left rounded-xl border border-[#E7E7E7] bg-white hover:bg-[#FAFAFA] px-3.5 py-3 text-[12.5px]">
-                  <Icon className="w-4 h-4 text-[#707070] shrink-0" aria-hidden="true" />{s}
+                  className="flex items-center gap-2.5 text-left rounded-xl border border-line bg-white hover:bg-cream px-3.5 py-3 text-[12.5px]">
+                  <Icon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />{s}
                 </button>
               ))}
             </div>
@@ -117,11 +117,11 @@ export default function ChatPage() {
           <div className="max-w-[720px] mx-auto px-4 py-6 flex flex-col gap-5">
             {messages.map((m, i) => (
               <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed", m.role === "user" ? "bg-[#141414] text-white" : "bg-[#F4F4F4]")}>
+                <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed", m.role === "user" ? "bg-forest text-white" : "bg-cream-2")}>
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.role === "assistant" && (
-                    <div className="mt-2 flex items-center gap-1 text-[#707070]">
-                      <span className="text-[11px] mr-2">{[m.demo ? "Simulated reply" : m.provider === "echo" ? "Test reply (no AI model connected)" : "", m.mode === "agent" && !m.demo ? "Draft · not sent" : "", m.status === "stopped" ? "Stopped" : ""].filter(Boolean).join(" · ")}</span>
+                    <div className="mt-2 flex items-center gap-1 text-muted">
+                      <span className="text-[12px] mr-2">{[m.demo ? "Simulated reply" : m.provider === "echo" ? "Test reply (no AI model connected)" : "", m.mode === "agent" && !m.demo ? "Draft · not sent" : "", m.status === "stopped" ? "Stopped" : ""].filter(Boolean).join(" · ")}</span>
                       <button type="button" onClick={() => copy(m.content)} aria-label="Copy reply" className="w-7 h-7 rounded-md hover:bg-white flex items-center justify-center"><Copy className="w-3.5 h-3.5" /></button>
                       {i === messages.length - 1 && !busy && <button type="button" onClick={retry} aria-label="Retry" className="w-7 h-7 rounded-md hover:bg-white flex items-center justify-center"><RotateCcw className="w-3.5 h-3.5" /></button>}
                     </div>
@@ -130,7 +130,7 @@ export default function ChatPage() {
               </div>
             ))}
             {busy && (streaming
-              ? <div className="flex justify-start"><div className="max-w-[85%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed bg-[#F4F4F4]"><p className="whitespace-pre-wrap">{streaming}</p></div></div>
+              ? <div className="flex justify-start"><div className="max-w-[85%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed bg-cream-2"><p className="whitespace-pre-wrap">{streaming}</p></div></div>
               : <div className="flex"><Skeleton className="h-10 w-48 rounded-2xl" /></div>)}
             <div ref={endRef} />
           </div>
@@ -138,37 +138,37 @@ export default function ChatPage() {
       </div>
 
       <div className="shrink-0 px-4 pb-4 pt-2 bg-white">
-        <div className="max-w-[640px] mx-auto rounded-2xl border border-[#E7E7E7] bg-white shadow-sm focus-within:border-[#161616]">
+        <div className="max-w-[640px] mx-auto rounded-2xl border border-line bg-white shadow-sm focus-within:border-ink">
           <label htmlFor="chat-input" className="sr-only">Message</label>
           <textarea id="chat-input" rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey}
-            placeholder="Who should I email for you?" className="w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[13.5px] focus-visible:!outline-none placeholder:text-[#A0A0A0] max-h-40" />
+            placeholder="Who should I email for you?" className="w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[13.5px] focus-visible:!outline-none placeholder:text-muted max-h-40" />
           <div className="flex items-center gap-2 px-2.5 pb-2.5">
-            <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-full bg-[#F4F4F4] p-0.5 text-[12px]">
+            <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-full bg-cream-2 p-0.5 text-[12px]">
               {[["ask", Search, "Ask"], ["agent", Send, "Agent"]].map(([id, Icon, label]) => (
                 <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => setMode(id)}
-                  className={cn("inline-flex items-center gap-1.5 h-7 px-3 rounded-full", mode === id ? "bg-white shadow-xs font-medium" : "text-[#707070]")}>
+                  className={cn("inline-flex items-center gap-1.5 h-7 px-3 rounded-full", mode === id ? "bg-white shadow-xs font-medium" : "text-muted")}>
                   <Icon className="w-3.5 h-3.5" />{label}
                 </button>
               ))}
             </div>
-            <span className="ml-auto text-[11px] text-[#A0A0A0] hidden sm:inline">{credits} credits</span>
+            <span className="ml-auto text-[12px] text-faint hidden sm:inline">{credits} credits</span>
             {busy ? (
-              <button type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop generating" className="w-8 h-8 rounded-full bg-[#141414] text-white flex items-center justify-center"><Square className="w-3 h-3 fill-current" /></button>
+              <button type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop generating" className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center"><Square className="w-3 h-3 fill-current" /></button>
             ) : (
-              <button type="button" onClick={() => send()} disabled={!text.trim()} aria-label="Send message" className="w-8 h-8 rounded-full bg-[#141414] text-white flex items-center justify-center disabled:bg-[#E7E7E7] disabled:text-[#A0A0A0]"><Send className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => send()} disabled={!text.trim()} aria-label="Send message" className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center disabled:bg-line disabled:text-faint"><Send className="w-3.5 h-3.5" /></button>
             )}
           </div>
         </div>
       </div>
 
       <Dialog open={historyOpen} onClose={() => setHistoryOpen(false)} title="Conversations" side width={360}>
-        {!convs ? <Skeleton className="h-32" /> : convs.length === 0 ? <p className="text-[13px] text-[#707070]">No conversations yet.</p> : (
+        {!convs ? <Skeleton className="h-32" /> : convs.length === 0 ? <p className="text-[13px] text-muted">No conversations yet.</p> : (
           <ul className="flex flex-col gap-1">
             {convs.map((c) => (
-              <li key={c.id} className={cn("group flex items-center gap-1 rounded-lg", c.id === activeId && "bg-[#F0F0F0]")}>
-                <button type="button" className="flex-1 min-w-0 text-left px-3 py-2 text-[13px] truncate hover:bg-[#F7F7F7] rounded-lg" onClick={() => { setActiveId(c.id); setMode(c.mode); setHistoryOpen(false); }}>{c.title}</button>
-                <button type="button" aria-label={`Rename ${c.title}`} onClick={() => setRenaming({ id: c.id, title: c.title })} className="w-7 h-7 rounded hover:bg-white flex items-center justify-center text-[#707070]"><Pencil className="w-3.5 h-3.5" /></button>
-                <button type="button" aria-label={`Delete ${c.title}`} onClick={() => setDeleting(c)} className="w-7 h-7 rounded hover:bg-white flex items-center justify-center text-[#707070]"><Trash2 className="w-3.5 h-3.5" /></button>
+              <li key={c.id} className={cn("group flex items-center gap-1 rounded-lg", c.id === activeId && "bg-line-soft")}>
+                <button type="button" className="flex-1 min-w-0 text-left px-3 py-2 text-[13px] truncate hover:bg-cream-2 rounded-lg" onClick={() => { setActiveId(c.id); setMode(c.mode); setHistoryOpen(false); }}>{c.title}</button>
+                <button type="button" aria-label={`Rename ${c.title}`} onClick={() => setRenaming({ id: c.id, title: c.title })} className="w-7 h-7 rounded hover:bg-white flex items-center justify-center text-muted"><Pencil className="w-3.5 h-3.5" /></button>
+                <button type="button" aria-label={`Delete ${c.title}`} onClick={() => setDeleting(c)} className="w-7 h-7 rounded hover:bg-white flex items-center justify-center text-muted"><Trash2 className="w-3.5 h-3.5" /></button>
               </li>
             ))}
           </ul>

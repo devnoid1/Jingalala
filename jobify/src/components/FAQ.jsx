@@ -36,41 +36,41 @@ export default function FAQ() {
   };
 
   return (
-    <Section id="faq" className="py-16 md:py-24 bg-white border-t border-[#F0F0F0]">
+    <Section id="faq" className="py-16 md:py-24 bg-cream border-t border-line-soft">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-10 lg:gap-16 items-start">
         {/* Left Column: Heading and Context */}
         <div className="flex flex-col text-left">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4 w-fit">
-            <HelpCircle className="w-3.5 h-3.5 text-[#161616]" />
+          <div className="tag-chip tag-sun mb-4 w-fit">
+            <HelpCircle className="w-3.5 h-3.5 text-ink" />
             <span>{faq.eyebrow}</span>
           </div>
 
           <Reveal>
-            <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
+            <h2 className="font-display text-section-h2 text-ink tracking-tight">
               {faq.heading}
             </h2>
-            <p className="mt-3.5 font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed max-w-[420px]">
+            <p className="mt-3.5 font-body text-[15px] sm:text-[16px] text-muted leading-relaxed max-w-[420px]">
               {faq.description}
             </p>
 
-            <div className="mt-8 p-4 rounded-xl bg-[#F7F7F7] border border-[#E8E8E8] max-w-[380px]">
-              <div className="font-medium text-[13.5px] text-[#161616] font-body">
+            <div className="mt-8 p-4 rounded-xl bg-cream-2 border border-line max-w-[380px]">
+              <div className="font-medium text-[13.5px] text-ink font-body">
                 Still have questions?
               </div>
-              <div className="text-[12.5px] text-[#626262] font-body mt-1">
+              <div className="text-[12.5px] text-muted font-body mt-1">
                 Reach out anytime via our{" "}
-                <Link to="/contact" className="underline hover:text-[#161616]">
+                <Link to="/contact" className="underline hover:text-ink">
                   contact page
                 </Link>{" "}
                 or email us at{" "}
-                <a href={`mailto:${SUPPORT_EMAIL}`} className="underline hover:text-[#161616]">{SUPPORT_EMAIL}</a>.
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="underline hover:text-ink">{SUPPORT_EMAIL}</a>.
               </div>
             </div>
           </Reveal>
         </div>
 
         {/* Right Column: Accessible Expandable Accordion List */}
-        <div className="divide-y divide-[#E8E8E8] w-full">
+        <div className="divide-y divide-line w-full">
           {faq.items.map((item, idx) => {
             const isOpen = openIndex === idx;
 
@@ -91,14 +91,14 @@ export default function FAQ() {
                       className={cn(
                         "font-body text-[15px] sm:text-[16px] transition-colors leading-snug",
                         isOpen
-                          ? "text-[#161616] font-semibold"
-                          : "text-[#161616] font-normal group-hover:text-[#626262]"
+                          ? "text-ink font-semibold"
+                          : "text-ink font-normal group-hover:text-muted"
                       )}
                     >
                       {item.q}
                     </span>
 
-                    <div className="w-[28px] h-[28px] rounded-full bg-[#F2F2F2] group-hover:bg-[#E8E8E8] flex items-center justify-center shrink-0 text-[#161616] transition-colors">
+                    <div className="w-[28px] h-[28px] rounded-full bg-cream-2 group-hover:bg-line flex items-center justify-center shrink-0 text-ink transition-colors">
                       {isOpen ? (
                         <Minus className="w-3.5 h-3.5 stroke-[2]" />
                       ) : (
@@ -120,12 +120,12 @@ export default function FAQ() {
                       transition={{ duration: 0.22, ease: "easeInOut" }}
                     >
                       <div className="pt-3 pb-2 pr-6 sm:pr-8">
-                        <p className="font-body text-[14px] text-[#626262] leading-relaxed">
+                        <p className="font-body text-[14px] text-muted leading-relaxed">
                           {item.a}
                           {item.link && (
                             <>
                               {" "}
-                              <Link to={item.link.to} className="underline text-[#161616] hover:no-underline">{item.link.label}</Link>.
+                              <Link to={item.link.to} className="underline text-ink hover:no-underline">{item.link.label}</Link>.
                             </>
                           )}
                         </p>

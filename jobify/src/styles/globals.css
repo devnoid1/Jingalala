@@ -1,17 +1,96 @@
+/*
+ * Jingalala design tokens. The system is modelled on pangram.com: warm cream paper, near-black ink, forest-green dark
+ * bands, ONE hot orange for action, pastel highlights, and a high-contrast serif for headings. See
+ * docs/design-system/README.md for the rules. Tailwind 4 turns every --color-* below into bg-/text-/border- utilities
+ * (bg-cream, text-ink, border-line, bg-brand ...): use those names, never a raw hex, in components.
+ */
+@theme {
+  /* Surfaces */
+  --color-cream: #F8F7F6;        /* page background */
+  --color-cream-2: #F1EFEC;      /* inputs, chips, hover fills */
+  --color-paper: #FFFFFF;        /* cards on cream */
+  /* Ink (text) */
+  --color-ink: #090A0B;          /* headings, primary text */
+  --color-ink-2: #3F4A55;        /* body text */
+  --color-muted: #5A6772;        /* secondary text (4.5:1 on cream and white) */
+  --color-faint: #919EAB;        /* placeholders, disabled, decorative only */
+  /* Hairlines */
+  --color-line: #E6E3DE;
+  --color-line-soft: #EDEAE5;
+  --color-line-strong: #D5D1CB;
+  /* Brand */
+  --color-brand: #FF6106;        /* the one action colour */
+  --color-brand-hover: #CC4A00;
+  --color-brand-deep: #9A3412;   /* orange as TEXT on cream (6.4:1) */
+  --color-brand-tint: #FEC3B0;   /* secondary button / soft highlight */
+  /* Forest (dark bands and raised dark surfaces) */
+  --color-forest: #002B24;
+  --color-forest-2: #004038;
+  --color-forest-3: #001F1A;
+  --color-forest-4: #083428;
+  /* Pastels (tag chips, accent shapes) */
+  --color-sky: #AAD8F9;
+  --color-sun: #FFE782;
+  --color-lilac: #F4BEFF;
+  /* Status */
+  --color-success: #118D57;
+
+  /* ---- Shades (hierarchy). Each tint/deep pair below is verified >= 4.5:1; see docs/design-system/README.md ---- */
+  /* Brand scale: 50-200 soft fills, 300-400 accents on dark, 500 = brand, 700 = hover/pressed background (white text 4.6:1),
+     800 = orange as TEXT, 900 = text on brand-100 */
+  --color-brand-50: #FFF4ED;
+  --color-brand-100: #FFE6D5;
+  --color-brand-200: #FFCBAA;
+  --color-brand-300: #FFA66E;
+  --color-brand-400: #FF8433;
+  --color-brand-500: #FF6106;
+  --color-brand-600: #E85A00;
+  --color-brand-700: #CC4A00;
+  --color-brand-800: #9A3412;
+  --color-brand-900: #7C2D12;
+  /* Forest tints (light surfaces that belong to the dark family) */
+  --color-forest-50: #ECF4F2;
+  --color-forest-100: #D3E6E1;
+  --color-forest-200: #A6CDC4;
+  --color-forest-300: #6FAEA0;
+  --color-forest-400: #338B7A;
+  /* Pastel pairs: -soft is a background, -deep is the matching text */
+  --color-sky-soft: #E6F3FD;
+  --color-sky-deep: #1D5F8F;
+  --color-sun-soft: #FFF6CF;
+  --color-sun-deep: #7A5B00;
+  --color-lilac-soft: #FAE8FF;
+  --color-lilac-deep: #7A2A8A;
+  /* Status pairs */
+  --color-success-soft: #E6F4EE;
+  --color-success-deep: #0B6B42;
+  --color-warning-soft: #FDF3DC;
+  --color-warning-deep: #7A5600;
+  --color-danger-soft: #FCE8EA;
+  --color-danger-deep: #B42318;
+  --color-info-soft: #E6F0FD;
+  --color-info-deep: #1B66C0;
+
+  /* Type */
+  --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
-  --bg: #FFFFFF;
-  --bg-secondary: #F7F7F7;
-  --surface: #F2F2F2;
-  --surface-tint: #FAFAFA;
-  --ink: #161616;
-  --ink-2: #626262;
-  --ink-3: #888888;
-  --border: #E8E8E8;
-  --border-light: #F0F0F0;
-  --btn: #141414;
-  --btn-hover: #262626;
-  --subtle-accent: #EDEDED;
-  --status-success: #238636;
+  --bg: #F8F7F6;
+  --bg-secondary: #F1EFEC;
+  --surface: #F1EFEC;
+  --surface-tint: #F8F7F6;
+  --ink: #090A0B;
+  --ink-2: #5A6772;
+  --ink-3: #5A6772;
+  --border: #E6E3DE;
+  --border-light: #EDEAE5;
+  --btn: #FF6106;
+  --btn-hover: #CC4A00;
+  --subtle-accent: #EDEAE5;
+  --status-success: #118D57;
   --status-warning: #D99A22;
   --status-error: #D94B4B;
   --status-info: #0969DA;
@@ -26,7 +105,7 @@ body {
   overflow-x: clip;
   background-color: var(--bg);
   color: var(--ink);
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
@@ -34,83 +113,137 @@ body {
 }
 
 /* Typography styles */
+/* Headings use the serif at a light weight: high contrast carries the hierarchy, not boldness. Unlayered on purpose, so
+   it wins over Tailwind's font-bold / font-semibold that older markup still carries. */
 .font-display {
-  font-family: 'Bricolage Grotesque', sans-serif;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   text-wrap: balance;
+  font-optical-sizing: auto;
 }
 
 .font-body {
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--font-sans);
   text-wrap: pretty;
 }
 
 /* Fluid scale headings */
 .text-hero-h1 {
-  font-size: clamp(2.5rem, 1.8rem + 3.8vw, 4.25rem);
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.75rem, 1.9rem + 4.4vw, 4.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
 }
 
 .text-section-h2 {
-  font-size: clamp(2rem, 1.4rem + 2.2vw, 2.75rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-}
-
-.text-card-h3 {
-  font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.45rem);
-  line-height: 1.25;
+  font-size: clamp(2.25rem, 1.6rem + 2.8vw, 3.5rem);
+  line-height: 1.06;
   letter-spacing: -0.02em;
 }
 
+.text-card-h3 {
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+
 .wordmark-nav {
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
 .wordmark-footer {
-  font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.4rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: clamp(2rem, 1.5rem + 1.8vw, 2.6rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
-/* Subtle background dot pattern for hero flanks */
+/* Tag chip: the small pastel label above a heading (pink / sky / sun). A tiny orange mark sits on its top-left corner. */
+.tag-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: var(--color-lilac);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+.tag-chip::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  background: var(--color-brand);
+}
+.tag-sky { background: var(--color-sky); }
+.tag-sun { background: var(--color-sun); }
+.tag-lilac { background: var(--color-lilac); }
+.tag-peach { background: var(--color-brand-tint); }
+
+/* Decorative geometry (pastel triangles / squares as in the reference). Pure decoration: aria-hidden, never carries meaning. */
+.shape-tri-sky { background: var(--color-sky); clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.shape-tri-sun { background: var(--color-sun); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.shape-sq-sun { background: var(--color-sun); }
+.shape-sq-brand { background: var(--color-brand); }
+
+/* One large corner on a card, the reference's signature silhouette. */
+.card-corner-tr { border-top-right-radius: 56px; }
+.card-corner-bl { border-bottom-left-radius: 56px; }
+
+/* Subtle background dot pattern for hero flanks (kept for markup that still uses it) */
 .bg-halftone-left {
-  background-image: radial-gradient(#D5D5D5 1.2px, transparent 1.2px);
+  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
   background-size: 18px 18px;
   mask-image: radial-gradient(ellipse 55% 55% at 0% 40%, black 15%, transparent 70%);
   -webkit-mask-image: radial-gradient(ellipse 55% 55% at 0% 40%, black 15%, transparent 70%);
 }
 
 .bg-halftone-right {
-  background-image: radial-gradient(#D5D5D5 1.2px, transparent 1.2px);
+  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
   background-size: 18px 18px;
   mask-image: radial-gradient(ellipse 55% 55% at 100% 40%, black 15%, transparent 70%);
   -webkit-mask-image: radial-gradient(ellipse 55% 55% at 100% 40%, black 15%, transparent 70%);
 }
 
-/* Subtle card & dashboard shadows */
+/* Warm card & dashboard shadows (offset + soft blur, tinted from the ink) */
 .shadow-app {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 20px 40px -4px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 6px -1px rgba(9, 10, 11, 0.04), 0 24px 48px -8px rgba(9, 10, 11, 0.10), 0 0 0 1px rgba(9, 10, 11, 0.06);
 }
 
 .shadow-subtle {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 10px 24px -3px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px rgba(9, 10, 11, 0.04), 0 12px 28px -6px rgba(9, 10, 11, 0.06);
 }
 
 .shadow-card-hover {
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 24px -4px rgba(9, 10, 11, 0.10);
 }
+
+/* Browser surfaces carry the brand too */
+::selection { background: var(--color-brand-tint); color: var(--color-ink); }
+input, textarea { caret-color: var(--color-brand); }
 
 /* Focus visible */
 :focus-visible {
-  outline: 2px solid var(--ink) !important;
+  outline: 2px solid var(--color-brand) !important;   /* visible on cream, white and forest */
   outline-offset: 3px !important;
 }
+
+html { scrollbar-color: var(--color-line-strong) var(--color-cream); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-cream); }
+::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 10px; border: 2px solid var(--color-cream); }
+::-webkit-scrollbar-thumb:hover { background: var(--color-faint); }
 
 /* Progressive enhancement section reveal */
 .js .reveal-init {
