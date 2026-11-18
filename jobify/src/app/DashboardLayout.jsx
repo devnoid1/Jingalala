@@ -1,8 +1,8 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Navigate, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
 import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
-import { onboardingService } from "../services/onboardingService.js";
+import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
@@ -16,11 +16,12 @@ const CAREER = [
 ];
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }];
 
+// Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
+// button, so the pill used to run underneath the toggle.
 function Brand({ collapsed }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
       <Logo variant="nav" showWordmark={!collapsed} />
-      {!collapsed && <span className="text-[12px] text-muted border border-line rounded-full px-1.5 py-0.5">Dashboard</span>}
     </div>
   );
 }
@@ -124,7 +125,7 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
 }
 
 export default function DashboardLayout() {
-  const { mode, base, authLoaded, isSignedIn, plan, credits, needsPlan, subscriptionLoading } = useApp();
+  const { mode, base, user, authLoaded, isSignedIn, plan, credits, needsPlan, subscriptionLoading } = useApp();
   const { pathname, search } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -139,18 +140,14 @@ export default function DashboardLayout() {
     return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; };
   }, [drawer]);
 
-  // First visit (or anyone who hasn't done it): offer the welcome flow once. "Skip for now" is remembered.
-  const [welcomeChecked, setWelcomeChecked] = useState(false);
-  const nav = useNavigate();
-  useEffect(() => {
-    if (mode !== "app" || !isSignedIn || welcomeChecked) return;
-    setWelcomeChecked(true);
-    if (onboardingService.skipped()) return;
-    onboardingService.get().then((r) => { if (!r.completed) nav("/app/welcome", { replace: true }); }).catch(() => {});
-  }, [mode, isSignedIn, welcomeChecked, nav]);
+  // The welcome questions come first: an account that hasn't finished them is sent there (and back to where it was going
+  // afterwards) BEFORE the plan check below can send it to the plans page. See lib/welcomeGate.js.
+  const welcome = useWelcomeGate({ enabled: mode === "app" && isSignedIn, userId: user?.id });
 
   if (!authLoaded) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname)}`} replace />;
+  if (mode === "app" && welcome === "checking") return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
+  if (mode === "app" && welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
   // No free plan: until the account has an active Basic or Pro plan the app is closed and the plans page opens instead.
   // (Someone who has just paid is waiting for the payment webhook: AppProvider holds `needsPlan` back while it polls.)
   if (mode === "app" && subscriptionLoading) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, X } from "lucide-react";
 import { onboardingService, EMPTY_ANSWERS } from "../../services/onboardingService.js";
 import { resumeService } from "../../services/resumeService.js";
 import { profileService } from "../../services/profileService.js";
 import { useApp } from "../AppProvider.jsx";
+import { markWelcomeDone, safeNext } from "../../lib/welcomeGate.js";
 import { Skeleton } from "../ui.jsx";
 import { Footer, PAPER, ProgressBar, Question } from "../onboarding/OnboardingShell.jsx";
 import { isValidE164, normalizeUrl } from "../onboarding/fields.js";
@@ -76,8 +77,11 @@ const clean = (a) => ({
 });
 
 export default function OnboardingPage() {
-  const { mode, base, user, authLoaded, isSignedIn, toast } = useApp();
+  const { mode, base, user, authLoaded, isSignedIn, needsPlan, toast } = useApp();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  // Where they were headed when the welcome flow interrupted them (e.g. the checkout for the plan they picked).
+  const next = mode === "app" ? safeNext(params.get("next")) : null;
   const [step, setStep] = useState(0);
   const [a, setA] = useState(EMPTY_ANSWERS);
   const [loaded, setLoaded] = useState(false);
@@ -125,7 +129,8 @@ export default function OnboardingPage() {
         const skills = [...new Set([...(cur.skills || []), ...(rp.profile?.skills || []).map((s) => s.name)])].slice(0, 50);
         await profileService.save({ skills, targetRoles: a.roles.length ? a.roles : cur.targetRoles, yearsOfExperience: cur.yearsOfExperience, locations: a.locations.length ? a.locations : cur.locations });
       } catch { /* the answers are saved; the profile can be filled in from Jobs */ }
-      nav(`${base}/jobs`);
+      markWelcomeDone(user?.id);
+      nav(next || `${base}/jobs`);   // an account without a plan lands on the plans page from there (DashboardLayout)
     } catch (e) {
       toast(e?.message || "Couldn't save your answers. Try again.", "error");
     } finally {
@@ -136,6 +141,8 @@ export default function OnboardingPage() {
   // Roles must be answered to press Next (Skip is there for people who'd rather not); the last screen only needs the
   // legal consent: the work-style answers are optional.
   const canContinue = id === "roles" ? a.roles.length > 0 : a.acceptedTerms;
+  // Say where the button goes: an account with no plan yet is taken to the plans page (or its checkout) next, not to jobs.
+  const finishLabel = next?.startsWith("/checkout") ? "Continue to payment" : mode === "app" && needsPlan ? "Choose a plan" : "See jobs that fit me";
 
   const onSubmit = (e) => {
     e.preventDefault();
@@ -175,7 +182,7 @@ export default function OnboardingPage() {
         <Footer
           onBack={step > 0 ? () => go(-1) : undefined}
           onSkip={id === "roles" ? () => go(1) : undefined}
-          next={id === "where" ? { label: "See jobs that fit me", disabled: !canContinue, busy: saving } : { label: "Next", disabled: !canContinue }} />
+          next={id === "where" ? { label: finishLabel, disabled: !canContinue, busy: saving } : { label: "Next", disabled: !canContinue }} />
       </form>
     </div>
   );

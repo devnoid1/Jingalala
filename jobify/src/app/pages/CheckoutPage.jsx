@@ -6,7 +6,8 @@ import { CURRENCIES, DISCOUNT_CODES, GST_RATE, featureText, formatMoney, getPlan
 import { env, hasApi } from "../../config/env.js";
 import { billingService } from "../../services/billingService.js";
 import { useApp } from "../AppProvider.jsx";
-import { Button, Field, Input, Select } from "../ui.jsx";
+import { useWelcomeGate, welcomeUrl } from "../../lib/welcomeGate.js";
+import { Button, Field, Input, Select, Skeleton } from "../ui.jsx";
 
 const COUNTRIES = ["India", "United States", "United Kingdom", "Germany", "Singapore", "Canada", "Australia"];
 const legalLink = "underline hover:text-ink";
@@ -24,16 +25,20 @@ function LiveCheckout() {
   const { pathname, search } = useLocation();
   const [params] = useSearchParams();
   const { isLoaded, isSignedIn, user } = useAuthState();
-  const { subscription } = useApp();
+  const { subscription, user: appUser } = useApp();
   const plan = getPlan(params.get("plan"));
   const yearly = params.get("interval") === "yearly";
   const [state, setState] = useState("form"); // form | redirecting
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
   useEffect(() => { document.title = "Checkout · Jingalala"; }, []);
+  // Someone who picked a plan and then signed up answers the welcome questions first, then lands back here (lib/welcomeGate.js).
+  const welcome = useWelcomeGate({ enabled: isLoaded && isSignedIn, userId: appUser?.id });
 
   if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
   if (!plan) return <Navigate to="/plans" replace />;
+  if (!isLoaded || welcome === "checking") return <div className="min-h-screen flex items-center justify-center bg-cream"><Skeleton className="w-40 h-6" /></div>;
+  if (welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
 
   // One subscription per account: a second one would bill the customer twice for the same service.
   const hasPlan = Boolean(subscription?.plan) && ["active", "past_due"].includes(subscription?.status);
