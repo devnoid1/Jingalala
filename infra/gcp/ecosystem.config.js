@@ -14,6 +14,20 @@ const APP_DIR = process.env.JOBIFY_DIR || "/opt/jobify";
 const VENV = `${APP_DIR}/.venv/bin`;
 const LOG_DIR = process.env.JOBIFY_LOG_DIR || "/var/log/jobify";
 
+// The dedicated resume worker is opt-in. PM2 does not see /opt/jobify/.env (only the Python settings read it), so the
+// switch is read from that file here. Starting it unconditionally put a second Celery worker (up to 1200 MB) on a 2 GB VM
+// that already runs the main worker, beat and Redis. To enable: set RESUME_QUEUE=resume in /opt/jobify/.env AND on the
+// API (Vercel), then `pm2 start infra/gcp/ecosystem.config.js --only jobify-worker-resume`.
+const readEnvFile = (name) => {
+  try {
+    const m = require("fs").readFileSync(`${APP_DIR}/.env`, "utf8").match(new RegExp(`^${name}=(.*)$`, "m"));
+    return m ? m[1].trim().replace(/^["']|["']$/g, "") : "";
+  } catch {
+    return "";
+  }
+};
+const RESUME_WORKER = (process.env.RESUME_QUEUE || readEnvFile("RESUME_QUEUE")) === "resume";
+
 const common = {
   cwd: APP_DIR,
   interpreter: "none",          // run the venv binaries directly
@@ -57,9 +71,9 @@ module.exports = {
       out_file: `${LOG_DIR}/worker.out.log`,
       error_file: `${LOG_DIR}/worker.err.log`,
     },
-    {
-      // Resume runs (the slow, model-bound ones) on their own queue: set RESUME_QUEUE=resume on the API and the
-      // worker env, then reload. Until then it idles and the main worker serves them from the shared "celery" queue.
+    ...(!RESUME_WORKER ? [] : [{
+      // Resume runs (the slow, model-bound ones) on their own queue. Only present when RESUME_QUEUE=resume (see above);
+      // otherwise the main worker serves them from the shared "celery" queue.
       // --concurrency must equal RESUME_WORKER_SLOTS (admission control uses it to estimate the wait).
       ...common,
       name: "jobify-worker-resume",
@@ -68,7 +82,7 @@ module.exports = {
       max_memory_restart: "1200M",
       out_file: `${LOG_DIR}/worker-resume.out.log`,
       error_file: `${LOG_DIR}/worker-resume.err.log`,
-    },
+    }]),
     {
       ...common,
       name: "jobify-beat",
