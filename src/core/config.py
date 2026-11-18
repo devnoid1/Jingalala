@@ -266,6 +266,9 @@ class Settings(BaseSettings):
     rag_max_context_chars: int = 6000
     rag_answer_max_tokens: int = 400
     rag_timeout_s: float = 50.0                  # CPU inference is slow and the answer is not streamed; stay under Vercel's 60 s
+    rag_max_concurrent: int = 2                  # answers using the model at once (src/jobify/rag/gate.py); the CPU VM serves ~1-2
+    rag_gate_retry_s: int = 15                   # Retry-After for a "busy" answer
+    rag_answer_cache_seconds: int = 3600         # answers to catalog-only questions (public data), 0 = off
     rag_rate_per_minute: int = 4
     rag_rate_per_day: int = 100
     rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
