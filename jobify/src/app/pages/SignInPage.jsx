@@ -11,7 +11,7 @@ import { env } from "../../config/env.js";
 function AuthUnavailable() {
   return (
     <div role="alert" className="w-full max-w-[400px] rounded-2xl border border-line bg-white p-6 text-center shadow-sm">
-      <AlertTriangle className="w-6 h-6 mx-auto text-[#EBAA20]" aria-hidden="true" />
+      <AlertTriangle className="w-6 h-6 mx-auto text-sun-deep" aria-hidden="true" />
       <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn't available right now</h2>
       <p className="mt-2 text-[13px] text-muted">
         This deployment has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment variables and redeploy.
@@ -75,7 +75,7 @@ function AuthPanel({ redirect }) {
           </Button>
         ))}
       </div>
-      {error && <p role="alert" className="mt-4 text-[12.5px] text-[#B42318]">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-[12.5px] text-danger-deep">{error}</p>}
       <p className="mt-4 text-[12px] text-muted text-center">
         By continuing you agree to the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.
       </p>
@@ -95,15 +95,17 @@ export default function SignInPage() {
   if (isLoaded && isSignedIn) return <Navigate to={redirect} replace />;
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-cream-2 font-body">
-      <div className="hidden lg:flex relative flex-col justify-between p-10 bg-line-soft border-r border-line overflow-hidden">
-        <Logo variant="nav" />
-        <svg aria-hidden="true" viewBox="0 0 400 300" className="absolute right-0 bottom-0 w-[70%] opacity-60" fill="none" stroke="#5A6772" strokeWidth="1">
-          {Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${20 + i * 40} 300 Q ${120 + i * 30} ${160 - i * 8} ${400} ${40 + i * 14}`} />)}
-        </svg>
-        <div className="relative max-w-[460px]">
-          <p className="text-[22px] leading-snug">“Bring your jobs, Gmail applications, profile, portfolio, and career assistant into one focused workspace.”</p>
-          <p className="mt-3 font-mono text-[12px] text-ink-2">A calmer operating system for your job search</p>
+    <div className="app min-h-screen grid lg:grid-cols-2 bg-cream-2 font-body">
+      <div className="on-dark hidden lg:flex flex-col justify-between p-10 bg-forest text-white">
+        <Logo variant="nav" onDark />
+        <div className="max-w-[460px]">
+          <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-white/60">Your job-search workspace</p>
+          <h2 className="mt-4 font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-sun">Track every reply.</span></h2>
+          <ul className="mt-8 border-t border-white/20 text-[14.5px] text-white/85">
+            {["Jobs scored against your profile", "A resume improved for each posting", "An application board that follows your replies", "You press Send. Nothing goes out on its own"].map((t) => (
+              <li key={t} className="py-3 border-b border-white/15">{t}</li>
+            ))}
+          </ul>
         </div>
       </div>
 
@@ -111,7 +113,7 @@ export default function SignInPage() {
         <div className="lg:hidden"><Logo variant="nav" /></div>
 
         <div className="text-center">
-          <h1 className="text-[22px] font-semibold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
+          <h1 className="font-display text-[28px]">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
           <p className="mt-1 text-[13px] text-muted">Your account is created the first time you sign in.</p>
         </div>
 

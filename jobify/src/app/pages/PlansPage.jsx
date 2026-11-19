@@ -5,6 +5,7 @@ import { ArrowLeft, LogOut } from "lucide-react";
 import { PlanCards } from "../../components/Pricing.jsx";
 import { POLICY, SUPPORT_EMAIL } from "../../data/business.js";
 import { env, hasApi } from "../../config/env.js";
+import { useApp } from "../AppProvider.jsx";
 
 /**
  * Plan selection. Jingalala has no free plan: this is where a signed-in account without a plan lands (the app redirects
@@ -16,6 +17,7 @@ export default function PlansPage() {
   const { isSignedIn, user: authUser, signOut } = useAuthState();
   const email = authUser?.email;
   const checkout = params.get("checkout");
+  const { mode, plan, subscription, credits } = useApp();
 
   useEffect(() => { document.title = "Choose your plan · Jingalala"; }, []);
 
@@ -27,7 +29,7 @@ export default function PlansPage() {
     : "Pick a plan, then sign in to continue.";
 
   return (
-    <div className="min-h-screen bg-cream-2 font-body">
+    <div className="app min-h-screen bg-cream-2 font-body">
       <header className="flex items-center justify-between px-5 h-14">
         <Link to="/" className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="w-4 h-4" />Back to home</Link>
         {isSignedIn && <button type="button" onClick={() => signOut({ redirectUrl: "/" })} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2"><LogOut className="w-4 h-4" />Sign out</button>}
@@ -35,6 +37,24 @@ export default function PlansPage() {
       <main className="max-w-[900px] mx-auto px-4 pb-16 pt-6 text-center">
         <h1 className="text-[28px] font-semibold font-display">Choose your plan</h1>
         <p role={checkout ? "status" : undefined} className="mt-2 text-[13.5px] text-muted">{message}</p>
+
+        {/* Account status: only what the server reported (plan, billing interval, status, credits). Never inferred from the browser. */}
+        {mode === "app" && plan && (
+          <section aria-label="Your subscription" className="mt-6 mx-auto max-w-[860px] rounded-xl border border-line bg-white px-4 py-3 text-left grid gap-x-8 gap-y-2 sm:grid-cols-4">
+            {[
+              ["Current plan", plan.name],
+              ["Billing", subscription?.interval === "yearly" || subscription?.interval === "year" ? "Yearly" : "Monthly"],
+              ["Status", subscription?.status ? String(subscription.status).replace(/_/g, " ") : "active"],
+              ["AI credits left", Number(credits).toLocaleString("en-US")],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{k}</p>
+                <p className="mt-0.5 text-[14px] font-medium text-ink capitalize tnum">{v}</p>
+              </div>
+            ))}
+            <p className="sm:col-span-4 text-[12.5px] text-muted">To change or cancel your plan, use the payment portal. Cancelling stops future charges; it does not refund what you have paid. <Link to="/refund#how-to-cancel" className="underline underline-offset-4 hover:text-ink">How to cancel</Link></p>
+          </section>
+        )}
 
         <div className="mt-8"><PlanCards /></div>
 

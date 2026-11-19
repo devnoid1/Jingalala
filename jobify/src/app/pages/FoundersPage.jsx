@@ -84,17 +84,17 @@ export default function FoundersPage() {
           return (
             <article key={co.id} className="rounded-xl border border-line bg-white overflow-hidden">
               <div className="p-4">
-                <div className="flex items-start gap-3">
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
                   <Avatar label={co.name[0]} color={co.color} fg="#fff" square size={40} src={co.logo} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5"><h2 className="text-[14px] font-semibold truncate">{co.name}</h2>
+                  <div className="min-w-0 flex-1 basis-[9rem]">
+                    <div className="flex items-center gap-1.5"><h2 className="text-[14px] font-semibold break-words">{co.name}</h2>
                       <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="text-faint hover:text-ink"><ExternalLink className="w-3 h-3" /></a></div>
                     <p className="flex items-center gap-1 text-[12px] text-muted"><MapPin className="w-3 h-3" />{co.location}</p>
                   </div>
-                  <div className="flex flex-col items-end gap-1.5">
+                  <div className="ml-auto flex flex-col items-end gap-1.5 max-sm:w-full max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between">
                     {co.hiring && <Badge tone="success">Hiring</Badge>}
                     <div className="flex gap-1">
-                      <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-[#DC4C5C] text-[#DC4C5C]")} /></button>
+                      <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-danger-deep text-danger-deep")} /></button>
                       {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Unlocked</> : <><Unlock className="w-3 h-3" />Unlock · {UNLOCK_COST} credits</>}</Button>}
                     </div>
                   </div>
@@ -110,7 +110,7 @@ export default function FoundersPage() {
                     <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">{f.name}</div><div className="text-[12px] text-muted">{f.role}</div>
                       {unlocked && (f.email
                         ? <span className="text-[12px] flex items-center gap-1.5 flex-wrap">
-                            <a href={`mailto:${f.email}`} className="text-[#2685E8] inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
+                            <a href={`mailto:${f.email}`} className="text-info-deep inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
                             {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
                             <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: "", body: "" } })}
                               className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>

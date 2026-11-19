@@ -5,6 +5,7 @@ import AuthGate from "./components/AuthGate.jsx";
 import DashboardLayout from "./app/DashboardLayout.jsx";
 import NotFound from "./components/NotFound.jsx";
 import { PublicLayout, publicRoutes } from "./PublicRoutes.jsx";
+import "./styles/app.css";
 
 const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));

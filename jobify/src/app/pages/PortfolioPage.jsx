@@ -300,7 +300,7 @@ export default function PortfolioPage() {
             <Input aria-label="Username" className="w-[180px]" value={uname} onChange={(e) => setUname(e.target.value.toLowerCase())} placeholder="username" />
             <span className="font-mono text-[12px] text-muted">.{baseHost}</span>
           </div>
-          <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-success" : "text-[#DC4C5C]")}>
+          <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-success" : "text-danger-deep")}>
             {unameState === "checking" ? <span className="text-muted">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
           </p>
           <Button className="w-full mt-3 h-10" disabled={busy === "publish"} onClick={publish}>{busy === "publish" ? <><Loader2 className="w-4 h-4 animate-spin" />Publishing…</> : <><Eye className="w-4 h-4" />{live ? "Update & Publish" : "Publish"}</>}</Button>

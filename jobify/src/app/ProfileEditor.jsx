@@ -33,7 +33,7 @@ function Card({ onRemove, label, children }) {
   return (
     <div className="rounded-lg border border-line p-3 flex flex-col gap-2">
       {children}
-      <button type="button" onClick={onRemove} className="self-end inline-flex items-center gap-1 text-[12px] text-[#DC4C5C]" aria-label={`Remove ${label}`}>
+      <button type="button" onClick={onRemove} className="self-end inline-flex items-center gap-1 text-[12px] text-danger-deep" aria-label={`Remove ${label}`}>
         <Trash2 className="w-3.5 h-3.5" />Remove
       </button>
     </div>
@@ -298,7 +298,7 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
               {importing ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />{importStage || "Reading…"}</> : <><Upload className="w-3.5 h-3.5" />Read from file</>}
             </Button>
           </div>
-          {importNotes.length > 0 && <ul role="status" className="list-disc pl-5 text-[12px] text-[#9A6A00]">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
+          {importNotes.length > 0 && <ul role="status" className="list-disc pl-5 text-[12px] text-warning-deep">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
           <ResumeSnapshot insights={insights} />
 
           <div className="rounded-lg bg-cream-2 p-3 flex flex-col gap-2">
@@ -310,7 +310,7 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
                 {liBusy ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />LinkedIn export (.zip)</>}
               </Button>
             </div>
-            {liNotes.length > 0 && <ul className="list-disc pl-5 text-[12px] text-[#9A6A00]">{liNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
+            {liNotes.length > 0 && <ul className="list-disc pl-5 text-[12px] text-warning-deep">{liNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
           </div>
 
           <Group title="About you">
