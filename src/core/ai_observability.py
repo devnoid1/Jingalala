@@ -9,6 +9,8 @@ from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from typing import Any
 
+from src.core import analytics
+
 log = logging.getLogger(__name__)
 
 
@@ -36,8 +38,12 @@ def set_generation_context(
 
 
 def reset_generation_context(token: Token[GenerationContext | None]) -> None:
-    """Remove a request or worker task's trace binding."""
-    _generation_context.reset(token)
+    """Remove a request or worker task's trace binding. Never raises: an SSE generator closed after a client
+    disconnect can run its `finally` in a different context than the one that set the token (ValueError)."""
+    try:
+        _generation_context.reset(token)
+    except ValueError:
+        _generation_context.set(None)
 
 
 def current_generation_context() -> GenerationContext:
@@ -84,20 +90,8 @@ def capture_generation(
         properties["$ai_is_error"] = True
         properties["$ai_error"] = error
 
-    try:
-        # Import lazily to avoid a route/module cycle while FastAPI builds the
-        # singleton PostHog client. The client is optional in unconfigured environments.
-        from main import posthog_client
-
-        if posthog_client is None:
-            return
-        posthog_client.capture_ai(
-            "$ai_generation",
-            distinct_id=context.distinct_id,
-            properties=properties,
-        )
-    except Exception:
-        log.debug("Unable to capture AI generation", exc_info=True)
+    # The shared client is optional (None when PostHog is unconfigured) and never imports `main`.
+    analytics.capture_ai("$ai_generation", distinct_id=context.distinct_id, properties=properties)
 
 
 def elapsed_s(started_at: float) -> float:

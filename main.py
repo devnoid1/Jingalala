@@ -19,7 +19,6 @@ Bugs fixed in this version:
 from __future__ import annotations
 
 import asyncio
-import atexit
 import inspect
 from urllib.parse import urlparse
 import json
@@ -41,8 +40,6 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status, Query, Upl
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
-from posthog import Posthog
-from posthog.integrations.asgi import PosthogASGIMiddleware
 from sqlalchemy.orm import Session
 
 from src.job_processor import JobProcessor
@@ -303,6 +300,7 @@ except Exception as _e:
 # =============================================================================
 
 # JSON to stdout in production, readable + rotating file in development (src/observability.py).
+from src.core import analytics
 from src.observability import (
     configure_logging,
     configure_posthog_log_capture,
@@ -319,15 +317,10 @@ posthog_log = configure_posthog_log_capture(
     settings.posthog_host,
 )
 
-posthog_client: Posthog | None = None
-if settings.posthog_project_token and settings.posthog_host:
-    posthog_client = Posthog(
-        project_api_key=settings.posthog_project_token,
-        host=settings.posthog_host,
-        enable_exception_autocapture=True,
-    )
-    atexit.register(posthog_client.shutdown)
-elif not settings.is_production:
+# One lazy, optional client shared with the customer app and the workers (src/core/analytics.py); the `posthog`
+# package is only imported when both variables are set. Nothing may `from main import posthog_client`.
+posthog_client = analytics.get_client()
+if posthog_client is None and not analytics.is_configured() and not settings.is_production:
     for variable, value in (
         ("POSTHOG_PROJECT_TOKEN", settings.posthog_project_token),
         ("POSTHOG_HOST", settings.posthog_host),
@@ -793,11 +786,7 @@ async def lifespan(app: FastAPI):
         log.warning("⚠️  Could not close database pool: %s", exc)
     
     # ── Flush PostHog before process teardown ─────────────────────────────────
-    if posthog_client:
-        try:
-            posthog_client.flush()
-        except Exception as exc:
-            log.warning("Could not flush PostHog events during shutdown: %s", exc)
+    analytics.flush()
     shutdown_posthog_log_capture()
 
     # ── Flush and close all log handlers (Requirement 34.1) ───────────────────
@@ -863,6 +852,8 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
 if posthog_client:
+    from posthog.integrations.asgi import PosthogASGIMiddleware
+
     app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 
 # Uvicorn's access log prints full URLs; never write OAuth authorization codes or state to logs.

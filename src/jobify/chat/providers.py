@@ -32,7 +32,8 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -144,6 +145,54 @@ _STATUS_MESSAGES = {
 
 
 @dataclass
+class _CallRecord:
+    """What one streamed provider call looked like, for AI observability (src/core/ai_observability.py)."""
+
+    started_at: float = field(default_factory=time.monotonic)
+    first_token_at: float | None = None
+    output: list[str] = field(default_factory=list)
+    error: str | None = None
+    http_status: int | None = None
+    completed: bool = False
+
+    def add(self, text: str) -> None:
+        if self.first_token_at is None:
+            self.first_token_at = time.monotonic()
+        self.output.append(text)
+
+    @property
+    def time_to_first_token_s(self) -> float | None:
+        return None if self.first_token_at is None else self.first_token_at - self.started_at
+
+    @property
+    def worth_reporting(self) -> bool:
+        return self.completed or bool(self.output) or self.error is not None
+
+
+async def _sse_chunks(res: httpx.Response) -> AsyncIterator[dict[str, Any]]:
+    """The JSON payload of each `data:` line of a server-sent-events body, up to `[DONE]`."""
+    async for raw_line in res.aiter_lines():
+        line = raw_line.strip()
+        if not line.startswith("data:"):
+            continue  # blank lines, "event:" lines, ": keep-alive" comments
+        data = line[5:].strip()
+        if data == "[DONE]":
+            return
+        try:
+            yield json.loads(data)
+        except ValueError:
+            continue
+
+
+def _delta_texts(chunk: dict[str, Any]) -> Iterator[str]:
+    """Visible text deltas of one chunk (reasoning fields are ignored)."""
+    for choice in chunk.get("choices") or []:
+        text = (choice.get("delta") or {}).get("content")
+        if text:
+            yield text
+
+
+@dataclass
 class OpenAICompatibleProvider:
     """Streams /chat/completions from any OpenAI-compatible API."""
 
@@ -159,7 +208,7 @@ class OpenAICompatibleProvider:
     transport: httpx.AsyncBaseTransport | None = None  # tests inject a MockTransport
     last_usage: dict[str, Any] | None = None
 
-    async def stream(self, messages: list[Message], *, mode: str) -> AsyncIterator[str]:  # noqa: PLR0912 -- SSE parse loop
+    async def stream(self, messages: list[Message], *, mode: str) -> AsyncIterator[str]:
         body = {"model": self.model, "messages": messages, "stream": True, "max_tokens": self.max_tokens,
                 "temperature": self.temperature, **self.extra_body}
         headers = {"Accept": "text/event-stream", **self.headers}
@@ -167,82 +216,70 @@ class OpenAICompatibleProvider:
             headers["Authorization"] = f"Bearer {self.api_key}"
         timeout = httpx.Timeout(self.timeout_s, connect=10.0)
         think = ThinkFilter()
-        started_at = time.monotonic()
-        first_token_at: float | None = None
-        output: list[str] = []
-        error: str | None = None
-        http_status: int | None = None
-        completed = False
+        call = _CallRecord()
         try:
             async with (
                 httpx.AsyncClient(timeout=timeout, transport=self.transport) as client,
                 client.stream("POST", self.base_url.rstrip("/") + "/chat/completions",
                               json=body, headers=headers) as res,
             ):
-                    http_status = res.status_code
-                    if res.status_code >= 400:
-                        detail = (await res.aread())[:300].decode("utf-8", "replace")
-                        log.warning("chat provider %s HTTP %s: %s", self.name, res.status_code, detail)
-                        raise ChatProviderError(_STATUS_MESSAGES.get(
-                            res.status_code, f"The AI model returned an error ({res.status_code})."))
-                    async for raw_line in res.aiter_lines():
-                        line = raw_line.strip()
-                        if not line.startswith("data:"):
-                            continue  # blank lines, "event:" lines, ": keep-alive" comments
-                        data = line[5:].strip()
-                        if data == "[DONE]":
-                            break
-                        try:
-                            chunk = json.loads(data)
-                        except ValueError:
-                            continue
+                call.http_status = res.status_code
+                if res.status_code >= 400:
+                    await self._raise_http_error(res)
+                async with aclosing(_sse_chunks(res)) as chunks:  # closed at once if the client disconnects
+                    async for chunk in chunks:
                         if chunk.get("error"):
                             log.warning("chat provider %s stream error: %s", self.name, chunk["error"])
                             raise ChatProviderError("The AI model stopped with an error.")
                         if chunk.get("usage"):
                             self.last_usage = chunk["usage"]
-                        for choice in chunk.get("choices") or []:
-                            text = (choice.get("delta") or {}).get("content")  # reasoning fields ignored
-                            if text:
-                                visible = think.feed(text)
-                                if visible:
-                                    if first_token_at is None:
-                                        first_token_at = time.monotonic()
-                                    output.append(visible)
-                                    yield visible
+                        for text in _delta_texts(chunk):
+                            visible = think.feed(text)
+                            if visible:
+                                call.add(visible)
+                                yield visible
             tail = think.flush()
             if tail:
-                if first_token_at is None:
-                    first_token_at = time.monotonic()
-                output.append(tail)
+                call.add(tail)
                 yield tail
-            completed = True
+            call.completed = True
         except httpx.TimeoutException as exc:
-            error = type(exc).__name__
+            call.error = type(exc).__name__
             raise ChatProviderError("The AI model took too long to respond.") from exc
         except httpx.HTTPError as exc:
-            error = type(exc).__name__
+            call.error = type(exc).__name__
             log.warning("chat provider %s unreachable: %s", self.name, exc)
             raise ChatProviderError("The AI model is unreachable right now.") from exc
         except ChatProviderError as exc:
-            error = str(exc)
+            call.error = str(exc)
             raise
         finally:
-            if completed or output or error is not None:
-                usage = self.last_usage or {}
-                capture_generation(
-                    provider=self.name,
-                    model=self.model,
-                    input_messages=messages,
-                    output="".join(output),
-                    latency_s=elapsed_s(started_at),
-                    stream=True,
-                    time_to_first_token_s=(first_token_at - started_at) if first_token_at else None,
-                    input_tokens=usage.get("prompt_tokens"),
-                    output_tokens=usage.get("completion_tokens"),
-                    http_status=http_status,
-                    error=error,
-                )
+            self._report(messages, call)
+
+    async def _raise_http_error(self, res: httpx.Response) -> None:
+        detail = (await res.aread())[:300].decode("utf-8", "replace")
+        log.warning("chat provider %s HTTP %s: %s", self.name, res.status_code, detail)
+        raise ChatProviderError(_STATUS_MESSAGES.get(
+            res.status_code, f"The AI model returned an error ({res.status_code})."))
+
+    def _report(self, messages: list[Message], call: _CallRecord) -> None:
+        """Hand the finished (or failed, or abandoned-after-some-text) call to AI observability. Never raises."""
+        if not call.worth_reporting:
+            return
+        usage = self.last_usage or {}
+        capture_generation(
+            provider=self.name,
+            model=self.model,
+            input_messages=messages,
+            output="".join(call.output),
+            latency_s=elapsed_s(call.started_at),
+            stream=True,
+            time_to_first_token_s=call.time_to_first_token_s,
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
+            http_status=call.http_status,
+            error=call.error,
+        )
 
 
 # --- fallback chain ------------------------------------------------------------------------

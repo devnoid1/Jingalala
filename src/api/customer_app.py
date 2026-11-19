@@ -26,6 +26,7 @@ from src.api.contract import error_payload
 from src.api.hardening import BodySizeLimitMiddleware, SecurityHeadersMiddleware, safe_trace_id
 from src.api_error_handlers import register_error_handlers
 from src.auth.dependencies import enforce_auth_unless_public
+from src.core import analytics
 from src.config import settings
 from src.database import init_db
 from src.observability import configure_logging, init_sentry, trace_id_var
@@ -40,6 +41,7 @@ async def lifespan(_app: FastAPI):
     init_db()                       # production: no DDL (alembic owns the schema); nothing else to start
     log.info("customer API ready")
     yield
+    analytics.flush()               # serverless instances can be frozen right after a response: send queued events
 
 
 def _cors_kwargs() -> dict:
@@ -75,6 +77,11 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     )
     register_error_handlers(app)
+    posthog_client = analytics.get_client()     # None unless POSTHOG_PROJECT_TOKEN and POSTHOG_HOST are set
+    if posthog_client:
+        from posthog.integrations.asgi import PosthogASGIMiddleware
+
+        app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 
     # The routers `enforce_route_policy` lets customers reach, plus the admin ops router.
     from src.api.health import router as health_router

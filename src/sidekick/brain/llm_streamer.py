@@ -118,14 +118,15 @@ class InterviewLLMStreamer:
             try:
                 def _call_gemini() -> str:
                     from google import genai
-                    from main import posthog_client
-                    from posthog.ai.gemini import Client
+                    from src.core.analytics import get_client
 
-                    client = (
-                        Client(api_key=self.gemini_api_key, posthog_client=posthog_client)
-                        if posthog_client is not None
-                        else genai.Client(api_key=self.gemini_api_key)
-                    )
+                    posthog_client = get_client()   # shared, lazy, None when PostHog is unconfigured
+                    if posthog_client is not None:
+                        from posthog.ai.gemini import Client
+
+                        client = Client(api_key=self.gemini_api_key, posthog_client=posthog_client)
+                    else:
+                        client = genai.Client(api_key=self.gemini_api_key)
                     kwargs: dict[str, Any] = {
                         "model": "gemini-1.5-flash",
                         "contents": f"{TELEPROMPTER_SYSTEM_PROMPT}\n\nCONTEXT:\n{retrieved_context}\n\nQUESTION: {question}",

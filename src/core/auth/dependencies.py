@@ -16,9 +16,9 @@ from typing import Any, Dict, Optional, Set
 
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from posthog import identify_context
 from sqlalchemy.orm import Session
 
+from src.core import analytics
 from src.core.config import settings
 from src.core.database import get_db
 from src.core.models import User
@@ -32,12 +32,10 @@ security_bearer = HTTPBearer(auto_error=False)
 
 def _identify_posthog_user(user: User) -> User:
     """Bind the authenticated user to the PostHog request context."""
-    if not (settings.posthog_project_token and settings.posthog_host):
+    if not analytics.is_configured():
         return user
 
     try:
-        distinct_id = str(user.id)
-        identify_context(distinct_id)
         properties = {
             key: value
             for key, value in {
@@ -47,11 +45,7 @@ def _identify_posthog_user(user: User) -> User:
             }.items()
             if value
         }
-        if properties:
-            from main import posthog_client
-
-            if posthog_client:
-                posthog_client.set(distinct_id=distinct_id, properties=properties)
+        analytics.identify_user(str(user.id), properties)
     except Exception:
         log.debug("Unable to identify authenticated user in PostHog", exc_info=True)
 
