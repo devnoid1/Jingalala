@@ -44,9 +44,12 @@ def data(db_session):
                              description="Quick commerce", industry_tags="Consumer, Delivery")
     stripe = PortfolioCompany(vc_firm_id=global_vc.id, name="Stripe", slug="stripe", website="https://stripe.com",
                               description="Payments", industry_tags=json.dumps(["Fintech"]))
-    db_session.add_all([fresh, zepto, stripe])
+    ramp = PortfolioCompany(vc_firm_id=global_vc.id, name="Ramp", slug="ramp", website="https://ramp.com",
+                            description="Corporate cards", industry_tags=json.dumps(["Fintech"]))
+    db_session.add_all([fresh, zepto, stripe, ramp])     # stripe has no founders: it must never be listed
     db_session.flush()
     db_session.add_all([
+        CompanyFounder(company_id=ramp.id, full_name="Ramp Founder One", title="CEO"),
         CompanyFounder(company_id=fresh.id, full_name="Example Founder", title="Founder & CEO", email="founder@example.com",
                        linkedin_url="https://linkedin.com/in/example", twitter_handle="@example"),
         CompanyFounder(company_id=fresh.id, full_name="Sample Founder", title="Co-founder", email="sample@example.com"),
@@ -54,7 +57,7 @@ def data(db_session):
     ])
     db_session.add(Job(job_id="j1", title="Backend Engineer", company="Freshworks", url="https://x"))
     db_session.commit()
-    return {"fresh": fresh, "zepto": zepto, "stripe": stripe}
+    return {"fresh": fresh, "zepto": zepto, "stripe": stripe, "ramp": ramp}
 
 
 def _auth(supabase_auth, who="a"):
@@ -77,7 +80,8 @@ def test_list_shape_and_derived_fields(client, supabase_auth, data):
     assert set(fresh) == {"id", "name", "website", "logo", "location", "country", "industry", "description", "hiring", "founders"}
     assert (fresh["country"], fresh["industry"], fresh["hiring"], fresh["website"]) == ("India", "Enterprise SaaS", True, "https://freshworks.com")
     assert by["Zepto"]["country"] == "India" and by["Zepto"]["industry"] == "Consumer"   # .in ccTLD, comma tags
-    assert by["Stripe"]["country"] == "Unknown" and by["Stripe"]["location"] == ""      # global VC, .com: not guessed
+    assert by["Ramp"]["country"] == "Unknown" and by["Ramp"]["location"] == ""          # global VC, .com: not guessed
+    assert "Stripe" not in by                                                           # no founders on file: not listed
     g = fresh["founders"][0]
     assert g == {"id": g["id"], "name": "Example Founder", "initials": "EF", "role": "Founder & CEO",
                  "linkedin": "https://linkedin.com/in/example", "x": "https://x.com/example"}
@@ -93,7 +97,7 @@ def test_filters_search_and_pagination(client, supabase_auth, data):
     h = _auth(supabase_auth)
     names = lambda **p: [c["name"] for c in _list(client, h, **p)["items"]]
     assert names(country="India") == ["Freshworks", "Zepto"]
-    assert names(industry="Fintech") == ["Stripe"]
+    assert names(industry="Fintech") == ["Ramp"]
     assert names(hiringOnly="true") == ["Freshworks"]
     assert names(q="demo") == ["Zepto"]          # founder name search
     assert names(q="itsm") == ["Freshworks"]       # description search
@@ -216,13 +220,26 @@ def test_placeholder_detection_and_email_confidence():
 
 
 def test_stored_location_wins_and_companies_with_founders_first(client, supabase_auth, db_session, data):
-    data["stripe"].location = "San Francisco, United States"
-    data["stripe"].jobs_count = 12
+    data["ramp"].location = "San Francisco, United States"
+    data["ramp"].jobs_count = 12
     db_session.commit()
+    jf.reset_catalog()
     items = _list(client, _auth(supabase_auth))["items"]
-    stripe = next(c for c in items if c["name"] == "Stripe")
-    assert (stripe["country"], stripe["location"], stripe["hiring"]) == ("USA", "San Francisco, United States", True)
-    assert [bool(c["founders"]) for c in items] == sorted([bool(c["founders"]) for c in items], reverse=True)
+    ramp = next(c for c in items if c["name"] == "Ramp")
+    assert (ramp["country"], ramp["location"], ramp["hiring"]) == ("USA", "San Francisco, United States", True)
+
+
+def test_companies_without_founders_are_not_listed(client, supabase_auth, db_session, data):
+    h = _auth(supabase_auth)
+    body = _list(client, h)
+    assert all(c["founders"] for c in body["items"])
+    assert "Stripe" not in {c["name"] for c in body["items"]} and body["total"] == 3
+    assert _list(client, h, q="payments")["items"] == []            # not found by search either
+    assert "Stripe" not in json.dumps(client.get("/api/founders/facets", headers=h).json())
+    # adding a founder makes it appear (the catalog key changes, so no manual cache reset is needed)
+    db_session.add(CompanyFounder(company_id=data["stripe"].id, full_name="Stripe Founder", title="CEO"))
+    db_session.commit()
+    assert "Stripe" in {c["name"] for c in _list(client, h)["items"]}
 
 
 def test_cannot_unlock_company_without_founders(client, supabase_auth, data):

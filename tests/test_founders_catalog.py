@@ -81,13 +81,17 @@ def test_filters_pagination_and_facets_come_from_the_catalog(db, data):
 def test_the_catalog_is_reused_then_rebuilt_when_companies_change_or_it_expires(db, data, monkeypatch):
     builds = []
     real = jf.load_companies
-    monkeypatch.setattr(jf, "load_companies", lambda d, u, ids=None: builds.append(ids) or real(d, u, ids))
+    monkeypatch.setattr(jf, "load_companies",
+                        lambda d, u, ids=None, **kw: builds.append(ids) or real(d, u, ids, **kw))
     a = user(db)
     jf.list_page(db, a, "", "", "", False, 1, 10)
     jf.list_page(db, a, "fresh", "", "", False, 1, 10)
     jf.facets(db)
     assert builds == [None]                                                # one build served three requests
-    db.add(PortfolioCompany(vc_firm_id=data["fresh"].vc_firm_id, name="Newco", slug="newco", description="New"))
+    newco = PortfolioCompany(vc_firm_id=data["fresh"].vc_firm_id, name="Newco", slug="newco", description="New")
+    db.add(newco)
+    db.flush()
+    db.add(CompanyFounder(company_id=newco.id, full_name="New Founder", title="CEO"))   # only companies with founders are listed
     db.commit()
     assert jf.list_page(db, a, "", "", "", False, 1, 10)["total"] == 3 and builds == [None, None]
     monkeypatch.setattr(jf, "CATALOG_TTL_S", 0)
