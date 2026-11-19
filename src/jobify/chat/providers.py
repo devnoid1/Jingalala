@@ -31,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -38,6 +39,7 @@ from typing import Any, Protocol
 import httpx
 
 from src.config import settings
+from src.core.ai_observability import capture_generation, elapsed_s
 from src.jobify.chat.breaker import breaker
 
 log = logging.getLogger(__name__)
@@ -165,12 +167,19 @@ class OpenAICompatibleProvider:
             headers["Authorization"] = f"Bearer {self.api_key}"
         timeout = httpx.Timeout(self.timeout_s, connect=10.0)
         think = ThinkFilter()
+        started_at = time.monotonic()
+        first_token_at: float | None = None
+        output: list[str] = []
+        error: str | None = None
+        http_status: int | None = None
+        completed = False
         try:
             async with (
                 httpx.AsyncClient(timeout=timeout, transport=self.transport) as client,
                 client.stream("POST", self.base_url.rstrip("/") + "/chat/completions",
                               json=body, headers=headers) as res,
             ):
+                    http_status = res.status_code
                     if res.status_code >= 400:
                         detail = (await res.aread())[:300].decode("utf-8", "replace")
                         log.warning("chat provider %s HTTP %s: %s", self.name, res.status_code, detail)
@@ -197,15 +206,43 @@ class OpenAICompatibleProvider:
                             if text:
                                 visible = think.feed(text)
                                 if visible:
+                                    if first_token_at is None:
+                                        first_token_at = time.monotonic()
+                                    output.append(visible)
                                     yield visible
             tail = think.flush()
             if tail:
+                if first_token_at is None:
+                    first_token_at = time.monotonic()
+                output.append(tail)
                 yield tail
+            completed = True
         except httpx.TimeoutException as exc:
+            error = type(exc).__name__
             raise ChatProviderError("The AI model took too long to respond.") from exc
         except httpx.HTTPError as exc:
+            error = type(exc).__name__
             log.warning("chat provider %s unreachable: %s", self.name, exc)
             raise ChatProviderError("The AI model is unreachable right now.") from exc
+        except ChatProviderError as exc:
+            error = str(exc)
+            raise
+        finally:
+            if completed or output or error is not None:
+                usage = self.last_usage or {}
+                capture_generation(
+                    provider=self.name,
+                    model=self.model,
+                    input_messages=messages,
+                    output="".join(output),
+                    latency_s=elapsed_s(started_at),
+                    stream=True,
+                    time_to_first_token_s=(first_token_at - started_at) if first_token_at else None,
+                    input_tokens=usage.get("prompt_tokens"),
+                    output_tokens=usage.get("completion_tokens"),
+                    http_status=http_status,
+                    error=error,
+                )
 
 
 # --- fallback chain ------------------------------------------------------------------------

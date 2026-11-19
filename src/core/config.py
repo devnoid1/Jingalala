@@ -141,6 +141,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # Production hardening (src/api/hardening.py, src/observability.py, src/production_checks.py)
     sentry_dsn: Optional[str] = None
+    # PostHog stays optional so deployments without analytics configuration can still boot.
+    posthog_project_token: Optional[str] = None
+    posthog_host: Optional[str] = None
     enable_api_docs: Optional[bool] = None       # default: on outside production, off in production
     allowed_hosts: str = ""                      # comma-separated Host allow-list; empty = any
     max_request_bytes: int = 2_000_000           # body cap; inbound email gets max_inbound_email_bytes

@@ -13,6 +13,8 @@ from typing import AsyncGenerator, Dict, Any, Optional
 
 import httpx
 
+from src.core.ai_observability import capture_generation, current_generation_context
+
 logger = logging.getLogger("sidekick.brain.llm")
 
 TELEPROMPTER_SYSTEM_PROMPT = """You are a stealth interview copilot. Output EXACTLY 3 concise, high-impact bullet points for the candidate to read while speaking naturally.
@@ -52,8 +54,11 @@ class InterviewLLMStreamer:
         Streams generated bullet tokens in real-time.
         """
         prompt = f"{TELEPROMPTER_SYSTEM_PROMPT}\n\nCONTEXT:\n{retrieved_context}\n\nQUESTION: {question}\n\nBULLETS:"
+        generation_context = current_generation_context()
 
         # 1. Try local Ollama (qwen2.5:3b)
+        started_at = time.monotonic()
+        output: list[str] = []
         try:
             payload = {
                 "model": "qwen2.5:3b",
@@ -69,11 +74,43 @@ class InterviewLLMStreamer:
                                 data = json.loads(chunk.decode("utf-8"))
                                 token = data.get("response", "")
                                 if token:
+                                    output.append(token)
                                     yield token
                             except Exception:
                                 pass
+                    capture_generation(
+                        provider="ollama",
+                        model="qwen2.5:3b",
+                        input_messages=[{"role": "user", "content": prompt}],
+                        output="".join(output),
+                        latency_s=time.monotonic() - started_at,
+                        stream=True,
+                        http_status=response.status_code,
+                        context=generation_context,
+                    )
                     return
-        except Exception:
+                capture_generation(
+                    provider="ollama",
+                    model="qwen2.5:3b",
+                    input_messages=[{"role": "user", "content": prompt}],
+                    output="",
+                    latency_s=time.monotonic() - started_at,
+                    stream=True,
+                    http_status=response.status_code,
+                    error=f"HTTP {response.status_code}",
+                    context=generation_context,
+                )
+        except Exception as exc:
+            capture_generation(
+                provider="ollama",
+                model="qwen2.5:3b",
+                input_messages=[{"role": "user", "content": prompt}],
+                output="".join(output),
+                latency_s=time.monotonic() - started_at,
+                stream=True,
+                error=type(exc).__name__,
+                context=generation_context,
+            )
             logger.debug("Local Ollama endpoint offline, routing to cloud fallback...")
 
         # 2. Try Gemini 1.5 Flash via non-blocking executor
@@ -81,11 +118,24 @@ class InterviewLLMStreamer:
             try:
                 def _call_gemini() -> str:
                     from google import genai
-                    client = genai.Client(api_key=self.gemini_api_key)
-                    res = client.models.generate_content(
-                        model="gemini-1.5-flash",
-                        contents=f"{TELEPROMPTER_SYSTEM_PROMPT}\n\nCONTEXT:\n{retrieved_context}\n\nQUESTION: {question}"
+                    from main import posthog_client
+                    from posthog.ai.gemini import Client
+
+                    client = (
+                        Client(api_key=self.gemini_api_key, posthog_client=posthog_client)
+                        if posthog_client is not None
+                        else genai.Client(api_key=self.gemini_api_key)
                     )
+                    kwargs: dict[str, Any] = {
+                        "model": "gemini-1.5-flash",
+                        "contents": f"{TELEPROMPTER_SYSTEM_PROMPT}\n\nCONTEXT:\n{retrieved_context}\n\nQUESTION: {question}",
+                    }
+                    if posthog_client is not None:
+                        kwargs.update(
+                            posthog_trace_id=generation_context.trace_id,
+                            posthog_privacy_mode=False,
+                        )
+                    res = client.models.generate_content(**kwargs)
                     return res.text if res and res.text else ""
 
                 gemini_text = await asyncio.to_thread(_call_gemini)

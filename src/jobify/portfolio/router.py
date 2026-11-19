@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.jobify.portfolio import service as jp
 from src.models import User
 
@@ -52,6 +53,7 @@ def username_available(user: User = CURRENT_USER, db: Session = DB_SESSION, name
 @router.post("/publish")
 def publish(body: PublishBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     row = jp.publish(db, user, jp.get_or_create(db, user), body.username)
+    capture("portfolio_published")
     return jp.to_api(db, user, row)
 
 

@@ -30,10 +30,13 @@ import asyncio
 import json
 import logging
 import re
+import time
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
 import httpx
+
+from src.core.ai_observability import capture_generation, elapsed_s
 
 try:
     from src.config import settings as _settings
@@ -175,24 +178,35 @@ class LocalLLMService:
         if not model:
             raise ConnectionError("Ollama not available. Run: ollama pull qwen2.5-coder:7b")
 
-        async with self._http(timeout=timeout + 5.0) as c:
-            resp = await asyncio.wait_for(
-                c.post("/api/generate", json={
-                    "model":  model,
-                    "prompt": prompt[:12000],  # 12k chars — fits 7b context comfortably
-                    "stream": False,
-                    "options": {
-                        "num_predict":   max_tokens,
-                        "temperature":   0.2,
-                        "top_p":         0.9,
-                        "num_ctx":       2048,   # phi3:mini sweet spot — halves RAM vs 4096
-                    },
-                }),
-                timeout=timeout,
-            )
-            if resp.status_code != 200:
-                raise RuntimeError(f"Ollama {resp.status_code}: {resp.text[:300]}")
-            return resp.json().get("response", "")
+        started_at = time.monotonic()
+        try:
+            async with self._http(timeout=timeout + 5.0) as c:
+                resp = await asyncio.wait_for(
+                    c.post("/api/generate", json={
+                        "model":  model,
+                        "prompt": prompt[:12000],  # 12k chars — fits 7b context comfortably
+                        "stream": False,
+                        "options": {
+                            "num_predict":   max_tokens,
+                            "temperature":   0.2,
+                            "top_p":         0.9,
+                            "num_ctx":       2048,   # phi3:mini sweet spot — halves RAM vs 4096
+                        },
+                    }),
+                    timeout=timeout,
+                )
+                if resp.status_code != 200:
+                    raise RuntimeError(f"Ollama {resp.status_code}: {resp.text[:300]}")
+                data = resp.json()
+        except Exception as exc:
+            capture_generation(provider="ollama", model=model, input_messages=[{"role": "user", "content": prompt[:12000]}],
+                               output="", latency_s=elapsed_s(started_at),
+                               http_status=getattr(locals().get("resp", None), "status_code", None), error=type(exc).__name__)
+            raise
+        capture_generation(provider="ollama", model=model, input_messages=[{"role": "user", "content": prompt[:12000]}],
+                           output=data.get("response", ""), latency_s=elapsed_s(started_at), http_status=resp.status_code,
+                           input_tokens=data.get("prompt_eval_count"), output_tokens=data.get("eval_count"))
+        return data.get("response", "")
 
     # ── JSON parser ───────────────────────────────────────────────────────────
 

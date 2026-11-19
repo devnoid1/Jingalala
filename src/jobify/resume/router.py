@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.jobify.onboarding import service as onboarding
 from src.jobify.resume import file_import as resume_import
 from src.jobify.resume import linkedin_import
@@ -67,7 +68,9 @@ async def import_resume(file: UploadFile = _FILE, user: User = CURRENT_USER, db:
         text, _pages = resume_import.extract_text(file.filename or "", data)
     except resume_import.ResumeError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-    return resume_studio.start_import(db, user, text)
+    task = resume_studio.start_import(db, user, text)
+    capture("resume_import_started", {"import_source": "file"})
+    return task
 
 
 @router.post("/me/resume-profile/import-text", status_code=202)
@@ -75,7 +78,9 @@ def import_text(body: TextBody, user: User = CURRENT_USER, db: Session = DB_SESS
     """Read pasted resume text immediately, with an optional queued AI check."""
     if not _within_limit(user.id):
         raise HTTPException(status_code=429, detail="Too many resume imports. Try again in a little while.")
-    return resume_studio.start_import(db, user, body.text)
+    task = resume_studio.start_import(db, user, body.text)
+    capture("resume_import_started", {"import_source": "text"})
+    return task
 
 
 @router.get("/me/onboarding")
@@ -114,7 +119,9 @@ def get_resume(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION)
 
 @router.post("/jobs/{job_id:int}/resume", status_code=202)
 def write_resume(job_id: int, regenerate: bool = False, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
-    return resume_studio.start_tailor(db, user, job_id, regenerate=regenerate)
+    task = resume_studio.start_tailor(db, user, job_id, regenerate=regenerate)
+    capture("resume_tailoring_started", {"regenerate": regenerate})
+    return task
 
 
 @router.post("/jobs/{job_id:int}/resume/refine", status_code=202)
@@ -148,7 +155,9 @@ def get_review(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION)
 @router.post("/jobs/{job_id:int}/resume-review", status_code=202)
 def start_review(job_id: int, regenerate: bool = False, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     """Line-by-line pointers (paid, queued for the worker, polled through GET). Refunded when no line could be rewritten."""
-    return resume_studio.start_review(db, user, job_id, regenerate=regenerate)
+    task = resume_studio.start_review(db, user, job_id, regenerate=regenerate)
+    capture("resume_review_started", {"regenerate": regenerate})
+    return task
 
 
 @router.patch("/jobs/{job_id:int}/resume-review/pointers/{pointer_id:path}")

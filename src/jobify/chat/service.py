@@ -31,6 +31,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc
+from src.core.ai_observability import reset_generation_context, set_generation_context
 from src.jobify.chat.providers import ChatProvider, ChatProviderError
 from src.models import ChatConversation, ChatMessage, User
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
@@ -179,14 +180,20 @@ async def stream_reply(  # noqa: PLR0915 -- linear SSE flow; keeps charge/refund
 
     yield sse("user", user_message)
     try:
-        async for chunk in provider.stream(prompt, mode=mode):
-            if not chunk:
-                continue
-            if await is_disconnected():
-                persist("stopped")
-                return
-            parts.append(chunk)
-            yield sse("delta", {"text": chunk})
+        context_token = set_generation_context(
+            distinct_id=str(user_id), session_id=f"conversation-{conversation_id}"
+        )
+        try:
+            async for chunk in provider.stream(prompt, mode=mode):
+                if not chunk:
+                    continue
+                if await is_disconnected():
+                    persist("stopped")
+                    return
+                parts.append(chunk)
+                yield sse("delta", {"text": chunk})
+        finally:
+            reset_generation_context(context_token)
     except (asyncio.CancelledError, GeneratorExit):
         persist("stopped")  # client went away (Stop button / closed tab)
         raise

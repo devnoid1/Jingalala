@@ -32,10 +32,19 @@ log = get_task_logger("src.tasks")
 def _configure_worker_logging(**_kwargs) -> None:
     """Same JSON-on-stdout logging and Sentry as the API (src/core/observability.py); connecting
     this signal also stops Celery from replacing the root logger with its own format."""
-    from src.core.observability import configure_logging, init_sentry
+    from src.core.observability import configure_logging, configure_posthog_log_capture, init_sentry
 
     configure_logging(settings.env, settings.log_level)
     init_sentry(settings.sentry_dsn, settings.env)
+    posthog_log = configure_posthog_log_capture(
+        settings.posthog_project_token,
+        settings.posthog_host,
+    )
+    if posthog_log:
+        posthog_log.info(
+            "celery_worker_logging_configured",
+            extra={"environment": settings.env},
+        )
 
 
 # ── Redis health check ────────────────────────────────────────────────────────

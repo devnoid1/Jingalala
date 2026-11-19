@@ -14,6 +14,7 @@ errors. PII is not sent (send_default_pii=False).
 
 from __future__ import annotations
 
+import atexit
 import json
 import logging
 import logging.handlers
@@ -25,7 +26,13 @@ from pathlib import Path
 trace_id_var: ContextVar[str] = ContextVar("trace_id", default="-")
 
 _STD_ATTRS = frozenset(vars(logging.LogRecord("", 0, "", 0, "", (), None)).keys()) | {"message", "asctime", "trace_id"}
-_state = {"configured": False}
+_state = {
+    "configured": False,
+    "posthog_log_configured": False,
+    "posthog_log_handler": None,
+    "posthog_log_provider": None,
+}
+_POSTHOG_LOGGER_NAME = "posthog.logs"
 
 
 class TraceIdFilter(logging.Filter):
@@ -81,6 +88,68 @@ def configure_logging(env: str, level: str = "INFO", log_dir: str = "logs") -> N
     for noisy in ("httpx", "httpcore", "urllib3", "asyncio", "hpack"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     _state["configured"] = True
+
+
+def configure_posthog_log_capture(
+    project_token: str | None,
+    posthog_host: str | None,
+) -> logging.Logger | None:
+    """Configure an OTLP handler for only this integration's dedicated logger."""
+    if _state["posthog_log_configured"]:
+        return logging.getLogger(_POSTHOG_LOGGER_NAME)
+    if not project_token or not posthog_host:
+        return None
+
+    try:
+        from opentelemetry._logs import set_logger_provider
+        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+        from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+        from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+
+        logger_provider = LoggerProvider()
+        exporter = OTLPLogExporter(
+            endpoint=f"{posthog_host.rstrip('/')}/i/v1/logs",
+            headers={"Authorization": f"Bearer {project_token}"},
+        )
+        logger_provider.add_log_record_processor(
+            BatchLogRecordProcessor(exporter, export_timeout_millis=1_000)
+        )
+        set_logger_provider(logger_provider)
+
+        posthog_logger = logging.getLogger(_POSTHOG_LOGGER_NAME)
+        posthog_logger.setLevel(logging.INFO)
+        posthog_logger.addHandler(LoggingHandler(logger_provider=logger_provider))
+        posthog_logger.propagate = False
+
+        _state["posthog_log_handler"] = posthog_logger.handlers[-1]
+        _state["posthog_log_provider"] = logger_provider
+        _state["posthog_log_configured"] = True
+        atexit.register(shutdown_posthog_log_capture)
+        return posthog_logger
+    except Exception as exc:  # Logging export must never stop the application.
+        logging.getLogger(__name__).warning("PostHog log capture was not configured: %s", exc)
+        return None
+
+
+def shutdown_posthog_log_capture() -> None:
+    """Flush the dedicated PostHog logger without delaying process shutdown."""
+    logger_provider = _state["posthog_log_provider"]
+    if logger_provider is None:
+        return
+    try:
+        logger_provider.force_flush(timeout_millis=1_000)
+        logger_provider.shutdown()
+    except Exception as exc:  # Process teardown must continue if delivery fails.
+        logging.getLogger(__name__).warning("Could not flush PostHog logs during shutdown: %s", exc)
+    finally:
+        handler = _state["posthog_log_handler"]
+        posthog_logger = logging.getLogger(_POSTHOG_LOGGER_NAME)
+        if handler is not None:
+            posthog_logger.removeHandler(handler)
+            handler.close()
+        _state["posthog_log_handler"] = None
+        _state["posthog_log_provider"] = None
+        _state["posthog_log_configured"] = False
 
 
 def init_sentry(dsn: str | None, env: str, release: str | None = None) -> bool:
