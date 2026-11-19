@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+import time
 import uuid
 
 import pytest
@@ -240,6 +241,39 @@ def test_the_time_budget_stops_new_rewrites():
     assert out["stats"]["rewritten"] == 1 and sum(p["kind"] == "line" for p in out["pointers"]) == 2
 
 
+class SlowLineLLM(LineLLM):
+    """Answers each line after `delay` seconds, and records how many lines were in flight at once."""
+
+    def __init__(self, delay):
+        super().__init__()
+        self.delay, self.active, self.peak = delay, 0, 0
+
+    async def complete(self, system, user, schema):
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await asyncio.sleep(self.delay)
+            return await super().complete(system, user, schema)
+        finally:
+            self.active -= 1
+
+
+def test_lines_are_rewritten_in_parallel(monkeypatch):
+    monkeypatch.setattr(ats_review.settings, "ats_review_concurrency", 3)
+    llm = SlowLineLLM(0.3)
+    began = time.monotonic()
+    out = run(ats_review.review(llm, profile(), TITLE, None, POSTING, embed=None, max_lines=3, budget_s=10))
+    assert llm.peak == 3 and time.monotonic() - began < 0.8                # three lines in about the time of one
+    assert out["stats"]["rewritten"] >= 1
+
+
+def test_a_slow_model_cannot_stall_the_review_past_its_deadline():
+    began = time.monotonic()
+    out = run(ats_review.review(SlowLineLLM(30), profile(), TITLE, None, POSTING, embed=None, max_lines=3, budget_s=0.3))
+    assert time.monotonic() - began < 3
+    assert out["stats"]["rewritten"] == 0 and sum(p["kind"] == "line" for p in out["pointers"]) == 3   # free pointers instead
+
+
 # ── the small-model client ───────────────────────────────────────────────────────────────────────────────
 
 def test_small_model_client_asks_for_json_and_retries_bad_output():
@@ -259,7 +293,13 @@ def test_small_model_client_asks_for_json_and_retries_bad_output():
 
 def test_review_model_choice(monkeypatch):
     monkeypatch.setattr(llm_mod, "small_model_configured", lambda: True)
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: True)
     monkeypatch.setattr(llm_mod.settings, "ats_review_model", "auto")
+    assert llm_mod.review_llm()[1] == "chain"            # the hosted chain is fast; the CPU small model takes 30-55 s a line
+    monkeypatch.setattr(llm_mod.settings, "ats_review_model", "small")
+    assert llm_mod.review_llm()[1] == "small"
+    monkeypatch.setattr(llm_mod.settings, "ats_review_model", "auto")
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
     assert llm_mod.review_llm()[1] == "small"
     monkeypatch.setattr(llm_mod, "small_model_configured", lambda: False)
     monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
