@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { isPortfolioPath } from "./portfolioPath.js";
 
 const PREFERENCE_KEY = "jingalala:analytics-enabled";
 
@@ -29,8 +30,15 @@ export function hasSavedAnalyticsPreference() {
 
 export const isAnalyticsEnabled = () => storedPreference();
 
+/**
+ * A candidate's public portfolio (/p/<username>) is read by recruiters, who are not our users to measure: the analytics client is
+ * never started there, for anyone (a signed-in owner included), and API calls made from it ask the server to skip analytics too
+ * (apiClient sends X-Analytics-Disabled). This does not touch the saved preference.
+ */
+export const isCandidatePage = () => typeof window !== "undefined" && isPortfolioPath(window.location.pathname);
+
 async function getClient() {
-  if (!isAnalyticsConfigured() || !isAnalyticsEnabled()) return null;
+  if (!isAnalyticsConfigured() || !isAnalyticsEnabled() || isCandidatePage()) return null;
   if (client) return client;
   if (!clientPromise) {
     clientPromise = import("posthog-js")

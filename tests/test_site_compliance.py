@@ -51,7 +51,8 @@ def _rewrite_regexes(cfg: dict) -> list[re.Pattern]:
     out = []
     for rule in cfg["rewrites"]:
         assert rule["destination"] == "/spa.html"
-        out.append(re.compile("^" + rule["source"].replace(":path*", ".*") + "$"))
+        src = rule["source"].replace(":path*", ".*")
+        out.append(re.compile("^" + re.sub(r":\w+", "[^/]+", src) + "$"))   # :name = one path segment
     return out
 
 
@@ -64,7 +65,7 @@ def test_vercel_serves_prerendered_pages_and_only_rewrites_client_only_routes():
     rules = _rewrite_regexes(cfg)
 
     client_only = ["/app", "/app/welcome", "/app/resume/123", "/app/applications", "/demo", "/demo/welcome", "/demo/jobs",
-                   "/signin", "/login", "/signup", "/plans", "/checkout"]
+                   "/signin", "/login", "/signup", "/plans", "/checkout", "/p/kushall-jain"]
     for path in client_only:
         assert any(r.match(path) for r in rules), f"{path} would 404: add it to the vercel.json rewrites"
     for path in sorted(_public_paths()) + ["/", "/assets/index.js", "/robots.txt", "/sitemap.xml", "/does-not-exist"]:
@@ -139,3 +140,79 @@ def test_no_fabricated_social_proof_or_unfinished_pages_in_source():
         assert not forbidden.search(path.read_text(encoding="utf-8")), f"{path.relative_to(REPO)} contains placeholder or invented content"
     assert not (WEB / "src/components/Testimonials.jsx").exists()
     assert not (WEB / "src/components/StubPage.jsx").exists()
+
+
+def test_public_portfolio_route_is_client_only_and_sends_no_analytics():
+    """/p/<username> is a candidate's page: the app shell serves it (a vercel rewrite, checked above) and AnalyticsControls skips it,
+    so a recruiter reading a candidate's page sees no analytics notice and is not counted."""
+    assert 'path="/p/:username"' in _read("src/App.jsx")
+    controls = _read("src/components/AnalyticsControls.jsx")
+    assert "isPortfolioPath(pathname)" in controls
+    assert "!onPortfolio && readyIdentity === identity" in controls and "|| onPortfolio) return null" in controls
+    # ...and the analytics client itself is never started there, and API calls from there ask the server to skip analytics
+    analytics = _read("src/lib/analytics.js")
+    assert "|| isCandidatePage()) return null" in analytics
+    assert _read("src/lib/apiClient.js").count("|| isCandidatePage()) && { \"X-Analytics-Disabled\": \"true\" }") == 2
+    page = _read("src/components/PortfolioPublicPage.jsx")
+    assert "portfolioService.getPublic" in page and "trackEvent" not in page and "trackPageView" not in page
+
+
+def test_portfolio_motion_and_3d_are_lazy_and_stay_out_of_the_main_chunks():
+    """GSAP (~45 KB gzipped) and three.js (~130 KB gzipped) are only ever dynamic imports, loaded on a capable device that allows motion;
+    the entry chunk (analytics, API client, controls) must not pull in the large portfolio helper module either (size budget)."""
+    view = _read("src/components/PortfolioView.jsx")
+    assert not re.search(r'^import .* from "(gsap|three)', view, re.M)
+    assert 'import("../lib/portfolioScene.js")' in view and 'import("../lib/portfolioMotion.js")' in view
+    motion, scene = _read("src/lib/portfolioMotion.js"), _read("src/lib/portfolioScene.js")
+    assert 'import("gsap")' in motion and 'import("gsap/ScrollTrigger")' in motion
+    assert not re.search(r'^import .* from "gsap', motion, re.M)
+    assert 'from "three"' in scene and "dispose" in scene and "forceContextLoss" in scene   # releases the GL context
+    for rel in ("src/lib/analytics.js", "src/lib/apiClient.js", "src/components/AnalyticsControls.jsx", "src/main.tsx", "src/App.jsx"):
+        assert "portfolioView.js" not in _read(rel), f"{rel} would pull the whole portfolio helper module into the entry chunk"
+    # reduced motion switches everything off before anything is requested
+    helper = _read("src/lib/portfolioView.js")
+    assert "if (embedded || reducedMotion) return { gsap: false, scene: false }" in helper
+    assert "prefers-reduced-motion" in view and "plan.gsap" in view
+
+
+# --- no component is used without being imported or defined -----------------------------------------------------------
+# An undefined component is a ReferenceError at render time, and neither the typecheck (the app is mostly .jsx) nor the build catches
+# it: #89 removed a Preview component but left one <Preview /> behind, and the whole Portfolio page crashed in production.
+
+_JSX_TAG = re.compile(r"<([A-Z][A-Za-z0-9_$]*)\b")
+_WORD = re.compile(r"[A-Za-z_$][\w$]*")
+
+
+def _declared_names(src: str) -> set[str]:
+    names: set[str] = set()
+    for m in re.finditer(r"import\s+([^;]+?)\s+from\s+[\"']", src):
+        names.update(_WORD.findall(m.group(1)))
+    for m in re.finditer(r"\b(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)", src):
+        names.add(m.group(1))
+    for m in re.finditer(r"\{([^{}]*)\}\s*=[^=>]", src):                       # const { A, b: C } = ...
+        names.update(_WORD.findall(m.group(1)))
+    for m in re.finditer(r"\(\s*\{([^{}]*)\}[^)]*\)", src):                 # ({ A, icon: Icon }) => ...
+        names.update(_WORD.findall(m.group(1)))
+    for m in re.finditer(r"\(([^()]*)\)\s*(?:=>|\{)", src):                  # (Icon) => ... and function params
+        names.update(_WORD.findall(m.group(1)))
+    return names
+
+
+def _undefined_components(src: str) -> set[str]:
+    src = re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
+    return {t for t in _JSX_TAG.findall(src) if t not in _declared_names(src)}
+
+
+def test_the_checker_finds_an_undefined_component():
+    assert _undefined_components("import A from 'a';\nexport default function P() { return <div><A /><Preview p={1} /></div>; }") == {"Preview"}
+    ok = "import { Box } from 'b';\nconst Row = () => <Box />;\nexport default function P({ icon: Icon }) { return <Row><Icon /></Row>; }"
+    assert _undefined_components(ok) == set()
+
+
+def test_every_component_used_in_the_frontend_is_imported_or_defined():
+    problems = {}
+    for path in sorted(WEB.glob("src/**/*.jsx")) + sorted(WEB.glob("src/**/*.tsx")):
+        missing = _undefined_components(path.read_text(encoding="utf-8"))
+        if missing:
+            problems[str(path.relative_to(WEB))] = sorted(missing)
+    assert not problems, f"components used but never imported or defined (a ReferenceError at render time): {problems}"

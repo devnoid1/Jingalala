@@ -237,6 +237,14 @@ class Settings(BaseSettings):
     chat_max_tokens: int = 1024
     tailor_max_tokens: int = 6000            # a whole tailored resume as JSON (chat replies are far shorter)
     tailor_temperature: float = 0.2          # structured output: stay close to the profile
+    # Resume runs (tailor, refine, import, review) never let the model "think" first, whatever CHAT_REASONING says:
+    # measured 2026-11-19 on the default OpenRouter model, hidden reasoning made a tailor 54 s instead of 7 s and one
+    # line rewrite 53 s instead of 1 s. Code (grounding.py, ats_review.check_rewrite) decides what is kept, not the model.
+    tailor_reasoning: bool = False
+    tailor_chunk_timeout_s: float = 30.0     # max wait for the next chunk in a resume run (chat_timeout_s is for chat)
+    # Hard wall-clock limit on one resume run once a worker picks it up: past it the run fails and is refunded, so the
+    # user always sees a result or a clear failure within about two minutes (queue wait is capped by resume_max_wait_s).
+    resume_run_deadline_s: float = 90.0
     chat_temperature: float = 0.4
     chat_timeout_s: float = 60.0  # max wait for the next chunk
     # Load protection for the paid resume runs (src/jobify/resume/capacity.py). RESUME_QUEUE stays "celery" until a
@@ -244,9 +252,9 @@ class Settings(BaseSettings):
     resume_queue: str = "celery"
     resume_worker_slots: int = 2             # runs the worker executes at once (its --concurrency)
     resume_queue_max: int = 40               # queued runs accepted before new ones get "busy" (and are never charged)
-    resume_avg_seconds: int = 90             # per-run estimate until enough finished runs exist to measure it
-    resume_max_wait_s: int = 300             # refuse when the estimated wait passes this (studio.STALE_AFTER is 480 s)
-    resume_stuck_after_s: int = 150          # queued this long with nothing running = the worker is down
+    resume_avg_seconds: int = 30             # per-run estimate until enough finished runs exist to measure it
+    resume_max_wait_s: int = 30              # refuse when the estimated wait passes this: wait + resume_run_deadline_s <= 2 min
+    resume_stuck_after_s: int = 90           # queued this long with nothing running = the worker is down
     resume_posting_cache_seconds: int = 604_800   # share posting readings between users for a week; 0 = off (posting_cache.py)
     # Circuit breaker for the chat/resume provider chain (src/jobify/chat/breaker.py).
     llm_breaker_failures: int = 3            # consecutive failures that open a provider's breaker
@@ -315,10 +323,11 @@ class Settings(BaseSettings):
     help_chat_extra_json: str = '{"models": ["google/gemma-3-27b-it", "qwen/qwen3-30b-a3b-instruct-2507"]}'
     # Resume review (ATS pointers, src/jobify/resume/tailoring/ats_review.py). Runs on the worker, one short model
     # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
-    ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain
+    ats_review_model: str = "auto"               # auto = CHAT_PROVIDER (hosted, fast) when configured, else the small RAG model; or small | chain
     ats_review_max_lines: int = 6                # resume lines rewritten per review (the rest get rule-based pointers)
-    ats_review_budget_s: float = 300.0           # stop starting new rewrites after this long
-    ats_review_timeout_s: float = 120.0          # one small-model call
+    ats_review_budget_s: float = 45.0            # lines not rewritten by then get rule-based pointers instead
+    ats_review_concurrency: int = 3              # lines rewritten at once (OpenRouter :free allows ~20 requests a minute)
+    ats_review_timeout_s: float = 30.0           # one small-model call
     ats_review_max_tokens: int = 220             # one line + a short reason
     ats_review_temperature: float = 0.3
 

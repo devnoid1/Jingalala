@@ -144,8 +144,8 @@ Tokens: `--font-display`, `--font-sans` (Poppins) and `--font-mono`, which is **
 
 Loading: `@font-face` is in `src/styles/globals.css`; `index.html` preloads the display face and Poppins 400/500 (the weights above the
 fold); Poppins 600 loads on first use. Metric-matched fallbacks (`Bricolage Fallback`, `Poppins Fallback`, Arial with size and
-ascent overrides) keep the layout steady while the files arrive. No third-party font host is contacted, so the report-only CSP
-allows `font-src 'self'` only.
+ascent overrides) keep the layout steady while the files arrive. No third-party font host is contacted by the brand pages. The published candidate portfolio (`/p/:username`, `portfolio.css`) is a separate user-facing
+surface with its own typefaces loaded from Google Fonts, so the CSP still lists `fonts.googleapis.com` and `fonts.gstatic.com`; it is not part of this system.
 
 ### Type scale
 
@@ -317,7 +317,7 @@ says "all payments are final and non-refundable" next to every purchase button.
 4. Run `npm run check` (types, tests, build, pre-render, compliance) and look at the page at 390 px and 1440 px.
 
 Raw hex is allowed only in: the generated brand images (section 10), the Google and LinkedIn sign-in marks (`SignInPage.jsx`, third-party
-brand colours), the categorical company-initial palettes in `ApplicationsPage.jsx` and `src/mocks/` (data, not interface), and the printable
+brand colours), the categorical company-initial palettes in `ApplicationsPage.jsx` and `src/mocks/` (data, not interface), the published candidate portfolio (`portfolio.css`, `portfolioView.js`: its own palette and typefaces), and the printable
 résumé (`ResumeDocument.jsx`, which must stay print-safe and neutral).
 
 ### File map

@@ -13,6 +13,7 @@ const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
 const ApplicationsPage = lazy(() => import("./app/pages/ApplicationsPage.jsx"));
 const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
 const PortfolioPage = lazy(() => import("./app/pages/PortfolioPage.jsx"));
+const PortfolioPublicPage = lazy(() => import("./components/PortfolioPublicPage.jsx"));
 const SignInPage = lazy(() => import("./app/pages/SignInPage.jsx"));
 const PlansPage = lazy(() => import("./app/pages/PlansPage.jsx"));
 const OnboardingPage = lazy(() => import("./app/pages/OnboardingPage.jsx"));
@@ -56,6 +57,8 @@ function AppContent() {
           <Route path="/signup" element={<SignupRedirect />} />
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          {/* A candidate's published portfolio: public, no app chrome, no analytics (AnalyticsControls skips /p/) */}
+          <Route path="/p/:username" element={<PortfolioPublicPage />} />
 
           {/* Welcome flow: its own full-screen layout (signs in first when needed) */}
           <Route path="/app/welcome" element={<OnboardingPage />} />

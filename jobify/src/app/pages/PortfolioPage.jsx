@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AppWindow, Eye, Copy, ExternalLink, EyeOff, Sparkles, FileText, Github, User, Code2, Briefcase, GraduationCap, Trophy, FlaskConical, Globe, Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Loader2 } from "lucide-react";
 import { portfolioService } from "../../services/portfolioService.js";
+import PortfolioView from "../../components/PortfolioView.jsx";
 import { uid } from "../../lib/storage.js";
 import { useApp } from "../AppProvider.jsx";
 import { Badge, Button, ConfirmDialog, Dialog, Field, Input, PageHeader, Textarea } from "../ui.jsx";
@@ -60,26 +61,6 @@ function ListEditor({ kind, items, onChange }) {
           <Field label="Description" htmlFor="li-d"><Textarea id="li-d" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></Field>
         </div>}
       </Dialog>
-    </div>
-  );
-}
-
-function Preview({ p }) {
-  const i = p.identity;
-  return (
-    <div className="bg-white text-ink p-6 md:p-8">
-      <div className="w-16 h-16 rounded-full bg-line-soft flex items-center justify-center mb-3"><User className="w-7 h-7 text-faint" aria-hidden="true" /></div>
-      <h2 className="text-[22px] font-semibold font-display">{i.fullName || "Your name"}</h2>
-      <p className="text-muted">{i.jobTitle}</p>
-      {i.tagline && <p className="italic text-[13px] mt-2 text-ink-2">{i.tagline}</p>}
-      <div className="flex flex-wrap gap-1.5 mt-3">{i.skills.map((s) => <Badge key={s}>{s}</Badge>)}</div>
-      {i.bio && <p className="mt-4 text-[13.5px] leading-relaxed text-ink-2">{i.bio}</p>}
-      {["projects", "experience", "education"].map((k) => p[k].length > 0 && (
-        <section key={k} className="mt-6"><h3 className="text-[12px] uppercase tracking-wide text-muted mb-2">{k}</h3>
-          <ul className="space-y-2">{p[k].map((x) => <li key={x.id}><div className="text-[13.5px] font-medium">{x.title}</div><div className="text-[12px] text-muted">{x.subtitle}</div>{x.description && <div className="text-[12.5px] text-ink-2">{x.description}</div>}</li>)}</ul></section>
-      ))}
-      {p.custom.map((c) => <section key={c.id} className="mt-6"><h3 className="text-[12px] uppercase tracking-wide text-muted mb-2">{c.title}</h3><p className="text-[13px] text-ink-2 whitespace-pre-wrap">{c.body}</p></section>)}
-      <p className="mt-6 text-[12px] text-muted">{p.contact.email}</p>
     </div>
   );
 }
@@ -235,8 +216,6 @@ export default function PortfolioPage() {
           </section>
         </div>
 
-        <div className="rounded-xl border border-line bg-white overflow-hidden"><Preview p={p} /></div>
-
         <div role="tablist" aria-label="Portfolio sections" className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1">
           {TABS.map(({ id: tid, label, icon: Icon }) => (
             <button key={tid} type="button" role="tab" aria-selected={tab === tid} onClick={() => setTab(tid)}
@@ -307,8 +286,8 @@ export default function PortfolioPage() {
         </section>
       </div>
 
-      <Dialog open={!!preview} onClose={() => setPreview(null)} title={preview === "visitor" ? `Visitor view · ${url}` : "Draft preview"} width={720}>
-        <div className="rounded-lg border border-line overflow-hidden"><Preview p={p} /></div>
+      <Dialog open={!!preview} onClose={() => setPreview(null)} title={preview === "visitor" ? `Visitor view · ${url}` : "Draft preview"} width={1000}>
+        <div className="rounded-lg border border-line overflow-hidden max-h-[72vh] overflow-y-auto"><PortfolioView data={p} embedded /></div>
       </Dialog>
       <ConfirmDialog open={confirmRegen} onClose={() => setConfirmRegen(false)} title="Regenerate portfolio?" confirmLabel="Regenerate" message="This refreshes the generated snapshot. Your manual edits stay in place." onConfirm={regenerate} />
     </div>

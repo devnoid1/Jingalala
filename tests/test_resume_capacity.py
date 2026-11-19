@@ -126,6 +126,7 @@ def test_full_queue_is_refused_as_busy_and_never_charged(db, sent, monkeypatch):
 def test_a_long_estimated_wait_is_refused(db, monkeypatch):
     monkeypatch.setattr(settings, "resume_queue_max", 1000)
     monkeypatch.setattr(settings, "resume_max_wait_s", 100)
+    monkeypatch.setattr(settings, "resume_avg_seconds", 90)
     for _ in range(2):
         add_task(db, "running")
     for _ in range(4):

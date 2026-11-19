@@ -1,7 +1,6 @@
 import { PORTFOLIO } from "../mocks/portfolio.js";
 import { readStore, writeStore, wait } from "../lib/storage.js";
 import { api, isLive } from "../lib/apiClient.js";
-import { env } from "../config/env.js";
 
 /**
  * PortfolioService contract (all methods return Promises).
@@ -18,10 +17,21 @@ import { env } from "../config/env.js";
 const TAKEN = ["admin", "jobify", "jingalala", "demo", "test"];
 
 /**
- * The address a published portfolio is really reachable at. Live: the public API route, which returns the published
- * snapshot as data (there is no hosted page yet, so no <username>.<domain> address exists). /demo: a labelled sample.
+ * The address a published portfolio is reachable at. Live: the hosted page on this site, /p/<username> (components/
+ * PortfolioPublicPage.jsx). /demo: a labelled sample, nothing is hosted.
  */
-const publicUrl = (username) => (isLive() ? `${env.apiBaseUrl}/portfolio/${username}` : `https://${username}.jingalala.example`);
+const siteOrigin = () => (typeof window !== "undefined" && window.location?.origin) || "https://jingalala.work";
+const publicUrl = (username) => (isLive() ? `${siteOrigin()}/p/${username}` : `https://${username}.jingalala.example`);
+
+/** The published snapshot of one portfolio for a visitor (no sign-in needed): the data, or null when there is none (404). */
+async function getPublic(username) {
+  try {
+    return await api(`/portfolio/${encodeURIComponent(username)}`);
+  } catch (e) {
+    if (e?.status === 404) return null;
+    throw e;
+  }
+}
 
 const mock = {
   async get() {
@@ -83,6 +93,7 @@ const impl = () => (isLive() ? live : mock);
 
 export const portfolioService = {
   publicUrl,
+  getPublic,
   isLive: () => isLive(),
   get: () => impl().get(),
   saveDraft: (p) => impl().saveDraft(p),

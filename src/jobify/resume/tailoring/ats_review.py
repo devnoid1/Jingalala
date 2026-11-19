@@ -19,6 +19,7 @@ The user keeps their resume and its format. They get:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -217,6 +218,37 @@ def _line_tip(line: dict, allowed: list[str]) -> dict:
             "issues": [ats.ISSUES[c] for c in issues if c in ats.ISSUES], "status": "open"}
 
 
+async def _rewrite_lines(llm: JsonLLM, g: Grounding, lines: list[dict], picked: list[int], allowed: list[list[str]], *,
+                         job: str, company: str | None, family: str, deadline: float,
+                         clock: Callable[[], float]) -> list[tuple[str, dict | None, BaseException | None]]:
+    """(outcome, rewrite or None, error) per picked line, in order. Lines are independent, so a few are rewritten at
+    once, and nothing runs past the deadline: a line that hasn't started or finished by then gets its rule-based pointer
+    instead, so a slow model shortens the review, never stalls it."""
+    gate = asyncio.Semaphore(max(1, settings.ats_review_concurrency))
+
+    async def one(i: int) -> tuple[str, dict | None, BaseException | None]:
+        ln = lines[i]
+        async with gate:
+            now = clock()
+            if now > deadline:
+                return "late", None, None
+            try:
+                got = await asyncio.wait_for(
+                    improve_line(llm, g, ln, allowed=allowed[i], job=job, company=company, family=family, target=ln["target"]),
+                    timeout=max(0.1, deadline - now))
+                return "answered", got, None
+            except TimeoutError:
+                log.info("line rewrite ran past the review deadline; giving the rule-based pointer")
+                return "late", None, None
+            except LLMBadOutputError as exc:
+                log.info("model gave unusable output for one line: %s", exc)
+                return "answered", None, None
+            except LLMUnavailableError as exc:
+                return "unavailable", None, exc
+
+    return list(await asyncio.gather(*(one(i) for i in picked)))
+
+
 async def review(llm: JsonLLM, profile: Profile, job_title: str, company: str | None, posting: str, *,
                  embed: Embedder | str | None = "default", model_label: str = "", max_lines: int | None = None,
                  budget_s: float | None = None, clock: Callable[[], float] = time.monotonic) -> dict:
@@ -247,22 +279,14 @@ async def review(llm: JsonLLM, profile: Profile, job_title: str, company: str | 
     job = f"{job_title} at {company}" if company else job_title
     deadline = clock() + budget_s
 
+    outcomes = await _rewrite_lines(llm, g, lines, picked, allowed, job=job, company=company, family=family,
+                                    deadline=deadline, clock=clock)
     rewrites: list[dict] = []
     line_tips: list[dict] = []
-    answered, unavailable = False, None
-    for i in picked:
+    answered = any(kind == "answered" for kind, _, _ in outcomes)
+    unavailable = next((exc for kind, _, exc in outcomes if kind == "unavailable"), None)
+    for i, (_, got, _) in zip(picked, outcomes, strict=True):
         ln = lines[i]
-        if clock() > deadline:
-            line_tips.append(_line_tip(ln, allowed[i]))
-            continue
-        try:
-            got = await improve_line(llm, g, ln, allowed=allowed[i], job=job, company=company, family=family, target=ln["target"])
-            answered = True
-        except LLMBadOutputError as exc:
-            answered, got = True, None
-            log.info("small model gave unusable output for one line: %s", exc)
-        except LLMUnavailableError as exc:
-            unavailable, got = exc, None
         if got is None:
             line_tips.append(_line_tip(ln, allowed[i]))
             continue

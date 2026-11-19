@@ -340,8 +340,14 @@ def _ollama() -> ChatProvider | None:
                                     model=settings.chat_ollama_model, extra_body=extra, **_common())
 
 
+# `exclude` alone only HIDES the reasoning: the model still spends (and we still wait for) every thinking token before the
+# first visible one. `enabled: false` really turns it off (checked 2026-11-19: 0 reasoning tokens instead of ~230 on a
+# one-line prompt, 0.8 s instead of 3 s).
+_OPENROUTER_NO_REASONING = {"enabled": False, "exclude": True}
+
+
 def _openrouter_body() -> dict[str, Any]:
-    body: dict[str, Any] = {"reasoning": {"exclude": True}}
+    body: dict[str, Any] = {"reasoning": {"exclude": True} if settings.chat_reasoning else dict(_OPENROUTER_NO_REASONING)}
     fallbacks = [m.strip() for m in (settings.chat_openrouter_fallbacks or "").split(",") if m.strip()]
     if fallbacks:
         body["models"] = [settings.chat_openrouter_model, *fallbacks]      # OpenRouter's own model fallback
@@ -396,6 +402,20 @@ PROVIDERS = {
     "groq": _groq,
     "gemini": _gemini,
 }
+
+
+def disable_reasoning(provider: ChatProvider) -> None:
+    """Turn thinking off on every provider in a chain, in place (the resume studio's structured runs: speed matters,
+    and code checks what the model wrote). Providers built by get_chat_provider() are fresh per call, so this never
+    leaks into chat."""
+    for p in getattr(provider, "providers", [provider]):
+        extra = getattr(p, "extra_body", None)
+        if extra is None:
+            continue
+        if p.name == "openrouter":
+            extra["reasoning"] = dict(_OPENROUTER_NO_REASONING)
+        elif p.name in ("ollama", "gemini"):
+            extra["reasoning_effort"] = "none"
 
 
 def get_chat_provider() -> ChatProvider:

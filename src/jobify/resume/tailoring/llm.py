@@ -18,7 +18,12 @@ from pydantic import BaseModel, ValidationError
 
 from src.config import settings
 from src.core.ai_observability import capture_generation, elapsed_s
-from src.jobify.chat.providers import ChatProviderError, EchoProvider, get_chat_provider
+from src.jobify.chat.providers import (
+    ChatProviderError,
+    EchoProvider,
+    disable_reasoning,
+    get_chat_provider,
+)
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -63,6 +68,10 @@ def _tuned_provider():
         if hasattr(p, "max_tokens"):
             p.max_tokens = max(p.max_tokens, settings.tailor_max_tokens)
             p.temperature = settings.tailor_temperature
+        if hasattr(p, "timeout_s"):
+            p.timeout_s = min(p.timeout_s, settings.tailor_chunk_timeout_s)
+    if not settings.tailor_reasoning:
+        disable_reasoning(provider)                          # see config.tailor_reasoning: 54 s -> 7 s for a tailor
     return provider
 
 
@@ -174,16 +183,18 @@ def small_model_configured() -> bool:
 
 def review_llm() -> tuple[JsonLLM, str]:
     """(model, label) for the resume review. ATS_REVIEW_MODEL: "small" = the self-hosted RAG model only, "chain" =
-    CHAT_PROVIDER only, "auto" (default) = the small model when it's configured, else the chain."""
+    CHAT_PROVIDER only, "auto" (default) = the chain when it's configured, else the small model. The chain comes first
+    because the small model runs on a CPU (about 5 tokens a second, 30-55 s a line), which can't give a review in under
+    a minute; the hosted chain answers a line in 1-5 s."""
     choice = (settings.ats_review_model or "auto").lower()
+    if choice in ("chain", "auto") and llm_configured():
+        return ChatChainLLM(), "chain"
     if choice in ("small", "auto") and small_model_configured():
         from src.jobify.rag import embeddings as emb
 
         return SmallModelLLM(base_url=emb.base_url(), model=settings.rag_chat_model or settings.chat_custom_model,
                              headers=emb.headers(), timeout=settings.ats_review_timeout_s,
                              max_tokens=settings.ats_review_max_tokens, temperature=settings.ats_review_temperature), "small"
-    if choice in ("chain", "auto") and llm_configured():
-        return ChatChainLLM(), "chain"
     raise LLMUnavailableError("No AI model is configured for the resume review.")
 
 

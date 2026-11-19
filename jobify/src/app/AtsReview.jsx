@@ -18,7 +18,8 @@ import Dial, { scoreColor as color } from "./resume/ScoreDial.jsx";
  */
 
 const POLL_MS = 3000;
-const POLL_MAX = 150; // ~7.5 min; the server fails and refunds a stuck run on its own
+const POLL_MAX = 80; // ~4 min: the review stops at 90 s on the server, which fails and refunds anything stuck after 3 min
+const STALLED = "This is taking longer than it should. Reload the page in a minute to see the result. If it didn't finish, your credits come back automatically.";
 const ACTIVE = ["queued", "running"];
 const ICONS = { headline: Type, keyword_show: Tag, keyword_missing: Hash, impact: Zap, verbs: Sparkles, line: Lightbulb };
 
@@ -208,6 +209,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
   const [preview, setPreview] = useState(null);
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [stalled, setStalled] = useState(false); // polling gave up while the run still said queued/running
   const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
   const [showDismissed, setShowDismissed] = useState(false);
   const alive = useRef(true);
@@ -230,8 +232,10 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
       const s = await resumeService.getReview(jobId);
       if (!alive.current || token !== pollId.current) return;
       setState(s);
+      setStalled(false);
       if (ACTIVE.includes(s.status)) {
         if (tries < POLL_MAX) setTimeout(() => poll(tries + 1, token), POLL_MS);
+        else setStalled(true); // never leave the spinner up forever
       } else if (s.task?.refunded && !refundSeen.current.has(s.task.id)) {
         refundSeen.current.add(s.task.id);
         spendCredits(0); // credits came back: refetch the balance, once
@@ -269,7 +273,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
     mark(p, "applied");
   };
 
-  const working = busy || ACTIVE.includes(state?.status);
+  const working = busy || (!stalled && ACTIVE.includes(state?.status));
   const review = state?.review;
   const score = review?.score || preview?.score;
   const keywords = review?.keywords || preview?.keywords;
@@ -299,6 +303,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
         {score && <ScoreCard score={score} projected={review?.projected} />}
         <KeywordsCard keywords={keywords} />
         <BusyNotice busy={busyNotice} onClear={clearBusy} />
+        {stalled && <p role="alert" className="text-[12.5px] text-warning-deep rounded-xl border border-line bg-white p-4">{STALLED}</p>}
         {!review && !working && (
           <section className="rounded-xl border border-line bg-white p-5">
             <h2 className="text-[15px] font-semibold">Make your resume land for {job ? job.title : "this job"}</h2>
@@ -318,7 +323,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
           <p role="status" className="flex items-start gap-2.5 text-[13px] text-muted rounded-xl border border-line bg-white p-5">
             <Loader2 className="w-4 h-4 mt-0.5 animate-spin shrink-0" />
             <span>
-              Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn't say. This takes a minute or two.
+              Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn't say. This usually takes under a minute.
               {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}
             </span>
           </p>
