@@ -80,10 +80,11 @@ GUIDES: tuple[Guide, ...] = (
         "/app/founders"),
     Guide(
         "gmail-connection", "Connecting and disconnecting Gmail",
-        "Connecting Gmail is optional. Sending uses a separate permission that only lets Jingalala send mail you wrote, and "
-        "only when you click Send. Reading replies is a different connection and stores only messages that match your own "
-        "applications. You can disconnect at any time. If Google shows a warning screen or the connect button is not "
-        "available to you yet, use Open in Gmail or Copy instead.",
+        "Connecting Gmail is optional, and there are two separate connections. In the Write email window, 'Connect Gmail to send' "
+        "lets Jingalala send an email you wrote from your own Gmail, only when you click Send. On the Applications page, the "
+        "Connect Gmail button lets Jingalala read replies, and it stores only messages that match your own applications. "
+        "Both can be disconnected at any time in the app. If Google shows a warning screen or Connect Gmail is not available "
+        "to you yet, use Open in Gmail or Copy instead.",
         "/privacy"),
     Guide(
         "resume-profile", "Your resume profile",

@@ -53,6 +53,14 @@ def _plan_passages(f: dict) -> list[Passage]:
     return out
 
 
+def _limits_passage(f: dict) -> Passage:
+    """How many tailored resumes each plan allows: the site's own feature lines ("Up to 50 tailored resumes a month"), pulled
+    into one passage so a question about limits finds them (inside the plan passages they were outranked by the how-to guide)."""
+    lines = [f"{p['name']}: {x}" for p in f["plans"] for x in p["features"] if "tailored resumes" in x.lower()]
+    return Passage("plans:tailored-limits", "How many tailored resumes each plan allows",
+                   "How many tailored resumes each plan allows per month. " + "; ".join(lines) + ".", "/pricing")
+
+
 def _credit_passage(f: dict) -> Passage:
     lines = "; ".join(f"{c['label']}: {c['credits']} credits" for c in f["creditCosts"])
     return Passage("credits:costs", "What each credit action costs",
@@ -69,7 +77,7 @@ def _faq_passages(f: dict) -> list[Passage]:
 def passages() -> tuple[Passage, ...]:
     f = facts()
     guides = [Passage(f"guide:{g.id}", g.title, f"{g.title}\n{g.text}", g.link) for g in GUIDES]
-    return (*_faq_passages(f), *_plan_passages(f), _credit_passage(f), *guides)
+    return (*_faq_passages(f), *_plan_passages(f), _limits_passage(f), _credit_passage(f), *guides)
 
 
 def sources() -> list[Source]:

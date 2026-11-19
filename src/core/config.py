@@ -294,6 +294,19 @@ class Settings(BaseSettings):
     help_rate_per_minute: int = 6
     help_rate_per_day: int = 150
     help_answer_cache_seconds: int = 86400       # answers come from public product text only, so one user's is safe for all; 0 = off
+    # The hosted chat model for the help answers (embeddings stay on the shared server). Picked 2026-11-19 from a benchmark of
+    # four ~25B models on 30 help questions through OpenRouter: google/gemma-3-27b-it answered 19/19 real questions
+    # faithfully, refused every off-topic one, median 4.1 s (the self-hosted CPU model took 20-50 s, over Vercel's 60 s limit),
+    # $0.08/$0.16 per million tokens. Non-reasoning on purpose: reasoning tokens eat max_tokens and give empty replies.
+    # The key falls back to OPENROUTER_API_KEY for an openrouter.ai base URL (already set for the resume studio), so no new
+    # secret is needed; with no key, or an empty base URL, the shared self-hosted model is used. EXTRA_JSON merges into the
+    # request body: the default makes OpenRouter itself retry on qwen3-30b-a3b if gemma is unavailable. When the call still
+    # fails the answer is the vetted passage text at once (no slow second attempt).
+    help_chat_base_url: str = "https://openrouter.ai/api/v1"
+    help_chat_model: str = "google/gemma-3-27b-it"
+    help_chat_api_key: Optional[str] = None
+    help_chat_timeout_s: float = 15.0
+    help_chat_extra_json: str = '{"models": ["google/gemma-3-27b-it", "qwen/qwen3-30b-a3b-instruct-2507"]}'
     # Resume review (ATS pointers, src/jobify/resume/tailoring/ats_review.py). Runs on the worker, one short model
     # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
     ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain
