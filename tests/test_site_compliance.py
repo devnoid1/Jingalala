@@ -51,7 +51,8 @@ def _rewrite_regexes(cfg: dict) -> list[re.Pattern]:
     out = []
     for rule in cfg["rewrites"]:
         assert rule["destination"] == "/spa.html"
-        out.append(re.compile("^" + rule["source"].replace(":path*", ".*") + "$"))
+        src = rule["source"].replace(":path*", ".*")
+        out.append(re.compile("^" + re.sub(r":\w+", "[^/]+", src) + "$"))   # :name = one path segment
     return out
 
 
@@ -64,7 +65,7 @@ def test_vercel_serves_prerendered_pages_and_only_rewrites_client_only_routes():
     rules = _rewrite_regexes(cfg)
 
     client_only = ["/app", "/app/welcome", "/app/resume/123", "/app/applications", "/demo", "/demo/welcome", "/demo/jobs",
-                   "/signin", "/login", "/signup", "/plans", "/checkout"]
+                   "/signin", "/login", "/signup", "/plans", "/checkout", "/p/kushall-jain"]
     for path in client_only:
         assert any(r.match(path) for r in rules), f"{path} would 404: add it to the vercel.json rewrites"
     for path in sorted(_public_paths()) + ["/", "/assets/index.js", "/robots.txt", "/sitemap.xml", "/does-not-exist"]:
@@ -139,3 +140,14 @@ def test_no_fabricated_social_proof_or_unfinished_pages_in_source():
         assert not forbidden.search(path.read_text(encoding="utf-8")), f"{path.relative_to(REPO)} contains placeholder or invented content"
     assert not (WEB / "src/components/Testimonials.jsx").exists()
     assert not (WEB / "src/components/StubPage.jsx").exists()
+
+
+def test_public_portfolio_route_is_client_only_and_sends_no_analytics():
+    """/p/<username> is a candidate's page: the app shell serves it (a vercel rewrite, checked above) and AnalyticsControls skips it,
+    so a recruiter reading a candidate's page sees no analytics notice and is not counted."""
+    assert 'path="/p/:username"' in _read("src/App.jsx")
+    controls = _read("src/components/AnalyticsControls.jsx")
+    assert 'pathname.startsWith("/p/")' in controls
+    assert "!onPortfolio && readyIdentity === identity" in controls and "|| onPortfolio) return null" in controls
+    page = _read("src/components/PortfolioPublicPage.jsx")
+    assert "portfolioService.getPublic" in page and "trackEvent" not in page and "trackPageView" not in page

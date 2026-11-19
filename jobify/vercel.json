@@ -5,7 +5,8 @@
   "rewrites": [
     { "source": "/(app|demo)", "destination": "/spa.html" },
     { "source": "/(app|demo)/:path*", "destination": "/spa.html" },
-    { "source": "/(signin|login|signup|plans|checkout)", "destination": "/spa.html" }
+    { "source": "/(signin|login|signup|plans|checkout)", "destination": "/spa.html" },
+    { "source": "/p/:username", "destination": "/spa.html" }
   ],
   "headers": [
     {
