@@ -1,4 +1,5 @@
 src.tasks.catalog_refresh_done
+src.tasks.enrich_founders
 src.tasks.keep_api_warm
 src.tasks.refresh_job_catalog
 src.tasks.regenerate_tracker
