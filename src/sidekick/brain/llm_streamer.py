@@ -138,7 +138,7 @@ class InterviewLLMStreamer:
                                 "$ai_session_id": generation_context.session_id
                                 or f"sidekick-process-{os.getpid()}",
                             },
-                            posthog_privacy_mode=False,
+                            posthog_privacy_mode=True,
                         )
                         if generation_context.distinct_id:
                             kwargs["posthog_distinct_id"] = generation_context.distinct_id

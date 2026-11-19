@@ -174,7 +174,7 @@ def test_a_client_that_raises_never_breaks_the_caller(monkeypatch):
     client.capture_ai = lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("network down"))
     ai_observability.capture_generation(provider="p", model="m", input_messages=[], output="", latency_s=0.0)
     assert ("init", {"project_api_key": "phc_test", "host": "https://eu.example.test",
-                     "enable_exception_autocapture": True}) in sent
+                     "enable_exception_autocapture": False}) in sent
 
 
 def test_shutdown_flushes_once_and_is_safe_to_repeat(monkeypatch):

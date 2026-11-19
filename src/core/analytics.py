@@ -67,7 +67,7 @@ def get_client() -> Any | None:
             _state["client"] = Posthog(
                 project_api_key=settings.posthog_project_token,
                 host=settings.posthog_host,
-                enable_exception_autocapture=True,
+                enable_exception_autocapture=False,
             )
             if not _state["atexit"]:
                 atexit.register(shutdown)
