@@ -306,20 +306,89 @@ def search(items: list[dict[str, Any]], q: str, country: str, industry: str, hir
 _LEGAL_SUFFIXES = ("inc", "llc", "ltd", "limited", "pvt ltd", "private limited", "corp", "corporation", "co", "gmbh")
 
 
+def _core_name(name: str) -> str:
+    """Lower-cased name without punctuation and without one trailing legal suffix ("Stripe, Inc." -> "stripe")."""
+    base = re.sub(r"\s+", " ", re.sub(r"[.,]", " ", (name or "").lower())).strip()
+    for suffix in sorted(_LEGAL_SUFFIXES, key=len, reverse=True):
+        if base.endswith(f" {suffix}"):
+            return base[: -len(suffix) - 1].strip()
+    return base
+
+
 def _name_variants(name: str) -> set[str]:
     """Spellings of an employer name that mean the same company ("Stripe, Inc." / "Stripe"). Exact matches only:
     a prefix or fuzzy match would pair "Meta" with "Metabase" and show a stranger's founders."""
-    base = re.sub(r"\s+", " ", re.sub(r"[.,]", " ", (name or "").lower())).strip()
-    if not base:
+    core = _core_name(name)
+    if not core:
         return set()
-    core = base
-    for suffix in sorted(_LEGAL_SUFFIXES, key=len, reverse=True):
-        if core.endswith(f" {suffix}"):
-            core = core[: -len(suffix) - 1].strip()
-            break
+    base = re.sub(r"\s+", " ", re.sub(r"[.,]", " ", (name or "").lower())).strip()
     out = {base, core, (name or "").strip().lower()}
     out.update(f"{core} {suffix}" for suffix in _LEGAL_SUFFIXES)
     return {v for v in out if v}
+
+
+def _squash(text: str | None) -> str:
+    """Letters and digits only, lower-cased: "Open AI" / "OpenAI" / "open-ai" are the same employer."""
+    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+
+
+_ATS_SLUG = re.compile(
+    r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?!embed)([^/?#]+)|jobs\.lever\.co/([^/?#]+)|jobs\.ashbyhq\.com/([^/?#]+)"
+    r"|apply\.workable\.com/([^/?#]+)|jobs\.smartrecruiters\.com/([^/?#]+)|//([a-z0-9-]+)\.(?:recruitee|teamtailor)\.com", re.I)
+
+
+def _board_slug(url: str | None) -> str:
+    """The employer's own slug on its job board (greenhouse/lever/ashby/...), from the posting URL; "" if none."""
+    m = _ATS_SLUG.search(url or "")
+    return _squash(next((g for g in m.groups() if g), "")) if m else ""
+
+
+def _host_label(website: str | None) -> str:
+    host = re.sub(r"^https?://", "", (website or "").lower()).split("/")[0].split(":")[0].removeprefix("www.")
+    parts = host.split(".")
+    return _squash(parts[-2]) if len(parts) >= 2 else ""
+
+
+class _Index:
+    def __init__(self) -> None:
+        self.built_at: float | None = None
+        self.by_name: dict[str, list[dict[str, Any]]] = {}
+        self.by_host: dict[str, list[dict[str, Any]]] = {}
+
+
+_index = _Index()
+
+
+def _founder_index(cat: Catalog) -> _Index:
+    """Companies WITH founders, keyed by squashed name and by website's domain label. Rebuilt with the catalog."""
+    if _index.built_at != cat.built_at:
+        by_name: dict[str, list[dict[str, Any]]] = {}
+        by_host: dict[str, list[dict[str, Any]]] = {}
+        for c in cat.items:
+            if not c["founders"]:
+                continue
+            by_name.setdefault(_squash(c["name"]), []).append(c)
+            by_host.setdefault(_host_label(c["website"]), []).append(c)
+        _index.by_name, _index.by_host, _index.built_at = by_name, by_host, cat.built_at
+    return _index
+
+
+def _match_company_ids(db: Session, job: Job) -> list[int]:
+    """Ids of dataset companies that ARE the job's employer. Exact comparisons only (never a prefix or fuzzy match:
+    that would pair "Meta" with "Metabase" and show a stranger's founders):
+      1. the name, ignoring case, punctuation, spacing and a legal suffix;
+      2. the employer's own slug on its job board (from the posting URL) equal to a company's name or domain."""
+    variants = _name_variants(job.company or "")
+    ids = [c.id for c in db.query(PortfolioCompany.id).filter(func.lower(PortfolioCompany.name).in_(variants))] if variants else []
+    if ids:
+        return ids
+    idx = _founder_index(catalog(db))
+    core = _squash(_core_name(job.company or ""))
+    hits = idx.by_name.get(core) or idx.by_name.get(_squash(job.company)) or []
+    if not hits:
+        slug = _board_slug(job.url)
+        hits = (idx.by_name.get(slug) or idx.by_host.get(slug) or []) if slug else []
+    return [int(c["id"]) for c in hits]
 
 
 def for_job(db: Session, user: User, job: Job) -> dict[str, Any]:
@@ -328,11 +397,8 @@ def for_job(db: Session, user: User, job: Job) -> dict[str, Any]:
     {company: <company_ui or None>, unlocked: bool, unlockCost: int}. `company` is None when the employer is not in
     the dataset or has no founders on file (nothing is guessed). Emails are present only when this user has unlocked
     the company: the same rule and the same charge as the Founders page, via POST /api/founders/{id}/unlock."""
-    variants = _name_variants(job.company or "")
     out: dict[str, Any] = {"company": None, "unlocked": False, "unlockCost": unlock_cost()}
-    if not variants:
-        return out
-    candidates = [c.id for c in db.query(PortfolioCompany.id).filter(func.lower(PortfolioCompany.name).in_(variants))]
+    candidates = _match_company_ids(db, job)
     if not candidates:
         return out
     with_founders = [r[0] for r in db.query(CompanyFounder.company_id).filter(CompanyFounder.company_id.in_(candidates)).distinct()]

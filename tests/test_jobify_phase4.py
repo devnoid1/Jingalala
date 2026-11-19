@@ -296,3 +296,48 @@ def test_job_founders_none_when_not_on_file(client, supabase_auth, db_session, d
         body = client.get(f"/api/jobs/{_job(db_session, company, job_id='j-' + company)}/founders", headers=h).json()
         assert body["company"] is None and body["unlocked"] is False
     assert client.get("/api/jobs/999999/founders", headers=h).status_code == 404
+
+
+def _add_company(db_session, name, website, founder="Some Founder"):
+    firm = db_session.query(VCFirm).first()
+    co = PortfolioCompany(vc_firm_id=firm.id, name=name, slug=name.lower().replace(" ", "-"), website=website, description="x")
+    db_session.add(co)
+    db_session.flush()
+    db_session.add(CompanyFounder(company_id=co.id, full_name=founder, title="Founder"))
+    db_session.commit()
+    jf.reset_catalog()
+    return co
+
+
+def _job_at(db_session, company, url, job_id):
+    job = Job(job_id=job_id, title="Engineer", company=company, url=url)
+    db_session.add(job)
+    db_session.commit()
+    return job.id
+
+
+def test_job_founders_match_ignores_spacing_and_punctuation(client, supabase_auth, db_session, data):
+    _add_company(db_session, "OpenAI", "https://openai.com")
+    h = _auth(supabase_auth)
+    for spelling in ("Open AI", "open-ai", "OpenAI, Inc."):
+        jid = _job_at(db_session, spelling, "https://x", f"sp-{spelling}")
+        assert client.get(f"/api/jobs/{jid}/founders", headers=h).json()["company"]["name"] == "OpenAI", spelling
+
+
+def test_job_founders_match_by_the_employers_own_job_board_slug(client, supabase_auth, db_session, data):
+    _add_company(db_session, "Acme Robotics", "https://www.acmerobotics.io")
+    h = _auth(supabase_auth)
+    # The posting's company field is a brand name that doesn't equal the dataset name, but the board is the employer's own.
+    jid = _job_at(db_session, "Acme", "https://boards.greenhouse.io/acmerobotics/jobs/123", "bd1")
+    assert client.get(f"/api/jobs/{jid}/founders", headers=h).json()["company"]["name"] == "Acme Robotics"
+    jid = _job_at(db_session, "Acme", "https://jobs.lever.co/acmerobotics/abc", "bd2")
+    assert client.get(f"/api/jobs/{jid}/founders", headers=h).json()["company"]["name"] == "Acme Robotics"
+
+
+def test_job_founders_never_match_a_different_company(client, supabase_auth, db_session, data):
+    _add_company(db_session, "Metabase", "https://metabase.com")
+    h = _auth(supabase_auth)
+    for company, url in (("Meta", "https://x"), ("Meta Platforms", "https://boards.greenhouse.io/meta/jobs/1"),
+                         ("Tes", "https://x")):
+        jid = _job_at(db_session, company, url, f"nm-{company}")
+        assert client.get(f"/api/jobs/{jid}/founders", headers=h).json()["company"] is None, company
