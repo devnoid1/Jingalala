@@ -173,3 +173,46 @@ def test_portfolio_motion_and_3d_are_lazy_and_stay_out_of_the_main_chunks():
     helper = _read("src/lib/portfolioView.js")
     assert "if (embedded || reducedMotion) return { gsap: false, scene: false }" in helper
     assert "prefers-reduced-motion" in view and "plan.gsap" in view
+
+
+# --- no component is used without being imported or defined -----------------------------------------------------------
+# An undefined component is a ReferenceError at render time, and neither the typecheck (the app is mostly .jsx) nor the build catches
+# it: #89 removed a Preview component but left one <Preview /> behind, and the whole Portfolio page crashed in production.
+
+_JSX_TAG = re.compile(r"<([A-Z][A-Za-z0-9_$]*)\b")
+_WORD = re.compile(r"[A-Za-z_$][\w$]*")
+
+
+def _declared_names(src: str) -> set[str]:
+    names: set[str] = set()
+    for m in re.finditer(r"import\s+([^;]+?)\s+from\s+[\"']", src):
+        names.update(_WORD.findall(m.group(1)))
+    for m in re.finditer(r"\b(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)", src):
+        names.add(m.group(1))
+    for m in re.finditer(r"\{([^{}]*)\}\s*=[^=>]", src):                       # const { A, b: C } = ...
+        names.update(_WORD.findall(m.group(1)))
+    for m in re.finditer(r"\(\s*\{([^{}]*)\}[^)]*\)", src):                 # ({ A, icon: Icon }) => ...
+        names.update(_WORD.findall(m.group(1)))
+    for m in re.finditer(r"\(([^()]*)\)\s*(?:=>|\{)", src):                  # (Icon) => ... and function params
+        names.update(_WORD.findall(m.group(1)))
+    return names
+
+
+def _undefined_components(src: str) -> set[str]:
+    src = re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
+    return {t for t in _JSX_TAG.findall(src) if t not in _declared_names(src)}
+
+
+def test_the_checker_finds_an_undefined_component():
+    assert _undefined_components("import A from 'a';\nexport default function P() { return <div><A /><Preview p={1} /></div>; }") == {"Preview"}
+    ok = "import { Box } from 'b';\nconst Row = () => <Box />;\nexport default function P({ icon: Icon }) { return <Row><Icon /></Row>; }"
+    assert _undefined_components(ok) == set()
+
+
+def test_every_component_used_in_the_frontend_is_imported_or_defined():
+    problems = {}
+    for path in sorted(WEB.glob("src/**/*.jsx")) + sorted(WEB.glob("src/**/*.tsx")):
+        missing = _undefined_components(path.read_text(encoding="utf-8"))
+        if missing:
+            problems[str(path.relative_to(WEB))] = sorted(missing)
+    assert not problems, f"components used but never imported or defined (a ReferenceError at render time): {problems}"

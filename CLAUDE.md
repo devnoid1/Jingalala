@@ -310,6 +310,7 @@ Goal: ship **Jobify** (`jobify/`, copied from `devnoid1/Jobify` @ `89b2570` on 2
 - `tests/conftest.py` points `DATABASE_URL` at a throwaway SQLite file before any `src` import (unless the env already sets it; CI sets Postgres) and creates the schema once per session. Tests must never read or write the developer's database or `data/`/`config/` personal files.
 - Tests that call per-user endpoints use `supabase_auth` and create rows owned by that user; anonymous calls only work for legacy single-tenant routes.
 - No personal data in code or tests: ATS integrations read the candidate's identity from env (`src/candidate_identity.py`) and the profile from `config/profile.yml`; missing facts stay empty, never placeholders. Tests use `candidate@example.com`.
+- **No undefined components (2026-11-19):** `tests/test_site_compliance.py` checks that every JSX component used in `jobify/src` is imported or defined in its file. An undefined one is a `ReferenceError` at render time that neither `tsc` (the app is mostly `.jsx`) nor the build catches: the portfolio page redesign removed a `Preview` component but left one `<Preview />` behind, and the signed-in Portfolio page crashed ("Something went wrong") in production while every test passed. When you remove a component, grep for every use, and look at the page.
 - SQLite does not enforce `String(n)`; Postgres does. Insert paths for provider/free-text data use `fit_to_columns()` (src/core/models/).
 
 ## 10. Gotchas
