@@ -1,0 +1,5 @@
+{
+  "provider": "google",
+  "package": "posthog",
+  "otel_init_file": "src/sidekick/brain/llm_streamer.py"
+}
