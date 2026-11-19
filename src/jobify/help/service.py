@@ -177,6 +177,30 @@ def _cache_put(question: str, result: dict) -> None:
         gate._trouble(exc)
 
 
+# --- the chat model ----------------------------------------------------------------------------------
+
+def _hosted_endpoint() -> dict | None:
+    """The hosted chat server for help answers, or None to use the shared self-hosted model."""
+    base, model = settings.help_chat_base_url.rstrip("/"), settings.help_chat_model
+    key = settings.help_chat_api_key or (settings.openrouter_api_key if "openrouter.ai" in base else None)
+    if not (base and model and key):
+        return None
+    try:
+        extra = json.loads(settings.help_chat_extra_json) if settings.help_chat_extra_json else {}
+    except ValueError:
+        log.warning("HELP_CHAT_EXTRA_JSON is not valid JSON; ignoring it")
+        extra = {}
+    return {"base_url": base, "model": model, "timeout": settings.help_chat_timeout_s,
+            "headers": {"content-type": "application/json", "authorization": f"Bearer {key}"},
+            "extra": extra if isinstance(extra, dict) else {}}
+
+
+def _default_complete(messages: list[dict]) -> str:
+    """Hosted model when configured (a failure is a RagError, so the answer falls back to the vetted passage at once: a
+    second attempt on the slow self-hosted model would overrun the 60 s function limit), else the shared model."""
+    return rag_answer.chat_complete(messages, settings.help_answer_max_tokens, endpoint=_hosted_endpoint())
+
+
 # --- the answer ---------------------------------------------------------------------------------------
 
 def ask(db: Session, user: User, question: str, *,
@@ -223,7 +247,7 @@ def _retrieve_and_complete(db: Session, question: str, embed_query, complete) ->
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": f"Passages:\n{context}\n\n<question>\n{question}\n</question>"}]
     try:
-        return used, (complete or (lambda m: rag_answer.chat_complete(m, settings.help_answer_max_tokens)))(messages)
+        return used, (complete or _default_complete)(messages)
     except RagError:
         return used, None                                   # chat model down: the best passage is still a good answer
 

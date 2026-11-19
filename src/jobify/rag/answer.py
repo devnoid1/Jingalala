@@ -75,15 +75,21 @@ def _passages(hits: list[store.Hit]) -> tuple[str, list[store.Hit]]:
     return "\n\n".join(parts), used
 
 
-def chat_complete(messages: list[dict], max_tokens: int | None = None) -> str:
-    model = settings.rag_chat_model or settings.chat_custom_model
-    if not (emb.configured() and model):
+def chat_complete(messages: list[dict], max_tokens: int | None = None, *, endpoint: dict | None = None) -> str:
+    """One non-streamed chat completion. `endpoint` points it at a different OpenAI-compatible server than the shared
+    self-hosted one: {"base_url", "headers", "model", "timeout", "extra"} (the help assistant's hosted model)."""
+    ep = endpoint or {}
+    model = ep.get("model") or settings.rag_chat_model or settings.chat_custom_model
+    base = ep.get("base_url") or emb.base_url()
+    if not (base and model):
         raise RagError("Chat model is not configured")
     started_at = time.monotonic()
     try:
-        r = httpx.post(f"{emb.base_url()}/chat/completions", headers=emb.headers(), timeout=settings.rag_timeout_s,
+        r = httpx.post(f"{base}/chat/completions", headers=ep.get("headers") or emb.headers(),
+                       timeout=ep.get("timeout") or settings.rag_timeout_s,
                        json={"model": model, "messages": messages, "temperature": 0.2,
-                             "max_tokens": max_tokens or settings.rag_answer_max_tokens, "stream": False})
+                             "max_tokens": max_tokens or settings.rag_answer_max_tokens, "stream": False,
+                             **(ep.get("extra") or {})})
         r.raise_for_status()
         data = r.json()
         text = data["choices"][0]["message"]["content"] or ""

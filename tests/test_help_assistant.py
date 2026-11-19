@@ -104,6 +104,13 @@ def test_the_plan_passages_state_the_plans_numbers():
             assert str(n) in text
 
 
+def test_the_tailored_resume_limits_come_from_the_sites_own_feature_lines():
+    p = next(p for p in knowledge.passages() if p.id == "plans:tailored-limits")
+    for plan in knowledge.facts()["plans"]:
+        lines = [x for x in plan["features"] if "tailored resumes" in x.lower()]
+        assert lines and all(f"{plan['name']}: {x}" in p.text for x in lines)
+
+
 def test_guides_state_no_prices_and_use_real_links():
     known = {"/app/jobs", "/app/applications", "/app/resume", "/app/founders", "/app/portfolio", "/pricing#credits",
              "/pricing", "/plans", "/support", "/privacy", "/signin", "/refund#how-to-cancel"}
@@ -389,6 +396,70 @@ def test_the_cache_key_changes_when_the_knowledge_base_or_prompt_changes(monkeyp
     before = service._cache_key("how do i cancel")
     monkeypatch.setattr(service, "SYSTEM", service.SYSTEM + " Extra rule.")
     assert service._cache_key("how do i cancel") != before
+
+
+# --- the hosted chat model ---------------------------------------------------------------------------
+
+def hosted(monkeypatch, *, key="k", base="https://openrouter.ai/api/v1", extra=""):
+    monkeypatch.setattr(settings, "help_chat_base_url", base)
+    monkeypatch.setattr(settings, "help_chat_model", "google/gemma-3-27b-it")
+    monkeypatch.setattr(settings, "help_chat_api_key", None)
+    monkeypatch.setattr(settings, "openrouter_api_key", key)
+    monkeypatch.setattr(settings, "help_chat_extra_json", extra)
+
+
+def test_the_hosted_endpoint_reuses_the_openrouter_key_and_reads_the_fallback_models(monkeypatch):
+    hosted(monkeypatch, extra='{"models": ["a", "b"]}')
+    ep = service._hosted_endpoint()
+    assert ep["base_url"] == "https://openrouter.ai/api/v1" and ep["model"] == "google/gemma-3-27b-it"
+    assert ep["headers"]["authorization"] == "Bearer k" and ep["extra"] == {"models": ["a", "b"]}
+    assert ep["timeout"] == settings.help_chat_timeout_s
+
+
+def test_without_a_key_or_with_no_base_url_the_shared_model_is_used(monkeypatch):
+    hosted(monkeypatch, key=None)
+    assert service._hosted_endpoint() is None
+    hosted(monkeypatch, base="")
+    assert service._hosted_endpoint() is None
+    hosted(monkeypatch, base="https://api.example.test/v1")          # not OpenRouter: the OpenRouter key is not borrowed
+    assert service._hosted_endpoint() is None
+    monkeypatch.setattr(settings, "help_chat_api_key", "own-key")
+    assert service._hosted_endpoint()["headers"]["authorization"] == "Bearer own-key"
+
+
+def test_bad_extra_json_is_ignored_not_fatal(monkeypatch):
+    hosted(monkeypatch, extra="{not json")
+    assert service._hosted_endpoint()["extra"] == {}
+    hosted(monkeypatch, extra="[1, 2]")
+    assert service._hosted_endpoint()["extra"] == {}
+
+
+def test_the_default_complete_calls_the_hosted_endpoint_with_the_help_token_cap(indexed, monkeypatch):
+    hosted(monkeypatch)
+    seen = {}
+
+    def fake(messages, max_tokens=None, *, endpoint=None):
+        seen.update(max_tokens=max_tokens, endpoint=endpoint)
+        return cite_first(messages)
+
+    monkeypatch.setattr(rag_answer, "chat_complete", fake)
+    r = service.ask(indexed, make_user(indexed), "How do I cancel my subscription?")
+    assert r["mode"] == "model"
+    assert seen["max_tokens"] == settings.help_answer_max_tokens and seen["endpoint"]["model"] == "google/gemma-3-27b-it"
+
+
+def test_a_failed_hosted_call_gives_the_vetted_text_at_once_without_a_second_slow_attempt(indexed, monkeypatch):
+    hosted(monkeypatch)
+    calls = []
+
+    def fail(messages, max_tokens=None, *, endpoint=None):
+        calls.append(endpoint)
+        raise RagError("hosted model down")
+
+    monkeypatch.setattr(rag_answer, "chat_complete", fail)
+    r = service.ask(indexed, make_user(indexed), "How do I cancel my subscription?")
+    assert r["answered"] and r["mode"] == "verbatim" and "cancel" in r["answer"].lower()
+    assert len(calls) == 1                                   # not retried on the self-hosted CPU model (60 s limit)
 
 
 # --- HTTP API ---------------------------------------------------------------------------------------
