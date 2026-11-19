@@ -53,7 +53,8 @@ Rules:
 def check_rate_limit(db: Session, user: User) -> None:
     for limit, delta, label, retry in ((settings.rag_rate_per_minute, timedelta(minutes=1), "a minute", 60),
                                        (settings.rag_rate_per_day, timedelta(days=1), "a day", 3600)):
-        if limit and db.query(RagQuery).filter(RagQuery.user_id == user.id,
+        # The help assistant logs scope "help" and has its own limits (src/jobify/help/service.py), so it doesn't count here.
+        if limit and db.query(RagQuery).filter(RagQuery.user_id == user.id, RagQuery.scope != "help",
                                                RagQuery.created_at >= datetime.utcnow() - delta).count() >= limit:
             raise HTTPException(429, detail={"code": "RATE_LIMITED",
                                              "message": f"You've asked {limit} questions in {label}. Please wait a little."},
@@ -74,7 +75,7 @@ def _passages(hits: list[store.Hit]) -> tuple[str, list[store.Hit]]:
     return "\n\n".join(parts), used
 
 
-def chat_complete(messages: list[dict]) -> str:
+def chat_complete(messages: list[dict], max_tokens: int | None = None) -> str:
     model = settings.rag_chat_model or settings.chat_custom_model
     if not (emb.configured() and model):
         raise RagError("Chat model is not configured")
@@ -82,7 +83,7 @@ def chat_complete(messages: list[dict]) -> str:
     try:
         r = httpx.post(f"{emb.base_url()}/chat/completions", headers=emb.headers(), timeout=settings.rag_timeout_s,
                        json={"model": model, "messages": messages, "temperature": 0.2,
-                             "max_tokens": settings.rag_answer_max_tokens, "stream": False})
+                             "max_tokens": max_tokens or settings.rag_answer_max_tokens, "stream": False})
         r.raise_for_status()
         data = r.json()
         text = data["choices"][0]["message"]["content"] or ""
