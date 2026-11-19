@@ -26,87 +26,19 @@ export const SITE_CONTENT = {
   },
 
   hero: {
-    eyebrow: "YOUR JOB SEARCH, ALL IN ONE PLACE",
-    headline: "Your job search, all in one place.",
-    subheadline: "Discover opportunities. Track applications. Move your career forward.",
+    eyebrow: "Job-search workspace",
+    // `lead` is plain; `mark` is the highlighted phrase. Every clause is true of the shipped product (see FAQ).
+    headline: { lead: "A job-search workspace that tracks", mark: "every role, resume and reply." },
     description:
-      "Find relevant opportunities, organize every application, and manage your job search from one focused workspace.",
+      "Jingalala lists jobs from public feeds and career pages, scores each one against your profile, tailors your resume to a single posting, and moves your application cards when replies reach your own Jingalala inbox. You decide where to apply. Nothing is sent until you press Send.",
     primaryCta: {
       label: "Get Started",
       href: "/signup",
     },
     secondaryCta: {
-      label: "Watch Demo",
-      href: "/demo/resume",
+      label: "Open the demo workspace",
+      href: "/demo/jobs",
     },
-    // Illustrative demo application records for the dashboard preview (fictional companies, labelled as sample data).
-    demoApplications: [
-      {
-        id: "app-1",
-        title: "Frontend Developer",
-        company: "Acme Corp",
-        companyInitials: "AC",
-        companyBg: "#1E293B",
-        location: "San Francisco, CA (Remote)",
-        type: "Full-time",
-        status: "Interview",
-        statusVariant: "warning", // status warning color #D99A22
-        appliedDate: "Oct 24",
-        matchScore: "96%",
-      },
-      {
-        id: "app-2",
-        title: "Product Designer",
-        company: "Northwind Labs",
-        companyInitials: "NL",
-        companyBg: "#4F46E5",
-        location: "New York, NY (Remote)",
-        type: "Full-time",
-        status: "Offer",
-        statusVariant: "success", // status success color #118D57
-        appliedDate: "Oct 21",
-        matchScore: "94%",
-      },
-      {
-        id: "app-3",
-        title: "Full Stack Developer",
-        company: "Example Labs",
-        companyInitials: "EL",
-        companyBg: "#0F766E",
-        location: "Austin, TX (Hybrid)",
-        type: "Full-time",
-        status: "Applied",
-        statusVariant: "info",
-        appliedDate: "Oct 28",
-        matchScore: "89%",
-      },
-      {
-        id: "app-4",
-        title: "UI/UX Designer",
-        company: "Studio North",
-        companyInitials: "SN",
-        companyBg: "#004038",
-        location: "London, UK (Remote)",
-        type: "Contract",
-        status: "Review",
-        statusVariant: "neutral",
-        appliedDate: "Oct 29",
-        matchScore: "92%",
-      },
-      {
-        id: "app-5",
-        title: "Data Analyst",
-        company: "Example Analytics",
-        companyInitials: "EA",
-        companyBg: "#C2410C",
-        location: "Chicago, IL (On-site)",
-        type: "Full-time",
-        status: "Applied",
-        statusVariant: "info",
-        appliedDate: "Oct 27",
-        matchScore: "86%",
-      },
-    ],
     // Plain facts about how the product behaves (each is enforced in code), shown instead of a logo strip.
     trustPoints: [
       "Try the full demo workspace first. No sign-up needed.",
@@ -306,7 +238,6 @@ export const SITE_CONTENT = {
         title: "PRODUCT",
         links: [
           { label: "Features", href: "/#how-it-works" },
-          { label: "Job Categories", href: "/#categories" },
           { label: "Pricing", href: "/pricing" },
           { label: "Demo Workspace", href: "/demo/resume" },
         ],

@@ -1,102 +1,100 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Mail, Phone, Clock, CreditCard, RotateCcw, Trash2, Unplug, UserMinus, Bug, FileText } from "lucide-react";
+import { Mail, Phone, Clock } from "lucide-react";
 import Section from "./Section.jsx";
 import PageHeader from "./PageHeader.jsx";
 import FAQ from "./FAQ.jsx";
 import { IDENTITY, POLICY, SUPPORT_EMAIL, grievanceEmail, phoneHref } from "../data/business.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 
-const card = "rounded-2xl bg-white border border-line p-6 shadow-subtle text-left";
+const card = "block rounded-md bg-white border border-line p-6 text-left";
 
 const TOPICS = [
-  [CreditCard, "Billing and receipts", `Every payment comes with a receipt from ${POLICY.paymentPartner}. If you cannot find it, email us from your account email and we will resend it.`, null],
-  [RotateCcw, "Cancel your subscription", `Cancel yourself in the ${POLICY.paymentPartner} customer portal, or email us and we will do it within ${POLICY.cancelByEmailBusinessDays} business days.`, ["/refund", "How to cancel"]],
-  [FileText, "A wrong or double charge", `All payments are final, but a charge made in error, such as the same period billed twice, is reversed. Write to us with your payment date, amount and receipt; we reply ${POLICY.supportResponse}.`, ["/refund#billing-errors-and-your-legal-rights", "Refund policy"]],
-  [Trash2, "Delete your account and data", "Open the account menu in the app and choose Delete account, or email us. Cancel any paid subscription first, because deleting the account does not stop billing.", ["/privacy", "Privacy Policy"]],
-  [Unplug, "Disconnect Gmail", "Disconnect Gmail in the app at any time. This revokes our access, and disconnecting the read connection also deletes the stored message bodies.", ["/privacy", "How Gmail data is handled"]],
-  [UserMinus, "Remove a founder listing", "If you are listed in our founder data and want to be removed, email us with your name and company and we will remove you.", null],
-  [Bug, "Report a problem", "Tell us what you expected, what happened and, if you can, the page and time. Credits for a failed paid task are returned automatically.", null],
+  ["Billing and receipts", `Every payment comes with a receipt from ${POLICY.paymentPartner}. If you cannot find it, email us from your account email and we will resend it.`, null],
+  ["Cancel your subscription", `Cancel yourself in the ${POLICY.paymentPartner} customer portal, or email us and we will do it within ${POLICY.cancelByEmailBusinessDays} business days.`, ["/refund", "How to cancel"]],
+  ["A wrong or double charge", `All payments are final, but a charge made in error, such as the same period billed twice, is reversed. Write to us with your payment date, amount and receipt; we reply ${POLICY.supportResponse}.`, ["/refund#billing-errors-and-your-legal-rights", "Refund policy"]],
+  ["Delete your account and data", "Open the account menu in the app and choose Delete account, or email us. Cancel any paid subscription first, because deleting the account does not stop billing.", ["/privacy", "Privacy Policy"]],
+  ["Disconnect Gmail", "Disconnect Gmail in the app at any time. This revokes our access, and disconnecting the read connection also deletes the stored message bodies.", ["/privacy", "How Gmail data is handled"]],
+  ["Remove a founder listing", "If you are listed in our founder data and want to be removed, email us with your name and company and we will remove you.", null],
+  ["Report a problem", "Tell us what you expected, what happened and, if you can, the page and time. Credits for a failed paid task are returned automatically.", null],
 ];
 
 /** /support: genuine ways to get help, what to do for the common requests, response times and escalation. */
 export default function SupportPage() {
   usePageTitle("/support");
+  const hover = "transition-colors hover:border-ink hover:bg-sun-soft";
 
   return (
     <main id="main-content">
-      <Section className="pt-14 md:pt-20 pb-10 bg-cream">
-        <PageHeader
-          eyebrow="Customer support"
-          title="How can we help?"
-          intro={`Write to us and a person will reply ${POLICY.supportResponse}. Most billing, account and data requests are sorted out in one message.`}
-        />
-        <div className="mt-10 mx-auto max-w-[920px] grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <a href={`mailto:${SUPPORT_EMAIL}`} className={`${card} hover:border-line-strong transition-colors`}>
-            <Mail className="w-5 h-5 text-ink" />
-            <div className="mt-3 font-display text-[16px] text-ink">Email</div>
-            <div className="mt-1 font-body text-[13.5px] text-muted break-all">{SUPPORT_EMAIL}</div>
+      <PageHeader
+        eyebrow="Customer support"
+        title={<>How can we <span className="marker">help?</span></>}
+        intro={`Write to us and a person will reply ${POLICY.supportResponse}. Most billing, account and data requests are sorted out in one message.`}
+      />
+      <div className="wrap pb-16 md:pb-24 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <a href={`mailto:${SUPPORT_EMAIL}`} className={`${card} ${hover}`}>
+          <Mail className="w-5 h-5 text-ink" aria-hidden="true" />
+          <div className="mt-4 font-display text-[19px] text-ink">Email</div>
+          <div className="mt-1 font-body text-[14px] text-muted break-all">{SUPPORT_EMAIL}</div>
+        </a>
+        {IDENTITY.phone ? (
+          <a href={phoneHref()} className={`${card} ${hover}`}>
+            <Phone className="w-5 h-5 text-ink" aria-hidden="true" />
+            <div className="mt-4 font-display text-[19px] text-ink">Phone</div>
+            <div className="mt-1 font-body text-[14px] text-muted">{IDENTITY.phone}</div>
           </a>
-          {IDENTITY.phone ? (
-            <a href={phoneHref()} className={`${card} hover:border-line-strong transition-colors`}>
-              <Phone className="w-5 h-5 text-ink" />
-              <div className="mt-3 font-display text-[16px] text-ink">Phone</div>
-              <div className="mt-1 font-body text-[13.5px] text-muted">{IDENTITY.phone}</div>
-            </a>
-          ) : (
-            <Link to="/contact" className={`${card} hover:border-line-strong transition-colors`}>
-              <Mail className="w-5 h-5 text-ink" />
-              <div className="mt-3 font-display text-[16px] text-ink">Contact form</div>
-              <div className="mt-1 font-body text-[13.5px] text-muted">Send us a message</div>
-            </Link>
-          )}
-          <div className={card}>
-            <Clock className="w-5 h-5 text-ink" />
-            <div className="mt-3 font-display text-[16px] text-ink">Response time</div>
-            <div className="mt-1 font-body text-[13.5px] text-muted">
-              {POLICY.supportResponse.replace(/^./, (c) => c.toUpperCase())}
-              {IDENTITY.supportHours && <span className="block">{IDENTITY.supportHours}</span>}
-            </div>
+        ) : (
+          <Link to="/contact" className={`${card} ${hover}`}>
+            <Mail className="w-5 h-5 text-ink" aria-hidden="true" />
+            <div className="mt-4 font-display text-[19px] text-ink">Contact form</div>
+            <div className="mt-1 font-body text-[14px] text-muted">Send us a message</div>
+          </Link>
+        )}
+        <div className={card}>
+          <Clock className="w-5 h-5 text-ink" aria-hidden="true" />
+          <div className="mt-4 font-display text-[19px] text-ink">Response time</div>
+          <div className="mt-1 font-body text-[14px] text-muted">
+            {POLICY.supportResponse.replace(/^./, (c) => c.toUpperCase())}
+            {IDENTITY.supportHours && <span className="block">{IDENTITY.supportHours}</span>}
           </div>
         </div>
-      </Section>
+      </div>
 
-      <Section className="py-14 md:py-20 bg-cream border-y border-line-soft">
-        <div className="mx-auto max-w-[1040px]">
-          <h2 className="font-display text-card-h3 text-ink tracking-tight text-center">Common requests</h2>
-          <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5">
-            {TOPICS.map(([Icon, title, body, link]) => (
-              <li key={title} className={card}>
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-cream-2 border border-line flex items-center justify-center text-ink"><Icon className="w-4 h-4" /></span>
-                  <h3 className="font-display font-medium text-[17px] text-ink leading-snug">{title}</h3>
-                </div>
-                <p className="mt-3 font-body text-[14px] text-muted leading-relaxed">{body}</p>
-                {link && <Link to={link[0]} className="mt-3 inline-block font-body text-[13.5px] text-ink underline hover:no-underline">{link[1]}</Link>}
+      <Section fullWidth className="band bg-cream-2 band-rule">
+        <div className="wrap">
+          <p className="kicker"><b>Common requests</b></p>
+          <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-x-14 border-t border-ink">
+            {TOPICS.map(([title, body, link]) => (
+              <li key={title} className="py-6 border-b border-line">
+                <h2 className="font-display text-[21px] leading-tight text-ink">{title}</h2>
+                <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed">{body}</p>
+                {link && <Link to={link[0]} className="link mt-3 inline-block font-body text-[14px]">{link[1]}</Link>}
               </li>
             ))}
           </ul>
         </div>
       </Section>
 
-      <Section className="py-14 md:py-20 bg-cream">
-        <div className="mx-auto max-w-[760px]">
-          <h2 className="font-display text-card-h3 text-ink tracking-tight">If it is not resolved</h2>
-          <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
-            If a request has not been resolved to your satisfaction, write to us again with the word "Escalation" in the subject. 
-            {IDENTITY.grievanceOfficer.name
-              ? ` It goes to our grievance officer, ${IDENTITY.grievanceOfficer.name} (${grievanceEmail()}).`
-              : ` It goes to ${grievanceEmail()}.`}{" "}
-            We acknowledge complaints within {POLICY.grievanceAckHours} hours and aim to resolve them within {POLICY.grievanceResolveDays} days.
-          </p>
-          <p className="mt-4 font-body text-[14px] text-muted">
-            Not sure yet? <Link to="/demo/resume" className="underline hover:text-ink">Open the demo workspace</Link> (sample data, no sign-up) before you pay.
-            All payments are final and non-refundable; see the <Link to="/refund" className="underline hover:text-ink">Refund &amp; Cancellation Policy</Link>.
-          </p>
+      <Section fullWidth className="band">
+        <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
+          <h2 className="lg:col-span-4 font-display text-card-h3 text-ink">If it is not resolved</h2>
+          <div className="lg:col-span-8 max-w-[680px]">
+            <p className="font-body text-[15.5px] text-ink-2 leading-[1.7]">
+              If a request has not been resolved to your satisfaction, write to us again with the word "Escalation" in the subject.
+              {IDENTITY.grievanceOfficer.name
+                ? ` It goes to our grievance officer, ${IDENTITY.grievanceOfficer.name} (${grievanceEmail()}).`
+                : ` It goes to ${grievanceEmail()}.`}{" "}
+              We acknowledge complaints within {POLICY.grievanceAckHours} hours and aim to resolve them within {POLICY.grievanceResolveDays} days.
+            </p>
+            <p className="mt-4 font-body text-[14.5px] text-muted leading-relaxed">
+              Not sure yet? <Link to="/demo/resume" className="link">Open the demo workspace</Link> (sample data, no sign-up) before you pay.
+              All payments are final and non-refundable; see the <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>.
+            </p>
+          </div>
         </div>
       </Section>
 
-      <FAQ />
+      <FAQ n={null} />
     </main>
   );
 }

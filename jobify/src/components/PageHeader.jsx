@@ -1,25 +1,18 @@
 import React from "react";
-import Reveal from "./ui/Reveal.jsx";
 
 /**
- * Top of a standalone public page: eyebrow pill, one <h1>, intro. Same type scale and spacing as the home-page
- * section headings, so every page reads as one site.
+ * Top of a standalone public page: mono kicker, one <h1> (left-aligned, large), intro beside it on wide screens.
+ * `title` may contain a <span className="marker"> for the one highlighted phrase.
  */
 export default function PageHeader({ eyebrow, title, intro, children }) {
   return (
-    <header className="mx-auto max-w-[820px] text-center">
-      {eyebrow && (
-        <div className="tag-chip tag-lilac mb-4">
-          <span>{eyebrow}</span>
-        </div>
-      )}
-      <Reveal>
-        <h1 className="font-display text-section-h2 text-ink tracking-tight">{title}</h1>
-        {intro && (
-          <p className="mt-3.5 mx-auto max-w-[560px] font-body text-[15px] sm:text-[16px] text-muted leading-relaxed">{intro}</p>
-        )}
-        {children}
-      </Reveal>
+    <header className="wrap pt-14 md:pt-24 pb-10 md:pb-16">
+      {eyebrow && <p className="kicker"><b>{eyebrow}</b></p>}
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
+        <h1 className="lg:col-span-8 font-display text-[clamp(2.4rem,1.4rem+4vw,4.6rem)] leading-[0.99] tracking-[-0.042em] text-ink">{title}</h1>
+        {intro && <p className="lg:col-span-4 font-body text-[16px] leading-relaxed text-ink-2">{intro}</p>}
+      </div>
+      {children}
     </header>
   );
 }

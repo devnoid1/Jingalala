@@ -1,8 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Check, Zap, CreditCard, RotateCcw, ArrowRight } from "lucide-react";
+import { Check, ArrowRight } from "lucide-react";
 import Section from "./Section.jsx";
-import Reveal from "./ui/Reveal.jsx";
 import Pricing from "./Pricing.jsx";
 import { PLANS, CREDIT_COSTS } from "../data/plans.js";
 import { POLICY, SUPPORT_EMAIL } from "../data/business.js";
@@ -11,7 +10,6 @@ import { usePageTitle } from "../hooks/usePageTitle.js";
 const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
 const n = (v) => v.toLocaleString("en-US");
-const card = "rounded-2xl bg-white border border-line p-6 sm:p-7 shadow-subtle text-left";
 
 const AFTER_PAYMENT = [
   ["Your plan switches on", "Shortly after your payment is confirmed, usually within a few minutes, your account shows Basic or Pro. Refresh the page if it has not updated yet."],
@@ -39,61 +37,59 @@ export default function PricingPage() {
       <Pricing page />
 
       {/* What you receive after payment */}
-      <Section id="after-payment" className="pb-16 md:pb-24 bg-cream">
-        <div className="mx-auto max-w-[920px]">
-          <Reveal>
-            <div className="tag-chip tag-sky mb-3">
-              <Zap className="w-3.5 h-3.5 text-ink" /> What you get after you pay
-            </div>
-            <h2 className="font-display text-card-h3 text-ink tracking-tight">Here is exactly what a plan delivers.</h2>
-            <p className="mt-2 font-body text-[14.5px] text-muted leading-relaxed max-w-[640px]">
+      <Section id="after-payment" fullWidth className="band bg-cream-2 band-rule">
+        <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
+          <div className="lg:col-span-4 lg:sticky lg:top-28 self-start">
+            <p className="kicker"><b>What you get after you pay</b></p>
+            <h2 className="mt-8 font-display text-card-h3 text-ink">Here is exactly what a plan delivers.</h2>
+            <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
               Jingalala is a digital service. There is no free plan, so look before you pay: the{" "}
-              <Link to="/demo/resume" className="underline hover:text-ink">demo workspace</Link> shows the product with sample data and needs no sign-up.
+              <Link to="/demo/resume" className="link">demo workspace</Link> shows the product with sample data and needs no sign-up.
               After you pay, this is what you receive.
             </p>
-          </Reveal>
-          <ol className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <p className="mt-4 font-body text-[13.5px] text-muted">
+              Nothing arrived? See the <Link to="/delivery" className="link">Delivery Policy</Link>.
+            </p>
+          </div>
+          <ol className="lg:col-span-8 border-t border-ink rows">
             {AFTER_PAYMENT.map(([title, body], i) => (
-              <li key={title} className={card}>
-                <div className="text-[12px] font-bold text-muted font-body tracking-wider mb-2">{String(i + 1).padStart(2, "0")}</div>
-                <h3 className="font-display font-medium text-[17px] text-ink mb-1.5 leading-snug">{title}</h3>
-                <p className="font-body text-[13.5px] text-muted leading-relaxed">{body}</p>
+              <li key={title} className="grid grid-cols-[40px_1fr] gap-x-3 py-6">
+                <span className="font-mono text-[13px] text-brand-800 pt-1">{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3 className="font-display text-[21px] leading-tight text-ink">{title}</h3>
+                  <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed max-w-[640px]">{body}</p>
+                </div>
               </li>
             ))}
           </ol>
-          <p className="mt-4 font-body text-[13px] text-muted">
-            Nothing arrived? See the <Link to="/delivery" className="underline hover:text-ink">Delivery Policy</Link>.
-          </p>
         </div>
       </Section>
 
       {/* Credits */}
-      <Section id="credits" className="py-16 md:py-24 bg-cream border-y border-line-soft">
-        <div className="mx-auto max-w-[920px]">
-          <Reveal>
-            <div className="tag-chip tag-sky mb-3">
-              <CreditCard className="w-3.5 h-3.5 text-ink" /> How credits work
-            </div>
-            <h2 className="font-display text-card-h3 text-ink tracking-tight">Credits pay for AI actions. Everything else is included.</h2>
-            <p className="mt-2 font-body text-[14.5px] text-muted leading-relaxed max-w-[640px]">
+      <Section id="credits" fullWidth className="band band-rule">
+        <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
+          <div className="lg:col-span-4 self-start">
+            <p className="kicker"><b>How credits work</b></p>
+            <h2 className="mt-8 font-display text-card-h3 text-ink">Credits pay for AI actions. Everything else is included.</h2>
+            <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
               Browsing jobs, the application board and your inbox do not use credits. The cost of an action is always shown before you spend it, and credits come back automatically if a task fails.
               Basic adds {n(BASIC.credits)} credits a month and Pro adds {n(PRO.credits)}.
             </p>
-          </Reveal>
-          <div className="mt-7 rounded-2xl bg-white border border-line shadow-subtle overflow-hidden">
-            <table className="w-full text-left font-body text-[14px]">
+          </div>
+          <div className="lg:col-span-8">
+            <table className="w-full text-left font-body text-[15px] border-t border-ink">
               <caption className="sr-only">Credit cost of each action</caption>
               <thead>
-                <tr className="bg-cream-2 text-[12px] uppercase tracking-wider text-muted">
-                  <th scope="col" className="px-5 py-3 font-medium">Action</th>
-                  <th scope="col" className="px-5 py-3 font-medium text-right whitespace-nowrap">Credits</th>
+                <tr className="font-mono text-[12px] uppercase tracking-[0.06em] text-muted">
+                  <th scope="col" className="py-3 pr-4 font-medium">Action</th>
+                  <th scope="col" className="py-3 font-medium text-right whitespace-nowrap">Credits</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line-soft">
+              <tbody className="rows">
                 {CREDIT_COSTS.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-5 py-3.5 text-ink">{c.label}</td>
-                    <td className="px-5 py-3.5 text-right font-medium text-ink">{c.credits}</td>
+                  <tr key={c.id} className="border-t border-line">
+                    <td className="py-4 pr-4 text-ink">{c.label}</td>
+                    <td className="py-4 text-right font-mono text-[14px] text-ink whitespace-nowrap">{c.credits}</td>
                   </tr>
                 ))}
               </tbody>
@@ -103,36 +99,32 @@ export default function PricingPage() {
       </Section>
 
       {/* Billing terms */}
-      <Section id="billing" className="py-16 md:py-24 bg-cream">
-        <div className="mx-auto max-w-[920px]">
-          <Reveal>
-            <div className="tag-chip tag-sky mb-3">
-              <RotateCcw className="w-3.5 h-3.5 text-ink" /> Billing, renewal and cancellation
+      <Section id="billing" fullWidth className="band bg-cream-2 band-rule">
+        <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
+          <div className="lg:col-span-4 self-start">
+            <p className="kicker"><b>Billing, renewal and cancellation</b></p>
+            <h2 className="mt-8 font-display text-card-h3 text-ink">Clear terms, no surprises.</h2>
+          </div>
+          <div className="lg:col-span-8">
+            <ul className="border-t border-ink rows font-body text-[15px] text-ink-2 leading-relaxed">
+              {[
+                `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
+                `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
+                "Plans renew automatically at the end of each month or year until you cancel. You pay in advance for the period.",
+                `Payments are taken by ${POLICY.paymentPartner}, ${POLICY.paymentPartnerRole}, on its secure checkout page. Jingalala never sees or stores your card details.`,
+                "Cancel any time, and you will not be charged again. Cancelling stops future charges; it does not refund anything already paid.",
+                "All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm that you have read this before you pay.",
+              ].map((t, i, all) => (
+                <li key={t} className={`flex gap-3 py-4 ${i === all.length - 1 ? "font-medium text-ink" : ""}`}>
+                  <Check className="w-4 h-4 mt-1 shrink-0 text-success" aria-hidden="true" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-col sm:flex-row gap-3">
+              <Link to="/refund" className="btn">Refund &amp; Cancellation Policy <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="btn btn-ghost">Billing questions? {SUPPORT_EMAIL}</a>
             </div>
-            <h2 className="font-display text-card-h3 text-ink tracking-tight">Clear terms, no surprises.</h2>
-          </Reveal>
-          <ul className="mt-6 space-y-3 font-body text-[14.5px] text-ink-2 leading-relaxed">
-            {[
-              `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
-              `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
-              "Plans renew automatically at the end of each month or year until you cancel. You pay in advance for the period.",
-              `Payments are taken by ${POLICY.paymentPartner}, ${POLICY.paymentPartnerRole}, on its secure checkout page. Jingalala never sees or stores your card details.`,
-              "Cancel any time, and you will not be charged again. Cancelling stops future charges; it does not refund anything already paid.",
-              "All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm that you have read this before you pay.",
-            ].map((t, i, all) => (
-              <li key={t} className={`flex gap-3 ${i === all.length - 1 ? "font-medium text-ink" : ""}`}>
-                <Check className="w-4 h-4 mt-1 shrink-0 text-success" />
-                <span>{t}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <Link to="/refund" className="inline-flex items-center justify-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-white text-[14px] font-medium hover:bg-brand-hover transition-colors">
-              Refund &amp; Cancellation Policy <ArrowRight className="w-4 h-4" />
-            </Link>
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center justify-center h-[44px] px-6 rounded-[10px] bg-cream-2 border border-line text-ink text-[14px] font-medium hover:bg-line-soft transition-colors">
-              Questions about billing? {SUPPORT_EMAIL}
-            </a>
           </div>
         </div>
       </Section>
