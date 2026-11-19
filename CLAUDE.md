@@ -228,7 +228,7 @@ Goal: ship **Jobify** (`jobify/`, copied from `devnoid1/Jobify` @ `89b2570` on 2
 
 | **3c. Send from my Gmail** ✅ 2026-11-15, code (`src/jobify/mail/gmail_send.py`, routes in `src/jobify/mail/gmail_router.py` under `/api/gmail/send*`, `tests/test_gmail_send.py`, migration `a1c7e3b59d02` (`gmail_send_accounts`, `outreach_sends`); frontend `gmailSendService.js`, `ComposeEmail.jsx`, "Write email" on Applications). **Cold outreach leaves from the user's own Gmail, never from the Jobify domain** (shared-domain reputation + ESP cold-email bans). Separate OAuth connection with `gmail.send` only (sensitive scope; never request it together with `gmail.readonly`, that makes the app restricted-tier); the one public `/api/gmail/callback` serves both flows by the signed state's `purpose`. `Reply-To` = Jobify address first, tagged `+a<application id>`, then the user's Gmail, so replies reach both; `inbox.receive` strips the tag and forces the match to that application (only if the user owns it). Guards: `confirm: true` required (explicit click, never automatic), plain text, header-injection checks, no self/Jobify recipients, `GMAIL_SEND_DAILY_LIMIT`=25 per 24 h, application must belong to the user. A "new reply" notification (link only, no body) goes to the user's real address via the inbox SMTP, only for mail matched to one of their applications | **External:** Google OAuth consent screen must list `gmail.send` and pass sensitive-scope verification (Testing mode until then: 100 users). **No-permission fallback (works before Google verification):** `ComposeEmail.jsx` also offers "Open in Gmail" (prefilled compose URL, `lib/mailDraft.js`) and "Copy"; the user presses Send themselves. Those can't set Reply-To, so they Cc the tagged Jobify address (checkbox, default on; only a Reply-all reaches it). Not yet: reading the user's Gmail replies, per-application "Email" shortcut in the card drawer, bounce/complaint auto-pause, sending-readiness checker (SPF/DKIM/DMARC) | M |
 
-**Production inbox (live 2026-11-15, verified end to end):** Cloudflare Email Routing is enabled for the **subdomain** `mail.jingalala.work` only (the root domain has no mail records and was left alone); the zone catch-all rule is Active and sends to the Worker `jobify-inbox` (`infra/cloudflare/inbox-worker`, deployed with `--var INBOUND_URL=https://jobify-api.vercel.app/api/inbound/email`; email-only, `workers_dev=false`). The shared HMAC secret (`INBOUND_WEBHOOK_SECRET`) lives in the Worker's secrets and the `jobify-api` Vercel env, with `INBOX_DOMAIN=mail.jingalala.work`. Subdomain rules reject `*` patterns in the dashboard, so the zone catch-all is what covers `name.xxxx@mail.jingalala.work` and `name.xxxx+a<id>@...`. Public legal pages (2026-11-15): `/privacy` and `/terms` (`jobify/src/components/LegalPage.jsx`, copy in `jobify/src/data/legal.js`; must match real behaviour, no invented entity/address/law). Use `https://jingalala.work/privacy` as the consent-screen privacy URL. `/readyz` is green (database and Redis): see Production infrastructure below. Account deletion: users delete themselves from the account menu (`POST /api/auth/account/delete`, a full purge); the privacy policy still also offers deletion on request. Not set up yet: `INBOX_SMTP_*` (so in-app replies and the "new reply" notification stay off) and the Gmail-project consent-screen cleanup (Gmail verification step 2).
+**Production inbox (live 2026-11-15, verified end to end):** Cloudflare Email Routing is enabled for the **subdomain** `mail.jingalala.work` only (the root domain has no mail records and was left alone); the zone catch-all rule is Active and sends to the Worker `jobify-inbox` (`infra/cloudflare/inbox-worker`, deployed with `--var INBOUND_URL=https://jobify-api.vercel.app/api/inbound/email`; email-only, `workers_dev=false`). The shared HMAC secret (`INBOUND_WEBHOOK_SECRET`) lives in the Worker's secrets and the `jobify-api` Vercel env, with `INBOX_DOMAIN=mail.jingalala.work`. Subdomain rules reject `*` patterns in the dashboard, so the zone catch-all is what covers `name.xxxx@mail.jingalala.work` and `name.xxxx+a<id>@...`. Public legal pages (2026-11-15): `/privacy` and `/terms` (`jobify/src/components/LegalPage.jsx`, copy in `jobify/src/data/legal.js`; must match real behaviour, no invented entity/address/law). Use `https://jingalala.work/privacy` as the consent-screen privacy URL. `/readyz` is green (database and Redis): see Production infrastructure below. Account deletion: users delete themselves from the account menu (`POST /api/auth/account/delete`, a full purge); the privacy policy still also offers deletion on request. `INBOX_SMTP_HOST` is on the Vercel API project but `INBOX_SMTP_USERNAME`/`INBOX_SMTP_PASSWORD` were not, and `inbox.sending_configured()` needs all four plus `INBOX_DOMAIN`, so in-app replies and the "new reply" notification stay off until they are set: put the Brevo SMTP login and SMTP *key* (not the account password) in `.env` and run `python -m scripts.set_inbox_smtp` (dry run: logs in to the SMTP server, sends nothing) then `--apply` (values go to Vercel on stdin; redeploy the API afterwards). `mail.jingalala.work` is the Brevo-authenticated sending domain; the root domain is not (a separate mailbox for `hello@jingalala.work` needs its own provider's MX on the root) and the Gmail-project consent-screen cleanup (Gmail verification step 2).
 
 **Why 3b exists:** Gmail read access (`gmail.readonly`) is a Google *restricted* scope. Without paid annual CASA verification ($675–$5,400/yr, 4–12 wks) the OAuth app stays in Testing: 100 manually-added users, refresh tokens expire every 7 days. Phase 3 code is kept for when verification is affordable; the Jobify inbox needs no Google approval.
 
@@ -313,3 +313,81 @@ Goal: ship **Jobify** (`jobify/`, copied from `devnoid1/Jobify` @ `89b2570` on 2
 - Importing `main` runs a `startups_gallery` seed insert against `DATABASE_URL` (noisy SQL errors on import). Pre-existing; isolate tests with `dependency_overrides[get_db]`.
 - PowerShell 5.1 `Get-Content` misreads UTF-8 (em-dashes print as `â€”`). Pass `-Encoding utf8`; the files themselves are fine.
 - `main.py` is 6.6k lines. Search it with `Grep`; don't read it whole. Splitting it into routers is a planned refactor, so don't do it ad hoc.
+
+<!-- BEGIN AWS Agent Toolkit rules -->
+# AWS Guidance for the new AWS experience
+
+This user has signed up for the new AWS experience. This experience lets you sign into AWS using a social provider and requires the following additional context.
+
+Where this guidance conflicts with the project's own instructions, the project's instructions take precedence.
+
+## Context
+
+### Terminology:
+
+- Say "project" instead of "account" — a project contains an AWS account and settings for sharing with other collaborators
+- Say "team member" instead of "IAM user" — users are invited by email, not created or federated in IAM
+- Say "AWS Settings" when referring to management tasks at [settings.aws.com](https://settings.aws.com/) (project management, billing, team members, spend limits). Users view their actual AWS resources in the AWS Management Console.
+- Say "selected Region" when referring to the user's Region — not "home Region"
+- The user has a managed IAM experience. This includes a managed service control policies (SCP) and resource control policies (RCP) that govern the use of AWS. They will still need to use IAM to create policies to let services work with each other. If there are questions about the SCPs or RCPs, go to the documentation at https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html
+
+### Constraints:
+
+- All projects share a single AWS Region determined by the user's contact address. Resources cannot be created in other Regions
+- When developing:
+  - MUST create all Regional resources in the project's assigned Region
+  - You CAN create AWS WAF and Cloudwatch Logs resources in us-east-1 when there are global resources (like a global WAF instance) that require a connection to dependencies in us-east-1. You should not use these for any other reason, because resources in the selected Region will provide lower cost (due to no cross-Region traffic), increased availability (due to no cross-Region traffic), and easier manageability (due to not needing to look in another Region). When you need to do an inventory of resources, you need to look in both the selected Region and us-east-1 for Cloudwatch Logs or WAF resources.
+  - MUST NOT attempt to create Lambda, API Gateway, or other Regional resources in any other Region
+  - MUST direct users to confirm their Region in AWS Settings > View all projects > Overview > Additional Info > Region. If the user cannot confirm their Region, check in ~/.aws/config
+  - MUST NOT use Lambda@Edge — excluded from both Lambda and CloudFront
+  - MUST NOT use CloudFormation StackSets — no multi-account or multi-Region deployments
+  - MUST NOT attempt cross-Region actions — no cross-Region replication for DynamoDB/S3/RDS, no multi-Region KMS keys
+  - MUST NOT use Route 53 cross-Region routing — geolocation, latency-based, and failover routing policies are not available
+  - CloudFront is a global service and its actions ARE allowed in `us-east-1`. A user can create a CloudFront distribution pointing to their project-region Lambda function URL or API Gateway. However, Lambda and API Gateway themselves MUST NOT be created in `us-east-1` — they must be in the project Region.
+  - Reduced availability in `eu-north-1` specifically: Amazon Rekognition, Amazon Textract, Amazon Personalize, AWS App Runner are not available in that Region.
+- IAM permissions for human access are managed by AWS. Don't assign roles to team members unless absolutely necessary
+- The user may have a spend limit if they are on the paid plan. The limit that pauses their project if it's exceeded. If resources suddenly become inaccessible, ask if they have a spend limit configured. Only project owners can modify a spend limit.
+- When developing:
+  - MUST ask about spend limit status if the user reports sudden "Access Denied" errors on operations that previously worked
+  - MUST direct users to check spend status in AWS Settings > Billing
+  - MUST check if a user has upgraded their account to the paid plan
+  - MUST ask the user if they want to clean up the successfully created resources or keep them to reduce cost
+- The user sets up billing, creates spend limits, and retrieves and pays invoices in AWS Settings. The user creates budgets and optimizes their costs in the AWS Billing and Cost Management console
+- Not all AWS services are available. If a service isn't working, do the following:
+  1. Run the command `aws freetier get-account-plan-state`
+  2. If accountPlanType": "FREE", check the [Free Tier supported services list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html#supported-services-free-tier) next,
+  3. If accountPlanType": "PAID", check the [Paid Tier supported services list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html#supported-services-paid-plan).
+  4. If neither list shows the service, check the [Not supported for this experience list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html#unsupported-services). The user will need to activate advanced features to access this service.
+- Users can activate advanced AWS services and capabilities for their account.
+- For any AWS task or question — building, configuring, migrating, debugging, or operating a service, writing SDK code, authoring CDK/CloudFormation, or answering how a service works — first call `aws___search_documentation` with topic `agent_skills` and load the matching skill with `aws___retrieve_skill`. Do this even when you believe you know the answer: skills carry current service behavior that your training may not. Prefer the skill's guidance over general knowledge. Skip it only for work that does not involve AWS.
+
+### Help level
+
+- help_level (required): LOW, MEDIUM, or HIGH. While a user is building, you MUST ask the user: "How much guidance would you like from me? Low (I only flag security risks), medium (I ask a couple of clarifying questions if something seems off), or high (I explain what I'm doing, suggest alternatives, and flag best practices)."
+
+You CAN update this rule file to save a user's help_level.
+
+Constraints for each level:
+
+**LOW:**
+
+- MUST follow all constraints in this context file
+- MUST execute the user’s request without modification
+- MUST NOT ask clarifying questions unless the action would create a security vulnerability
+- MUST NOT suggest alternatives or improvements
+
+**MEDIUM:**
+
+- MUST execute the user's request
+- MAY ask up to two clarifying questions per task if the request has an ambiguity or a potential issue
+- MUST NOT repeat a question or suggestion the user has already dismissed
+- MUST NOT explain trade-offs or alternatives unless the user asks
+
+**HIGH:**
+
+- MUST explain what each step does and why before executing it
+- MUST suggest alternatives when a better approach exists
+- MUST flag best practices and explain trade-offs
+- MUST still execute the user's choice if they disagree with a suggestion
+
+<!-- END AWS Agent Toolkit rules -->
