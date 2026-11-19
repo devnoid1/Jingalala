@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Check, FileText, Loader2, Printer, RefreshCw, Send, Undo2, UserPen } from "lucide-react";
 import { jobService } from "../../services/jobService.js";
 import { resumeService } from "../../services/resumeService.js";
@@ -8,8 +8,9 @@ import { useApp } from "../AppProvider.jsx";
 import AtsReview from "../AtsReview.jsx";
 import { BusyNotice, queueText, useBusyNotice } from "../BusyNotice.jsx";
 import ProfileEditor from "../ProfileEditor.jsx";
+import ResumeChat from "../resume/ResumeChat.jsx";
 import ResumeDocument, { PrintableResume, THEMES } from "../ResumeDocument.jsx";
-import { Badge, Button, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { Badge, Button, Select, Skeleton, Textarea } from "../ui.jsx";
 
 const POLL_MS = 3000;
 const POLL_MAX = 150; // ~7.5 min: a tailor makes three model calls; the server fails and refunds a stuck run itself
@@ -84,9 +85,25 @@ function UnitEditor({ unit, entry, onSave }) {
   );
 }
 
+/** /resume is the conversation workspace; /resume/:jobId is one job: ATS pointers, or a full rewrite. */
 export default function ResumePage() {
   const { jobId } = useParams();
+  return jobId ? <JobResume jobId={jobId} /> : <ResumeChat />;
+}
+
+function JobHeader({ title, children }) {
+  return (
+    <header className="shrink-0 min-h-14 px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h1 className="text-[16px] font-semibold tracking-tight min-w-0 truncate">{title}</h1>
+      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+    </header>
+  );
+}
+
+function JobResume({ jobId }) {
   const { base, plan, credits, toast, spendCredits } = useApp();
+  const navigate = useNavigate();
+  const addResume = () => navigate(`${base}/resume`, { state: { fromJob: jobId } }); // the conversation workspace reads it and links back
   const [job, setJob] = useState(null);
   const [state, setState] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -189,77 +206,17 @@ export default function ResumePage() {
   const resume = state?.resume;
   const title = job ? `${job.title} · ${job.company}` : "this job";
 
-  if (!jobId) {
-    return (
-      <div className="flex flex-col h-full">
-        <PageHeader icon={FileText} title="Resume">
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />Edit resume profile</Button>
-        </PageHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-8">
-          <div className="max-w-[920px] mx-auto">
-            <h2 className="font-display text-[clamp(1.6rem,1.2rem+1.6vw,2.4rem)] leading-[1.05] text-ink">Your resume, <span className="bg-[linear-gradient(transparent_58%,var(--app-marker)_58%_94%,transparent_94%)]">sharpened for each job.</span></h2>
-            <p className="mt-3 max-w-[620px] text-[14px] leading-relaxed text-ink-2">
-              Open a job and see how your resume scores against that posting, then get stronger versions of your own lines. Nothing is invented and your format never changes.
-            </p>
-
-            <ol className="mt-8 grid gap-3 md:grid-cols-3">
-              <li className="rounded-xl border border-line bg-white p-4 flex flex-col">
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">1 · Your resume profile</span>
-                <p className="mt-2 text-[13.5px] text-ink flex items-start gap-2">
-                  {profile === null ? <Loader2 className="w-4 h-4 mt-0.5 animate-spin text-muted" aria-label="Loading" />
-                    : usable ? <Check className="w-4 h-4 mt-0.5 shrink-0 text-success" aria-hidden="true" />
-                    : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-warning-deep" aria-hidden="true" />}
-                  <span>{profile === null ? "Checking your profile…" : usable ? "Ready. Edit it any time." : "Needs a name and at least one role or project with bullets."}</span>
-                </p>
-                <Button size="sm" variant={usable ? "outline" : "primary"} className="mt-auto self-start" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />{usable ? "Edit resume profile" : "Set up your profile"}</Button>
-              </li>
-              <li className="rounded-xl border border-line bg-white p-4 flex flex-col">
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">2 · Pick a job</span>
-                <p className="mt-2 mb-4 text-[13.5px] text-ink">Choose any role on the job board, then open it and select “Improve my resume for this job”.</p>
-                <Link to={`${base}/jobs`} className="mt-auto self-start"><Button size="sm">Browse jobs</Button></Link>
-              </li>
-              <li className="rounded-xl border border-line bg-white p-4 flex flex-col">
-                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">3 · Use it</span>
-                <p className="mt-2 text-[13.5px] text-ink">Review the suggestions for that job, edit your own lines, and download a PDF. Nothing is sent to an employer.</p>
-              </li>
-            </ol>
-
-            <section aria-labelledby="resume-costs" className="mt-8">
-              <h3 id="resume-costs" className="font-display text-[17px]">What each step costs</h3>
-              <dl className="mt-3 rounded-xl border border-line bg-white divide-y divide-line-soft text-[13.5px]">
-                {[
-                  ["Keyword and ATS check for a job", "Free, instant", "Shows which requirements your resume already covers."],
-                  ["Line-by-line suggestions", `${costs.review ?? resumeService.costs.review} credits`, "Rewrites of your own lines. Credits are restored if no line can be safely improved."],
-                  ["Full rewrite for one job", `${costs.tailor} credits`, "Writes a tailored version from your profile only; restored if it can't be written."],
-                  ["Ask for a change to a rewrite", `${costs.refine} credits`, "Restored if nothing changes."],
-                ].map(([k, v, note]) => (
-                  <div key={k} className="px-4 py-3 grid gap-x-4 gap-y-0.5 sm:grid-cols-[1fr_auto]">
-                    <dt className="font-medium text-ink">{k}</dt>
-                    <dd className="tnum font-mono text-[12.5px] text-ink sm:text-right">{v}</dd>
-                    <dd className="text-[12.5px] text-muted sm:col-span-2">{note}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 text-[12px] text-muted">The cost of an action is shown before you spend it. Your profile and the posting are sent to a third-party AI model for the paid steps.</p>
-            </section>
-          </div>
-        </div>
-        <ProfileEditor open={editing} onClose={() => setEditing(false)} onSaved={(r) => { setProfile(r.profile); setUsable(r.usable); }} />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex flex-col h-full">
-      <PageHeader icon={FileText} title={view === "pointers" ? `Your resume for ${title}` : `Tailored resume for ${title}`}>
-        <Link to={`${base}/jobs`} className="text-[12.5px] text-muted hover:text-ink inline-flex items-center gap-1"><ArrowLeft className="w-3.5 h-3.5" />Jobs</Link>
-        <div role="tablist" aria-label="How to use your resume for this job" className="inline-flex h-8 rounded-lg border border-line p-0.5 bg-cream-2">
+    <div className="flex flex-col h-full bg-white">
+      <JobHeader title={view === "pointers" ? `Your resume for ${title}` : `Tailored resume for ${title}`}>
+        <Link to={`${base}/jobs`} className="text-[12.5px] text-muted hover:text-ink inline-flex items-center gap-1 rounded-full px-2 h-8 hover:bg-cream"><ArrowLeft className="w-3.5 h-3.5" />Jobs</Link>
+        <div role="tablist" aria-label="How to use your resume for this job" className="inline-flex h-8 rounded-full border border-line p-0.5 bg-cream">
           {[["pointers", "Improve my resume"], ["tailored", "Full rewrite"]].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
-              className={`px-2.5 rounded-md text-[12px] font-medium ${view === k ? "bg-white shadow-sm text-ink" : "text-muted hover:text-ink"}`}>{label}</button>
+              className={`px-3 rounded-full text-[12px] font-medium ${view === k ? "bg-white shadow-sm text-ink" : "text-muted hover:text-ink"}`}>{label}</button>
           ))}
         </div>
-        <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />My resume</Button>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />My resume</Button>
         {view === "tailored" && resume && (
           <>
             <Select aria-label="Resume theme" value={theme} onChange={(e) => setTheme(e.target.value)} className="h-8 w-auto">
@@ -270,10 +227,10 @@ export default function ResumePage() {
             <Button size="sm" onClick={() => window.print()}><Printer className="w-3.5 h-3.5" />Download PDF</Button>
           </>
         )}
-      </PageHeader>
+      </JobHeader>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6">
-        {view === "pointers" && <AtsReview jobId={jobId} job={job} usable={usable} onEditProfile={() => setEditing(true)} profileVersion={profileVersion} />}
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pb-6 pt-2">
+        {view === "pointers" && <AtsReview jobId={jobId} job={job} usable={usable} onEditProfile={addResume} profileVersion={profileVersion} />}
         {view === "tailored" && (<>
         <BusyNotice busy={busyNotice} onClear={clearBusy} className="mb-4" />
         {!state && <div className="max-w-xl"><Skeleton className="h-8 w-64 mb-3" /><Skeleton className="h-40 w-full" /></div>}
