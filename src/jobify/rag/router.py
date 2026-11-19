@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.jobify.rag import answer as rag_answer
 from src.jobify.rag import embeddings as emb
 from src.jobify.rag import indexer, store
@@ -47,9 +48,11 @@ def ask(body: Ask, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[
     if not emb.configured():
         raise _unavailable()
     try:
-        return rag_answer.ask(db, user, body.question, body.scope)
+        result = rag_answer.ask(db, user, body.question, body.scope)
     except RagError as exc:
         raise _unavailable() from exc
+    capture("rag_question_answered", {"scope": body.scope})
+    return result
 
 
 @router.post("/reindex-me")

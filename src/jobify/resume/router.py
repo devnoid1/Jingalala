@@ -90,7 +90,10 @@ def get_onboarding(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[
 
 @router.put("/me/onboarding")
 def put_onboarding(body: OnboardingBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
-    return onboarding.save(db, user, body.answers, body.completed)
+    result = onboarding.save(db, user, body.answers, body.completed)
+    if body.completed:
+        capture("onboarding_completed")
+    return result
 
 
 @router.post("/me/resume-profile/import-linkedin")
@@ -126,7 +129,9 @@ def write_resume(job_id: int, regenerate: bool = False, user: User = CURRENT_USE
 
 @router.post("/jobs/{job_id:int}/resume/refine", status_code=202)
 def refine_resume(job_id: int, body: RefineBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
-    return resume_studio.start_refine(db, user, job_id, body.request)
+    task = resume_studio.start_refine(db, user, job_id, body.request)
+    capture("resume_refinement_started", {"request_length": len(body.request)})
+    return task
 
 
 @router.patch("/jobs/{job_id:int}/resume/units/{unit_id:path}")
