@@ -4,6 +4,7 @@ jobify_founders_router.py — Phase 4 of the Jobify MVP: Founders + credit unloc
   GET  /api/founders?q&country&industry&hiringOnly&page&pageSize   list shape
   GET  /api/founders/facets                                        { countries, industries }
   POST /api/founders/{id}/unlock    charges credits once -> { ok, cost, state, company }
+  GET  /api/jobs/{id}/founders      the founders of that job's employer, if on file (job popup)
   GET  /api/me/founders/state       { saved: [], unlocked: [] }
   PUT  /api/me/founders/{id}/saved  { saved?: bool } (no body toggles) -> state
 
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.jobify.founders import service as jf
-from src.models import PortfolioCompany, SavedFounderCompany, User
+from src.models import Job, PortfolioCompany, SavedFounderCompany, User
 
 router = APIRouter(tags=["Jobify"])
 
@@ -49,6 +50,14 @@ def unlock(company_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION)
     result = jf.unlock(db, user, company_id)
     company = jf.load_companies(db, user, ids=[company_id])[0]
     return {"ok": True, "cost": result["cost"], "state": jf.user_state(db, user), "company": company}
+
+
+@router.get("/api/jobs/{job_id:int}/founders")
+def job_founders(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    return jf.for_job(db, user, job)
 
 
 @router.get("/api/me/founders/state")

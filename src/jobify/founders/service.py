@@ -303,6 +303,51 @@ def search(items: list[dict[str, Any]], q: str, country: str, industry: str, hir
     return out
 
 
+_LEGAL_SUFFIXES = ("inc", "llc", "ltd", "limited", "pvt ltd", "private limited", "corp", "corporation", "co", "gmbh")
+
+
+def _name_variants(name: str) -> set[str]:
+    """Spellings of an employer name that mean the same company ("Stripe, Inc." / "Stripe"). Exact matches only:
+    a prefix or fuzzy match would pair "Meta" with "Metabase" and show a stranger's founders."""
+    base = re.sub(r"\s+", " ", re.sub(r"[.,]", " ", (name or "").lower())).strip()
+    if not base:
+        return set()
+    core = base
+    for suffix in sorted(_LEGAL_SUFFIXES, key=len, reverse=True):
+        if core.endswith(f" {suffix}"):
+            core = core[: -len(suffix) - 1].strip()
+            break
+    out = {base, core, (name or "").strip().lower()}
+    out.update(f"{core} {suffix}" for suffix in _LEGAL_SUFFIXES)
+    return {v for v in out if v}
+
+
+def for_job(db: Session, user: User, job: Job) -> dict[str, Any]:
+    """The founders of a job's employer, from the same dataset as the Founders page, for this user.
+
+    {company: <company_ui or None>, unlocked: bool, unlockCost: int}. `company` is None when the employer is not in
+    the dataset or has no founders on file (nothing is guessed). Emails are present only when this user has unlocked
+    the company: the same rule and the same charge as the Founders page, via POST /api/founders/{id}/unlock."""
+    variants = _name_variants(job.company or "")
+    out: dict[str, Any] = {"company": None, "unlocked": False, "unlockCost": unlock_cost()}
+    if not variants:
+        return out
+    candidates = [c.id for c in db.query(PortfolioCompany.id).filter(func.lower(PortfolioCompany.name).in_(variants))]
+    if not candidates:
+        return out
+    with_founders = [r[0] for r in db.query(CompanyFounder.company_id).filter(CompanyFounder.company_id.in_(candidates)).distinct()]
+    if not with_founders:
+        return out
+    companies = load_companies(db, user, ids=with_founders)
+    if not companies:
+        return out
+    best = max(companies, key=lambda c: len(c["founders"]))
+    out["company"] = best
+    out["unlocked"] = db.query(FounderUnlock.id).filter(
+        FounderUnlock.user_id == user.id, FounderUnlock.company_id == int(best["id"])).first() is not None
+    return out
+
+
 def unlock(db: Session, user: User, company_id: int) -> dict[str, Any]:
     """Charge once and record the unlock. Returns {cost, already}. Raises HTTP 402 via credit_service."""
     if db.query(FounderUnlock.id).filter(FounderUnlock.user_id == user.id, FounderUnlock.company_id == company_id).first():

@@ -145,6 +145,7 @@ POST /api/jobs/capture
 GET /api/jobs/pending-outreach
 GET /api/jobs/{job_id:int}
 GET /api/jobs/{job_id:int}/ats
+GET /api/jobs/{job_id:int}/founders
 GET /api/jobs/{job_id:int}/resume
 POST /api/jobs/{job_id:int}/resume
 GET /api/jobs/{job_id:int}/resume-review
