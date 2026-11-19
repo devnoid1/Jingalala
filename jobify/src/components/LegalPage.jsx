@@ -20,38 +20,38 @@ function LegalPage({ path, doc, others }) {
   usePageTitle(path);
 
   return (
-    <main id="main-content" className="wrap pt-12 md:pt-20 pb-20 md:pb-28">
-      <Link to="/" className="link inline-flex items-center gap-2 text-[13.5px] font-body no-underline">
+    <main id="main-content" className="wrap pt-8 md:pt-14 pb-20 md:pb-28">
+      <Link to="/" className="btn btn-ghost !min-h-[44px] !px-5 !text-[13.5px]">
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to home
       </Link>
 
-      <header className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end pb-10 border-b border-ink">
-        <h1 className="lg:col-span-8 font-display text-[clamp(2.3rem,1.4rem+3.6vw,4.2rem)] leading-[1] tracking-[-0.04em] text-ink">{doc.title}</h1>
-        <p className="lg:col-span-4 font-mono text-[12.5px] uppercase tracking-[0.06em] text-muted">Last updated {doc.updated}</p>
+      <header className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end pb-10 border-b border-line">
+        <h1 className="lg:col-span-8 font-display text-[clamp(2.3rem,1.5rem+3.2vw,4rem)] leading-[1] tracking-[-0.04em] text-ink">{doc.title}</h1>
+        <p className="lg:col-span-4 lg:justify-self-end"><span className="tag-chip !text-[13px] !px-3.5 !py-1.5">Last updated {doc.updated}</span></p>
       </header>
 
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
         <nav aria-label="On this page" className="lg:col-span-3 lg:sticky lg:top-28 self-start">
-          <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-muted">On this page</p>
+          <p className="text-[13px] font-medium text-ink">On this page</p>
           <ol className="mt-4 border-l border-line space-y-0.5">
             {doc.sections.map((s) => (
               <li key={s.heading}>
-                <a href={`#${slug(s.heading)}`} className="block -ml-px border-l border-transparent py-1.5 pl-4 font-body text-[13.5px] leading-snug text-muted hover:border-ink hover:text-ink transition-colors">{s.heading}</a>
+                <a href={`#${slug(s.heading)}`} className="block -ml-px border-l border-transparent py-1.5 max-lg:flex max-lg:min-h-[44px] max-lg:items-center pl-4 text-[13.5px] leading-snug text-muted hover:border-brand hover:text-ink transition-colors">{s.heading}</a>
               </li>
             ))}
           </ol>
         </nav>
 
-        <article className="lg:col-span-9 max-w-[760px]">
-          <p className="font-body text-[17px] text-ink leading-[1.7]">{doc.intro}</p>
+        <article className="lg:col-span-9 max-w-[700px] min-w-0 [overflow-wrap:anywhere]">
+          <p className="text-[17px] text-ink leading-[1.7]">{doc.intro}</p>
 
           {doc.highlights && (
-            <dl className="mt-8 border-t border-ink rows">
+            <dl className="mt-8 rows card px-6">
               {doc.highlights.map(([k, v]) => (
                 <div key={k} className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-x-6 gap-y-1 py-4">
                   <dt className="font-display text-[17px] text-ink">{k}</dt>
-                  <dd className="font-body text-[14.5px] text-ink-2 leading-relaxed">{v}</dd>
+                  <dd className="text-[14.5px] text-ink-2 leading-relaxed">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -61,17 +61,17 @@ function LegalPage({ path, doc, others }) {
             <section key={s.heading} id={slug(s.heading)} className="mt-12 scroll-mt-28">
               <h2 className="font-display text-[26px] leading-tight tracking-[-0.03em] text-ink">{s.heading}</h2>
               {s.paragraphs?.map((p) => (
-                <p key={p} className="mt-4 font-body text-[15.5px] text-ink-2 leading-[1.75]">{p}</p>
+                <p key={p} className="mt-4 text-[15.5px] text-ink-2 leading-[1.75]">{p}</p>
               ))}
               {s.items && (
-                <ul className="mt-4 space-y-2.5 list-disc pl-5 marker:text-brand-800 font-body text-[15.5px] text-ink-2 leading-[1.7]">
+                <ul className="mt-4 space-y-2.5 list-disc pl-5 marker:text-brand text-[15.5px] text-ink-2 leading-[1.7]">
                   {s.items.map((i) => <li key={i}>{i}</li>)}
                 </ul>
               )}
             </section>
           ))}
 
-          <section className="mt-14 pt-6 border-t border-line font-body text-[14.5px] text-muted leading-relaxed">
+          <section className="mt-14 pt-6 border-t border-line text-[14.5px] text-muted leading-relaxed">
             <p>
               Questions? Email{" "}
               <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>

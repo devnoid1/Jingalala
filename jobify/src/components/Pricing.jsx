@@ -14,7 +14,7 @@ function Feature({ feature }) {
   const item = typeof feature === "string" ? { text: feature } : feature;
   return (
     <li className="flex items-start gap-2.5">
-      <Check className="w-4 h-4 mt-[3px] shrink-0 text-ink" aria-hidden="true" />
+      <Check className="w-4 h-4 mt-[3px] shrink-0 text-brand" strokeWidth={2.6} aria-hidden="true" />
       <span>{item.href ? <Link to={item.href} className={dotted}>{item.text}</Link> : item.text}</span>
     </li>
   );
@@ -42,9 +42,11 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
             aria-checked={yearly}
             aria-label={`Bill ${plan.name} yearly`}
             onClick={() => setYearly(!yearly)}
-            className={cn("relative w-9 h-5 rounded-full shrink-0 cursor-pointer transition-colors duration-200", yearly ? "bg-brand" : "bg-line-strong")}
+            className="-ml-1.5 w-11 h-11 shrink-0 cursor-pointer flex items-center justify-center rounded-full"
           >
-            <span className={cn("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200", yearly && "translate-x-4")} />
+            <span className={cn("relative block w-9 h-5 rounded-full transition-colors duration-200", yearly ? "bg-brand" : "bg-line-strong")}>
+              <span className={cn("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200", yearly && "translate-x-4")} />
+            </span>
           </button>
           <span className="font-body text-[13px] text-ink">Annually</span>
         </div>
@@ -131,14 +133,14 @@ export default function Pricing({ page = false }) {
   const Heading = page ? "h1" : "h2";
 
   return (
-    <Section id="pricing" fullWidth className="band band-rule">
+    <Section id="pricing" fullWidth className="band">
       <div className="wrap">
-        <p className="kicker">{page ? <b>Pricing</b> : <><b>04</b> / Pricing</>}</p>
-        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
-          <Heading className="lg:col-span-7 font-display text-section-h2 text-ink">
+        <div className="mx-auto max-w-[760px] flex flex-col items-center text-center">
+          <p className="kicker">{page ? <b>Pricing</b> : <><b>04</b> / Pricing</>}</p>
+          <Heading className="mt-6 font-display text-section-h2 text-ink">
             One plan for your <span className="marker">whole job search.</span>
           </Heading>
-          <p className="lg:col-span-5 font-body text-[16px] leading-relaxed text-ink-2">
+          <p className="mt-5 max-w-[540px] text-[16px] leading-relaxed text-ink-2">
             Two plans, one difference: how many AI credits you get each month. There is no free plan.{" "}
             <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
           </p>
@@ -147,7 +149,7 @@ export default function Pricing({ page = false }) {
         <PlanCards NameTag={page ? "h2" : "h3"} />
       </div>
 
-      <p className="mt-10 font-body text-[13px] leading-relaxed text-muted max-w-[760px]">
+      <p className="mt-10 mx-auto text-center text-[13px] leading-relaxed text-muted max-w-[760px]">
         Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel. All payments are final and non-refundable.{" "}
         <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>
         {!page && (

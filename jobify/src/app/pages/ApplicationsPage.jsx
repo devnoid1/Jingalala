@@ -12,7 +12,7 @@ import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input,
 import { cn } from "../../lib/utils.js";
 
 const fmt = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-const COLORS = ["#2563EB", "#059669", "#DC2626", "#7C3AED", "#D97706", "#0891B2", "#DB2777", "#002B24"];
+const COLORS = ["#2563EB", "#059669", "#DC2626", "#7C3AED", "#D97706", "#0891B2", "#DB2777", "var(--color-forest)"];
 const colorFor = (s) => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 
 const STATUS_LABEL = { not_connected: "Not connected", pending: "Connecting…", connected: "Gmail connected (simulated)", syncing: "Syncing…", failed: "Sync failed", disconnected: "Disconnected" };
@@ -30,7 +30,7 @@ const STATUS_TONE = { not_connected: "neutral", pending: "warning", connected: "
 function AppCard({ a, onOpen, onDragStart }) {
   return (
     <div draggable onDragStart={(e) => onDragStart(e, a.id)} className="rounded-xl border border-line bg-white p-3 shadow-xs cursor-grab active:cursor-grabbing">
-      <button type="button" onClick={() => onOpen(a)} className="w-full text-left" aria-label={`Open ${a.position} at ${a.company}`}>
+      <button type="button" onClick={() => onOpen(a)} className="w-full text-left">
         <div className="flex items-start gap-2.5">
           <Avatar label={a.company[0]} color={colorFor(a.company)} fg="#fff" square size={34} />
           <div className="min-w-0"><div className="text-[13.5px] font-semibold leading-snug">{a.position}</div><div className="text-[12px] text-muted">{a.company}</div></div>

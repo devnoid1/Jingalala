@@ -12,7 +12,7 @@ import { cn } from "../lib/utils.js";
  */
 
 const SAFE_URL = /^https?:\/\//i;
-const tone = (v) => (v >= 80 ? "#118D57" : v >= 60 ? "#EBAA20" : "#919EAB");
+const tone = (v) => (v >= 80 ? "var(--color-success)" : v >= 60 ? "var(--color-warning)" : "var(--color-faint)");
 
 function Section({ id, title, hint, children }) {
   return (
@@ -40,7 +40,7 @@ function MatchSection({ job, onSetupMatching }) {
   }
   return (
     <div className="space-y-5">
-      <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-medium bg-[#E8F6F0] text-[#0B7A54]">
+      <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-medium bg-success-soft text-success-deep">
         <Sparkles className="w-3 h-3" aria-hidden="true" />{d.score}% · {d.label}
       </span>
       {d.reasons.length > 0 && (
@@ -55,7 +55,7 @@ function MatchSection({ job, onSetupMatching }) {
         <ul className="space-y-2.5">
           {d.signals.map((s) => (
             <li key={s.key} className="grid grid-cols-[110px_1fr_44px] items-center gap-3">
-              <span className="text-muted">{s.label}<span className="text-faint"> · {s.weight}%</span></span>
+              <span className="text-muted">{s.label}<span> · {s.weight}%</span></span>
               <span className="h-1.5 rounded-full bg-line-soft overflow-hidden" role="presentation"><span className="block h-full rounded-full" style={{ width: `${s.value}%`, background: tone(s.value) }} /></span>
               <span className="text-right tabular-nums text-[12.5px]">{s.value}%</span>
             </li>
@@ -161,7 +161,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
           <nav aria-label="Job sections" className="shrink-0 sm:w-[168px] sm:border-r border-b sm:border-b-0 border-line-soft p-3 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto">
             {sections.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
-                className={cn("h-9 px-3 rounded-lg text-[13px] flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-[#F1F1F1] font-medium text-ink" : "text-muted hover:bg-cream-2")}>
+                className={cn("h-9 px-3 rounded-lg text-[13px] flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-cream-2 font-medium text-ink" : "text-muted hover:bg-cream-2")}>
                 {s.label}{s.n != null && <span className="text-[11px] text-muted">{s.n}</span>}
               </button>
             ))}

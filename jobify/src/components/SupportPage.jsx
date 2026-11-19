@@ -7,7 +7,7 @@ import FAQ from "./FAQ.jsx";
 import { IDENTITY, POLICY, SUPPORT_EMAIL, grievanceEmail, phoneHref } from "../data/business.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 
-const card = "block rounded-md bg-white border border-line p-6 text-left";
+const card = "card block p-6 text-left";
 
 const TOPICS = [
   ["Billing and receipts", `Every payment comes with a receipt from ${POLICY.paymentPartner}. If you cannot find it, email us from your account email and we will resend it.`, null],
@@ -22,7 +22,7 @@ const TOPICS = [
 /** /support: genuine ways to get help, what to do for the common requests, response times and escalation. */
 export default function SupportPage() {
   usePageTitle("/support");
-  const hover = "transition-colors hover:border-ink hover:bg-sun-soft";
+  const hover = "card-hover";
 
   return (
     <main id="main-content">
@@ -33,26 +33,26 @@ export default function SupportPage() {
       />
       <div className="wrap pb-16 md:pb-24 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <a href={`mailto:${SUPPORT_EMAIL}`} className={`${card} ${hover}`}>
-          <Mail className="w-5 h-5 text-ink" aria-hidden="true" />
-          <div className="mt-4 font-display text-[19px] text-ink">Email</div>
+          <span className="icon-tile"><Mail className="w-5 h-5" aria-hidden="true" /></span>
+          <div className="mt-5 font-display text-[20px] text-ink">Email</div>
           <div className="mt-1 font-body text-[14px] text-muted break-all">{SUPPORT_EMAIL}</div>
         </a>
         {IDENTITY.phone ? (
           <a href={phoneHref()} className={`${card} ${hover}`}>
-            <Phone className="w-5 h-5 text-ink" aria-hidden="true" />
-            <div className="mt-4 font-display text-[19px] text-ink">Phone</div>
+            <span className="icon-tile"><Phone className="w-5 h-5" aria-hidden="true" /></span>
+            <div className="mt-5 font-display text-[20px] text-ink">Phone</div>
             <div className="mt-1 font-body text-[14px] text-muted">{IDENTITY.phone}</div>
           </a>
         ) : (
           <Link to="/contact" className={`${card} ${hover}`}>
-            <Mail className="w-5 h-5 text-ink" aria-hidden="true" />
-            <div className="mt-4 font-display text-[19px] text-ink">Contact form</div>
+            <span className="icon-tile"><Mail className="w-5 h-5" aria-hidden="true" /></span>
+            <div className="mt-5 font-display text-[20px] text-ink">Contact form</div>
             <div className="mt-1 font-body text-[14px] text-muted">Send us a message</div>
           </Link>
         )}
         <div className={card}>
-          <Clock className="w-5 h-5 text-ink" aria-hidden="true" />
-          <div className="mt-4 font-display text-[19px] text-ink">Response time</div>
+          <span className="icon-tile"><Clock className="w-5 h-5" aria-hidden="true" /></span>
+          <div className="mt-5 font-display text-[20px] text-ink">Response time</div>
           <div className="mt-1 font-body text-[14px] text-muted">
             {POLICY.supportResponse.replace(/^./, (c) => c.toUpperCase())}
             {IDENTITY.supportHours && <span className="block">{IDENTITY.supportHours}</span>}
@@ -60,22 +60,22 @@ export default function SupportPage() {
         </div>
       </div>
 
-      <Section fullWidth className="band bg-cream-2 band-rule">
+      <Section fullWidth className="band band-quiet">
         <div className="wrap">
           <p className="kicker"><b>Common requests</b></p>
-          <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-x-14 border-t border-ink">
+          <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4">
             {TOPICS.map(([title, body, link]) => (
-              <li key={title} className="py-6 border-b border-line">
-                <h2 className="font-display text-[21px] leading-tight text-ink">{title}</h2>
+              <li key={title} className="card p-6 sm:p-7">
+                <h2 className="font-display text-[22px] leading-tight text-ink">{title}</h2>
                 <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed">{body}</p>
-                {link && <Link to={link[0]} className="link mt-3 inline-block font-body text-[14px]">{link[1]}</Link>}
+                {link && <Link to={link[0]} className="link mt-2 inline-flex items-center min-h-[44px] text-[14px]">{link[1]}</Link>}
               </li>
             ))}
           </ul>
         </div>
       </Section>
 
-      <Section fullWidth className="band">
+      <Section fullWidth className="band band-white">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
           <h2 className="lg:col-span-4 font-display text-card-h3 text-ink">If it is not resolved</h2>
           <div className="lg:col-span-8 max-w-[680px]">

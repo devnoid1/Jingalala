@@ -55,7 +55,7 @@ export default function AccountButton() {
               <button type="button" role="menuitem" onClick={signOut} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-cream-2 text-left">
                 <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
               </button>
-              <button type="button" role="menuitem" onClick={() => setConfirming(true)} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-[#FDECEC] text-[#B42318] text-left">
+              <button type="button" role="menuitem" onClick={() => setConfirming(true)} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-danger-soft text-danger-deep text-left">
                 <Trash2 className="w-4 h-4" aria-hidden="true" /> Delete account…
               </button>
             </div>
@@ -63,12 +63,12 @@ export default function AccountButton() {
             <div className="mt-3 border-t border-line-soft pt-3">
               <p className="text-[12.5px] text-ink-2">This permanently deletes your profile, applications, inbox and resumes. It can't be undone. Type <b>{user.email}</b> to confirm.</p>
               <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type your email to confirm" autoComplete="off"
-                className="mt-2 h-9 w-full rounded-lg border border-[#D8D8D8] px-2 text-[13px]" />
-              {error && <p role="alert" className="mt-2 text-[12px] text-[#B42318]">{error}</p>}
+                className="mt-2 h-9 w-full rounded-lg border border-line-strong px-2 text-[13px]" />
+              {error && <p role="alert" className="mt-2 text-[12px] text-danger-deep">{error}</p>}
               <div className="mt-3 flex gap-2">
                 <button type="button" onClick={() => { setConfirming(false); setTyped(""); setError(""); }} className="h-9 flex-1 rounded-lg border border-line hover:bg-cream-2">Cancel</button>
                 <button type="button" onClick={remove} disabled={busy || typed.trim().toLowerCase() !== user.email.toLowerCase()}
-                  className="h-9 flex-1 rounded-lg bg-[#B42318] text-white disabled:opacity-40">{busy ? "Deleting…" : "Delete"}</button>
+                  className="h-9 flex-1 rounded-lg bg-danger-deep text-white disabled:opacity-40">{busy ? "Deleting…" : "Delete"}</button>
               </div>
             </div>
           )}

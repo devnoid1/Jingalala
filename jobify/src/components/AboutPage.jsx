@@ -43,13 +43,13 @@ export default function AboutPage() {
         intro="Jingalala is a job-search workspace. It brings finding roles, tailoring resumes, tracking applications and reading replies into one place, so you spend your time applying instead of juggling spreadsheets and tabs."
       />
 
-      <Section fullWidth className="band band-rule !pt-14">
+      <Section fullWidth className="band !pt-8">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <h2 className="lg:col-span-4 font-display text-card-h3 text-ink lg:sticky lg:top-28 self-start">What Jingalala does</h2>
-          <ol className="lg:col-span-8 border-t border-ink rows">
+          <ol className="lg:col-span-8 rows card px-6 sm:px-9">
             {WHAT_IT_DOES.map(([title, body], i) => (
-              <li key={title} className="grid grid-cols-[40px_1fr] gap-x-3 py-6">
-                <span className="font-mono text-[13px] text-brand-800 pt-1">{String(i + 1).padStart(2, "0")}</span>
+              <li key={title} className="grid grid-cols-[48px_1fr] gap-x-3 py-7">
+                <span className="step-n">{String(i + 1).padStart(2, "0")}</span>
                 <div>
                   <h3 className="font-display text-[22px] leading-tight text-ink">{title}</h3>
                   <p className="mt-2 font-body text-[15px] leading-relaxed text-ink-2 max-w-[640px]">{body}</p>
@@ -60,28 +60,28 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <Section fullWidth className="band bg-cream-2 band-rule">
+      <Section fullWidth className="band band-quiet">
         <div className="wrap grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-14">
           <div>
             <h2 className="font-display text-card-h3 text-ink">What we do</h2>
-            <ul className="mt-5 border-t border-ink rows font-body text-[15px] text-ink-2">
+            <ul className="mt-5 rows card px-6 text-[15px] text-ink-2">
               {DOES.map((t) => (
-                <li key={t} className="flex gap-3 py-4"><Check className="w-4 h-4 mt-1 shrink-0 text-success" aria-hidden="true" /><span>{t}</span></li>
+                <li key={t} className="flex gap-3 py-4"><span className="tick mt-0.5"><Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" /></span><span>{t}</span></li>
               ))}
             </ul>
           </div>
           <div>
             <h2 className="font-display text-card-h3 text-ink">What we never do</h2>
-            <ul className="mt-5 border-t border-ink rows font-body text-[15px] text-ink-2">
+            <ul className="mt-5 rows card px-6 text-[15px] text-ink-2">
               {DOES_NOT.map((t) => (
-                <li key={t} className="flex gap-3 py-4"><X className="w-4 h-4 mt-1 shrink-0 text-danger-deep" aria-hidden="true" /><span>{t}</span></li>
+                <li key={t} className="flex gap-3 py-4"><span className="mt-0.5 inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger-deep"><X className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" /></span><span>{t}</span></li>
               ))}
             </ul>
           </div>
         </div>
       </Section>
 
-      <Section fullWidth className="band band-rule">
+      <Section fullWidth className="band">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-7">
             <h2 className="font-display text-card-h3 text-ink">How Jingalala earns money</h2>
@@ -103,7 +103,7 @@ export default function AboutPage() {
             <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
               Jingalala is an independent product. Here is who to contact and where the business is registered.
             </p>
-            <IdentityList className="mt-4 border-t border-ink" />
+            <IdentityList className="mt-4 card px-6 py-2" />
           </div>
         </div>
       </Section>

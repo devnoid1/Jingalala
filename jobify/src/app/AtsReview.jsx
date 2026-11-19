@@ -31,7 +31,7 @@ function Highlighted({ text, keywords = [] }) {
   return text.split(rx).map((seg, i) => {
     if (!seg) return null;
     if (/^\[[^\]]+\]$/.test(seg)) return <mark key={i} title="A number only you know: fill it in, or delete it" className="rounded px-1 bg-warning-soft text-warning-deep font-medium">{seg}</mark>;
-    if (keywords.some((k) => k.toLowerCase() === seg.toLowerCase())) return <mark key={i} title="A keyword from the posting" className="rounded px-1 bg-[#E4F6EE] text-success font-medium">{seg}</mark>;
+    if (keywords.some((k) => k.toLowerCase() === seg.toLowerCase())) return <mark key={i} title="A keyword from the posting" className="rounded px-1 bg-leaf-soft text-brand-deep font-medium">{seg}</mark>;
     return <React.Fragment key={i}>{seg}</React.Fragment>;
   });
 }
@@ -105,7 +105,7 @@ function ProofCard({ requirements }) {
             <p className="font-medium text-ink-2">{r.requirement}</p>
             {r.quote
               ? <p className="mt-0.5 text-muted flex gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" aria-hidden="true" /><span><span className="italic">“{r.quote}”</span> <span className="text-faint">· {r.where}</span></span></p>
-              : <p className="mt-0.5 text-faint">No line shows this yet.</p>}
+              : <p className="mt-0.5 text-muted">No line shows this yet.</p>}
           </li>
         ))}
       </ul>
@@ -116,12 +116,12 @@ function ProofCard({ requirements }) {
 function RewriteCard({ p, onCopy, onDismiss }) {
   const applied = p.status === "applied";
   return (
-    <article className={cn("rounded-xl border bg-white p-4", applied ? "border-[#CDEBDC]" : "border-line")}>
+    <article className={cn("rounded-xl border bg-white p-4", applied ? "border-brand-200" : "border-line")}>
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[12px] font-medium text-ink-2 mr-1">{p.title}</span>
         {p.issues?.map((i) => <Badge key={i} tone="neutral" className="text-[11px]">{i}</Badge>)}
       </div>
-      <p className="mt-3 text-[11px] uppercase tracking-wide text-faint">Your line</p>
+      <p className="mt-3 text-[11px] uppercase tracking-wide text-muted">Your line</p>
       <p className="text-[13px] text-muted leading-relaxed">{p.original}</p>
       <div className="mt-2.5 rounded-lg bg-success-soft border border-line p-3">
         <p className="text-[11px] uppercase tracking-wide text-success">Stronger</p>
@@ -142,7 +142,7 @@ function TipCard({ p, onDone, onDismiss, doneLabel = "Mark done" }) {
   const Icon = ICONS[p.kind] || Lightbulb;
   const done = p.status === "applied";
   return (
-    <article className={cn("rounded-xl border bg-white p-4 flex gap-3", done ? "border-[#CDEBDC]" : "border-line")}>
+    <article className={cn("rounded-xl border bg-white p-4 flex gap-3", done ? "border-brand-200" : "border-line")}>
       <span className="w-8 h-8 shrink-0 rounded-lg bg-cream-2 flex items-center justify-center"><Icon className="w-4 h-4 text-ink-2" aria-hidden="true" /></span>
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold">{p.title}</p>

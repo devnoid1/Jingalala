@@ -18,8 +18,8 @@ const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUs
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
 function MatchBar({ value, none }) {
-  if (none) return <span className="text-[12.5px] text-faint" title="Add your skills and target roles to see a match">—</span>;
-  const color = value >= 85 ? "#118D57" : value >= 75 ? "#EBAA20" : "#919EAB";
+  if (none) return <span className="text-[12.5px] text-muted" title="Add your skills and target roles to see a match">—</span>;
+  const color = value >= 85 ? "var(--color-success)" : value >= 75 ? "var(--color-warning)" : "var(--color-faint)";
   return (
     <div className="flex items-center gap-2">
       <div className="w-[140px] h-1.5 rounded-full bg-line-soft overflow-hidden" role="presentation"><div style={{ width: `${value}%`, background: color }} className="h-full rounded-full" /></div>
@@ -266,11 +266,12 @@ export default function JobsPage() {
             <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} src={j.logo} />
-                <div className="min-w-0 flex-1"><div className="font-medium text-[14px]">{j.title}</div><div className="text-[12.5px] text-muted">{j.company}</div></div>
+                <div className="min-w-0 flex-1"><div className="font-medium text-[14px] truncate">{j.title}</div><div className="text-[12.5px] text-muted truncate">{j.company}</div></div>
                 <span className="text-[13px] font-semibold">{noMatch ? "—" : `${j.match}%`}</span>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
-                <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{j.location}</span><span>{j.experience}</span><span>{j.salary}</span><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge>
+              {/* One line only (the row has a fixed height for the virtual list): the location gives way first. */}
+              <div className="mt-3 flex flex-nowrap items-center gap-x-2.5 text-[12px] text-muted">
+                <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="w-3 h-3 shrink-0" /><span className="truncate">{j.location}</span></span><span className="shrink-0 whitespace-nowrap">{j.experience}</span><span className="shrink-0 whitespace-nowrap">{j.salary}</span><Badge tone={modeTone[j.workMode]} className="shrink-0">{j.workMode}</Badge>
               </div>
             </button>
           </li>

@@ -54,13 +54,13 @@ export const preloadPublicPage = (pathname) =>
   PAGE_BY_PATH[pathname.replace(/\/+$/, "") || "/"]?.preload() ?? Promise.resolve();
 
 // Below the fold: placeholders of their real height until near the viewport (components/deferred.jsx).
-const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 900, order: 1 });
-const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { id: "features", minHeight: 1100, order: 2 });
-const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 760, order: 3 });
-const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1108, order: 4 });
-const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 894, order: 5 });
-const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 722, order: 6 });
-const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 646, order: 7 });
+const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 1750, order: 1 });
+const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { id: "features", minHeight: 1200, order: 2 });
+const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 930, order: 3 });
+const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1300, order: 4 });
+const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 1440, order: 5 });
+const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 850, order: 6 });
+const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 660, order: 7 });
 
 /**
  * Main Jingalala Landing Page

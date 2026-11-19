@@ -6,11 +6,11 @@ import React from "react";
  */
 export default function PageHeader({ eyebrow, title, intro, children }) {
   return (
-    <header className="wrap pt-14 md:pt-24 pb-10 md:pb-16">
+    <header className="wrap pt-10 md:pt-16 pb-10 md:pb-14">
       {eyebrow && <p className="kicker"><b>{eyebrow}</b></p>}
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
-        <h1 className="lg:col-span-8 font-display text-[clamp(2.4rem,1.4rem+4vw,4.6rem)] leading-[0.99] tracking-[-0.042em] text-ink">{title}</h1>
-        {intro && <p className="lg:col-span-4 font-body text-[16px] leading-relaxed text-ink-2">{intro}</p>}
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
+        <h1 className="lg:col-span-8 font-display text-[clamp(2.4rem,1.5rem+3.6vw,4.4rem)] leading-[1] tracking-[-0.04em] text-ink">{title}</h1>
+        {intro && <p className="lg:col-span-4 text-[16px] leading-relaxed text-ink-2">{intro}</p>}
       </div>
       {children}
     </header>

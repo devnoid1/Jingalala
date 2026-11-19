@@ -39,7 +39,7 @@ export default function MobileCta() {
       aria-hidden={!show}
       inert={!show}
       className={cn(
-        "md:hidden fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-xl border border-line bg-white/95 px-4 py-2.5 shadow-app backdrop-blur-sm",
+        "lg:hidden fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-full border border-line bg-white py-2 pl-5 pr-2 shadow-app",
         "motion-safe:transition-[transform,opacity] motion-safe:duration-300",
         show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0"
       )}
@@ -48,7 +48,7 @@ export default function MobileCta() {
         <span className="font-semibold text-ink">First week ${BASIC.intro.amount}</span>, then ${BASIC.monthly}/month.
         <br />Cancel any time.
       </p>
-      <Link to="/signup" className="inline-flex h-10 shrink-0 items-center justify-center rounded-[10px] bg-brand px-5 font-body text-[14px] font-medium text-white hover:bg-brand-hover">
+      <Link to="/signup" className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-6 font-body text-[14px] font-medium text-white hover:bg-brand-hover">
         Get Started
       </Link>
     </div>

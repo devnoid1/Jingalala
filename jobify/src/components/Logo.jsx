@@ -22,14 +22,14 @@ export default function Logo({
       onClick={onClick}
       aria-label="Jingalala Home"
       className={cn(
-        "inline-flex items-center gap-2.5 select-none transition-opacity hover:opacity-90 focus-visible:rounded-md", onDark ? "text-white" : "text-ink",
+        "inline-flex items-center gap-2.5 min-h-[44px] select-none transition-opacity hover:opacity-90 focus-visible:rounded-md", onDark ? "text-white" : "text-ink",
         className
       )}
     >
       {/* Sleek Jingalala Geometric Monogram */}
       <div
         style={{ width: iconSize, height: iconSize }}
-        className={cn("rounded-lg flex items-center justify-center shrink-0", onDark ? "bg-sun text-ink" : "bg-brand text-white")}
+        className={cn("rounded-lg flex items-center justify-center shrink-0", onDark ? "bg-leaf text-forest" : "bg-brand text-white")}
         aria-hidden="true"
       >
         <svg
@@ -56,7 +56,7 @@ export default function Logo({
             isFooter ? "wordmark-footer" : "wordmark-nav"
           )}
         >
-          Jingalala<span className={onDark ? "text-sun" : "text-brand"} aria-hidden="true">.</span>
+          Jingalala<span className={onDark ? "text-leaf" : "text-brand"} aria-hidden="true">.</span>
         </span>
       )}
     </Link>
