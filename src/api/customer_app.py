@@ -88,11 +88,6 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     )
     register_error_handlers(app)
-    posthog_client = analytics.get_client()     # None unless POSTHOG_PROJECT_TOKEN and POSTHOG_HOST are set
-    if posthog_client:
-        from posthog.integrations.asgi import PosthogASGIMiddleware
-
-        app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 
     # The routers `enforce_route_policy` lets customers reach, plus the admin ops router.
     from src.api.health import router as health_router
@@ -125,6 +120,9 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def trace_middleware(request: Request, call_next):
+        analytics_token = analytics.begin_request(
+            request.headers.get("x-analytics-disabled", "").strip().lower() in {"1", "true", "yes"}
+        )
         tid = safe_trace_id(request.headers.get("X-Trace-ID"))      # client ids are validated (log injection)
         token = trace_id_var.set(tid)
         request.state.trace_id = tid
@@ -136,19 +134,29 @@ def create_app() -> FastAPI:
             log.info("[%s] %s %s -> %d in %.0fms", tid, request.method, request.url.path, response.status_code,
                      duration_ms)
             if posthog_log:
-                posthog_log.info(
-                    "customer_api_request_completed",
-                    extra={
-                        "http_method": request.method,
-                        "http_status_code": response.status_code,
-                        "duration_ms": duration_ms,
-                    },
-                )
+                if not analytics.is_opted_out():
+                    posthog_log.info(
+                        "customer_api_request_completed",
+                        extra={
+                            "http_method": request.method,
+                            "http_status_code": response.status_code,
+                            "duration_ms": duration_ms,
+                        },
+                    )
+            route = getattr(request.scope.get("route"), "path", "")
+            if route.startswith("/api/") and route not in {"/api/health", "/api/healthz"}:
+                analytics.capture("api_request_completed", {
+                    "method": request.method,
+                    "route": route,
+                    "status_code": response.status_code,
+                    "duration_ms": duration_ms,
+                    "environment": settings.env,
+                })
             return response
         except Exception as exc:
             duration_ms = round((time.time() - started) * 1000, 2)
             log.error("[%s] request failed: %s %s: %s", tid, request.method, request.url.path, exc, exc_info=True)
-            if posthog_log:
+            if posthog_log and not analytics.is_opted_out():
                 posthog_log.warning(
                     "customer_api_request_failed",
                     extra={
@@ -160,6 +168,7 @@ def create_app() -> FastAPI:
                                 status_code=500, headers={"X-Trace-ID": tid})
         finally:
             trace_id_var.reset(token)
+            analytics.end_request(analytics_token)
 
     return app
 

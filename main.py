@@ -317,10 +317,8 @@ posthog_log = configure_posthog_log_capture(
     settings.posthog_host,
 )
 
-# One lazy, optional client shared with the customer app and the workers (src/core/analytics.py); the `posthog`
-# package is only imported when both variables are set. Nothing may `from main import posthog_client`.
-posthog_client = analytics.get_client()
-if posthog_client is None and not analytics.is_configured() and not settings.is_production:
+# PostHog is lazy and optional (src/core/analytics.py). Nothing may `from main import posthog_client`.
+if not analytics.is_configured() and not settings.is_production:
     for variable, value in (
         ("POSTHOG_PROJECT_TOKEN", settings.posthog_project_token),
         ("POSTHOG_HOST", settings.posthog_host),
@@ -851,11 +849,6 @@ app = FastAPI(
     redoc_url="/redoc" if settings.api_docs_enabled else None,
     openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
-if posthog_client:
-    from posthog.integrations.asgi import PosthogASGIMiddleware
-
-    app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
-
 # Uvicorn's access log prints full URLs; never write OAuth authorization codes or state to logs.
 import re as _re
 _OAUTH_QS = _re.compile(r"([?&](?:code|state)=)[^&\s\"]+")
@@ -1037,6 +1030,9 @@ async def trace_middleware(request: Request, call_next):
     
     Requirements: 23.5, 25.2, 33.1
     """
+    analytics_token = analytics.begin_request(
+        request.headers.get("x-analytics-disabled", "").strip().lower() in {"1", "true", "yes"}
+    )
     # Generate unique trace ID (full UUID for better uniqueness)
     # Accept trace ID from client if provided (for distributed tracing)
     tid = safe_trace_id(request.headers.get("X-Trace-ID"))  # client ids are validated (log injection)
@@ -1082,7 +1078,7 @@ async def trace_middleware(request: Request, call_next):
             resp.status_code,
             duration_ms,
         )
-        if posthog_log:
+        if posthog_log and not analytics.is_opted_out():
             posthog_log.info(
                 "api_request_completed",
                 extra={
@@ -1091,6 +1087,15 @@ async def trace_middleware(request: Request, call_next):
                     "duration_ms": round(duration_ms, 2),
                 },
             )
+        route = getattr(request.scope.get("route"), "path", "")
+        if route.startswith("/api/") and route not in {"/api/health", "/api/healthz"}:
+            analytics.capture("api_request_completed", {
+                "method": request.method,
+                "route": route,
+                "status_code": resp.status_code,
+                "duration_ms": round(duration_ms, 2),
+                "environment": settings.env,
+            })
         
         return resp
         
@@ -1108,7 +1113,7 @@ async def trace_middleware(request: Request, call_next):
             str(exc),
             exc_info=True,
         )
-        if posthog_log:
+        if posthog_log and not analytics.is_opted_out():
             posthog_log.warning(
                 "api_request_failed",
                 extra={
@@ -1128,6 +1133,7 @@ async def trace_middleware(request: Request, call_next):
     
     finally:
         trace_id_var.reset(_trace_token)
+        analytics.end_request(analytics_token)
         # Clear correlation ID for async_pipeline (cleanup)
         if _ASYNC_PIPELINE_OK:
             try:
