@@ -35,7 +35,10 @@ async function getClient() {
   if (!clientPromise) {
     clientPromise = import("posthog-js")
       .then(({ default: posthog }) => {
-        if (!isAnalyticsEnabled()) return null;
+        if (!isAnalyticsEnabled()) {
+          clientPromise = undefined;
+          return null;
+        }
         posthog.init(env.posthogKey, {
           api_host: env.posthogHost,
           autocapture: false,
@@ -101,5 +104,5 @@ export async function identifyAnalyticsUser(userId) {
 }
 
 export function resetAnalyticsIdentity() {
-  if (isAnalyticsEnabled()) client?.reset();
+  client?.reset();
 }

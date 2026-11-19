@@ -120,7 +120,7 @@ class InterviewLLMStreamer:
                     from google import genai
                     from src.core.analytics import get_client
 
-                    posthog_client = get_client()   # shared, lazy, None when PostHog is unconfigured
+                    posthog_client = get_client() if generation_context.analytics_enabled else None
                     if posthog_client is not None:
                         from posthog.ai.gemini import Client
 

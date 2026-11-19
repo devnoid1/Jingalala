@@ -58,6 +58,10 @@ export default function AnalyticsControls() {
 
   useEffect(() => {
     if (!isLoaded) return undefined;
+    if (!isAnalyticsConfigured()) {
+      setReadyIdentity(identity);
+      return undefined;
+    }
     let active = true;
     setReadyIdentity(null);
 
@@ -149,8 +153,8 @@ export default function AnalyticsControls() {
         <aside className="fixed bottom-4 left-4 z-[80] max-w-[min(94vw,560px)] rounded-xl border border-line bg-white p-4 shadow-xl text-ink"
           aria-label="Analytics notice">
           <p className="text-[13px] leading-relaxed">
-            We use PostHog to measure page views and product usage. We do not send your resume, messages, email address,
-            or AI prompts and responses.             You can turn analytics off at any time in{" "}
+            We use PostHog to measure page views and product usage.             We do not send your resume, messages, email address,
+            or AI prompts and responses. You can turn analytics off at any time in{" "}
             <Link to="/privacy" onClick={dismissNotice} className="underline underline-offset-2">the Privacy Policy</Link>.
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
