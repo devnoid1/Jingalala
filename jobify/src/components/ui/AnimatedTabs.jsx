@@ -55,7 +55,7 @@ export default function AnimatedTabs({
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={cn(
                 "relative pb-3 pt-2 text-[14px] sm:text-[15px] font-medium transition-colors focus-visible:rounded-sm",
-                isActive ? "text-[#1C1C1C]" : "text-[#8A8A8A] hover:text-[#5C5C5C]"
+                isActive ? "text-ink" : "text-muted hover:text-ink"
               )}
             >
               <span className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export default function AnimatedTabs({
               {isActive && (
                 <motion.div
                   layoutId="active-tab-indicator"
-                  className="absolute bottom-0 inset-x-0 h-[2px] bg-[#1C1C1C]"
+                  className="absolute bottom-0 inset-x-0 h-[2px] bg-brand"
                   transition={{ type: "spring", stiffness: 380, damping: 30 }}
                 />
               )}

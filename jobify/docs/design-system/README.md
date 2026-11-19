@@ -1,294 +1,336 @@
 # Jingalala Design System
 
-The visual language of [jingalala.work](https://jingalala.work): colour, type, spacing, components and the rules for
-extending them. It is modelled on the look of [pangram.com](https://www.pangram.com/): warm cream paper, near-black ink,
-deep forest-green bands, **one** hot orange for action, pastel highlights, and a refined serif for headings.
+The visual language of [jingalala.work](https://jingalala.work), **one system** for the marketing site, the policy pages and the
+signed-in product: colour, type, spacing, shape, components and the rules for extending them. Direction name: **Paper & Moss**.
 
-> **Scope.** This system changes how Jingalala *looks*. It never changes what the site *says or does*: copy, prices,
-> policies, features and information architecture are defined elsewhere (`src/data/`) and are untouched by design work.
+> **Scope.** This system changes how Jingalala *looks*. It never changes what the site *says or does*. Copy, prices, plans,
+> policies, business identity, SEO metadata and the compliance checks live in `src/data/` and `scripts/check-compliance.mjs` and
+> are untouched by design work (see [section 12](#12-protected-files-and-content-rules)).
 
 ---
 
-## 1. Principles
+## 1. Direction and principles
 
-1. **One action colour.** Orange (`brand`) means "do this". If something is orange and not clickable, it is wrong.
-2. **Warm, not white.** Pages sit on cream; white is reserved for cards that lift off it.
-3. **Serif for voice, sans for work.** Headings are serif; everything you read, click or type is sans.
-4. **Dark is a band, not a mode.** Forest green appears as full-width bands and raised panels (How it works, call to action,
-   footer). There is no dark theme.
-5. **Pastels are punctuation.** Pink, sky and yellow label things (tag chips) and decorate corners. They never carry meaning alone.
-6. **Tokens, never hex.** Components use token class names (`bg-cream`, `text-ink`). A raw `#hex` in a component is a bug.
+The art direction is taken from [granola.ai](https://www.granola.ai/), from Granola's own note on its rebrand ("a new look for
+Granola": a calm presence with energy underneath; approachable, a bit rough around the edges, sharp enough to feel like a serious tool;
+the green kept but given a proper system), and from the 40 Granola website sections saved in the team's Mobbin collection. The note
+names no colour values, so the reference palette was measured from the live site's computed styles (paper `#F7F7F2`, olive action
+`#5B6F00`, lime `#B2C248`, text `#292929`); Jingalala's own values in section 2 differ and were chosen for contrast on its content.
+What carries over is the system: warm paper, an olive-green action colour, a lime that carries emphasis, oversized friendly headlines,
+pill-shaped controls, hairline-bordered soft cards, and product shown inside a window on a coloured stage. Jingalala keeps its own
+identity (a job-search workspace, its logo, its words, its structure); no Granola asset, copy or layout is reproduced.
+
+| Granola reference | What was taken | Where it lives in Jingalala |
+|---|---|---|
+| Floating navigation capsule | White pill, 12 px from the top, one green call to action | `components/Navbar.jsx`, `.nav-shell` `.nav-pill` |
+| Hero | Oversized headline, centred, product underneath | `components/Hero.jsx` |
+| Window on a lime stage | Product capture inside a window frame on a coloured panel | `.stage` `.window` (hero, how it works, final call to action) |
+| How it works | Numbered cards, then the product | `components/HowItWorks.jsx` |
+| Feature grids | Soft white cards, icon tile, short title | `components/EverythingYouNeed.jsx` |
+| Dark band | One deep band for the trust statements | `components/Controls.jsx` (`.band-dark`, forest green) |
+| Pricing | Centred header, two plan cards, check lists | `components/Pricing.jsx`, `.plan-card` |
+| FAQ | Hairline accordion, round plus control | `components/FAQ.jsx` (native `<details>`) |
+| Contact | Two calm cards | `components/Contact.jsx` |
+| Closing call to action | White window on a lime stage | `components/FinalCTA.jsx` |
+| Footer | Link columns and a very large wordmark | `components/Footer.jsx`, `.giant-mark` |
+
+**Adopted:** palette logic, pill controls, window-and-stage product framing, soft cards, big wordmark footer.
+**Adapted:** Granola's serif display face becomes Bricolage Grotesque (the brief's primary font); its black "Download" buttons
+become Jingalala's moss-green "Get Started"; its dark band is forest green instead of near-black.
+**Rejected, on purpose:** customer logo walls, testimonial and tweet grids, case-study cards, a team grid, "SOC 2" style claims and
+halftone collage artwork. Jingalala has no customers, reviews or certifications to show, and the compliance checker forbids
+inventing them. Sections such as "Trust" use plain statements the product enforces instead.
+
+Principles
+
+1. **One action colour.** Moss green means "do this". If something is moss and not clickable, it is wrong.
+2. **Warm, not white.** Pages sit on paper; white is for cards that lift off it.
+3. **Display for voice, Poppins for work.** Bricolage Grotesque for headlines; Poppins for everything you read, click or type.
+4. **Dark is a band, not a mode.** Forest green appears as full-width bands and in the sign-in panel. There is no dark theme.
+5. **Lime is emphasis, never status.** It highlights a phrase, frames a product shot, fills one band. Status uses its own pairs.
+6. **Tokens, never hex.** Components use token class names. A raw `#hex` in a component is a bug (exceptions in section 13).
 
 ---
 
 ## 2. Colour
 
-All colours are defined once, in `src/styles/globals.css` inside `@theme`. Tailwind turns each into utilities
-(`bg-*`, `text-*`, `border-*`, `ring-*`, `from-*` ...), so `--color-cream` becomes `bg-cream`.
+Every colour is defined once, in `src/styles/globals.css` inside `@theme`. Tailwind turns each `--color-*` into utilities
+(`bg-*`, `text-*`, `border-*`, `ring-*`, `fill-*`, `stroke-*`), so `--color-cream` becomes `bg-cream`. Token **names** are stable
+(`cream` = paper, `brand` = action green, `forest` = dark band); only their values changed in the redesign. There is no per-area
+palette: `.pub` (public pages) and `.app` (product) share these values and differ only in shape and density.
 
-### Surfaces
-
-| Token | Hex | Use |
-|---|---|---|
-| `cream` | `#F8F7F6` | Page background, every section |
-| `cream-2` | `#F1EFEC` | Inputs, chips, hover fills, sidebar highlights |
-| `paper` / `white` | `#FFFFFF` | Cards that sit on cream, the floating navigation |
-
-### Ink (text)
-
-| Token | Hex | Use | Contrast on cream / white |
-|---|---|---|---|
-| `ink` | `#090A0B` | Headings, primary text | 18.5 : 1 |
-| `ink-2` | `#3F4A55` | Body copy, labels | 8.5 : 1 |
-| `muted` | `#5A6772` | Secondary text, captions, hints | 5.4 : 1 / 5.8 : 1 (5.1 : 1 on `cream-2`) |
-| `faint` | `#919EAB` | Placeholders, disabled, decorative only | 2.6 : 1, **never for real text** |
-
-### Hairlines
+### Surfaces and ink
 
 | Token | Hex | Use |
 |---|---|---|
-| `line` | `#E6E3DE` | Card and input borders |
-| `line-soft` | `#EDEAE5` | Dividers inside a card |
-| `line-strong` | `#D5D1CB` | Dotted patterns, scrollbar thumb |
+| `cream` | `#F7F7F2` | Warm paper: page background |
+| `cream-2` | `#EEEEE5` | Inputs, chips, hover fills, quiet bands |
+| `paper` / `white` | `#FFFFFF` | Cards, the navigation capsule, windows |
+| `ink` | `#20241F` | Headings and primary text |
+| `ink-2` | `#3E443B` | Body text |
+| `muted` | `#5F655B` | Secondary text, captions, hints |
+| `faint` | `#8F958A` | Placeholders and decoration only, **never real text** |
+| `line` / `line-soft` / `line-strong` | `#E2E3D8` / `#ECECE3` / `#C9CCBB` | Card and input borders, dividers, outlined buttons |
 
-### Brand
+### Brand greens
 
 | Token | Hex | Use |
 |---|---|---|
-| `brand` | `#FF6106` | Primary buttons, active toggles, the logo mark, the tag chip corner |
-| `brand-hover` | `#CC4A00` | Hover state of a brand button |
-| `brand-deep` | `#9A3412` | Orange used **as text** on cream (column headings, small caps). 6.8 : 1 |
-| `brand-tint` | `#FEC3B0` | Selection highlight, soft secondary fills, tag chip (peach) |
-
-**Text on a brand button is white** (`bg-brand text-white`, medium weight). White on `#FF6106` is 3.0 : 1, which passes AA only for large text (18.66 px bold or 24 px), so keep these buttons at their current size or larger and never use white-on-orange for body text. The hover colour `brand-hover` (`#CC4A00`) is a deeper orange that reaches 4.6 : 1 with white. If a stricter AA pass is required, darken `brand` for buttons only (for example `#C84700`, 4.8 : 1).
-
-### Shades (hierarchy)
-
-Use the base token for the default, a lighter step for a soft fill, a deeper step for text on that fill. Every pair below was
-measured; do not mix pairs that are not listed.
-
-| Family | Tokens | Use | Verified pair (contrast) |
-|---|---|---|---|
-| **Brand scale** | `brand-50 #FFF4ED`, `100 #FFE6D5`, `200 #FFCBAA`, `300 #FFA66E`, `400 #FF8433`, `500 #FF6106` (= `brand`), `600 #E85A00`, `700 #CC4A00` (= `brand-hover`), `800 #9A3412` (= `brand-deep`), `900 #7C2D12` | 50 to 200: soft fills and borders (secondary button, hover). 300 to 400: accents on dark. 700: pressed / hover **background**. 800 to 900: orange as **text** | `brand-800` on `brand-50` 6.8 : 1; `brand-900` on `brand-100` 7.8 : 1; white on `brand-700` 4.6 : 1; `brand-300` on `forest-3` 9.0 : 1 |
-| **Forest tints** | `forest-50 #ECF4F2`, `100 #D3E6E1`, `200 #A6CDC4`, `300 #6FAEA0`, `400 #338B7A` | Light surfaces that belong to the dark family | `forest` on `forest-50` 13.7 : 1; `forest` on `forest-100` 11.8 : 1 |
-| **Sky** | `sky` (chip / shape), `sky-soft #E6F3FD`, `sky-deep #1D5F8F` | Informational chips | `sky-deep` on `sky-soft` 6.0 : 1 |
-| **Sun** | `sun`, `sun-soft #FFF6CF`, `sun-deep #7A5B00` | Highlights, warnings | `sun-deep` on `sun-soft` 5.8 : 1 |
-| **Lilac** | `lilac`, `lilac-soft #FAE8FF`, `lilac-deep #7A2A8A` | Tags, "Review" badge | `lilac-deep` on `lilac-soft` 7.2 : 1 |
-| **Status** | `success-soft/-deep`, `warning-soft/-deep`, `danger-soft/-deep`, `info-soft/-deep` | `Badge` tones (`src/app/ui.jsx`), hero status badges | 5.8 / 6.0 / 5.6 / 4.9 : 1 |
-
-Rules of thumb: **never** put `brand-700` or lighter orange as text on cream (4.3 : 1 or lower); use `brand-800`. Use
-the numbered brand steps and the `-soft` / `-deep` pairs; never invent an in-between hex.
+| `brand` (= `brand-500`) | `#4A6B17` | Primary buttons, active toggles, logo tile, selected states |
+| `brand-hover` (= `brand-700`) | `#3A5512` | Hover and pressed background |
+| `brand-deep` (= `brand-800`) | `#2F4510` | Green used **as text** on paper, pale and lime |
+| `brand-tint` / `brand-100` | `#E4EDC9` | Soft fill: kicker pill, soft button |
+| `brand-50` / `200` / `300` / `400` | `#F3F7E6` / `#CFE0A3` / `#B9D25A` / `#8CAB36` | Soft fills; accents on dark (`300` = `leaf`) |
+| `brand-600` / `900` | `#416014` / `#223209` | Reserved shades |
+| `leaf` | `#B9D25A` | The lime: stage panels, highlighter, band, accent on forest |
+| `leaf-soft` | `#EAF1C8` | Tag chips, keyword highlight |
+| `pale` | `#E5F0E2` | Check discs, icon tiles |
 
 ### Forest (dark bands)
 
 | Token | Hex | Use |
 |---|---|---|
-| `forest` | `#002B24` | Footer band, call-to-action card, dark panels, the "BEST VALUE" banner |
-| `forest-2` | `#004038` | Raised surface on a forest band |
-| `forest-3` | `#001F1A` | Deepest band background (How it works) |
-| `forest-4` | `#083428` | Reserved for a third level of depth |
+| `forest` | `#173F2A` | Trust band, sign-in panel, "Best value" banner, help button |
+| `forest-2` / `3` / `4` | `#1F5036` / `#112E1F` / `#194A33` | Raised and deepest surfaces on a band |
+| `forest-50` ... `400` | `#E7F0EA` `#D0E2D6` `#A5C8B1` `#6FA687` `#3C7F58` | Light surfaces of the dark family |
 
-On forest use `cream` (14.3 : 1), `sun` (12.4 : 1) for a highlighted heading, `white/70` for body, `brand-tint` for small labels.
+On forest use `white` (11.8 : 1), `white/80` (8.2 : 1), `white/70` for the smallest copy (6.6 : 1) and `leaf` for accents (7.0 : 1).
 
 ### Pastels and status
 
-| Token | Hex | Use |
+| Token | Fill / text | Use |
 |---|---|---|
-| `lilac` | `#F4BEFF` | Tag chip (default), hero tag |
-| `sky` | `#AAD8F9` | Tag chip, decorative triangles |
-| `sun` | `#FFE782` | Tag chip, decorative triangles, headline on forest |
-| `success` | `#118D57` | Positive status |
+| `sun` | `#F2C94C`, `sun-soft #FBF1D2`, `sun-deep #6F5200` | Warnings, mid scores, the "Demo" banner |
+| `lilac` | `#DCD3F0`, `-soft #F1EDFA`, `-deep #54398F` | Tags |
+| `sky` | `#BFDDF2`, `-soft #E8F3FB`, `-deep #1D5F8F` | Information |
+| `success` | `#2F7D32`, `-soft #E4F2E5`, `-deep #1F5E26` | Positive |
+| `warning` | `#B7791F` (graphics only, 3.6 : 1 on white), `-soft #FBF1D9`, `-deep #7A5200` | Caution; mid scores in rings and bars |
+| `danger` | `-soft #FCE8E6`, `-deep #B42318` | Errors, destructive |
+| `info` | `-soft #E8F1FB`, `-deep #1D5FA0` | Neutral information |
 
-Functional colours inside the app (error red, warning amber, info blue) keep their own values: they carry meaning and are not
-part of the brand palette.
+Status colours always pair a `-soft` fill with its `-deep` text and always carry an icon or words: colour is never the only signal.
+
+### Measured contrast (WCAG 2.2, computed from the hex values)
+
+| Pair | Ratio | | Pair | Ratio |
+|---|---|---|---|---|
+| ink on paper | 14.7 : 1 | | white on `brand` (primary button) | 6.2 : 1 |
+| ink-2 on paper | 9.3 : 1 | | white on `brand-hover` | 8.4 : 1 |
+| muted on paper / white / cream-2 | 5.6 / 6.0 / 5.1 : 1 | | `brand` as text on paper | 5.7 : 1 |
+| muted on pale | 5.1 : 1 | | `brand-deep` on paper | 9.9 : 1 |
+| ink on `leaf` | 9.3 : 1 | | `brand-deep` on `brand-100` (kicker) | 8.7 : 1 |
+| `brand-deep` on `leaf` | 6.3 : 1 | | `brand-deep` on `leaf-soft` (tag chip) | 9.1 : 1 |
+| paper on `forest` | 11.0 : 1 | | `leaf` on `forest` | 7.0 : 1 |
+| success-deep on success-soft | 6.8 : 1 | | danger-deep on danger-soft | 5.6 : 1 |
+| warning-deep on warning-soft | 6.2 : 1 | | info-deep on info-soft | 5.8 : 1 |
+| `faint` on white (decoration only) | 3.1 : 1 | | white on danger-deep | 6.6 : 1 |
+
+Rules: do not put `brand-400` or lighter green as text on paper; use `brand` or `brand-deep`. Never invent an in-between hex: add a
+token to `@theme` first and add its measured pair here.
 
 ---
 
 ## 3. Typography
 
-Loaded from Google Fonts in `index.html`; defined in `@theme` as `--font-display`, `--font-sans`, `--font-mono`.
+Two families, both open-licensed (SIL OFL) and **self-hosted** in `public/fonts/` (latin subset, `font-display: swap`):
 
-| Role | Family | Notes |
-|---|---|---|
-| Display (headings, prices, plan names, wordmark) | **Newsreader** | Weight 400, optical sizing on. The closest free match to the reference's warm, high-contrast serif |
-| Body and UI | **Inter** | 400 / 500 / 600 |
-| Data, small technical labels | **IBM Plex Mono** | Only for price footnotes such as "First week, then $5/Mo" |
+| Role | Family | Files | Weights |
+|---|---|---|---|
+| Display: hero, page and section titles, card titles, wordmark, prices, step numerals | **Bricolage Grotesque** | `bricolage-grotesque-latin.woff2` (variable, 77 KB) | 500 to 700 (headings use 600, wordmark 700) |
+| Everything else: body, buttons, nav, forms, tables, legal text, tooltips, app UI | **Poppins** | `poppins-400-latin.woff2`, `-500-`, `-600-` (8 KB each) | 400, 500, 600 |
 
-### Classes
+Tokens: `--font-display`, `--font-sans` (Poppins) and `--font-mono`, which is **aliased to Poppins**: there is no third family.
+`.font-mono` and `.tnum` give tabular numerals so prices and credit counts line up. Inter, Newsreader and IBM Plex Mono are gone.
+
+Loading: `@font-face` is in `src/styles/globals.css`; `index.html` preloads the display face and Poppins 400/500 (the weights above the
+fold); Poppins 600 loads on first use. Metric-matched fallbacks (`Bricolage Fallback`, `Poppins Fallback`, Arial with size and
+ascent overrides) keep the layout steady while the files arrive. No third-party font host is contacted, so the report-only CSP
+allows `font-src 'self'` only.
+
+### Type scale
 
 | Class | Size (fluid) | Use |
 |---|---|---|
-| `font-display text-hero-h1` | 44 to 72 px | Home hero only |
-| `font-display text-section-h2` | 36 to 56 px | Section and page headings |
-| `font-display text-card-h3` | 22 to 28 px | Card titles |
-| `font-body` | 14 to 17 px | Everything else |
+| `font-display text-hero-h1` | 40 to 72 px | Home hero only |
+| `font-display text-section-h2` | 32 to 56 px | Section and page titles |
+| `font-display text-card-h3` | 21 to 26 px | Card and sub-section titles |
+| `text-[17px]` / `[16px]` | 17 / 16 px | Lead paragraphs |
+| `text-[15px]` / `[14.5px]` | 15 / 14.5 px | Body copy in cards and lists |
+| `text-[13px]` to `[14px]` | 13 to 14 px | Captions, hints, legal footers, nav |
 
-Rules: headings are weight 400 (the class wins over stray `font-bold`); tracking is `-0.02em` on display; body measure stays
-under 75 characters; the display face is never used below 18 px.
+Rules: display text is `font-weight: 600` with `-0.03em` to `-0.04em` tracking and balanced wrapping (set once in `.font-display`, so a
+stray `font-bold` cannot override it); body line height is 1.6 to 1.75; paragraphs stay under `--measure` (66 ch; legal text 700 px).
+The display face is not used below 17 px. On the public pages labels are sentence-case Poppins 500 (no small caps, no monospace); the product sidebar keeps its small uppercase section labels.
 
 ---
 
-## 4. Shape, depth, spacing
+## 4. Spacing and layout
+
+Base unit **4 px** (Tailwind's default spacing scale). Use the scale `4 8 12 16 20 24 32 40 48 64 80 96 120`; one-off values are bugs.
+
+| Layout token | Value | Use |
+|---|---|---|
+| `--container` | 1200 px | `.wrap` maximum width |
+| `--gutter` | `clamp(20px, 4vw, 40px)` | Horizontal padding of `.wrap` (20 px on phones) |
+| `--section-y` | `clamp(72px, 9vw, 120px)` | Vertical padding of `.band` (`.band-tight`: 48 to 80 px) |
+| `--measure` | 66 ch | Reading width |
+
+| Gap | Value |
+|---|---|
+| Kicker to heading | 24 px (`mt-6`) |
+| Heading to description | 20 to 24 px |
+| Description to buttons | 32 to 36 px |
+| Card grid | 12 px (phones/tablets), 16 px (desktop) |
+| Card padding | 20 to 36 px (`p-5` to `p-9`) |
+
+Breakpoints (Tailwind): `sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536. Layouts are built mobile-first and re-composed (stack, reorder,
+re-crop), not just scaled. Tested widths: 320, 360, 375, 390, 393, 414, 430, 768, 1024, 1280, 1440, 1600, 1920.
+
+---
+
+## 5. Shape, borders and elevation
 
 | Thing | Value |
 |---|---|
-| Button radius | `10px` (`rounded-[10px]`), rectangles, not pills |
-| Card radius | `20px`; feature and CTA cards `24 to 28px` |
-| Chip radius | `3px` (square on purpose) |
-| Pills | Only status badges, toggles and avatars |
-| Section rhythm | `py-16 md:py-24`; content max width `1120 to 1240px`; gutters `px-5 sm:px-8` |
-| Shadows | Warm and soft: `shadow-subtle` (cards), `shadow-app` (floating panels), `shadow-card-hover` |
-| Signature corner | `card-corner-tr` / `card-corner-bl` give one large 56 px corner |
-
-Space more above a heading than below it; keep related items tight and separate groups generously.
+| Buttons, chips, nav, inputs' action buttons | Pill (`border-radius: 9999px`) |
+| Radius scale | `md` 8 / `lg` 12 / `xl` 16 / `2xl` 24 / `3xl` 32 px (marketing); the product layer uses 6 / 10 / 14 / 18 |
+| Cards | 24 px; stage panel 32 px (24 px on phones); window 24 px (18 on phones); plan card 28 px |
+| Inputs | 12 px radius, 1 px `line-strong` border, `brand` border on focus |
+| Borders | 1 px hairlines in `line`; strong outlines `line-strong`; the featured plan card uses `brand` |
+| Elevation | `--shadow-subtle` (cards on hover, nav), `--shadow-lift` (windows, menus). No blur filters, no glass |
 
 ---
 
-## 5. Components
+## 6. Components
 
-| Component | File | What defines it |
+All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper of every public page); product-only shapes live in
+`src/styles/app.css` (scoped to `.app`). Both read the same tokens.
+
+| Component | Class / file | Definition |
 |---|---|---|
-| **Primary button** | classes on `Link`/`button` | `bg-brand text-white hover:bg-brand-hover rounded-[10px] font-medium`, 44 to 48 px tall |
-| **Secondary button** | same | `bg-cream-2` or `bg-white border border-line`, ink text |
-| **Dashboard buttons** | `src/app/ui.jsx` | `Button` primary / outline / ghost / danger |
-| **Tag chip** | `.tag-chip` in `globals.css` | Pastel rectangle, uppercase 11 px, tiny orange mark on its top-left corner. Variants `tag-lilac` (default) `tag-sky` `tag-sun` `tag-peach` |
-| **Floating navigation** | `components/Navbar.jsx` | White rounded card with hairline border, 12 px from the top edge, orange "Get Started" |
-| **Logo** | `components/Logo.jsx` | Orange rounded mark with a forest glyph, serif wordmark, orange full stop |
-| **Forest band** | `HowItWorks.jsx` | `bg-forest-3` with `pattern-grid-forest`; cream heading, `white/70` body |
-| **Call-to-action card** | `FinalCTA.jsx` | `bg-forest`, `sun` heading, two pastel corner triangles |
-| **Footer** | `components/Footer.jsx` | Forest band holding a cream card; orange column headings; pastel triangles top right |
-| **Plan card** | `components/Pricing.jsx` | White card, grey switch bar, dark "BEST VALUE" banner, mono intro-price line, orange CTA on the featured plan |
-| **Decorative shapes** | `.shape-tri-sky`, `.shape-tri-sun`, `.shape-sq-brand` | `aria-hidden`, never carry meaning |
+| **Primary button** | `.btn` | Moss pill, white 500 text, 48 px tall (`.btn-lg` 56 px). Hover `brand-hover`, active moves 1 px |
+| **Soft button** | `.btn .btn-soft` | `brand-100` fill, `brand-deep` text |
+| **Outline button** | `.btn .btn-ghost` | Transparent, `line-strong` border; hover white with an ink border |
+| **On a dark band** | `.btn-on-dark`, `.btn-line-on-dark` | Lime fill with ink text; white outline |
+| **Text link** | `.link` | Ink with a hairline underline that turns moss on hover |
+| **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` | White capsule, 60 px high; current page is a `brand-100` pill; mobile menu is an overlay sheet |
+| **Kicker** | `.kicker` | Pill label above a heading (`brand-100` fill, `brand-deep` text) |
+| **Chip** | `.chip`, `.tag-chip` | Hero eyebrow with a lime lead tag; small `leaf-soft` tag |
+| **Highlighter** | `.marker` | Lime bar behind the lower part of a phrase; one per heading at most |
+| **Window** | `.window`, `.window-bar` | Rounded white frame with three decorative dots; holds a real capture |
+| **Stage** | `.stage` (`-quiet`, `-forest`) | The coloured panel a window sits on |
+| **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 24 px radius, 1 px hairline; hover lifts 2 px |
+| **Icon tile** | `.icon-tile` | 44 px rounded square, `pale` fill, green glyph |
+| **Step numeral** | `.step-n` | 36 px moss disc, white numeral (real text) |
+| **Check disc** | `.tick` | 24 px `pale` disc with a green check; lists of things that are true |
+| **Rows** | `.rows` | Hairline-separated list items inside a card |
+| **Plan card** | `.plan-card` (`components/Pricing.jsx`, shared with `/plans`) | 28 px radius, billing switch, featured card has a moss outline; CTA is a pill |
+| **FAQ** | `components/FAQ.jsx` | Native `<details name="faq">`; 64 px rows; a round plus control that rotates |
+| **Form field** | `Contact.jsx` | 48 px inputs, 12 px radius, visible label above, errors in a `danger` notice with an icon |
+| **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, legal row, decorative wordmark (`aria-hidden`) |
+| **Mobile CTA** | `MobileCta.jsx` | Pill bar with price and a green button; appears after the first screen, steps aside near the footer |
+| **Logo** | `PubLogo.jsx` (public), `Logo.jsx` (app) | Moss tile with a white J and a lime tick, Bricolage wordmark; lime tile on dark |
+| **Product shell** | `src/app/DashboardLayout.jsx`, `ui.jsx` | Sidebar, `Button`, `Badge`, `Notice`, credit `.meter`, `.nav-active` bar |
+
+States: every control defines default, hover, focus-visible, active and disabled, and (where it saves data) a loading state. Disabled controls drop to
+60% opacity with a not-allowed cursor; loading buttons keep their size and change their label ("Opening...", "Deleting...").
 
 ---
 
-## 6. Responsive behaviour
+## 7. Accessibility
 
-Mobile first, tested at 390 px, 768 px, 1280 px and 1440 px.
-
-- Navigation: floating card on every size; below `md` the links move into a rounded drawer under the card.
-- Pricing cards: side by side from `md`, stacked below; the banner spacer that aligns the two cards is hidden when stacked.
-- Footer card: link columns collapse to two across, then one.
-- Decorative triangles on the hero are hidden below `lg`; the footer triangles scale down.
-- Type is fluid (`clamp`), so no heading needs a breakpoint override.
-
----
-
-## 7. Motion and states
-
-- Sections reveal with one gentle fade-up (`reveal-init` / `reveal-active`), disabled for `prefers-reduced-motion`.
-- Hover: colour changes only (`brand` to `brand-hover`, ink to a stronger ink); no scale beyond `active:scale-[0.98]`.
-- **Focus ring: 2 px `brand`, 3 px offset**, visible on cream, white and forest.
-- Browser surfaces are themed too: text selection (`brand-tint`), caret (`brand`), scrollbars (`line-strong` on `cream`).
+- Body text is at least 4.5 : 1 everywhere (section 2); large text at least 3 : 1. `faint` is decoration and placeholders only.
+- **Focus ring: 2 px `brand`, 3 px offset**, visible on paper, white, lime and (via `.on-dark`) forest, where it turns lime.
+- Colour never carries meaning alone: status badges, errors and the plan switch also use text or icons.
+- Touch targets are at least 44 x 44 px on phones: nav buttons, form controls, footer links, FAQ rows, plan-card links.
+- Semantic landmarks: skip link, `<header>`, `<nav aria-label>`, `<main id="main-content">`, `<footer>`; one `<h1>` per page and an ordered heading outline.
+- The FAQ is native `<details>`, so keyboard and screen-reader behaviour is the browser's own and every answer is in the static HTML.
+- Decorative elements (window dots, stage, giant wordmark, icon tiles) are `aria-hidden` or empty of text.
+- `prefers-reduced-motion` removes the section reveal, the hover lift and every transition (`globals.css`, `public.css`, `app.css`).
 
 ---
 
-## 8. Accessibility
+## 8. Motion
 
-- Body text is at least 4.5 : 1 everywhere (see the contrast columns above); large text at least 3 : 1.
-- `faint` is decorative only. Placeholders use it because the label above them carries the meaning.
-- Colour never carries meaning alone: plan state, status badges and errors also have text or icons.
-- Every interactive element has a visible focus state and a hit area of at least 40 px on touch layouts.
-
----
-
-## 9. Do and don't
-
-| Do | Don't |
-|---|---|
-| `bg-cream`, `text-ink`, `border-line` | `bg-[#F8F7F6]`, `text-[#090A0B]` |
-| One orange button per view | Two competing orange buttons |
-| White text on orange buttons, nowhere else | White text on orange for small body copy |
-| Pastel chip above a heading | Pastel fills as body backgrounds |
-| Serif for headings and prices | Serif for UI labels or below 18 px |
-| Extend `@theme` first, then use the new token | Add a one-off colour in a component |
+Restrained: one gentle fade-up per section (`reveal-init`/`reveal-active`, 500 ms), a 2 px hover lift on linked cards, a 150 to 200 ms
+colour step on buttons, a rotating plus on the FAQ. No parallax, no continuous background animation, no scroll-jacking, no shaders or
+video. Everything is off under reduced motion and content is visible without JavaScript.
 
 ---
 
-## 10. Extending the system
+## 9. Responsive behaviour
 
-1. Add the token to `@theme` in `src/styles/globals.css`.
-2. Use it through its utility name (`bg-yourtoken`).
-3. Document it in the tables above, with its contrast on the surfaces it will sit on.
-4. Run `npm run check` (types, build, pre-render and the compliance checker) and look at the page at 390 px and 1440 px.
+- **Navigation:** the capsule stays on every size; below `md` the links move into an overlay sheet opened by a 44 px button.
+- **Hero:** centred and stacked at every width; the product window is full width on a lime stage (cropped tighter on phones so rows stay legible).
+- **How it works:** four cards in a row at `lg`, two at `sm`, one on phones, then the board window.
+- **Features:** a 7/5 pair of large cards then three small ones at `lg`; single column below.
+- **Pricing:** two plan cards from `md`, stacked below; the banner spacer is hidden when stacked.
+- **Footer:** four link columns, two across on phones; the wordmark scales with the viewport (`20.5vw`, capped at 280 px).
+- **Legal pages:** a sticky "On this page" list at `lg`, a single column below.
+- Verified: no horizontal overflow at 320 to 1920 px on every public page, the app screens, sign-in and plans.
+
+---
+
+## 10. Imagery and brand assets
+
+- **Product first.** Marketing visuals are unedited captures of the `/demo` workspace (sample data, labelled as such) in
+  `public/assets/product/{jobs,applications,founders}.webp`, 1440 x 900. **Re-shoot them whenever the app UI changes**:
+  run the app, open `/demo/jobs`, `/demo/applications` and `/demo/founders` at 1440 x 900 with the Help launcher hidden, and save as
+  webp (quality about 0.84). The `.crop-*` classes in `public.css` position each capture; check them after a re-shoot.
+- **Photography:** Pexels only (free for commercial use), self-hosted in `public/assets/images/` with credits in `src/data/images.js`;
+  never hotlinked, never Pinterest. The redesigned pages currently use product captures only.
+- **Generated brand assets** (not stock): `public/favicon.svg`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` (full-bleed moss
+  square, glyph inside the maskable safe zone) and the 1200 x 630 social card `og-image.png` (headline, logo, a hero capture on a lime stage).
+  They contain hex values because an image cannot read CSS tokens: `#4A6B17` (brand), `#B9D25A` (leaf), `#F7F7F2` (cream), `#20241F` (ink).
+- Every `<img>` has `alt`, intrinsic `width`/`height`, `decoding="async"`, and `loading="lazy"` below the first screen (the hero capture is `fetchpriority="high"`).
+
+---
+
+## 11. Performance
+
+Fonts are self-hosted and preloaded (about 100 KB for the three above-the-fold files); there is no third-party font request. The entry chunk
+stays near 100 KB, below-the-fold sections load on demand (`components/deferred.jsx`), pages are route-split and pre-rendered to static HTML,
+and decorative effects are CSS-only (no blur, no filters, no video). Layout shift is guarded by intrinsic image sizes, metric-matched font
+fallbacks and fixed-height placeholders for deferred sections.
+
+---
+
+## 12. Protected files and content rules
+
+Design work edits CSS, class names and layout. It must not change the wording, values or behaviour of:
+
+`src/data/business.js` · `src/data/legal.js` · `src/data/plans.js` · `src/data/seo.js` · `scripts/check-compliance.mjs` ·
+`src/components/LegalPage.jsx` (presentation only) · `src/components/BusinessIdentity.jsx` (presentation only).
+
+Forbidden on every public page (enforced by `npm run compliance` and `tests/test_site_compliance.py`): invented testimonials, customer
+logos, user or job counts, "#1" or "award winning" claims, certifications, free-plan or free-trial wording, refund promises, "coming soon"
+or "test mode" wording, and any third-party name that implies a customer or partner. Pricing figures are derived from `plans.js`; the page
+says "all payments are final and non-refundable" next to every purchase button.
+
+---
+
+## 13. Extending the system
+
+1. Add the token to `@theme` in `src/styles/globals.css`, with a measured contrast pair.
+2. Use it through its utility name (`bg-yourtoken`) or `var(--color-yourtoken)` in CSS and inline styles.
+3. Document it in section 2.
+4. Run `npm run check` (types, tests, build, pre-render, compliance) and look at the page at 390 px and 1440 px.
+
+Raw hex is allowed only in: the generated brand images (section 10), the Google and LinkedIn sign-in marks (`SignInPage.jsx`, third-party
+brand colours), the categorical company-initial palettes in `ApplicationsPage.jsx` and `src/mocks/` (data, not interface), and the printable
+résumé (`ResumeDocument.jsx`, which must stay print-safe and neutral).
 
 ### File map
 
 ```
 jobify/
-  index.html                       fonts, page shell (bg-cream)
-  src/styles/globals.css           @theme tokens, type classes, tag chip, shapes, shadows, focus, scrollbars
-  src/components/                  public site sections and pages (Photo.jsx, Audiences.jsx, MobileCta.jsx ...)
-  src/data/images.js               photo registry (size, alt, credit)
-  public/assets/images/            self-hosted photos; public/ also holds the favicon, icons, manifest and og-image.png
-  src/app/                         signed-in app and demo workspace (same tokens)
+  index.html                       font preloads, theme colour, page shell
+  public/fonts/                    self-hosted Bricolage Grotesque + Poppins (latin woff2)
+  public/assets/product/           /demo captures used by the public pages
+  src/styles/globals.css           @font-face, @theme tokens, type scale, focus, selection, scrollbars, reveal
+  src/styles/public.css            public layer (.pub): layout, nav pill, buttons, windows, stages, cards, plan cards, footer mark
+  src/styles/app.css               product layer (.app): radius scale, nav bar, meter, plan card CTA
+  src/components/                  public pages and sections (Navbar, Hero, HowItWorks, ... Footer, LegalPage)
+  src/app/                         signed-in product and the /demo workspace
   docs/design-system/README.md     this file
 ```
-
-### Not part of the system
-
-`src/app/ResumeDocument.jsx` (the printable résumé) and `src/mocks/` are deliberately left neutral: a résumé must stay
-print-safe, and mock data is not UI.
-
----
-
-## 11. Imagery
-
-- **Source:** Pexels only (free for commercial use, attribution not required). Files are **self-hosted** in
-  `public/assets/images/<name>-<width>.jpg` (640 / 960 / 1440 px) and registered in `src/data/images.js` with intrinsic size, alt
-  text and credit. Never hotlink, and never add Pinterest images (not licensed for reuse).
-- **Component:** `src/components/Photo.jsx`: responsive `srcSet` + `sizes`, intrinsic `width`/`height` (no layout shift), lazy loading,
-  `decoding="async"`, `priority` only for an above-the-fold image, soft fallback if the file fails.
-- **Content:** product context only (desks, laptops, planners, study spaces). A stock person is **never** shown as a customer,
-  quoted, or named; photos carry no testimonials. Content photos get real alt text; ornamental ones are `decorative`.
-- **Shape:** 14 px radius inside a white card (audience cards), 22 to 28 px for a full-width band; one crop per image via
-  `position`. Hover zoom is `motion-safe` only.
-- **Brand assets** are generated, not stock: `public/favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,
-  `manifest.webmanifest` and the 1200 x 630 social card `og-image.png`.
-
-Credits: `desk-notebook`, `desk-planner` and `students-library` are Pexels photos (links in `src/data/images.js`).
-
----
-
-## 12. Conversion and marketing rules
-
-These raise clicks and sign-ups **without** touching the rules of Dodo Payments, Cashfree or Razorpay.
-
-| Do | Why it is safe | Don't |
-|---|---|---|
-| State the price and renewal next to every call to action ("First week $2, then $5/month", hero line, mobile bar) | Gateways require clear price and billing disclosure before checkout | Hide terms behind the click |
-| Repeat "All payments are final and non-refundable" near purchase buttons | Pre-purchase disclosure of the refund policy | Use "risk free", "money back", "guarantee" |
-| Send visitors into the no-sign-up demo (`/demo/...`) from cards and buttons | Shows the product instead of promising it; the only "free" thing is a demo with sample data | Offer a free plan or free trial |
-| Audience cards describe what the product does for that search | Factual, verifiable from the product | Promise interviews, offers or outcomes |
-| FAQ rich results (`FAQPage` JSON-LD) built from the visible FAQ text | Structured data must match visible content | Mark up content that is not on the page |
-| Social card, favicon, manifest, per-page title / description / canonical | Better click-through from search and shares | Reuse one title everywhere |
-| Mobile sticky bar that steps aside near the footer | Never covers policy links or contact details | Fake urgency, countdowns, "only N left" |
-
-Forbidden on every public page (enforced by `npm run compliance`): invented reviews, "trusted by", user counts, "#1", "award winning",
-third-party logos that imply customers, free-plan wording, refund promises, test-mode wording.
-
----
-
-## 13. Pitfalls handled
-
-| Pitfall | How it is handled |
-|---|---|
-| Images cause layout shift | Intrinsic `width`/`height` on every `<img>` and a cream placeholder; checked by the compliance script |
-| Large photos slow the page (SEO, bounce) | Three widths with `srcSet`/`sizes`, lazy below the fold, only the About band loads eagerly |
-| Hotlinked images break or leak visitor data | Everything is self-hosted; the checker fails on any `http(s)` image source |
-| Licence ambiguity | One source (Pexels), credits in the registry; Pinterest and unlicensed images are banned |
-| Stock people read as testimonials | Alt text describes the scene; no names, quotes or "our users" captions |
-| A sticky bar covers content or the footer | Shown only after the first screen, hidden near the end of the page, `inert` while hidden, off on `md` and up |
-| Motion sickness | Reveal, hover zoom and the bar's slide are all `motion-safe`/reduced-motion aware |
-| Shade sprawl | Only listed tokens exist; pairs are measured; `brand-700` is background-only |
-| Structured data drift | `FAQPage` is generated from the same text the page renders |
-| Misleading price claims | Percent off, struck-through prices and "BEST VALUE" are derived from `plans.js`, never typed |
-
----
-
-## 14. Known differences from the reference
-
-- **Display face:** the reference uses a licensed serif that is wider than any free equivalent. Newsreader is the closest free
-  face with the same character. If you license the original, change `--font-display` in `@theme` and nothing else.
-- **Button contrast:** white on `#FF6106` is 3.0 : 1 (section 2), matching the reference.
-- **Imagery:** the reference's illustrations and product photography are not reproduced. Pastel geometry stands in for them.

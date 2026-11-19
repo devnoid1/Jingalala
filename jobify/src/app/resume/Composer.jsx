@@ -111,7 +111,7 @@ export default function Composer({
           <button
             ref={plusRef} type="button" onClick={() => setMenu((m) => !m)} disabled={disabled || busy}
             aria-label="Add a resume" aria-haspopup="menu" aria-expanded={menu}
-            className="w-[38px] h-[38px] rounded-full flex items-center justify-center text-ink-2 hover:bg-cream disabled:opacity-40 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11"
+            className="w-[38px] h-[38px] rounded-full flex items-center justify-center text-ink-2 hover:bg-cream disabled:opacity-40 max-md:w-11 max-md:h-11"
           >
             <Plus className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -135,12 +135,12 @@ export default function Composer({
 
         <div className="absolute right-2 bottom-2">
           {busy && canStop ? (
-            <button type="button" onClick={onStop} aria-label="Stop generating" className="w-[38px] h-[38px] rounded-full bg-ink text-white flex items-center justify-center hover:opacity-90 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11">
+            <button type="button" onClick={onStop} aria-label="Stop generating" className="w-[38px] h-[38px] rounded-full bg-ink text-white flex items-center justify-center hover:opacity-90 max-md:w-11 max-md:h-11">
               <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
             </button>
           ) : (
             <button type="button" onClick={onSend} disabled={!canSend} aria-label={attachment ? "Send resume" : mode === "paste" ? "Read pasted text" : "Send message"}
-              className="w-[38px] h-[38px] rounded-full bg-brand text-white flex items-center justify-center hover:bg-brand-hover disabled:bg-line disabled:text-faint [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 transition-colors">
+              className="w-[38px] h-[38px] rounded-full bg-brand text-white flex items-center justify-center hover:bg-brand-hover disabled:bg-line disabled:text-faint max-md:w-11 max-md:h-11 transition-colors">
               <ArrowUp className="w-[18px] h-[18px]" strokeWidth={2.4} aria-hidden="true" />
             </button>
           )}

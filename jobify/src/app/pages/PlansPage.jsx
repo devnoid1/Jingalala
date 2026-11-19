@@ -33,7 +33,7 @@ export default function PlansPage() {
   return (
     <div className="app min-h-screen bg-cream-2 font-body">
       <header className="flex items-center justify-between px-5 h-14">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="w-4 h-4" />Back to home</Link>
+        <Link to="/" className="inline-flex items-center gap-1.5 min-h-[44px] text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="w-4 h-4" />Back to home</Link>
         {isSignedIn && <button type="button" onClick={() => signOut({ redirectUrl: "/" })} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2"><LogOut className="w-4 h-4" />Sign out</button>}
       </header>
       <main className="max-w-[900px] mx-auto px-4 pb-16 pt-6 text-center">
@@ -58,7 +58,7 @@ export default function PlansPage() {
           </section>
         )}
 
-        <div className="mt-8"><PlanCards /></div>
+        <div className="mt-8"><PlanCards NameTag="h2" /></div>
 
         <p className="mt-6 text-[12px] text-muted">
           {!hasApi

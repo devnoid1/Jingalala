@@ -60,7 +60,7 @@ function Chips({ items, onChange, placeholder, max = 5, label }) {
       <input aria-label={label} data-autofocus="" value={text} placeholder={items.length >= max ? `That's ${max}, nice` : placeholder} disabled={items.length >= max} maxLength={60}
         onChange={(e) => setText(e.target.value)} onBlur={add}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
-        className={cn("w-full h-11 rounded-lg border border-line px-3.5 text-[14px] outline-none placeholder:text-[#9B9B97]", PAPER)} />
+        className={cn("w-full h-11 rounded-lg border border-line px-3.5 text-[14px] outline-none placeholder:text-muted", PAPER)} />
       <p className="mt-1.5 text-[12px] text-muted">Press Enter to add. Up to {max}.</p>
     </div>
   );

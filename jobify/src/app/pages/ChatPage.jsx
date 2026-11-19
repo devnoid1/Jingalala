@@ -151,7 +151,7 @@ export default function ChatPage() {
                 </button>
               ))}
             </div>
-            <span className="ml-auto text-[12px] text-faint hidden sm:inline">{credits} credits</span>
+            <span className="ml-auto text-[12px] text-muted hidden sm:inline">{credits} credits</span>
             {busy ? (
               <button type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop generating" className="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center"><Square className="w-3 h-3 fill-current" /></button>
             ) : (

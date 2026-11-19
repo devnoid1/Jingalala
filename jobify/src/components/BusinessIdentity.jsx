@@ -9,7 +9,7 @@ export function OperatorLine({ className = "" }) {
   const ids = [IDENTITY.gstin && `GSTIN ${IDENTITY.gstin}`, IDENTITY.cin && `CIN ${IDENTITY.cin}`].filter(Boolean);
   return (
     <p className={className}>
-      Jingalala is operated by <span className="font-medium text-white">{name}</span>
+      Jingalala is operated by <span className="font-medium text-ink">{name}</span>
       {address ? `, ${address}` : ""}
       {ids.length ? `. ${ids.join(" · ")}` : ""}.
     </p>
@@ -38,7 +38,7 @@ export default function IdentityList({ className = "" }) {
         <div key={r.label} className="flex flex-col sm:flex-row sm:gap-4 py-2.5 border-b border-line-soft last:border-0">
           <dt className="sm:w-[170px] shrink-0 text-[12.5px] text-muted font-body">{r.label}</dt>
           <dd className="text-[14px] text-ink font-body">
-            {r.href ? <a href={r.href} className="underline hover:no-underline">{r.value}</a> : r.value}
+            {r.href ? <a href={r.href} className="underline hover:no-underline inline-flex items-center min-h-[44px]">{r.value}</a> : r.value}
           </dd>
         </div>
       ))}

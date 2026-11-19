@@ -34,7 +34,7 @@ export function Badge({ tone = "neutral", className, children }) {
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
 }
 
-export function Avatar({ label, color = "#E6E3DE", fg = "#3F4A55", size = 32, square, className, src }) {
+export function Avatar({ label, color = "var(--color-line)", fg = "var(--color-ink-2)", size = 32, square, className, src }) {
   // Optional image (e.g. a scraped company logo). A missing or broken image falls back to the label.
   const [broken, setBroken] = useState(false);
   const showImage = Boolean(src) && !broken;

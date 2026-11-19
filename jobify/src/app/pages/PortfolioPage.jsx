@@ -204,13 +204,13 @@ export default function PortfolioPage() {
 
       <div className="max-w-[830px] mx-auto p-4 md:p-6 flex flex-col gap-5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[["Status", live ? "Live" : "Draft", live ? "#118D57" : "#EBAA20"], ["Projects", p.projects.length, "#2685E8"], ["Experiences", p.experience.length, "#8B5CF6"], ["Custom", p.custom.length, "#F59E0B"]].map(([k, v, c]) => (
+          {[["Status", live ? "Live" : "Draft", live ? "var(--color-success)" : "var(--color-warning)"], ["Projects", p.projects.length, "var(--color-info-deep)"], ["Experiences", p.experience.length, "var(--color-lilac-deep)"], ["Custom", p.custom.length, "var(--color-brand-400)"]].map(([k, v, c]) => (
             <div key={k} className="rounded-xl border border-line bg-white p-4"><div className="flex items-center gap-1.5 text-[12px] text-muted"><span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />{k}</div><div className="text-[20px] font-semibold mt-1.5">{v}</div></div>
           ))}
         </div>
 
         {live && (
-          <div className="rounded-xl border border-[#BEE8D6] bg-[#EAF8F2] p-4 flex flex-wrap items-center gap-3">
+          <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 flex flex-wrap items-center gap-3">
             <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-[12px] text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn't available yet.</div>}</div>
             <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast("Copy failed.", "error"); } }}><Copy className="w-3.5 h-3.5" />Copy</Button>
             <Button variant="outline" size="sm" onClick={() => (isLive ? window.open(url, "_blank", "noopener,noreferrer") : setPreview("visitor"))}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
@@ -257,7 +257,7 @@ export default function PortfolioPage() {
               <Field label="Bio" htmlFor="bio"><Textarea id="bio" value={p.identity.bio} onChange={id("bio")} /></Field>
               <Field label="Intro labels (comma-separated)" htmlFor="il" hint="Rotating labels shown on your portfolio hero"><Input id="il" value={p.identity.introLabels} onChange={id("introLabels")} /></Field>
               <Field label="Skills" htmlFor="sk">
-                <div className="flex flex-wrap gap-1.5 mb-2">{p.identity.skills.map((s) => <Badge key={s} className="gap-1">{s}<button type="button" aria-label={`Remove ${s}`} onClick={() => update((c) => ({ ...c, identity: { ...c.identity, skills: c.identity.skills.filter((x) => x !== s) } }))}><X className="w-3 h-3" /></button></Badge>)}</div>
+                <div className="flex flex-wrap gap-1.5 mb-2">{p.identity.skills.map((s) => <Badge key={s} className="gap-1">{s}<button type="button" aria-label={`Remove ${s}`} className="max-md:min-w-11 max-md:-mr-3 max-md:-my-3 inline-flex items-center justify-center" onClick={() => update((c) => ({ ...c, identity: { ...c.identity, skills: c.identity.skills.filter((x) => x !== s) } }))}><X className="w-3 h-3" /></button></Badge>)}</div>
                 <form onSubmit={(e) => { e.preventDefault(); const v = skill.trim().toLowerCase(); if (v && !p.identity.skills.includes(v)) update((c) => ({ ...c, identity: { ...c.identity, skills: [...c.identity.skills, v] } })); setSkill(""); }} className="flex gap-2">
                   <Input id="sk" value={skill} onChange={(e) => setSkill(e.target.value)} placeholder="Add a skill" /><Button type="submit" variant="outline">Add</Button>
                 </form>

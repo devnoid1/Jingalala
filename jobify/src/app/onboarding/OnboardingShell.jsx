@@ -13,15 +13,15 @@ const LINE = "border-line";
 export function Mascot() {
   return (
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" focusable="false" className="block">
-      <rect width="44" height="44" fill="#DCEEFB" />
-      <g stroke="#1B3A57" strokeWidth="1.2" fill="none" strokeLinecap="round">
+      <rect width="44" height="44" rx="12" className="fill-pale" />
+      <g strokeWidth="1.2" fill="none" strokeLinecap="round" className="stroke-brand-deep">
         <path d="M13.5 14.5q3-2.2 6 0" />
         <path d="M25.5 14.5q3-2.2 6 0" />
         <path d="M21 20.5q-2.2 4.5 1 6.8" />
         <path d="M15 32q7 4.5 14 0" />
       </g>
-      <circle cx="16.5" cy="18.5" r="1.1" fill="#1B3A57" />
-      <circle cx="28.5" cy="18.5" r="1.1" fill="#1B3A57" />
+      <circle cx="16.5" cy="18.5" r="1.1" className="fill-brand-deep" />
+      <circle cx="28.5" cy="18.5" r="1.1" className="fill-brand-deep" />
     </svg>
   );
 }
@@ -85,10 +85,10 @@ export function Footer({ onBack, onSkip, next, wide, skipDisabled }) {
         )}
         <div className={cn("flex gap-2", wide && "w-full")}>
           {onSkip && (
-            <button type="button" onClick={onSkip} disabled={skipDisabled} className={cn(base, "bg-[#EFEFEB] text-ink hover:bg-[#E6E6E1] disabled:opacity-50")}>Skip</button>
+            <button type="button" onClick={onSkip} disabled={skipDisabled} className={cn(base, "bg-cream-2 text-ink hover:bg-line-soft disabled:opacity-50")}>Skip</button>
           )}
           <button type="submit" disabled={next.disabled || next.busy}
-            className={cn(base, "bg-ink text-white hover:bg-forest-2 disabled:bg-[#9A9A97] disabled:cursor-not-allowed", wide && "w-full h-10")}>
+            className={cn(base, "bg-ink text-white hover:bg-forest-2 disabled:bg-faint disabled:cursor-not-allowed", wide && "w-full h-10")}>
             {next.busy ? "Please wait…" : next.label}<ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -102,7 +102,7 @@ export function TextCard({ value, onChange, placeholder, label, maxLength = 300,
   return (
     <textarea aria-label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} data-autofocus={autoFocus ? "" : undefined}
       value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} rows={rows}
-      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-ink placeholder:text-[#9B9B97] outline-none transition-colors", PAPER, error ? "border-[#D94B4B]" : LINE)} />
+      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-ink placeholder:text-muted outline-none transition-colors", PAPER, error ? "border-danger-deep" : LINE)} />
   );
 }
 
@@ -111,7 +111,7 @@ export function SuggestionChips({ items, onPick, isActive }) {
     <div className="mt-3 flex flex-wrap gap-2">
       {items.map((x) => (
         <button key={x} type="button" onClick={() => onPick(x)} aria-pressed={isActive ? isActive(x) : undefined}
-          className={cn("h-7 rounded-full border px-3 text-[12px] text-ink-2 transition-colors hover:bg-white hover:border-[#BDBDB8]", LINE, isActive?.(x) ? "bg-white border-ink text-ink" : "")}>
+          className={cn("h-7 rounded-full border px-3 text-[12px] text-ink-2 transition-colors hover:bg-white hover:border-line-strong", LINE, isActive?.(x) ? "bg-white border-ink text-ink" : "")}>
           {x}
         </button>
       ))}
@@ -123,7 +123,7 @@ export function SuggestionChips({ items, onPick, isActive }) {
 export function PhoneField({ iso, national, onChange, error, onBlur, errorId }) {
   const c = COUNTRIES.find((x) => x[0] === iso) || COUNTRIES[0];
   return (
-    <div className={cn("mt-5 flex h-11 rounded-lg border transition-colors focus-within:outline-2 focus-within:outline-ink focus-within:outline-offset-[3px]", PAPER, error ? "border-[#D94B4B]" : LINE)}>
+    <div className={cn("mt-5 flex h-11 rounded-lg border transition-colors focus-within:outline-2 focus-within:outline-ink focus-within:outline-offset-[3px]", PAPER, error ? "border-danger-deep" : LINE)}>
       <label className={cn("relative flex items-center gap-1 pl-3 pr-2 border-r cursor-pointer text-[13px] text-ink-2", LINE)}>
         <span aria-hidden="true" className="font-medium">{c[0]}</span>
         <ChevronsUpDown className="w-3 h-3 text-muted" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function PhoneField({ iso, national, onChange, error, onBlur, errorId }) 
       <input type="tel" inputMode="tel" autoComplete="tel-national" data-autofocus="" aria-label="WhatsApp number" aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
         value={national} maxLength={16} placeholder="98765 43210"
         onChange={(e) => onChange({ iso: c[0], national: e.target.value.replace(/[^\d\s-]/g, "") })} onBlur={onBlur}
-        className="min-w-0 flex-1 bg-transparent px-2 text-[14px] text-ink placeholder:text-[#B0B0AC] outline-none focus-visible:outline-none!" />
+        className="min-w-0 flex-1 bg-transparent px-2 text-[14px] text-ink placeholder:text-muted outline-none focus-visible:outline-none!" />
     </div>
   );
 }

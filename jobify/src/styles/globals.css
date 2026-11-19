@@ -1,243 +1,236 @@
 /*
- * Jingalala design tokens. The system is modelled on pangram.com: warm cream paper, near-black ink, forest-green dark
- * bands, ONE hot orange for action, pastel highlights, and a high-contrast serif for headings. See
- * docs/design-system/README.md for the rules. Tailwind 4 turns every --color-* below into bg-/text-/border- utilities
- * (bg-cream, text-ink, border-line, bg-brand ...): use those names, never a raw hex, in components.
+ * Jingalala design tokens: ONE system for the whole product (marketing site, legal pages, signed-in app).
+ *
+ * Direction ("Paper & Moss"): warm paper, near-black green ink, one moss green for action, a lime for emphasis bands, a deep
+ * forest green for dark bands, pill-shaped controls, soft hairline cards. The art direction is taken from granola.ai (its
+ * paper-and-olive palette, oversized friendly headlines, pill buttons, window-framed product shots); the values below are
+ * Jingalala's own and every text/background pair was measured for contrast (docs/design-system/README.md).
+ *
+ * Type: Bricolage Grotesque for display, Poppins for everything else. Both are self-hosted (public/fonts, latin subset).
+ *
+ * Tailwind 4 turns every --color-* below into bg-/text-/border-/ring-/from- utilities (bg-cream, text-ink, border-line,
+ * bg-brand ...). Use those names in components; a raw #hex in a component is a bug. Token NAMES are stable across the
+ * redesign (cream = paper, brand = the action green, forest = the dark band), so existing markup keeps working.
  */
+
+/* ---- Fonts (self-hosted, latin subset, swap). Preloaded in index.html. ---------------------------------------------- */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/poppins-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/poppins-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/poppins-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Metric-matched fallbacks: the page lays out almost identically before the web fonts arrive, so the swap shifts nothing. */
+@font-face { font-family: "Poppins Fallback"; src: local("Arial"); size-adjust: 112%; ascent-override: 93%; descent-override: 31%; line-gap-override: 8%; }
+@font-face { font-family: "Bricolage Fallback"; src: local("Arial"); size-adjust: 103%; ascent-override: 92%; descent-override: 24%; line-gap-override: 0%; }
+
 @theme {
   /* Surfaces */
-  --color-cream: #F8F7F6;        /* page background */
-  --color-cream-2: #F1EFEC;      /* inputs, chips, hover fills */
-  --color-paper: #FFFFFF;        /* cards on cream */
+  --color-cream: #F7F7F2;        /* warm paper: the page */
+  --color-cream-2: #EEEEE5;      /* inputs, chips, hover fills, quiet bands */
+  --color-paper: #FFFFFF;        /* cards that sit on paper */
   /* Ink (text) */
-  --color-ink: #090A0B;          /* headings, primary text */
-  --color-ink-2: #3F4A55;        /* body text */
-  --color-muted: #5A6772;        /* secondary text (4.5:1 on cream and white) */
-  --color-faint: #919EAB;        /* placeholders, disabled, decorative only */
+  --color-ink: #20241F;          /* headings, primary text */
+  --color-ink-2: #3E443B;        /* body text */
+  --color-muted: #5F655B;        /* secondary text (>= 5.1:1 on paper, white, cream-2, pale) */
+  --color-faint: #8F958A;        /* placeholders, disabled, decoration only (never real text) */
   /* Hairlines */
-  --color-line: #E6E3DE;
-  --color-line-soft: #EDEAE5;
-  --color-line-strong: #D5D1CB;
-  /* Brand */
-  --color-brand: #FF6106;        /* the one action colour */
-  --color-brand-hover: #CC4A00;
-  --color-brand-deep: #9A3412;   /* orange as TEXT on cream (6.4:1) */
-  --color-brand-tint: #FEC3B0;   /* secondary button / soft highlight */
-  /* Forest (dark bands and raised dark surfaces) */
-  --color-forest: #002B24;
-  --color-forest-2: #004038;
-  --color-forest-3: #001F1A;
-  --color-forest-4: #083428;
-  /* Pastels (tag chips, accent shapes) */
-  --color-sky: #AAD8F9;
-  --color-sun: #FFE782;
-  --color-lilac: #F4BEFF;
-  /* Status */
-  --color-success: #118D57;
+  --color-line: #E2E3D8;
+  --color-line-soft: #ECECE3;
+  --color-line-strong: #C9CCBB;
 
-  /* ---- Shades (hierarchy). Each tint/deep pair below is verified >= 4.5:1; see docs/design-system/README.md ---- */
-  /* Brand scale: 50-200 soft fills, 300-400 accents on dark, 500 = brand, 700 = hover/pressed background (white text 4.6:1),
-     800 = orange as TEXT, 900 = text on brand-100 */
-  --color-brand-50: #FFF4ED;
-  --color-brand-100: #FFE6D5;
-  --color-brand-200: #FFCBAA;
-  --color-brand-300: #FFA66E;
-  --color-brand-400: #FF8433;
-  --color-brand-500: #FF6106;
-  --color-brand-600: #E85A00;
-  --color-brand-700: #CC4A00;
-  --color-brand-800: #9A3412;
-  --color-brand-900: #7C2D12;
-  /* Forest tints (light surfaces that belong to the dark family) */
-  --color-forest-50: #ECF4F2;
-  --color-forest-100: #D3E6E1;
-  --color-forest-200: #A6CDC4;
-  --color-forest-300: #6FAEA0;
-  --color-forest-400: #338B7A;
-  /* Pastel pairs: -soft is a background, -deep is the matching text */
-  --color-sky-soft: #E6F3FD;
+  /* Brand green: the one action colour. white on brand 6.2:1, on brand-hover 8.4:1 */
+  --color-brand: #4A6B17;
+  --color-brand-hover: #3A5512;
+  --color-brand-deep: #2F4510;   /* green as TEXT on paper / pale / leaf (9.9:1 on paper) */
+  --color-brand-tint: #E4EDC9;   /* soft green fill, selection */
+  --color-brand-50: #F3F7E6;
+  --color-brand-100: #E4EDC9;
+  --color-brand-200: #CFE0A3;
+  --color-brand-300: #B9D25A;    /* = leaf: accent on dark bands */
+  --color-brand-400: #8CAB36;
+  --color-brand-500: #4A6B17;    /* = brand */
+  --color-brand-600: #416014;
+  --color-brand-700: #3A5512;    /* = brand-hover */
+  --color-brand-800: #2F4510;    /* = brand-deep */
+  --color-brand-900: #223209;
+
+  /* Leaf: the lime that carries emphasis (stage behind a product window, final call to action, marker highlight) */
+  --color-leaf: #B9D25A;         /* ink on leaf 9.3:1 */
+  --color-leaf-soft: #EAF1C8;
+  /* Pale green: check circles, tinted chips and icon tiles */
+  --color-pale: #E5F0E2;
+
+  /* Forest: dark bands and raised dark surfaces. paper on forest 11.0:1, leaf on forest 7.0:1 */
+  --color-forest: #173F2A;
+  --color-forest-2: #1F5036;
+  --color-forest-3: #112E1F;
+  --color-forest-4: #194A33;
+  --color-forest-50: #E7F0EA;
+  --color-forest-100: #D0E2D6;
+  --color-forest-200: #A5C8B1;
+  --color-forest-300: #6FA687;
+  --color-forest-400: #3C7F58;
+
+  /* Pastel pairs (tags, small labels): -soft is the fill, -deep the text on it */
+  --color-sun: #F2C94C;
+  --color-sun-soft: #FBF1D2;
+  --color-sun-deep: #6F5200;     /* 6.5:1 on sun-soft */
+  --color-lilac: #DCD3F0;
+  --color-lilac-soft: #F1EDFA;
+  --color-lilac-deep: #54398F;
+  --color-sky: #BFDDF2;
+  --color-sky-soft: #E8F3FB;
   --color-sky-deep: #1D5F8F;
-  --color-sun-soft: #FFF6CF;
-  --color-sun-deep: #7A5B00;
-  --color-lilac-soft: #FAE8FF;
-  --color-lilac-deep: #7A2A8A;
-  /* Status pairs */
-  --color-success-soft: #E6F4EE;
-  --color-success-deep: #0B6B42;
-  --color-warning-soft: #FDF3DC;
-  --color-warning-deep: #7A5600;
-  --color-danger-soft: #FCE8EA;
+
+  /* Status: always a -soft fill with a -deep text, and always paired with an icon or words */
+  --color-success: #2F7D32;
+  --color-success-soft: #E4F2E5;
+  --color-success-deep: #1F5E26;
+  --color-warning: #B7791F;      /* graphics only (rings, bars): 3.6:1 on white. Text uses warning-deep */
+  --color-warning-soft: #FBF1D9;
+  --color-warning-deep: #7A5200;
+  --color-danger-soft: #FCE8E6;
   --color-danger-deep: #B42318;
-  --color-info-soft: #E6F0FD;
-  --color-info-deep: #1B66C0;
+  --color-info-soft: #E8F1FB;
+  --color-info-deep: #1D5FA0;
 
   /* Type */
-  --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Bricolage Grotesque", "Bricolage Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-sans: "Poppins", "Poppins Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  /* No third family: anything still marked font-mono renders in Poppins (numerals are tabular, see .font-mono below). */
+  --font-mono: "Poppins", "Poppins Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  /* Radius scale: controls are pills (rounded-full); containers step 8 / 12 / 16 / 24 / 32 */
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
+
+  /* Elevation: soft and low; depth mostly comes from hairlines */
+  --shadow-subtle: 0 1px 2px rgba(32, 36, 31, 0.04), 0 12px 28px -10px rgba(32, 36, 31, 0.09);
+  --shadow-lift: 0 2px 4px rgba(32, 36, 31, 0.04), 0 24px 48px -16px rgba(32, 36, 31, 0.16);
 }
 
 :root {
-  --bg: #F8F7F6;
-  --bg-secondary: #F1EFEC;
-  --surface: #F1EFEC;
-  --surface-tint: #F8F7F6;
-  --ink: #090A0B;
-  --ink-2: #5A6772;
-  --ink-3: #5A6772;
-  --border: #E6E3DE;
-  --border-light: #EDEAE5;
-  --btn: #FF6106;
-  --btn-hover: #CC4A00;
-  --subtle-accent: #EDEAE5;
-  --status-success: #118D57;
-  --status-warning: #D99A22;
-  --status-error: #D94B4B;
-  --status-info: #0969DA;
+  /* Layout */
+  --container: 1200px;           /* max content width */
+  --measure: 66ch;               /* max reading width for paragraphs */
+  --gutter: clamp(20px, 4vw, 40px);
+  --section-y: clamp(72px, 9vw, 120px);
+
+  /* Legacy aliases (older markup reads these); same values as the tokens above */
+  --bg: #F7F7F2;
+  --bg-secondary: #EEEEE5;
+  --surface: #EEEEE5;
+  --surface-tint: #F7F7F2;
+  --ink: #20241F;
+  --ink-2: #5F655B;
+  --ink-3: #5F655B;
+  --border: #E2E3D8;
+  --border-light: #ECECE3;
+  --btn: #4A6B17;
+  --btn-hover: #3A5512;
+  --subtle-accent: #ECECE3;
+  --status-success: #2F7D32;
+  --status-warning: #B7791F;
+  --status-error: #B42318;
+  --status-info: #1D5FA0;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scroll-padding-top: 96px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   overflow-x: clip;
-  background-color: var(--bg);
-  color: var(--ink);
+  background-color: var(--color-cream);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typography styles */
-/* Headings use the serif at a light weight: high contrast carries the hierarchy, not boldness. Unlayered on purpose, so
-   it wins over Tailwind's font-bold / font-semibold that older markup still carries. */
+/* ---- Typography --------------------------------------------------------------------------------------------------- */
+/* Headings: Bricolage Grotesque, 600, tight tracking, balanced lines. Unlayered on purpose so it wins over any stray
+   font-bold / font-normal that older markup still carries. */
 .font-display {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   text-wrap: balance;
   font-optical-sizing: auto;
 }
+.font-body { font-family: var(--font-sans); text-wrap: pretty; }
+/* Poppins numerals line up in tables and prices. */
+.font-mono, .tnum { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 
-.font-body {
-  font-family: var(--font-sans);
-  text-wrap: pretty;
+/* Fluid display scale */
+.text-hero-h1    { font-size: clamp(2.5rem, 1.5rem + 3.7vw, 4.5rem);   line-height: 1;    letter-spacing: -0.04em; }
+.text-section-h2 { font-size: clamp(2rem, 1.3rem + 2.8vw, 3.5rem);    line-height: 1.04; letter-spacing: -0.035em; }
+.text-card-h3    { font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.65rem); line-height: 1.12; letter-spacing: -0.025em; }
+.wordmark-nav    { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.04em; }
+.wordmark-footer { font-size: clamp(2rem, 1.5rem + 1.8vw, 2.6rem); font-weight: 700; letter-spacing: -0.04em; }
+
+/* Highlighter: the one emphasis device (public pages and the product). A lime bar sits behind the lower part of the words. */
+.marker {
+  background-image: linear-gradient(transparent 62%, var(--color-leaf) 62% 94%, transparent 94%);
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  padding: 0 0.1em; margin-inline: -0.04em;
 }
+.on-dark .marker, .marker.on-dark { background-image: linear-gradient(transparent 62%, rgba(185, 210, 90, 0.38) 62% 94%, transparent 94%); }
 
-/* Fluid scale headings */
-.text-hero-h1 {
-  font-size: clamp(2.75rem, 1.9rem + 4.4vw, 4.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.025em;
-}
+/* ---- Elevation ---------------------------------------------------------------------------------------------------- */
+.shadow-app          { box-shadow: var(--shadow-lift), 0 0 0 1px rgba(32, 36, 31, 0.05); }
+.shadow-subtle       { box-shadow: var(--shadow-subtle); }
+.shadow-card-hover   { box-shadow: var(--shadow-lift); }
 
-.text-section-h2 {
-  font-size: clamp(2.25rem, 1.6rem + 2.8vw, 3.5rem);
-  line-height: 1.06;
-  letter-spacing: -0.02em;
-}
-
-.text-card-h3 {
-  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem);
-  line-height: 1.15;
-  letter-spacing: -0.012em;
-}
-
-.wordmark-nav {
-  font-size: 1.6rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
-
-.wordmark-footer {
-  font-size: clamp(2rem, 1.5rem + 1.8vw, 2.6rem);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
-
-/* Tag chip: the small pastel label above a heading (pink / sky / sun). A tiny orange mark sits on its top-left corner. */
-.tag-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 3px;
-  background: var(--color-lilac);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1.5;
-}
-.tag-chip::before {
-  content: "";
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  width: 4px;
-  height: 4px;
-  background: var(--color-brand);
-}
-.tag-sky { background: var(--color-sky); }
-.tag-sun { background: var(--color-sun); }
-.tag-lilac { background: var(--color-lilac); }
-.tag-peach { background: var(--color-brand-tint); }
-
-/* Decorative geometry (pastel triangles / squares as in the reference). Pure decoration: aria-hidden, never carries meaning. */
-.shape-tri-sky { background: var(--color-sky); clip-path: polygon(0 0, 100% 100%, 0 100%); }
-.shape-tri-sun { background: var(--color-sun); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
-.shape-sq-sun { background: var(--color-sun); }
-.shape-sq-brand { background: var(--color-brand); }
-
-/* One large corner on a card, the reference's signature silhouette. */
-.card-corner-tr { border-top-right-radius: 56px; }
-.card-corner-bl { border-bottom-left-radius: 56px; }
-
-/* Subtle background dot pattern for hero flanks (kept for markup that still uses it) */
-.bg-halftone-left {
-  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse 55% 55% at 0% 40%, black 15%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse 55% 55% at 0% 40%, black 15%, transparent 70%);
-}
-
-.bg-halftone-right {
-  background-image: radial-gradient(var(--color-line-strong) 1.2px, transparent 1.2px);
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse 55% 55% at 100% 40%, black 15%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse 55% 55% at 100% 40%, black 15%, transparent 70%);
-}
-
-/* Warm card & dashboard shadows (offset + soft blur, tinted from the ink) */
-.shadow-app {
-  box-shadow: 0 4px 6px -1px rgba(9, 10, 11, 0.04), 0 24px 48px -8px rgba(9, 10, 11, 0.10), 0 0 0 1px rgba(9, 10, 11, 0.06);
-}
-
-.shadow-subtle {
-  box-shadow: 0 1px 2px rgba(9, 10, 11, 0.04), 0 12px 28px -6px rgba(9, 10, 11, 0.06);
-}
-
-.shadow-card-hover {
-  box-shadow: 0 6px 24px -4px rgba(9, 10, 11, 0.10);
-}
-
-/* Browser surfaces carry the brand too */
-::selection { background: var(--color-brand-tint); color: var(--color-ink); }
+/* ---- Browser surfaces carry the brand --------------------------------------------------------------------------- */
+::selection { background: var(--color-leaf); color: var(--color-ink); }
 input, textarea { caret-color: var(--color-brand); }
 
-/* Focus visible */
+/* Focus: 2px brand green, 3px offset. Visible on paper, white, leaf and (via .on-dark) forest. */
 :focus-visible {
-  outline: 2px solid var(--color-brand) !important;   /* visible on cream, white and forest */
+  outline: 2px solid var(--color-brand) !important;
   outline-offset: 3px !important;
 }
+.on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--color-leaf) !important; }
 
 html { scrollbar-color: var(--color-line-strong) var(--color-cream); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -245,28 +238,19 @@ html { scrollbar-color: var(--color-line-strong) var(--color-cream); }
 ::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 10px; border: 2px solid var(--color-cream); }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-faint); }
 
-/* Progressive enhancement section reveal */
+/* ---- Motion ------------------------------------------------------------------------------------------------------- */
+/* Progressive-enhancement section reveal: content is visible without JS and under reduced motion. */
 .js .reveal-init {
   opacity: 0;
   transform: translateY(14px);
   transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1), transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: opacity, transform;
 }
-
-.js .reveal-active {
-  opacity: 1 !important;
-  transform: translateY(0px) !important;
-}
+.js .reveal-active { opacity: 1 !important; transform: translateY(0px) !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .js .reveal-init {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
+  html { scroll-behavior: auto; }
+  .js .reveal-init { opacity: 1 !important; transform: none !important; transition: none !important; }
 }
 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -6,14 +6,14 @@ import Reveal from "./ui/Reveal.jsx";
 import { IDENTITY, POLICY, SUPPORT_EMAIL, formatAddress, grievanceEmail, operatorName, phoneHref } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
-const iconBox = "w-9 h-9 rounded-md bg-white border border-line flex items-center justify-center text-ink shrink-0";
+const iconBox = "icon-tile !w-10 !h-10 !rounded-xl";
 
 function Row({ icon: Icon, label, children }) {
   return (
     <div className="flex items-start gap-3">
       <div className={iconBox}><Icon className="w-4 h-4" /></div>
       <div>
-        <div className="font-mono text-[11.5px] uppercase tracking-[0.06em] text-muted">{label}</div>
+        <div className="text-[12.5px] font-medium text-muted">{label}</div>
         <div className="mt-0.5 font-medium text-ink">{children}</div>
       </div>
     </div>
@@ -67,28 +67,28 @@ export default function Contact({ page = false }) {
   };
 
   const field =
-    "w-full h-12 px-3.5 rounded-md border border-line-strong bg-white text-[15px] text-ink placeholder:text-muted focus:border-ink outline-none transition-colors";
+    "w-full h-12 px-4 rounded-xl border border-line-strong bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors";
 
   return (
-    <Section id="contact" fullWidth className={cn("band", page ? "!pt-14 md:!pt-24" : "band-rule")}>
+    <Section id="contact" fullWidth className={cn("band", page ? "!pt-10 md:!pt-16" : "band-white")}>
       <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
         {/* Left Column: Context & Contact Details */}
         <div className="lg:col-span-5 flex flex-col text-left">
           <p className="kicker"><b>{page ? "Contact" : "06 / Contact"}</b></p>
 
           <Reveal>
-            <Heading className="mt-8 font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : <>Get in <span className="marker">touch.</span></>}</Heading>
+            <Heading className="mt-6 font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : <>Get in <span className="marker">touch.</span></>}</Heading>
             <p className="mt-5 font-body text-[16px] text-ink-2 leading-relaxed max-w-[440px]">
               {contact.description}
             </p>
 
             <div className="mt-8 space-y-4 text-[14px] font-body">
               <Row icon={Mail} label="Support email">
-                <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:underline">{SUPPORT_EMAIL}</a>
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center min-h-[44px] hover:underline">{SUPPORT_EMAIL}</a>
               </Row>
               {IDENTITY.phone && (
                 <Row icon={Phone} label="Phone">
-                  <a href={phoneHref()} className="hover:underline">{IDENTITY.phone}</a>
+                  <a href={phoneHref()} className="inline-flex items-center min-h-[44px] hover:underline">{IDENTITY.phone}</a>
                 </Row>
               )}
               <Row icon={Clock} label="Response time">
@@ -121,7 +121,7 @@ export default function Contact({ page = false }) {
         </div>
 
         {/* Right Column: Contact Form */}
-        <div className="lg:col-span-7 rounded-md bg-cream-2 border border-line p-6 sm:p-8 text-left">
+        <div className="lg:col-span-7 card-quiet p-6 sm:p-9 text-left">
           <form onSubmit={handleSubmit} noValidate className="space-y-4 font-body">
             <div>
               <label htmlFor="contact-name" className="block text-[13px] font-medium text-ink mb-1.5">
@@ -151,7 +151,7 @@ export default function Contact({ page = false }) {
               </label>
               <textarea id="contact-message" required rows={4} value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })} placeholder="How can we help?"
-                className="w-full p-3.5 rounded-md border border-line-strong bg-white text-[15px] text-ink placeholder:text-muted focus:border-ink outline-none transition-colors resize-y" />
+                className="w-full p-4 rounded-xl border border-line-strong bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors resize-y" />
             </div>
 
             {status.message && (

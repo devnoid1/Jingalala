@@ -444,7 +444,7 @@ export default function ResumeChat() {
           <div className="min-h-full flex flex-col justify-center px-4 pb-16 pt-4">
             <div className="text-center mb-7 max-w-[560px] mx-auto">
               <h2 className="font-display text-[clamp(1.75rem,1.3rem+1.8vw,2.5rem)] leading-[1.08] text-ink">
-                Let's <span className="bg-[linear-gradient(transparent_58%,var(--app-marker)_58%_94%,transparent_94%)]">sharpen</span> your resume.
+                Let's <span className="marker">sharpen</span> your resume.
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-muted">Add it once. I'll score it, show what's working and what isn't, and answer your questions.</p>
             </div>
@@ -459,7 +459,7 @@ export default function ResumeChat() {
                   <button type="button" onClick={fn} className="w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-left hover:bg-cream transition-colors [@media(pointer:coarse)]:min-h-14">
                     <Icon className="w-[18px] h-[18px] text-ink-2 shrink-0" aria-hidden="true" />
                     <span className="text-[15px] text-ink-2">{label}</span>
-                    <span className="ml-auto hidden sm:block text-[13px] text-faint">{sub}</span>
+                    <span className="ml-auto hidden sm:block text-[13px] text-muted">{sub}</span>
                   </button>
                 </li>
               ))}

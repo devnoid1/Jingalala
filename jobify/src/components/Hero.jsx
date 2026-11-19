@@ -1,72 +1,77 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Briefcase, Columns3, FileText, Mail } from "lucide-react";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { PLANS, CREDIT_COSTS } from "../data/plans.js";
 
 const tailorCost = CREDIT_COSTS.find((c) => c.id === "resume_tailor").credits;
 
 /** What the first screen proves, each line backed by code (job scoring, tailoring cost, board stages, Send button). */
-const LEDGER = [
-  ["Jobs", "Scored against your saved profile"],
-  ["Resume", `Tailored to one posting for ${tailorCost} credits`],
-  ["Board", "Applied, Interview, Offer, Rejected, Ghosted"],
-  ["Email", "Drafts are yours to send. Never automatic"],
+const FACTS = [
+  [Briefcase, "Jobs", "Scored against your saved profile"],
+  [FileText, "Resume", `Tailored to one posting for ${tailorCost} credits`],
+  [Columns3, "Board", "Applied, Interview, Offer, Rejected, Ghosted"],
+  [Mail, "Email", "Drafts are yours to send. Never automatic"],
 ];
 
+/**
+ * Centred hero: the message and both calls to action first, then the real product (a capture of the /demo job board,
+ * unedited and labelled as sample data) set large on a lime stage so its text stays readable, then four plain facts.
+ */
 export default function Hero() {
   const { hero } = SITE_CONTENT;
   const basic = PLANS[0];
 
   return (
-    <section id="top" aria-label="Introduction" className="relative bg-cream pt-10 sm:pt-14 lg:pt-20">
+    <section id="top" aria-label="Introduction" className="relative pt-6 sm:pt-10 lg:pt-14 pb-16 lg:pb-24">
       <div className="wrap">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          <div className="lg:col-span-6">
-            <p className="kicker"><b>{hero.eyebrow}</b></p>
-            <h1 className="mt-6 font-display text-hero-h1 text-ink">
-              {hero.headline.lead} <span className="marker">{hero.headline.mark}</span>
-            </h1>
-            <p className="mt-6 max-w-[520px] font-body text-[16.5px] leading-[1.65] text-ink-2">{hero.description}</p>
+        <div className="mx-auto max-w-[900px] flex flex-col items-center text-center">
+          <p className="chip"><i>Jingalala</i>{hero.eyebrow}</p>
+          <h1 className="mt-6 font-display text-hero-h1 text-ink">
+            {hero.headline.lead} <span className="marker">{hero.headline.mark}</span>
+          </h1>
+          <p className="mt-6 max-w-[640px] text-[16px] sm:text-[17px] leading-[1.7] text-ink-2">{hero.description}</p>
 
-            <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <Link to={hero.primaryCta.href} className="btn">
-                {hero.primaryCta.label} <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-              <Link to={hero.secondaryCta.href} className="btn btn-ghost">{hero.secondaryCta.label}</Link>
-            </div>
-
-            {/* Cost and terms sit right under the buttons: nothing about price is behind the click. */}
-            <p className="mt-5 max-w-[480px] font-body text-[13.5px] leading-relaxed text-muted">
-              Basic is ${basic.intro.amount} for the first week, then ${basic.monthly}/month. All payments are final and non-refundable.{" "}
-              <Link to="/pricing" className="link">See plans</Link>
-            </p>
+          <div className="mt-8 flex flex-col sm:flex-row flex-wrap justify-center gap-3 w-full sm:w-auto">
+            <Link to={hero.primaryCta.href} className="btn btn-lg whitespace-nowrap">
+              {hero.primaryCta.label} <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <Link to={hero.secondaryCta.href} className="btn btn-lg btn-soft whitespace-nowrap">{hero.secondaryCta.label}</Link>
           </div>
 
-          {/* A real browser capture of the /demo workspace, unedited, with its own sample-data banner. */}
-          <div className="lg:col-span-6">
-            <figure className="frame">
-              <div className="frame-bar" aria-hidden="true">
-                <span>jingalala.work/demo/jobs</span>
-                <span>sample data</span>
-              </div>
-              <div className="crop crop-hero">
-                <img
-                  src="/assets/product/jobs.webp"
-                  width="1440" height="900"
-                  alt="The Jingalala job board in the demo workspace: roles listed with location, experience, skills, a match percentage and work mode."
-                  fetchPriority="high" decoding="async"
-                />
-              </div>
-            </figure>
-          </div>
+          {/* Cost and terms sit right under the buttons: nothing about price is behind the click. */}
+          <p className="mt-5 max-w-[520px] text-[13.5px] leading-relaxed text-muted">
+            Basic is ${basic.intro.amount} for the first week, then ${basic.monthly}/month. All payments are final and <span className="whitespace-nowrap">non-refundable.</span>{" "}
+            <Link to="/pricing" className="link">See plans</Link>
+          </p>
         </div>
 
-        <ul className="mt-16 lg:mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-ink">
-          {LEDGER.map(([k, v], i) => (
-            <li key={k} className={`py-5 ${i > 0 ? "lg:pl-6 lg:border-l lg:border-line" : ""} ${i % 2 === 1 ? "sm:pl-6 sm:border-l sm:border-line lg:pl-6" : ""} pr-4`}>
-              <div className="font-mono text-[12px] uppercase tracking-[0.06em] text-muted">{String(i + 1).padStart(2, "0")} / {k}</div>
-              <p className="mt-2 font-body text-[14.5px] leading-snug text-ink">{v}</p>
+        <div className="mt-12 lg:mt-14 stage">
+          <figure className="window m-0 mx-auto max-w-[1040px]">
+            <div className="window-bar">
+              <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
+              <span className="grow" aria-hidden="true">jingalala.work/demo/jobs</span>
+              <span className="tag-chip" aria-hidden="true">Sample data</span>
+            </div>
+            <div className="crop crop-hero">
+              <img
+                src="/assets/product/jobs.webp"
+                width="1440" height="900"
+                alt="The Jingalala job board in the demo workspace: roles listed with location, experience, skills, a match percentage and work mode."
+                fetchPriority="high" decoding="async"
+              />
+            </div>
+          </figure>
+        </div>
+
+        <ul className="mt-12 lg:mt-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+          {FACTS.map(([Icon, k, v]) => (
+            <li key={k} className="card flex items-start gap-4 p-5">
+              <span className="icon-tile"><Icon className="w-5 h-5" aria-hidden="true" /></span>
+              <div>
+                <p className="font-display text-[19px] leading-tight text-ink">{k}</p>
+                <p className="mt-1.5 text-[14px] leading-snug text-muted">{v}</p>
+              </div>
             </li>
           ))}
         </ul>

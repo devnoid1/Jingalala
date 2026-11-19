@@ -37,7 +37,7 @@ export default function PricingPage() {
       <Pricing page />
 
       {/* What you receive after payment */}
-      <Section id="after-payment" fullWidth className="band bg-cream-2 band-rule">
+      <Section id="after-payment" fullWidth className="band band-quiet">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 lg:sticky lg:top-28 self-start">
             <p className="kicker"><b>What you get after you pay</b></p>
@@ -51,10 +51,10 @@ export default function PricingPage() {
               Nothing arrived? See the <Link to="/delivery" className="link">Delivery Policy</Link>.
             </p>
           </div>
-          <ol className="lg:col-span-8 border-t border-ink rows">
+          <ol className="lg:col-span-8 rows card px-6 sm:px-9">
             {AFTER_PAYMENT.map(([title, body], i) => (
-              <li key={title} className="grid grid-cols-[40px_1fr] gap-x-3 py-6">
-                <span className="font-mono text-[13px] text-brand-800 pt-1">{String(i + 1).padStart(2, "0")}</span>
+              <li key={title} className="grid grid-cols-[48px_1fr] gap-x-3 py-7">
+                <span className="step-n">{String(i + 1).padStart(2, "0")}</span>
                 <div>
                   <h3 className="font-display text-[21px] leading-tight text-ink">{title}</h3>
                   <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed max-w-[640px]">{body}</p>
@@ -66,7 +66,7 @@ export default function PricingPage() {
       </Section>
 
       {/* Credits */}
-      <Section id="credits" fullWidth className="band band-rule">
+      <Section id="credits" fullWidth className="band band-white">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 self-start">
             <p className="kicker"><b>How credits work</b></p>
@@ -77,19 +77,19 @@ export default function PricingPage() {
             </p>
           </div>
           <div className="lg:col-span-8">
-            <table className="w-full text-left font-body text-[15px] border-t border-ink">
+            <table className="w-full text-left text-[15px] card overflow-hidden border-separate border-spacing-0">
               <caption className="sr-only">Credit cost of each action</caption>
               <thead>
-                <tr className="font-mono text-[12px] uppercase tracking-[0.06em] text-muted">
-                  <th scope="col" className="py-3 pr-4 font-medium">Action</th>
-                  <th scope="col" className="py-3 font-medium text-right whitespace-nowrap">Credits</th>
+                <tr className="text-[13px] text-muted bg-cream-2">
+                  <th scope="col" className="py-3.5 pl-6 pr-4 font-medium">Action</th>
+                  <th scope="col" className="py-3.5 pr-6 font-medium text-right whitespace-nowrap">Credits</th>
                 </tr>
               </thead>
               <tbody className="rows">
                 {CREDIT_COSTS.map((c) => (
                   <tr key={c.id} className="border-t border-line">
-                    <td className="py-4 pr-4 text-ink">{c.label}</td>
-                    <td className="py-4 text-right font-mono text-[14px] text-ink whitespace-nowrap">{c.credits}</td>
+                    <td className="py-4 pl-6 pr-4 text-ink border-t border-line">{c.label}</td>
+                    <td className="py-4 pr-6 text-right tnum text-[15px] font-medium text-ink whitespace-nowrap border-t border-line">{c.credits}</td>
                   </tr>
                 ))}
               </tbody>
@@ -99,14 +99,14 @@ export default function PricingPage() {
       </Section>
 
       {/* Billing terms */}
-      <Section id="billing" fullWidth className="band bg-cream-2 band-rule">
+      <Section id="billing" fullWidth className="band band-quiet">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 self-start">
             <p className="kicker"><b>Billing, renewal and cancellation</b></p>
             <h2 className="mt-8 font-display text-card-h3 text-ink">Clear terms, no surprises.</h2>
           </div>
           <div className="lg:col-span-8">
-            <ul className="border-t border-ink rows font-body text-[15px] text-ink-2 leading-relaxed">
+            <ul className="rows card px-6 sm:px-9 text-[15px] text-ink-2 leading-relaxed">
               {[
                 `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
                 `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
@@ -116,7 +116,7 @@ export default function PricingPage() {
                 "All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm that you have read this before you pay.",
               ].map((t, i, all) => (
                 <li key={t} className={`flex gap-3 py-4 ${i === all.length - 1 ? "font-medium text-ink" : ""}`}>
-                  <Check className="w-4 h-4 mt-1 shrink-0 text-success" aria-hidden="true" />
+                  <span className="tick mt-0.5"><Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" /></span>
                   <span>{t}</span>
                 </li>
               ))}

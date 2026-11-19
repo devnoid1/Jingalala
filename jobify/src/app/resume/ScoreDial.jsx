@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 
 /** Score colour: the status tokens only, so it re-skins with the app and keeps its contrast. */
-export const scoreColor = (v) => (v >= 80 ? "var(--color-success)" : v >= 60 ? "var(--color-sun-deep)" : "var(--color-danger-deep)");
+export const scoreColor = (v) => (v >= 80 ? "var(--color-success)" : v >= 60 ? "var(--color-warning)" : "var(--color-danger-deep)");
 
 /** A 0-100 ring with the number inside. The ring animates in once (and not at all with reduced motion). */
 export default function ScoreDial({ value, size = 76, caption, faded, label }) {

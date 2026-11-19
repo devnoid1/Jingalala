@@ -1,6 +1,6 @@
 # Jobify
 
-Job search and application management SaaS. This repo is the **frontend**: a React app with a public marketing site and a signed-in product (Chat, Jobs, Applications, Founders, Portfolio, Plans, Checkout).
+Job search and application management SaaS. This repo is the **frontend**: a React app with a public marketing site and a signed-in product (Resume, Jobs, Applications, Founders, Portfolio, Plans, Checkout).
 
 This README is the **integration and launch guide** for the Jobify frontend and FastAPI backend in this repository.
 It lists what is done, what clashes, what is missing on each side, how to fix common problems, and what must happen before real users and real money touch the product.
@@ -11,6 +11,62 @@ It lists what is done, what clashes, what is missing on each side, how to fix co
 > Method: static reading of the code (routes, models, auth, billing, config, Docker, CI) plus `grep` counts. **I did not run the backend or its tests.** Anything marked *(verify)* is an inference that someone should confirm by running it.
 
 Contents: [1 TL;DR](#1-tldr) · [2 Architecture](#2-architecture) · [3 Stack: claimed vs found](#3-stack-claimed-vs-actually-in-the-repo) · [4 P0 blockers](#4-p0-blockers-fix-before-anything-is-public) · [5 Integration map](#5-integration-map-frontend-screen--backend-endpoint) · [6 Auth (Clerk + FastAPI)](#6-authentication-clerk--fastapi) · [7 Billing and credits](#7-billing-plans-and-credits) · [8 Feature logic](#8-feature-logic-how-each-feature-should-behave) · [9 Missing: frontend](#9-whats-missing-frontend) · [10 Missing: backend](#10-whats-missing-backend) · [11 Troubleshooting](#11-troubleshooting-playbook) · [12 Merge plan](#12-how-to-merge-the-two-repos) · [13 Production setup](#13-production-architecture) · [14 Market-ready checklist](#14-market-ready-checklist) · [15 Roadmap](#15-roadmap) · [16 Run locally](#16-run-it-locally)
+
+---
+
+## 0. Frontend architecture and design system (2026-11-19)
+
+The sections below are the integration and launch guide. This section is the current description of the frontend itself.
+
+**Layout**
+
+```text
+jobify/
+  index.html            page shell: font preloads, theme colour, the `js` class
+  public/               fonts/ (self-hosted), assets/product/ (demo captures), assets/images/, favicon, icons, og-image.png, manifest
+  scripts/              prerender.mjs, check-compliance.mjs, export-help-facts.mjs, help-widget.test.mjs
+  src/
+    main.tsx            entry; preloads the landing page chunk so the first client render matches the static HTML
+    App.jsx             browser router: public routes + sign-in/plans/checkout + /demo and /app workspaces
+    PublicRoutes.jsx    public pages (shared by the browser app AND the pre-render); `PublicLayout` = Navbar + page + Footer + MobileCta
+    prerender.jsx       server entry used by `vite build --ssr`
+    components/         public site: Navbar, Hero, HowItWorks, EverythingYouNeed, Controls, Pricing, FAQ, Contact, FinalCTA, Footer, About/Pricing/Contact/Support/Legal pages
+    app/                signed-in product: DashboardLayout, ui.jsx, pages/, resume/ (Resume workspace), onboarding/
+    services/           the integration seam: pages import services only, never mocks or fetch
+    config/env.js       the only reader of import.meta.env
+    data/               business.js, plans.js, legal.js, seo.js, siteContent.js, routes.js (protected: see below)
+    styles/             globals.css (tokens), public.css (.pub layer), app.css (.app layer), animations.css
+    mocks/              demo fixtures
+```
+
+**Routing.** Public routes are in `PublicRoutes.jsx`; add a page there, in `src/data/seo.js` (title, description, sitemap) and in the footer.
+Client-only routes (`/app`, `/demo`, `/signin|login|signup|plans|checkout`) are rewritten to `/spa.html` in `vercel.json`; there is no catch-all rewrite, so
+a new client-only route also needs a rewrite (a test fails otherwise). Unknown URLs get the real `404.html`.
+
+**Styling.** Tailwind 4 with tokens in `@theme` (`src/styles/globals.css`). One palette for the whole product; `.pub` and `.app` wrappers add shape and density only.
+Use token utilities (`bg-cream`, `text-ink`, `bg-brand`, `border-line`, `rounded-full`), never raw hex. The plan cards (`components/Pricing.jsx`) are shared by the home page,
+`/pricing` and `/plans`, so they are restyled by CSS only.
+
+**Typography.** Bricolage Grotesque for display, Poppins 400/500/600 for everything else; both self-hosted in `public/fonts` with `font-display: swap`, metric-matched fallbacks
+and preloads in `index.html`. There is no third family (`--font-mono` is an alias of Poppins).
+
+**Colour.** Moss `#4A6B17` for action (white on it is 6.2 : 1), lime `#B9D25A` for emphasis, forest `#173F2A` for dark bands, warm paper `#F7F7F2`, ink `#20241F`.
+The full token table with measured contrast is in `docs/design-system/README.md`.
+
+**Responsive.** Mobile first; breakpoints `sm` 640, `md` 768, `lg` 1024, `xl` 1280. Tested at 320, 360, 375, 390, 393, 414, 430, 768, 1024, 1280, 1440, 1600 and 1920 px.
+Touch targets are at least 44 px on phones. The public navigation is a floating capsule with an overlay sheet below `md`.
+
+**Assets.** Product images on public pages are unedited `/demo` captures (`public/assets/product/*.webp`, 1440 x 900): re-shoot them when the app UI changes. Photos come from Pexels only and are
+self-hosted with credits in `src/data/images.js`. Brand assets (favicon, app icons, social card) are generated; how is in the design-system README.
+
+**Build, SEO and pre-render.** `npm run build` = `vite build` + `vite build --ssr src/prerender.jsx` + `scripts/prerender.mjs`, which writes `dist/<page>/index.html` for every entry in `src/data/seo.js`
+(per-page title, description, canonical, Open Graph, JSON-LD for Organization / SoftwareApplication / FAQPage), `404.html`, `spa.html` and `sitemap.xml`. `robots.txt` lives in `public/`.
+
+**Testing.** `npm run check` runs the type check, the help-widget test, the production build and the compliance checker. Backend tests that guard the frontend contract
+(`tests/test_site_compliance.py`, `tests/test_production_deployment.py`, `tests/test_billing_catalog.py`) run with `python -m pytest`.
+
+**Protected files.** Do not change the wording or values in `src/data/{business,legal,plans,seo}.js` or the rules in `scripts/check-compliance.mjs` as part of design work;
+`LegalPage.jsx` and `BusinessIdentity.jsx` may change presentation only.
 
 ---
 

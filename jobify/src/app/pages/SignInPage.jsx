@@ -17,7 +17,7 @@ function AuthUnavailable() {
         This deployment has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment variables and redeploy.
       </p>
       <div className="mt-4 flex flex-col gap-2">
-        <Link to="/demo/resume" className="inline-flex items-center justify-center h-9 rounded-lg border border-line text-[13px] font-medium hover:bg-cream-2">Try the demo workspace</Link>
+        <Link to="/demo/resume" className="inline-flex items-center justify-center h-11 rounded-full border border-line text-[13px] font-medium hover:bg-cream-2">Try the demo workspace</Link>
       </div>
     </div>
   );
@@ -96,18 +96,18 @@ export default function SignInPage() {
 
   return (
     <div className="app min-h-screen grid lg:grid-cols-2 bg-cream-2 font-body">
-      <div className="on-dark hidden lg:flex flex-col justify-between p-10 bg-forest text-white">
+      <aside className="on-dark hidden lg:flex flex-col justify-between p-10 bg-forest text-white">
         <Logo variant="nav" onDark />
         <div className="max-w-[460px]">
           <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-white/60">Your job-search workspace</p>
-          <h2 className="mt-4 font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-sun">Track every reply.</span></h2>
+          <h2 className="mt-4 font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
           <ul className="mt-8 border-t border-white/20 text-[14.5px] text-white/85">
             {["Jobs scored against your profile", "A resume improved for each posting", "An application board that follows your replies", "You press Send. Nothing goes out on its own"].map((t) => (
               <li key={t} className="py-3 border-b border-white/15">{t}</li>
             ))}
           </ul>
         </div>
-      </div>
+      </aside>
 
       <main className="flex flex-col items-center justify-center p-6 gap-5">
         <div className="lg:hidden"><Logo variant="nav" /></div>
@@ -120,8 +120,8 @@ export default function SignInPage() {
         {hasAuthConfig ? <AuthPanel redirect={redirect} /> : <AuthUnavailable />}
 
         <div className="text-[12.5px] text-ink-2 flex gap-4">
-          <Link to="/demo/resume" className="underline">Try the demo workspace</Link>
-          <Link to="/" className="underline">Back to home</Link>
+          <Link to="/demo/resume" className="underline inline-flex items-center min-h-[44px]">Try the demo workspace</Link>
+          <Link to="/" className="underline inline-flex items-center min-h-[44px]">Back to home</Link>
         </div>
       </main>
     </div>

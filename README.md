@@ -4,7 +4,7 @@ Job-search intelligence platform. **Job Finder** (this repo root) is the FastAPI
 
 Human-in-the-loop by design: the system drafts, scores, and tracks. It never auto-applies, auto-sends email, or posts to social platforms without explicit approval.
 
-> **Docs policy:** this repo has exactly two docs, this `README.md` (humans: what it is, how to run it) and [`CLAUDE.md`](./CLAUDE.md) (agents and contributors: rules, architecture, current state, MVP plan). Don't add more Markdown docs; extend one of these or put rationale in module docstrings.
+> **Docs policy:** the repo has two top-level docs: this `README.md` (humans: what it is, how to run it) and [`CLAUDE.md`](./CLAUDE.md) (agents and contributors: rules, architecture, current state, MVP plan). The frontend keeps two reference files of its own in `jobify/`: [`jobify/README.md`](./jobify/README.md) (frontend and integration guide) and [`jobify/docs/design-system/README.md`](./jobify/docs/design-system/README.md) (colour, type, components). Don't add more Markdown docs; extend one of these or put rationale in module docstrings.
 
 ## Layout
 
@@ -23,7 +23,7 @@ job-finder/
 │   ├── models.py        SQLAlchemy models    database.py  engine/session
 │   ├── tasks.py         Celery tasks         cli.py       NEXUS CLI
 │   └── config.py        Pydantic settings (reads .env)
-├── jobify/              Product frontend: React 19, Vite 8, Tailwind 4, Supabase Auth
+├── jobify/              Customer-facing frontend (website + product): React 19, Vite 8, Tailwind 4, React Router 7, Supabase Auth. See "Frontend" below
 ├── config/              safe profile and target-company examples; personal configs are local-only
 ├── data/                local-only resume, tracker, pipeline, and agent state
 ├── alembic/             migrations: baseline + one revision per Jobify phase
@@ -36,6 +36,20 @@ job-finder/
 ```
 
 The public snapshot omits personal job-search files, scraped founder datasets, retired UIs, and the interview HUD. Copy the example YAML files to their non-example names for local configuration; never commit personal data.
+
+## Frontend (`jobify/`)
+
+| | |
+|---|---|
+| Stack | React 19, Vite 8, Tailwind CSS 4, React Router 7, Supabase Auth (`@supabase/supabase-js`), Motion, Lucide. Node 22 |
+| Public site | `/` `/about` `/pricing` `/contact` `/support` `/terms` `/privacy` `/refund` `/delivery`: pre-rendered to static HTML at build time (own title, description, canonical, JSON-LD, sitemap) so they read without JavaScript |
+| Product | `/signin`, `/plans` and `/checkout`, then `/app/{resume,jobs,applications,founders,portfolio}` (signed in) and `/demo/*` (same screens with sample data, no login, never calls the API) |
+| Look | One design system, "Paper & Moss": warm paper, moss-green action colour, lime emphasis, forest-green bands, pill controls. Bricolage Grotesque (display) and Poppins (everything else), both self-hosted in `jobify/public/fonts`. Tokens in `src/styles/globals.css`; reference in [`jobify/docs/design-system/README.md`](./jobify/docs/design-system/README.md) |
+| Facts about the business | `src/data/business.js` (identity, policy numbers), `plans.js` (prices, credits), `legal.js` (policy text), `seo.js` (page metadata). Design work never edits their wording or values |
+| Compliance | `npm run compliance` checks every public page for what Razorpay, Cashfree and Dodo review (real pages, policies, prices, no invented reviews or logos, no free-plan or refund-promise wording, identity facts, MX record). Business facts that only the owner can supply are reported as "to do", never invented |
+| Deploy | Vercel builds from the repository root (`vercel.json`, mirrored in `jobify/vercel.json`; a test keeps them in sync). Security headers and a report-only CSP are set there |
+
+The frontend's architecture, routes, services seam, build and pre-render details and launch checklist are in [`jobify/README.md`](./jobify/README.md).
 
 ## Run locally
 
@@ -54,17 +68,23 @@ API docs at http://localhost:8000/docs, health check at `/api/health`.
 
 The full stack (Postgres, Redis, API, Celery worker/beat/flower, Ollama) runs with `docker compose up --build`.
 
-**Jobify frontend** (Node 22)
+**Jobify frontend** (Node 22; everything below runs inside `jobify/`, the repository root is the backend)
 
 ```bash
 cd jobify
 npm install
-copy env.example .env.local            # set VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
+copy env.example .env.local            # macOS/Linux: cp .env.example .env.local ; set VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
 npm run dev                            # http://localhost:3000
-npm run check                          # typecheck + build
+npm run typecheck                      # tsc --noEmit
+npm test                               # node --test scripts/help-widget.test.mjs
+npm run build                          # vite build + static pre-render of the public pages
+npm run check                          # typecheck + tests + build + compliance checker (the pre-merge gate)
+npm run compliance                     # strict compliance run: lists business facts still missing in src/data/business.js
 ```
 
 `/demo/*` works with no login and mock data. `/app/*` needs a signed-in session (Supabase Auth). To point Jobify at the local API, set `VITE_API_BASE_URL=http://localhost:8000/api` (the backend CORS default already allows `:3000`). Leave it empty to stay on mocks.
+
+Frontend environment variables (only `VITE_*` reach the browser; baked in at build time, so a change needs a redeploy): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AUTH_PROVIDERS` (default `google`), `VITE_API_BASE_URL`, `VITE_POSTHOG_KEY` / `VITE_POSTHOG_HOST`, `VITE_NEWSLETTER_ENDPOINT`, `VITE_SUPPORT_EMAIL`, `VITE_PAYMENTS_LIVE`. They are read only in `jobify/src/config/env.js`.
 
 **Background jobs** (need Redis)
 
