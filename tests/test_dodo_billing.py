@@ -368,6 +368,42 @@ def test_a_paid_trial_never_buys_a_full_month_even_a_second_time(client, db):
     assert u.credits_balance == 2 * basic["intro_credits"]
 
 
+# A customer can pay in their own currency (UPI pays in INR). `total_amount` is then in THAT currency's minor units, so the intro
+# test has to use the USD settlement amount. Numbers below are from the first real live payment (18 Nov 2026): the $2 intro for
+# Basic was INR 229.49 = 22949 paise, settled as 236 USD cents ($2.00 + $0.36 tax).
+INR_INTRO = dict(total_amount=22949, currency="INR", settlement_amount=236, settlement_currency="USD", settlement_tax=36, tax=3501)
+INR_FULL = dict(total_amount=57373, currency="INR", settlement_amount=590, settlement_currency="USD", settlement_tax=90, tax=8752)
+
+
+def test_an_intro_payment_made_in_rupees_is_still_the_intro_week(client, db):
+    u = _user(db)
+    basic = PLANS["basic"]
+    res = _post(client, _plan_event(u, payment_id="pay_inr1", subscription_id="sub_inr", **INR_INTRO))
+    db.refresh(u)
+    assert res.json()["status"] == "processed" and res.json()["intro"] is True
+    assert u.credits_balance == basic["intro_credits"]                         # 125, not the 500 a full month would grant
+
+
+def test_a_full_price_payment_made_in_rupees_grants_the_full_month(client, db):
+    u = _user(db, subscription_tier="basic", dodo_subscription_id="sub_inr")   # a renewal carries no metadata: matched by subscription id
+    res = _post(client, {"type": "payment.succeeded", "data": {"payment_id": "pay_inr2", "subscription_id": "sub_inr", "metadata": {}, **INR_FULL}})
+    db.refresh(u)
+    assert res.json()["intro"] is False and u.credits_balance == BASIC_CREDITS
+
+
+def test_a_usd_payment_still_uses_its_own_total(client, db):
+    u = _user(db)
+    res = _post(client, _plan_event(u, payment_id="pay_usd1", subscription_id="sub_usd", total_amount=236, currency="USD"))
+    assert res.json()["intro"] is True
+
+
+def test_a_payment_in_an_unknown_currency_with_no_usd_amount_is_never_guessed_as_intro(client, db):
+    """Better to over-grant one month than to under-grant a customer who paid full price: unknown means full."""
+    u = _user(db)
+    res = _post(client, _plan_event(u, payment_id="pay_eur1", subscription_id="sub_eur", total_amount=190, currency="EUR"))
+    assert res.json()["intro"] is False
+
+
 def test_a_yearly_payment_is_never_an_intro(client, db):
     u = _user(db)
     evt = _plan_event(u, plan="pro", payment_id="pay_yy", subscription_id="sub_yy", total_amount=100)   # tiny amount, still yearly

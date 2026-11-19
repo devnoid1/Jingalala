@@ -160,11 +160,23 @@ def _event_plan(user: User, data: Dict[str, Any]) -> Optional[str]:
 
 
 def _total_minor(data: Dict[str, Any]) -> Optional[int]:
-    """The payment total in minor units (cents), tax included, or None when the payload does not say."""
+    """The payment total in USD cents, tax included, or None when the payload does not give it in dollars.
+
+    A customer can pay in their own currency (UPI pays in INR), and then `total_amount` is in THAT currency's minor units:
+    the $2 intro week arrived as 22949 (paise) on the first real live payment, which looks like a full month next to a
+    500-cent price. Dodo also reports the USD settlement (236 cents there: $2.00 + $0.36 tax), so that is what is compared.
+    A currency we cannot convert is never guessed: it reads as None, which `is_intro_payment` treats as a full-price payment.
+    """
     try:
-        return int(data["total_amount"])
+        if str(data.get("settlement_currency") or "").upper() == "USD" and data.get("settlement_amount") is not None:
+            return int(data["settlement_amount"])
+        if str(data.get("currency") or "USD").upper() == "USD":
+            return int(data["total_amount"])
     except (KeyError, TypeError, ValueError):
         return None
+    log.warning("Dodo payment in %s with no USD settlement amount: cannot tell the intro week from a full month, treating it as full price",
+                data.get("currency"))
+    return None
 
 
 def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webhook_id: Optional[str] = None) -> Dict[str, Any]:

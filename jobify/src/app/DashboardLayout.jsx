@@ -3,6 +3,7 @@ import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
 import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
+import { plansReasonFor } from "../lib/checkoutReturn.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Notice, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
@@ -181,8 +182,8 @@ export default function DashboardLayout() {
   // (Someone who has just paid is waiting for the payment webhook: AppProvider holds `needsPlan` back while it polls.)
   if (mode === "app" && subscriptionLoading) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && needsPlan) {
-    const justPaid = new URLSearchParams(search).get("checkout") === "success";
-    return <Navigate to={`/plans?checkout=${justPaid ? "pending" : "required"}`} replace />;
+    // Back from checkout without a plan: say what Dodo reported (failed / still processing / waiting), not always "pending".
+    return <Navigate to={`/plans?checkout=${plansReasonFor(search)}`} replace />;
   }
 
   return (

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { clearAll } from "../lib/requestCache.js";
+import { checkoutOutcome } from "../lib/checkoutReturn.js";
 import { useAuthState } from "../lib/auth.jsx";
 import { prefetchRoute } from "./prefetch.js";
 import { useLocation } from "react-router-dom";
@@ -31,7 +32,7 @@ export function AppProvider({ children }) {
   const [serverSub, setServerSub] = useState(null);
   const [subState, setSubState] = useState("loading");   // loading | ready | error (an API failure never locks people out)
   // Returning from hosted checkout: the plan arrives by webhook a few seconds later, so don't treat "no plan yet" as final.
-  const [checkoutPending, setCheckoutPending] = useState(() => new URLSearchParams(search).get("checkout") === "success");
+  const [checkoutPending, setCheckoutPending] = useState(() => ["success", "processing"].includes(checkoutOutcome(search)));   // a failed payment waits for nothing
   const refreshSubscription = useCallback(() => {
     if (!isLive() || !isSignedIn) return Promise.resolve(null);
     return api("/me/subscription")
@@ -62,7 +63,9 @@ export function AppProvider({ children }) {
   // Back from hosted checkout (?checkout=success): the signed webhook grants the plan, which can land a
   // few seconds after the redirect, so poll the server (never trust the redirect itself).
   useEffect(() => {
-    if (!live || !isSignedIn || new URLSearchParams(search).get("checkout") !== "success") return undefined;
+    const outcome = checkoutOutcome(search);
+    if (!live || !isSignedIn || (outcome !== "success" && outcome !== "processing")) return undefined;   // "failed": nothing to wait for
+    const maxTries = outcome === "processing" ? 24 : 12;   // a UPI payment can be confirmed minutes later: wait about a minute, not half of one
     let tries = 0;
     let stopped = false;
     setCheckoutPending(true);
@@ -74,8 +77,8 @@ export function AppProvider({ children }) {
         const name = getPlan(sub.plan)?.name;
         return toast(name ? `Payment received. Your ${name} plan is active.` : "Payment received. Your plan is active.");
       }
-      if (++tries < 12) setTimeout(tick, 2500);
-      else setCheckoutPending(false);   // gives up: the app sends them to /plans?checkout=pending with an explanation
+      if (++tries < maxTries) setTimeout(tick, 2500);
+      else setCheckoutPending(false);   // gives up: the app sends them to /plans?checkout=pending|processing with an explanation
     };
     tick();
     return () => { stopped = true; };
