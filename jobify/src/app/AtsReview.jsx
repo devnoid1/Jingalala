@@ -6,6 +6,7 @@ import { useApp } from "./AppProvider.jsx";
 import { BusyNotice, queueText, useBusyNotice } from "./BusyNotice.jsx";
 import { Badge, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
+import Dial, { scoreColor as color } from "./resume/ScoreDial.jsx";
 
 /**
  * ATS pointers: make the user's OWN resume land for one job, without writing a new one or touching its format.
@@ -19,29 +20,7 @@ import { cn } from "../lib/utils.js";
 const POLL_MS = 3000;
 const POLL_MAX = 150; // ~7.5 min; the server fails and refunds a stuck run on its own
 const ACTIVE = ["queued", "running"];
-const color = (v) => (v >= 80 ? "var(--color-success)" : v >= 60 ? "var(--color-sun-deep)" : "var(--color-danger-deep)");
 const ICONS = { headline: Type, keyword_show: Tag, keyword_missing: Hash, impact: Zap, verbs: Sparkles, line: Lightbulb };
-
-function Dial({ value, size = 76, caption, faded }) {
-  const stroke = 7;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const [shown, setShown] = useState(0);
-  useEffect(() => { const t = requestAnimationFrame(() => setShown(value)); return () => cancelAnimationFrame(t); }, [value]);
-  return (
-    <figure className="flex flex-col items-center gap-1 m-0">
-      <div className="relative" style={{ width: size, height: size }}>
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={faded ? "#BDBDBD" : color(value)} strokeWidth={stroke} strokeLinecap="round"
-            strokeDasharray={c} strokeDashoffset={c * (1 - shown / 100)} className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none" />
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[20px] font-semibold tabular-nums">{value}</span>
-      </div>
-      {caption && <figcaption className="text-[12px] text-muted">{caption}</figcaption>}
-    </figure>
-  );
-}
 
 const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -301,28 +280,24 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
   const company = job?.company || "the employer";
 
   if (preview === null && state === null) {
-    return <div className="grid gap-5 lg:grid-cols-[minmax(280px,340px)_1fr]"><Skeleton className="h-64" /><Skeleton className="h-64" /></div>;
+    return <div className="max-w-[768px] mx-auto flex flex-col gap-4"><Skeleton className="h-56" /><Skeleton className="h-40" /></div>;
   }
 
   if (!usable || (preview?.usable === false && !preview.failed && !review)) {
     return (
-      <div className="max-w-xl rounded-xl border border-line p-5">
+      <div className="max-w-[768px] mx-auto rounded-2xl border border-line p-5">
         <h2 className="text-[15px] font-semibold">First, your resume</h2>
         <p className="mt-1.5 text-[13px] text-muted">Upload your resume once. We'll score it against {job ? `${job.title} at ${company}` : "this job"} and show exactly which lines to strengthen. Your resume and its format stay as they are.</p>
-        <Button className="mt-4" onClick={onEditProfile}>Upload my resume</Button>
+        <Button className="mt-4" onClick={onEditProfile}>Add my resume</Button>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(280px,340px)_1fr] items-start max-w-[1120px]">
-      <aside className="flex flex-col gap-4">
+    <div className="max-w-[768px] mx-auto">
+      <div className="flex flex-col gap-4 min-w-0">
         {score && <ScoreCard score={score} projected={review?.projected} />}
         <KeywordsCard keywords={keywords} />
-        <ProofCard requirements={review?.requirements} />
-      </aside>
-
-      <div className="flex flex-col gap-3 min-w-0">
         <BusyNotice busy={busyNotice} onClear={clearBusy} />
         {!review && !working && (
           <section className="rounded-xl border border-line bg-white p-5">
@@ -378,6 +353,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
             <p className="text-[12px] text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what's true. Nothing is sent to {company}.</p>
           </>
         )}
+        <ProofCard requirements={review?.requirements} />
       </div>
     </div>
   );

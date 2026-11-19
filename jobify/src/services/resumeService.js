@@ -84,6 +84,31 @@ const DEMO_PROFILE = {
   highlights: [],
 };
 
+// Fictional, shaped like src/jobify/resume/insights.py output, so the demo workspace can show a report.
+const DEMO_INSIGHTS = {
+  overall: 68,
+  numbers: { years: 6, roles: 1, lines: 2, quantified: 1, skills: 3, skillsShown: 2 },
+  scores: [
+    { id: "impact", label: "Impact", value: 62 }, { id: "clarity", label: "Clarity", value: 78 },
+    { id: "evidence", label: "Evidence", value: 66 }, { id: "completeness", label: "Completeness", value: 70 },
+  ],
+  skills: [
+    { name: "Python", strength: "proven", quote: "Cut API latency by 40% across 12 services" },
+    { name: "FastAPI", strength: "linked", quote: null },
+    { name: "PostgreSQL", strength: "listed", quote: null },
+  ],
+  strengths: [
+    { id: "results", label: "Measurable results", detail: "One line shows a result with a number.", quote: "Cut API latency by 40% across 12 services" },
+    { id: "lead", label: "Leading people", detail: "You led a team of 4.", quote: "Led a team of 4 engineers" },
+  ],
+  standouts: [{ quote: "Cut API latency by 40% across 12 services" }],
+  gaps: [
+    { id: "numbers", detail: "Only 1 of 2 lines carries a number. Add the size or result to \"Led a team of 4 engineers\": what did the team ship, and how often?" },
+    { id: "skills-shown", detail: "PostgreSQL is in your skills list but no line shows where you used it. Add it to the line where you did." },
+    { id: "summary", detail: "Your summary is one short sentence. Two lines naming your strongest area and your scale would read better." },
+  ],
+};
+
 const demoResume = (job) => ({
   extracted: { title: `${job?.title || "Role"} · ${job?.company || "Company"}`, role: job?.title || null, company: job?.company || null, requirements: [] },
   match: { items: [
@@ -106,25 +131,30 @@ const mock = {
   costs: COSTS,
   async getProfile() {
     await wait(150);
-    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS };
+    // The demo starts with no resume on file, so the upload flow is what a visitor sees first; "reading" a file stores the sample.
+    const saved = readStore("resume:profile", null);
+    return saved ? { profile: saved, source: "saved", usable: true, costs: COSTS, insights: DEMO_INSIGHTS }
+      : { profile: DEMO_PROFILE, source: "bootstrap", usable: false, costs: COSTS, insights: null };
   },
   async saveProfile(profile) {
     writeStore("resume:profile", profile);
-    return { profile, source: "saved", usable: true, costs: COSTS };
+    return { profile, source: "saved", usable: true, costs: COSTS, insights: DEMO_INSIGHTS };
   },
   async importResume() {
-    await wait(600);
-    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS,
-      warnings: ["Demo: nothing is read in the demo workspace."], task: { id: 0, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false, reply: "Demo: nothing is read in the demo workspace." } };
+    await wait(1400);
+    writeStore("resume:profile", readStore("resume:profile", DEMO_PROFILE));
+    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS, insights: DEMO_INSIGHTS,
+      warnings: ["Demo: nothing is read in the demo workspace. This is a sample resume."], task: { id: 0, kind: "import", status: "done", creditsCharged: 0, refunded: false, reply: null } };
   },
   async importText() {
-    await wait(500);
-    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS,
-      warnings: ["Demo: nothing is read in the demo workspace."], task: { id: 0, kind: "import", status: "done", creditsCharged: 0, refunded: false, reply: "Demo: nothing is read in the demo workspace." } };
+    await wait(1100);
+    writeStore("resume:profile", readStore("resume:profile", DEMO_PROFILE));
+    return { profile: readStore("resume:profile", DEMO_PROFILE), source: "saved", usable: true, costs: COSTS, insights: DEMO_INSIGHTS,
+      warnings: ["Demo: nothing is read in the demo workspace. This is a sample resume."], task: { id: 0, kind: "import", status: "done", creditsCharged: 0, refunded: false, reply: null } };
   },
   async importLinkedIn() {
     await wait(400);
-    return { profile: DEMO_PROFILE, source: "linkedin", usable: true, warnings: ["Demo: nothing is read in the demo workspace."], found: [] };
+    return { profile: DEMO_PROFILE, source: "linkedin", usable: true, warnings: ["Demo: nothing is read in the demo workspace. This is a sample resume."], found: [] };
   },
   async getTask(id) { return { id, kind: "import", status: "done", creditsCharged: COSTS.import, refunded: false }; },
   async get(jobId) { return readStore(`resume:${jobId}`, { status: "none", jobId, costs: COSTS, resume: null, task: null }); },
