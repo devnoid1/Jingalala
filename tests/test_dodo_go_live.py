@@ -118,16 +118,111 @@ def fake_dodo(live_ok=True, also_on_test=False):
     return get
 
 
+def fake_probe(live=422, test=401):
+    return lambda host, key: live if host == gl.LIVE_HOST else test
+
+
 def test_a_key_that_also_works_on_the_test_host_is_refused(monkeypatch):
-    monkeypatch.setattr(gl, "dodo_get", fake_dodo(also_on_test=True))
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe(test=422))
     with pytest.raises(gl.Abort, match="not a live-mode key"):
         gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": LIVE_KEY})
 
 
 def test_a_key_the_live_host_rejects_is_refused(monkeypatch):
-    monkeypatch.setattr(gl, "dodo_get", fake_dodo(live_ok=False))
-    with pytest.raises(gl.Abort, match="rejected the key"):
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe(live=401))
+    with pytest.raises(gl.Abort, match="rejected the app key"):
         gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": LIVE_KEY})
+
+
+def test_a_valid_key_that_cannot_create_checkouts_is_refused(monkeypatch):
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe(live=403))
+    with pytest.raises(gl.Abort, match="Checkout Sessions: Write"):
+        gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": LIVE_KEY})
+
+
+def test_an_unexpected_answer_is_not_treated_as_permission(monkeypatch):
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe(live=500))
+    with pytest.raises(gl.Abort, match="unexpected answer"):
+        gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": LIVE_KEY})
+
+
+# ---- a narrow app key plus an optional read-only key for the checks -----------------------------------------
+
+APP_KEY = "dodo_live_AppKeyOnlyCheckouts." + "A" * 48       # scoped: Checkout Sessions Write only
+READ_KEY = "dodo_live_ReadOnlyKeyForChecks." + "R" * 48      # Products + Webhooks Read
+
+
+def _product_json(name):
+    from src.services.plan_catalog import PLANS
+    plan_id, interval = next(k for k, v in gl.PRODUCT_NAMES.items() if v == name)
+    plan, monthly = PLANS[plan_id], interval == "month"
+    return {"is_recurring": True, "price": {
+        "type": "recurring_price", "currency": "USD", "price": (plan["monthly"] if monthly else plan["yearly"]) * 100, "discount": 0,
+        "purchasing_power_parity": False, "tax_inclusive": False, "payment_frequency_count": 1,
+        "payment_frequency_interval": "Month" if monthly else "Year",
+        "trial_period_days": plan["intro_days"] if monthly else 0, "trial_amount": plan["intro_amount"] * 100 if monthly else None}}
+
+
+def fake_live_dodo(readable_by):
+    """Dodo's live host: only the keys in `readable_by` may read products and webhooks; every other valid key gets 403."""
+    from scripts import dodo_preflight as pf
+    by_id = {f"pdt_{n}": name for n, name in enumerate(gl.PRODUCT_NAMES.values(), 1)}
+    calls = []
+
+    def get(host, key, path):
+        calls.append((key, path))
+        if key not in readable_by:
+            return Resp(403)
+        if path == "/products":
+            return Resp(200, {"items": [{"product_id": pid, "name": name} for pid, name in by_id.items()]})
+        if path.startswith("/products/"):
+            return Resp(200, _product_json(by_id[path.rsplit("/", 1)[1]]))
+        if path == "/webhooks":
+            return Resp(200, {"data": [{"id": "ep_1", "url": gl.WEBHOOK_URL, "disabled": False, "filter_types": list(pf.REQUIRED_EVENTS)}]})
+        if path == "/webhooks/ep_1/secret":
+            return Resp(200, {"secret": "whsec_live_signing_secret"})
+        return Resp(404)
+    get.calls = calls
+    return get
+
+
+def test_a_narrow_app_key_is_what_goes_to_vercel_and_a_read_only_key_does_the_checks(monkeypatch):
+    fake = fake_live_dodo(readable_by={READ_KEY})
+    monkeypatch.setattr(gl, "dodo_get", fake)
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe())
+    api, web = gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": APP_KEY, "DODO_PAYMENTS_LIVE_ADMIN_KEY": READ_KEY}, require_scoped=True)
+    assert api["DODO_PAYMENTS_API_KEY"] == APP_KEY and READ_KEY not in api.values()      # the read-only key never leaves this machine
+    assert web == {"VITE_PAYMENTS_LIVE": "true"} and api["DODO_PAYMENTS_ENVIRONMENT"] == "live_mode"
+    reads_with_app_key = [path for key, path in fake.calls if key == APP_KEY]
+    assert reads_with_app_key == ["/products"]                                           # only to prove it is scoped (403)
+
+
+def test_require_scoped_refuses_a_key_that_can_read_products(monkeypatch):
+    monkeypatch.setattr(gl, "dodo_get", fake_live_dodo(readable_by={APP_KEY}))
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe())
+    with pytest.raises(gl.Abort, match="more than create checkouts"):
+        gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": APP_KEY}, require_scoped=True)
+
+
+def test_a_broad_key_is_allowed_without_the_flag_but_warned_about(monkeypatch, capsys):
+    monkeypatch.setattr(gl, "dodo_get", fake_live_dodo(readable_by={APP_KEY}))
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe())
+    api, _ = gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": APP_KEY})
+    assert api["DODO_PAYMENTS_API_KEY"] == APP_KEY and "WARNING" in capsys.readouterr().out
+
+
+def test_a_scoped_key_with_no_read_key_cannot_run_the_checks(monkeypatch):
+    monkeypatch.setattr(gl, "dodo_get", fake_live_dodo(readable_by=set()))
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe())
+    with pytest.raises(gl.Abort, match="DODO_PAYMENTS_LIVE_ADMIN_KEY"):
+        gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": APP_KEY})
+
+
+def test_the_read_only_key_must_not_be_the_test_key_slot(monkeypatch):
+    monkeypatch.setattr(gl, "dodo_get", fake_live_dodo(readable_by={READ_KEY}))
+    monkeypatch.setattr(gl, "dodo_probe_checkout", fake_probe())
+    with pytest.raises(gl.Abort, match="must keep the TEST key"):
+        gl.gather_live({"DODO_PAYMENTS_LIVE_SECRET": APP_KEY, "DODO_PAYMENTS_LIVE_ADMIN_KEY": READ_KEY, "DODO_PAYMENTS_API_KEY": READ_KEY})
 
 
 def test_the_test_key_slot_must_not_hold_the_live_key(monkeypatch):
@@ -160,7 +255,14 @@ def _wire_main(monkeypatch, tmp_path, calls):
     fake = FakeVercel()
     fake.calls = calls
     monkeypatch.setattr(gl, "vercel", lambda args, cwd, value=None: (subprocess.CompletedProcess(args, 0, stdout="devnoid1", stderr="") if args[0] == "whoami" else fake(args, cwd, value)))
-    monkeypatch.setattr(gl, "gather_live", lambda env: ({"DODO_PAYMENTS_ENVIRONMENT": "live_mode", "DODO_PAYMENTS_API_KEY": LIVE_KEY}, {"VITE_PAYMENTS_LIVE": "true"}))
+    seen = {}
+
+    def fake_gather(env, require_scoped=False):
+        seen["require_scoped"] = require_scoped
+        return {"DODO_PAYMENTS_ENVIRONMENT": "live_mode", "DODO_PAYMENTS_API_KEY": LIVE_KEY}, {"VITE_PAYMENTS_LIVE": "true"}
+
+    monkeypatch.setattr(gl, "gather_live", fake_gather)
+    return seen
 
 
 def test_without_apply_nothing_is_changed(monkeypatch, tmp_path, capsys):
@@ -186,3 +288,9 @@ def test_an_unlinked_project_stops_before_anything_happens(monkeypatch, tmp_path
     _wire_main(monkeypatch, tmp_path, calls)
     (tmp_path / ".vercel-api" / ".vercel" / "project.json").write_text('{"projectName": "something-else"}')
     assert gl.main(["--apply"]) == 1 and not calls
+
+
+def test_the_require_scoped_flag_reaches_the_key_check(monkeypatch, tmp_path):
+    seen = _wire_main(monkeypatch, tmp_path, [])
+    assert gl.main([]) == 0 and seen["require_scoped"] is False
+    assert gl.main(["--require-scoped"]) == 0 and seen["require_scoped"] is True
