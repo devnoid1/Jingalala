@@ -711,6 +711,33 @@ def cmd_founders_import(args):
         db.close()
 
 
+def cmd_founders_enrich(args):
+    """Add founders/leaders to employers with open jobs, from each company's OWN public site, one small chunk at a time.
+    Dry run unless --apply. See src/jobify/founders/enrich.py for the rules (no LinkedIn/X/search scraping, no guessed emails)."""
+    from pathlib import Path
+
+    from src.database import SessionLocal
+    from src.jobify.founders import enrich
+
+    db = SessionLocal()
+    try:
+        out = enrich.run_chunk(db, limit=args.limit, apply=args.apply, retry_days=args.retry_days,
+                               state_path=Path(args.state), concurrency=args.concurrency, delay=args.delay)
+        for o in out["outcomes"]:
+            people = ", ".join(f"{p.name} ({p.title}{', email' if p.email else ''}{', linkedin' if p.linkedin else ''})"
+                               for p in o.result.leaders[:enrich.MAX_PER_COMPANY])
+            where = o.result.domain or "no verified site"
+            print(f"  {o.target.name} [{o.target.jobs} jobs] {where}: {people or o.result.note or 'nobody found'}")
+        print(f"Tried {out['tried']} employers: {out['with_people']} with people, {out['no_site']} without a verified site.")
+        if out["applied"]:
+            print(f"Saved: {out.get('founders_added', 0)} founders at {out.get('companies_with_people', 0)} companies "
+                  f"({out.get('emails_published', 0)} published emails, {out.get('linkedin', 0)} LinkedIn links).")
+        else:
+            print("Dry run: nothing saved and nothing marked as tried. Re-run with --apply to save.")
+    finally:
+        db.close()
+
+
 def cmd_vc_seed_100(args):
     """Seed all 100 global VC firms into the database."""
     from src.database import SessionLocal
@@ -845,6 +872,7 @@ COMMANDS = {
     "firecrawl-scan": cmd_firecrawl_scan,
     "vc-seed-100": cmd_vc_seed_100,
     "founders-import": cmd_founders_import,
+    "founders-enrich": cmd_founders_enrich,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
     "vc-scrape-batch": cmd_vc_scrape_batch,
@@ -932,6 +960,13 @@ def main():
     # VC Intelligence subparsers
     subparsers.add_parser("vc-seed-100", help="Seed 100 global VC firms into DB across 6 regions")
     subparsers.add_parser("founders-import", help="Import all repo founder/startup datasets into the Founders tables")
+    p_enrich = subparsers.add_parser("founders-enrich", help="Find founders for employers with open jobs from their own public sites (dry run unless --apply)")
+    p_enrich.add_argument("--limit", type=int, default=25, help="Employers per chunk (default: 25)")
+    p_enrich.add_argument("--apply", action="store_true", help="Save what was found and remember which employers were tried")
+    p_enrich.add_argument("--retry-days", type=int, default=60, help="Don't retry an employer for this many days (default: 60)")
+    p_enrich.add_argument("--state", default="data/.founder_enrich_state.json", help="Where attempts are remembered")
+    p_enrich.add_argument("--concurrency", type=int, default=3, help="Companies fetched at once (default: 3)")
+    p_enrich.add_argument("--delay", type=float, default=1.0, help="Seconds a worker waits between companies (default: 1)")
     subparsers.add_parser("backfill-skill-keys", help="Derive jobs.skill_keys from posting text for rows that have none")
 
     p_vc_single = subparsers.add_parser("vc-scrape-single", help="Scrape portfolio companies and founders for a specific VC")

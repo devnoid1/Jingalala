@@ -199,3 +199,6 @@ data/careers_discovery.tmp
 
 # wrangler local cache
 infra/cloudflare/inbox-worker/.wrangler/
+
+# Founder enrichment: which employers were already tried (local run state)
+data/.founder_enrich_state.json
