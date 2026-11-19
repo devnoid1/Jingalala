@@ -282,6 +282,18 @@ class Settings(BaseSettings):
     rag_rate_per_minute: int = 4
     rag_rate_per_day: int = 100
     rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
+
+    # Help assistant (src/jobify/help/): answers only about using Jingalala, from the product's own FAQ/guides.
+    # Cosine floor; below it the question is "not about Jingalala" and no model runs. Calibrated 2026-11-19 on the real
+    # qwen3-embedding:0.6b (30 on-topic, 30 off-topic questions incl. near-misses such as "cancel my Netflix subscription"):
+    # 0.50 wrongly refuses 1/30 real questions and lets 9/30 off-topic ones through to the model, whose OUT_OF_SCOPE answer is
+    # the second filter; 0.55 refuses 2/30 and lets 3/30 through. The old guess (0.40) let 20/30 through.
+    help_min_score: float = 0.50
+    help_top_k: int = 4
+    help_answer_max_tokens: int = 220
+    help_rate_per_minute: int = 6
+    help_rate_per_day: int = 150
+    help_answer_cache_seconds: int = 86400       # answers come from public product text only, so one user's is safe for all; 0 = off
     # Resume review (ATS pointers, src/jobify/resume/tailoring/ats_review.py). Runs on the worker, one short model
     # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
     ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain

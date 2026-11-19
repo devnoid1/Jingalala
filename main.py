@@ -970,6 +970,8 @@ from src.jobify.resume.router import router as jobify_resume_studio_router
 app.include_router(jobify_resume_studio_router)
 from src.jobify.rag.router import router as jobify_rag_router
 app.include_router(jobify_rag_router)
+from src.jobify.help.router import router as jobify_help_router
+app.include_router(jobify_help_router)
 from src.api.routers.ops_router import router as ops_router
 app.include_router(ops_router)
 

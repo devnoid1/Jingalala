@@ -124,6 +124,8 @@ POST /api/godfather/interact
 POST /api/godfather/radar/scan
 GET /api/godfather/status
 GET /api/health
+POST /api/help/ask
+GET /api/help/status
 POST /api/hiregram/finalize-session
 GET /api/hiregram/sessions/{session_id}
 POST /api/hiregram/start-session

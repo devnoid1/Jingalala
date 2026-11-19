@@ -33,6 +33,8 @@ POST /api/gmail/send
 POST /api/gmail/send/connect
 DELETE /api/gmail/send/connection
 POST /api/gmail/sync
+POST /api/help/ask
+GET /api/help/status
 POST /api/inbound/email
 GET /api/inbox
 GET /api/inbox/messages
