@@ -300,11 +300,38 @@ except Exception as _e:
 # =============================================================================
 
 # JSON to stdout in production, readable + rotating file in development (src/observability.py).
-from src.observability import configure_logging, init_sentry, trace_id_var
+from src.core import analytics
+from src.observability import (
+    configure_logging,
+    configure_posthog_log_capture,
+    init_sentry,
+    shutdown_posthog_log_capture,
+    trace_id_var,
+)
 
 configure_logging(settings.env, settings.log_level)
 init_sentry(settings.sentry_dsn, settings.env)
 log = logging.getLogger("main")
+posthog_log = configure_posthog_log_capture(
+    settings.posthog_project_token,
+    settings.posthog_host,
+)
+
+# One lazy, optional client shared with the customer app and the workers (src/core/analytics.py); the `posthog`
+# package is only imported when both variables are set. Nothing may `from main import posthog_client`.
+posthog_client = analytics.get_client()
+if posthog_client is None and not analytics.is_configured() and not settings.is_production:
+    for variable, value in (
+        ("POSTHOG_PROJECT_TOKEN", settings.posthog_project_token),
+        ("POSTHOG_HOST", settings.posthog_host),
+    ):
+        if not value:
+            log.warning(
+                "%s variable required by PostHog is missing or un-configured, this causes events to be silently missed. "
+                "This error stops appearing once %s is configured",
+                variable,
+                variable,
+            )
 
 
 # =============================================================================
@@ -758,6 +785,10 @@ async def lifespan(app: FastAPI):
         shutdown_errors.append(f"database: {exc}")
         log.warning("⚠️  Could not close database pool: %s", exc)
     
+    # ── Flush PostHog before process teardown ─────────────────────────────────
+    analytics.flush()
+    shutdown_posthog_log_capture()
+
     # ── Flush and close all log handlers (Requirement 34.1) ───────────────────
     try:
         log.info("📝 Flushing and closing log handlers…")
@@ -820,6 +851,10 @@ app = FastAPI(
     redoc_url="/redoc" if settings.api_docs_enabled else None,
     openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
+if posthog_client:
+    from posthog.integrations.asgi import PosthogASGIMiddleware
+
+    app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 
 # Uvicorn's access log prints full URLs; never write OAuth authorization codes or state to logs.
 import re as _re
@@ -1047,6 +1082,15 @@ async def trace_middleware(request: Request, call_next):
             resp.status_code,
             duration_ms,
         )
+        if posthog_log:
+            posthog_log.info(
+                "api_request_completed",
+                extra={
+                    "http_method": request.method,
+                    "http_status_code": resp.status_code,
+                    "duration_ms": round(duration_ms, 2),
+                },
+            )
         
         return resp
         
@@ -1064,6 +1108,14 @@ async def trace_middleware(request: Request, call_next):
             str(exc),
             exc_info=True,
         )
+        if posthog_log:
+            posthog_log.warning(
+                "api_request_failed",
+                extra={
+                    "http_method": request.method,
+                    "duration_ms": round(duration_ms, 2),
+                },
+            )
         
         # Same {error:{code,message}} envelope as every other error (src/api/contract.py),
         # so the frontend can always read error.code; trace_id lets support find the log line.

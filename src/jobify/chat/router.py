@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.database import SessionLocal
 from src.jobify.chat import service as jc
 from src.jobify.chat.context import build_user_context
@@ -91,7 +92,10 @@ def list_conversations(user: User = CURRENT_USER, db: Session = DB_SESSION, page
 
 @router.post("")
 def create_conversation(user: User = CURRENT_USER, db: Session = DB_SESSION, body: NewConversation | None = None) -> dict[str, Any]:
-    return jc.conversation_out(jc.create(db, user, (body or NewConversation()).mode))
+    mode = (body or NewConversation()).mode
+    conversation = jc.conversation_out(jc.create(db, user, mode))
+    capture("chat_conversation_created", {"mode": mode})
+    return conversation
 
 
 @router.patch("/{conversation_id:int}")
@@ -118,6 +122,7 @@ async def send_message(conversation_id: int, body: SendBody, request: Request, u
     conv = jc.owned(db, user, conversation_id)
     jc.check_rate_limit(db, user)  # 429, before charging
     user_msg = jc.accept_message(db, user, conv, body.content, body.mode)  # 402 before anything is stored
+    capture("chat_message_sent", {"mode": body.mode, "message_length": len(body.content)})
     db.refresh(conv)
     prompt = build_prompt(jc.history(conv), body.mode, context=build_user_context(db, user))
     events = jc.stream_reply(session_factory=session_factory, provider=provider, user_id=user.id,

@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from src.core.analytics import capture
 from src.database import get_db
 from src.models import User
 from src.auth.dependencies import get_current_user, get_optional_current_user
@@ -128,7 +129,7 @@ def create_session(
     """
     Generate a Stripe Checkout session URL for subscription upgrade or credit pack purchase.
     """
-    return create_checkout_session(
+    session = create_checkout_session(
         db=db,
         user=current_user,
         target=req.target,
@@ -137,6 +138,8 @@ def create_session(
         interval=req.interval,
         accepted_policy=req.accepted_policy,
     )
+    capture("billing_checkout_started", {"target": req.target, "interval": req.interval})
+    return session
 
 
 @router.post("/create-portal-session")

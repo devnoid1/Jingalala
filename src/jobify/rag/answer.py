@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
@@ -22,6 +23,12 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from src.config import settings
+from src.core.ai_observability import (
+    capture_generation,
+    elapsed_s,
+    reset_generation_context,
+    set_generation_context,
+)
 from src.jobify.rag import embeddings as emb
 from src.jobify.rag import gate, store
 from src.jobify.rag.embeddings import RagError
@@ -70,14 +77,23 @@ def chat_complete(messages: list[dict]) -> str:
     model = settings.rag_chat_model or settings.chat_custom_model
     if not (emb.configured() and model):
         raise RagError("Chat model is not configured")
+    started_at = time.monotonic()
     try:
         r = httpx.post(f"{emb.base_url()}/chat/completions", headers=emb.headers(), timeout=settings.rag_timeout_s,
                        json={"model": model, "messages": messages, "temperature": 0.2,
                              "max_tokens": settings.rag_answer_max_tokens, "stream": False})
         r.raise_for_status()
-        text = r.json()["choices"][0]["message"]["content"] or ""
+        data = r.json()
+        text = data["choices"][0]["message"]["content"] or ""
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+        capture_generation(provider="openai-compatible", model=model, input_messages=messages, output="",
+                           latency_s=elapsed_s(started_at), http_status=getattr(locals().get("r", None), "status_code", None),
+                           error=type(exc).__name__)
         raise RagError(f"Chat request failed: {type(exc).__name__}") from exc
+    usage = data.get("usage") or {}
+    capture_generation(provider="openai-compatible", model=model, input_messages=messages, output=text,
+                       latency_s=elapsed_s(started_at), http_status=r.status_code,
+                       input_tokens=usage.get("prompt_tokens"), output_tokens=usage.get("completion_tokens"))
     return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
 
 
@@ -126,10 +142,14 @@ def ask(db: Session, user: User, question: str, scope: store.Scope = "all", *,
     if (cached := _cache_get(scope, question)) is not None:        # public-data answer another user already paid for
         _log(db, user, scope, len(cached.get("sources", [])), True)
         return cached
-    with gate.slot():                                              # 503 BUSY (no waiting) when the model is already full
-        result = _answer(db, user, question, scope, embed_query=embed_query, complete=complete, index_user=index_user)
-    _cache_put(scope, question, result)
-    return result
+    context_token = set_generation_context(distinct_id=str(user.id))
+    try:
+        with gate.slot():                                          # 503 BUSY (no waiting) when the model is already full
+            result = _answer(db, user, question, scope, embed_query=embed_query, complete=complete, index_user=index_user)
+        _cache_put(scope, question, result)
+        return result
+    finally:
+        reset_generation_context(context_token)
 
 
 def _answer(db: Session, user: User, question: str, scope: store.Scope, *,

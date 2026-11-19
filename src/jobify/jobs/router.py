@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from src.api.contract import iso_utc, scoped
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.config import settings
+from src.core.analytics import capture
 from src.core.auth.supabase_auth import on_user_created
 from src.jobify.jobs import rank_cache
 from src.jobify.jobs import service as jj
@@ -138,7 +139,17 @@ def put_profile(body: MatchProfile, user: User = CURRENT_USER, db: Session = DB_
         from src.services import catalog_fetch
 
         catalog_fetch.request_fetch(db, user_id=user.id, roles=added, reason="roles")
-    return _profile_out(profile)
+    result = _profile_out(profile)
+    capture(
+        "matching_profile_saved",
+        {
+            "profile_complete": result["complete"],
+            "skills_count": len(body.skills),
+            "target_roles_count": len(body.targetRoles),
+            "locations_count": len(body.locations),
+        },
+    )
+    return result
 
 
 # --- jobs ----------------------------------------------------------------------
@@ -231,6 +242,8 @@ def set_saved(
     saved = (row.saved_at is None) if not body or "saved" not in body else bool(body["saved"])
     row.saved_at = datetime.utcnow() if saved else None
     db.commit()
+    if saved:
+        capture("job_saved")
     return _state(db, user)
 
 
@@ -242,7 +255,10 @@ def mark_applied(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSIO
     POST /applications, so creating one here too would duplicate it.
     """
     row = _user_job(db, user, job_id)
-    if row.applied_at is None:
+    was_already_applied = row.applied_at is not None
+    if not was_already_applied:
         row.applied_at = datetime.utcnow()
     db.commit()
+    if not was_already_applied:
+        capture("job_application_marked")
     return _state(db, user)

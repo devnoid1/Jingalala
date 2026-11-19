@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import scoped
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.jobify.applications import service as ja
 from src.models import Application, Job, User
 
@@ -62,6 +63,7 @@ def create_application(body: ja.ApplicationCreate, user: User = CURRENT_USER, db
     db.add(app)
     db.commit()
     db.refresh(app)
+    capture("application_created", {"has_linked_job": body.jobId is not None})
     return _card(db, app)
 
 
@@ -71,6 +73,7 @@ def update_application(app_id: int, body: ja.ApplicationPatch, user: User = CURR
     ja.apply_patch(app, body)
     db.commit()
     db.refresh(app)
+    capture("application_updated")
     return _card(db, app)
 
 

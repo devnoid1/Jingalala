@@ -21,6 +21,7 @@ from fastapi import APIRouter, Body, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.jobify.founders import service as jf
 from src.models import Job, PortfolioCompany, SavedFounderCompany, User
 
@@ -49,6 +50,7 @@ def unlock(company_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION)
     _company_or_404(db, company_id)
     result = jf.unlock(db, user, company_id)
     company = jf.load_companies(db, user, ids=[company_id])[0]
+    capture("founder_unlocked", {"credits_spent": result["cost"]})
     return {"ok": True, "cost": result["cost"], "state": jf.user_state(db, user), "company": company}
 
 

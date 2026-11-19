@@ -18,6 +18,7 @@ from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from src.core import analytics
 from src.core.config import settings
 from src.core.database import get_db
 from src.core.models import User
@@ -27,6 +28,28 @@ from src.core.auth.jwt_handler import decode_access_token
 log = logging.getLogger(__name__)
 
 security_bearer = HTTPBearer(auto_error=False)
+
+
+def _identify_posthog_user(user: User) -> User:
+    """Bind the authenticated user to the PostHog request context."""
+    if not analytics.is_configured():
+        return user
+
+    try:
+        properties = {
+            key: value
+            for key, value in {
+                "email": user.email,
+                "full_name": user.full_name,
+                "subscription_tier": user.subscription_tier,
+            }.items()
+            if value
+        }
+        analytics.identify_user(str(user.id), properties)
+    except Exception:
+        log.debug("Unable to identify authenticated user in PostHog", exc_info=True)
+
+    return user
 
 # Explicitly allowlisted public endpoints
 PUBLIC_EXACT_PATHS: Set[str] = {
@@ -129,7 +152,7 @@ def get_current_user(
     ):
         admin_user = db.query(User).filter(User.is_superuser == True).first()
         if admin_user:
-            return admin_user
+            return _identify_posthog_user(admin_user)
 
     # Determine JWT algorithm from header
     try:
@@ -145,7 +168,9 @@ def get_current_user(
 
     # 1. Supabase Auth session token.
     if supabase_auth.is_supabase_token(payload):
-        return supabase_auth.user_for(db, supabase_auth.verify(token, alg))
+        return _identify_posthog_user(
+            supabase_auth.user_for(db, supabase_auth.verify(token, alg))
+        )
 
     # 2. Local backend JWT token (HS256). Any other token (e.g. a stale Clerk RS256 one) fails here with a 401.
     try:
@@ -184,7 +209,7 @@ def get_current_user(
             detail="User account is deactivated",
         )
 
-    return user
+    return _identify_posthog_user(user)
 
 
 def get_optional_current_user(
@@ -212,7 +237,7 @@ def get_optional_current_user(
     default_user = db.query(User).filter(User.email == "admin@jobfinder.ai").first()
     if not default_user:
         default_user = db.query(User).order_by(User.id.asc()).first()
-    return default_user
+    return _identify_posthog_user(default_user) if default_user else None
 
 
 async def enforce_auth_unless_public(
@@ -245,7 +270,7 @@ async def enforce_auth_unless_public(
             if not user:
                 user = db.query(User).order_by(User.id.asc()).first()
         request.state.user = user
-        return user
+        return _identify_posthog_user(user) if user else None
 
     user = get_current_user(credentials=credentials, db=db)
     request.state.user = user

@@ -17,6 +17,7 @@ from typing import Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from src.config import settings
+from src.core.ai_observability import capture_generation, elapsed_s
 from src.jobify.chat.providers import ChatProviderError, EchoProvider, get_chat_provider
 
 log = logging.getLogger(__name__)
@@ -125,17 +126,30 @@ class SmallModelLLM:
     async def _chat(self, messages: list[dict]) -> str:
         body = {"model": self.model, "messages": messages, "temperature": self.temperature,
                 "max_tokens": self.max_tokens, "stream": False, "response_format": {"type": "json_object"}}
+        started_at = time.monotonic()
         if self._post is not None:
-            return await self._post(body)
+            text = await self._post(body)
+            capture_generation(provider="openai-compatible", model=self.model, input_messages=messages, output=text,
+                               latency_s=elapsed_s(started_at))
+            return text
         import httpx
 
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 r = await client.post(f"{self.base_url}/chat/completions", headers=self.headers, json=body)
                 r.raise_for_status()
-                return r.json()["choices"][0]["message"]["content"] or ""
+                data = r.json()
+                text = data["choices"][0]["message"]["content"] or ""
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            capture_generation(provider="openai-compatible", model=self.model, input_messages=messages, output="",
+                               latency_s=elapsed_s(started_at), http_status=getattr(locals().get("r", None), "status_code", None),
+                               error=type(exc).__name__)
             raise LLMUnavailableError(f"Small model request failed: {type(exc).__name__}") from exc
+        usage = data.get("usage") or {}
+        capture_generation(provider="openai-compatible", model=self.model, input_messages=messages, output=text,
+                           latency_s=elapsed_s(started_at), http_status=r.status_code,
+                           input_tokens=usage.get("prompt_tokens"), output_tokens=usage.get("completion_tokens"))
+        return text
 
     async def complete(self, system: str, user: str, schema: type[T]) -> T:
         messages = [{"role": "system", "content": f"{system}\n\n{_contract(schema)}"}, {"role": "user", "content": user}]
