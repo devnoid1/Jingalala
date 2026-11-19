@@ -211,7 +211,7 @@ export function DemoNotice({ children }) {
 export function ToastViewport() {
   const { toasts, dismissToast } = useApp();
   return (
-    <div className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2" role="status" aria-live="polite">
+    <div className="fixed bottom-[4.75rem] right-4 z-[90] flex flex-col gap-2" role="status" aria-live="polite">   {/* above the help launcher */}
       {toasts.map((t) => (
         <div key={t.id} className="on-dark flex items-center gap-2 bg-forest text-white text-[13px] rounded-lg pl-3 pr-2 py-2.5 shadow-lg max-w-sm">
           {t.tone === "error" ? <AlertCircle className="w-4 h-4 text-danger-soft" /> : <Check className="w-4 h-4 text-brand-200" />}
