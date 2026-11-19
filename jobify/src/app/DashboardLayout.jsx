@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
 import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
@@ -11,6 +11,9 @@ import { POLICY } from "../data/business.js";
 import Logo from "../components/Logo.jsx";
 import { openAnalyticsSettings } from "../components/AnalyticsControls.jsx";
 import { isAnalyticsConfigured } from "../lib/analytics.js";
+
+// The help assistant is a small chat panel in the corner. Lazy, so the dashboard shell stays as light as before.
+const HelpAssistant = lazy(() => import("./HelpAssistant.jsx"));
 
 const CAREER = [
   { to: "resume", label: "Resume", icon: FileText },
@@ -230,6 +233,7 @@ export default function DashboardLayout() {
         </main>
       </div>
       <ToastViewport />
+      <Suspense fallback={null}><HelpAssistant /></Suspense>
     </div>
   );
 }
