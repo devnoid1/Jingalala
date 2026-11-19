@@ -216,8 +216,6 @@ export default function PortfolioPage() {
           </section>
         </div>
 
-        <div className="rounded-xl border border-line bg-white overflow-hidden"><Preview p={p} /></div>
-
         <div role="tablist" aria-label="Portfolio sections" className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1">
           {TABS.map(({ id: tid, label, icon: Icon }) => (
             <button key={tid} type="button" role="tab" aria-selected={tab === tid} onClick={() => setTab(tid)}
