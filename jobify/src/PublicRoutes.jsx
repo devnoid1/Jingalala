@@ -8,6 +8,7 @@ import NotFound from "./components/NotFound.jsx";
 import MobileCta from "./components/MobileCta.jsx";
 import { useScrollToHash } from "./hooks/useScrollToHash.js";
 import { fullTitle, metaFor } from "./data/seo.js";
+import "./styles/public.css";
 
 /**
  * The public marketing + policy pages. This one module is used by the browser app (App.jsx) AND by the static
@@ -53,10 +54,9 @@ export const preloadPublicPage = (pathname) =>
   PAGE_BY_PATH[pathname.replace(/\/+$/, "") || "/"]?.preload() ?? Promise.resolve();
 
 // Below the fold: placeholders of their real height until near the viewport (components/deferred.jsx).
-const JobCategories = deferred(() => import("./components/JobCategories.jsx"), { id: "categories", minHeight: 598, order: 0 });
-const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 1072, order: 1 });
-const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { minHeight: 1187, order: 2 });
-const Audiences = deferred(() => import("./components/Audiences.jsx"), { id: "who-its-for", minHeight: 820, order: 3 });
+const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 900, order: 1 });
+const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { id: "features", minHeight: 1100, order: 2 });
+const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 760, order: 3 });
 const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1108, order: 4 });
 const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 894, order: 5 });
 const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 722, order: 6 });
@@ -66,9 +66,9 @@ const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight
  * Main Jingalala Landing Page
  * 01. Header & Navigation (rendered by layout wrapper)
  * 02. Hero / Product Demonstration
- * 03. Explore Job Categories
- * 04. How Jingalala Works
- * 05. Everything You Need
+ * 03. How Jingalala Works
+ * 04. What is inside
+ * 05. You stay in control
  * 06. Pricing Plans
  * 07. Frequently Asked Questions
  * 08. Get in Touch / Contact Form
@@ -83,10 +83,9 @@ function HomePage() {
   return (
     <main id="main-content">
       <Hero />
-      <JobCategories />
       <HowItWorks />
       <EverythingYouNeed />
-      <Audiences />
+      <Controls />
       <Pricing />
       <FAQ />
       <Contact />
@@ -99,7 +98,7 @@ function HomePage() {
 export function PublicLayout() {
   useScrollToHash();
   return (
-    <div className="min-h-screen flex flex-col bg-white text-ink">
+    <div className="pub min-h-screen flex flex-col bg-cream text-ink">
       <Navbar />
       <div className="flex-1"><Outlet /></div>
       <Footer />

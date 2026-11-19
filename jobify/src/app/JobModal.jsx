@@ -32,7 +32,7 @@ function MatchSection({ job, onSetupMatching }) {
   if (!d) {
     return (
       <div className="rounded-xl border border-line bg-cream p-4 flex flex-wrap items-center gap-3">
-        <Sparkles className="w-4 h-4 text-[#EBAA20]" aria-hidden="true" />
+        <Sparkles className="w-4 h-4 text-sun-deep" aria-hidden="true" />
         <span className="flex-1 min-w-[200px]">Add your skills and target roles to see how well this job fits you.</span>
         {onSetupMatching && <Button size="sm" onClick={onSetupMatching}>Set up matching</Button>}
       </div>

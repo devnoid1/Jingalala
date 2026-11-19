@@ -216,7 +216,7 @@ export default function JobsPage() {
 
       {live && profile && !profile.complete && (
         <div className="mx-4 sm:mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-cream px-4 py-3 text-[13px]">
-          <Sparkles className="w-4 h-4 text-[#EBAA20]" aria-hidden="true" />
+          <Sparkles className="w-4 h-4 text-sun-deep" aria-hidden="true" />
           <span className="flex-1 min-w-[200px]">Add your skills and target roles to see how well each job matches you.</span>
           <Button size="sm" onClick={openProfile}>Set up matching</Button>
         </div>

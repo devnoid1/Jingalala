@@ -9,34 +9,18 @@ export default function NotFound() {
   }, []);
 
   return (
-    <main
-      id="main-content"
-      className="min-h-[65vh] flex items-center justify-center py-20 px-6 sm:px-8 bg-white"
-    >
-      <div className="max-w-[500px] w-full text-center flex flex-col items-center">
-        <span aria-hidden="true" className="font-display text-[72px] text-brand-600 select-none leading-none">
-          404
-        </span>
-
-        <h1 className="font-display text-section-h2 text-ink tracking-tight mt-2">
-          Page Not Found
-        </h1>
-
-        <p className="mt-3 font-body text-[15px] sm:text-[16px] text-muted leading-relaxed">
-          The requested page could not be located. It may have been moved, renamed,
-          or is temporarily unavailable.
-        </p>
-
-        <div className="mt-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 h-[44px] px-6 rounded-[10px] bg-brand text-white font-body text-[14px] font-medium transition-all hover:bg-brand-hover active:scale-95 shadow-sm"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[2]" />
-            <span>Return to home</span>
-          </Link>
-        </div>
-      </div>
+    <main id="main-content" className="wrap min-h-[60vh] py-20 md:py-28">
+      <p className="kicker"><b>Error 404</b></p>
+      <h1 className="mt-8 font-display text-[clamp(2.6rem,1.4rem+5vw,5.4rem)] leading-[0.98] tracking-[-0.045em] text-ink max-w-[820px]">
+        This page is <span className="marker">not here.</span>
+      </h1>
+      <p className="mt-6 max-w-[520px] font-body text-[16px] text-ink-2 leading-relaxed">
+        The requested page could not be located. It may have been moved, renamed, or is temporarily unavailable.
+      </p>
+      <Link to="/" className="btn mt-9">
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Return to home</span>
+      </Link>
     </main>
   );
 }

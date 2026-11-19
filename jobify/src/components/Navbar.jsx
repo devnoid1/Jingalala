@@ -4,7 +4,7 @@ import { Menu, X } from "lucide-react";
 import { preloadAuth, useAuthState } from "../lib/auth.jsx";
 
 const AccountButton = lazy(() => import("./AccountButton.jsx"));   // account menu: its own chunk
-import Logo from "./Logo.jsx";
+import Logo from "./PubLogo.jsx";
 import { NAV_LINKS } from "../data/routes.js";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { cn } from "../lib/utils.js";
@@ -73,17 +73,15 @@ export default function Navbar() {
     <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-forest focus:text-white focus:rounded-md focus:shadow-lg focus:outline-none"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-3 focus:bg-forest focus:text-white focus:rounded-md"
       >
         Skip to content
       </a>
 
       <header
-        className={cn(
-          "sticky top-0 z-50 w-full px-3 pt-3 md:px-6 transition-all duration-200"
-        )}
+        className={cn("sticky top-0 z-50 w-full bg-cream border-b transition-colors duration-200", isScrolled ? "border-line" : "border-transparent")}
       >
-        <div className={cn("mx-auto w-full max-w-[1120px] px-4 md:px-6 h-[60px] md:h-[64px] flex items-center justify-between rounded-xl bg-white border transition-shadow duration-200", isScrolled ? "border-line shadow-subtle" : "border-line-soft")}>
+        <div className="wrap h-[60px] md:h-[68px] flex items-center justify-between">
           {/* Left: Logo */}
           <div className="flex items-center">
             <Logo variant="nav" />
@@ -92,7 +90,7 @@ export default function Navbar() {
           {/* Center: Clean Nav Links */}
           <nav
             aria-label="Primary"
-            className="hidden md:flex items-center gap-7 text-[14px]"
+            className="hidden md:flex items-center gap-8 text-[14px]"
           >
             {NAV_LINKS.map((link) =>
               link.isAnchor ? (
@@ -100,7 +98,7 @@ export default function Navbar() {
                   key={link.label}
                   href={link.href}
                   onClick={(e) => handleLinkClick(e, link)}
-                  className="font-body text-muted transition-colors duration-150 hover:text-ink py-1"
+                  className="font-body text-ink-2 transition-colors duration-150 hover:text-brand-800 py-1"
                 >
                   {link.label}
                 </a>
@@ -110,8 +108,8 @@ export default function Navbar() {
                   to={link.href}
                   aria-current={location.pathname === link.href ? "page" : undefined}
                   className={cn(
-                    "font-body transition-colors duration-150 hover:text-ink py-1",
-                    location.pathname === link.href ? "text-ink" : "text-muted"
+                    "font-body transition-colors duration-150 hover:text-brand-800 py-1",
+                    location.pathname === link.href ? "text-ink marker" : "text-ink-2"
                   )}
                 >
                   {link.label}
@@ -125,13 +123,13 @@ export default function Navbar() {
             {authReady && !signedIn && (<>
               <Link
                 to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth}
-                className="text-[14px] font-body text-muted hover:text-ink px-2 py-1 transition-colors"
+                className="text-[14px] font-body text-ink-2 hover:text-brand-800 px-2 py-1 transition-colors"
               >
                 {SITE_CONTENT.brand.navSignIn}
               </Link>
               <Link
                 to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth}
-                className="inline-flex items-center justify-center h-[38px] px-5 rounded-[10px] bg-brand text-white text-[13.5px] font-medium transition-all duration-150 hover:bg-brand-hover active:scale-[0.98] shadow-xs"
+                className="btn !min-h-[40px] !px-5 !text-[13.5px]"
               >
                 {SITE_CONTENT.brand.navCta}
               </Link>
@@ -151,7 +149,7 @@ export default function Navbar() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-menu"
               aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-              className="w-[40px] h-[40px] flex items-center justify-center rounded-lg text-ink hover:bg-cream-2 transition-colors"
+              className="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-ink hover:bg-cream-2 transition-colors"
             >
               {mobileMenuOpen ? (
                 <X className="w-5 h-5" />
@@ -166,7 +164,7 @@ export default function Navbar() {
         {mobileMenuOpen && (
           <div
             id="mobile-menu"
-            className="md:hidden fixed inset-x-3 top-[84px] bottom-3 rounded-xl bg-white z-40 border-t border-line flex flex-col justify-between p-6 overflow-y-auto"
+            className="md:hidden fixed inset-x-0 top-[61px] bottom-0 bg-cream z-40 border-t border-line flex flex-col justify-between p-6 overflow-y-auto"
           >
             <nav className="flex flex-col divide-y divide-cream-2">
               {NAV_LINKS.map((link) =>
@@ -175,7 +173,7 @@ export default function Navbar() {
                     key={link.label}
                     href={link.href}
                     onClick={(e) => handleLinkClick(e, link)}
-                    className="flex items-center h-[52px] text-[16px] font-body text-ink"
+                    className="flex items-center h-[56px] font-display text-[22px] text-ink"
                   >
                     {link.label}
                   </a>
@@ -184,7 +182,7 @@ export default function Navbar() {
                     key={link.label}
                     to={link.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center h-[52px] text-[16px] font-body text-ink"
+                    className="flex items-center h-[56px] font-display text-[22px] text-ink"
                   >
                     {link.label}
                   </Link>
@@ -197,14 +195,14 @@ export default function Navbar() {
                 <Link
                   to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full h-[44px] flex items-center justify-center rounded-[10px] border border-line text-ink text-[15px] font-medium"
+                  className="btn btn-ghost w-full"
                 >
                   {SITE_CONTENT.brand.navSignIn}
                 </Link>
                 <Link
                   to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full h-[44px] flex items-center justify-center rounded-[10px] bg-brand text-white text-[15px] font-medium shadow-sm"
+                  className="btn w-full"
                 >
                   {SITE_CONTENT.brand.navCta}
                 </Link>

@@ -3,20 +3,21 @@ import { X, ChevronLeft, ChevronRight, Check, AlertCircle, Inbox } from "lucide-
 import { cn } from "../lib/utils.js";
 import { useApp } from "./AppProvider.jsx";
 
-/* Shared dashboard primitives. Tokens live in styles/globals.css (:root). */
+/* Shared dashboard primitives. Tokens: styles/globals.css (:root), re-pointed for the app by styles/app.css (.app). */
 
 export function Button({ variant = "primary", size = "md", className, type = "button", ...p }) {
   const v = {
     primary: "bg-brand text-white hover:bg-brand-hover",
-    outline: "bg-white text-ink border border-line hover:bg-cream-2",
-    ghost: "text-muted hover:bg-cream-2 hover:text-ink",
-    danger: "bg-[#DC4C5C] text-white hover:bg-[#c43f4e]",
+    outline: "bg-white text-ink border border-line-strong hover:bg-cream-2 hover:border-ink",
+    ghost: "text-ink-2 hover:bg-cream-2 hover:text-ink",
+    danger: "bg-danger-deep text-white hover:opacity-90",
   }[variant];
-  const s = { sm: "h-8 px-3 text-[12.5px]", md: "h-9 px-4 text-[13px]", lg: "h-11 px-5 text-[14px]" }[size];
+  // 44px on touch screens, compact on pointer devices (WCAG 2.2 target size).
+  const s = { sm: "h-8 px-3 text-[12.5px]", md: "h-9 px-4 text-[13px]", lg: "h-11 px-5 text-[14px]" }[size] + " [@media(pointer:coarse)]:min-h-11";
   return (
     <button
       type={type}
-      className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99]", v, s, className)}
+      className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none active:translate-y-px", v, s, className)}
       {...p}
     />
   );
@@ -64,7 +65,7 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-[12px] text-[#DC4C5C]">{error}</p>
+        <p role="alert" className="text-[12px] text-danger-deep">{error}</p>
       ) : hint ? (
         <p className="text-[12px] text-muted">{hint}</p>
       ) : null}
@@ -73,7 +74,7 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
 }
 
 export const inputCls =
-  "w-full h-10 rounded-lg border border-line bg-white px-3 text-[13.5px] text-ink placeholder:text-muted focus:border-ink focus:outline-none";
+  "w-full h-10 rounded-lg border border-line-strong bg-white px-3 text-[13.5px] text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink aria-[invalid=true]:border-danger-deep";
 
 export const Input = React.forwardRef(({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} {...p} />);
 export const Textarea = ({ className, ...p }) => <textarea className={cn(inputCls, "h-auto py-2 min-h-[88px] resize-y", className)} {...p} />;
@@ -116,18 +117,18 @@ export function Dialog({ open, onClose, title, children, footer, side, width = 4
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[70] flex" style={{ justifyContent: side ? "flex-end" : "center", alignItems: side ? "stretch" : "center" }}>
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         style={{ width: `min(${width}px, 100%)` }}
-        className={cn("relative bg-white shadow-xl flex flex-col max-h-full", side ? "h-full" : "rounded-xl max-h-[90vh] mx-4")}
+        className={cn("relative bg-white shadow-xl flex flex-col max-h-full", side ? "h-full border-l border-line" : "rounded-2xl max-h-[90vh] mx-4 border border-line")}
       >
         <div className="flex items-center justify-between px-5 h-14 border-b border-line shrink-0">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg hover:bg-cream-2 flex items-center justify-center">
+          <h2 className="font-display text-[17px]">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-lg hover:bg-cream-2 flex items-center justify-center">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -182,9 +183,9 @@ export function Pagination({ page, total, pageSize, onChange }) {
 export function EmptyState({ icon: Icon = Inbox, title, text, action }) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-14 px-6 gap-2">
-      <Icon className="w-6 h-6 text-faint" aria-hidden="true" />
-      <p className="text-[14px] font-medium">{title}</p>
-      {text && <p className="text-[12.5px] text-muted max-w-sm">{text}</p>}
+      <span className="w-11 h-11 rounded-xl bg-white border border-line flex items-center justify-center mb-1"><Icon className="w-5 h-5 text-ink-2" aria-hidden="true" /></span>
+      <p className="font-display text-[17px]">{title}</p>
+      {text && <p className="text-[13px] text-muted max-w-sm leading-relaxed">{text}</p>}
       {action}
     </div>
   );
@@ -194,9 +195,9 @@ export const Skeleton = ({ className }) => <div className={cn("animate-pulse rou
 
 export function PageHeader({ icon: Icon, title, children, sub }) {
   return (
-    <div className="min-h-[52px] border-b border-line bg-white px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-      {Icon && <Icon className="w-4 h-4 text-muted" aria-hidden="true" />}
-      <h1 className="text-[14px] font-semibold">{title}</h1>
+    <div className="min-h-[56px] border-b border-line bg-white px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+      {Icon && <Icon className="w-4 h-4 text-ink-2" aria-hidden="true" />}
+      <h1 className="font-display text-[17px]">{title}</h1>
       {sub}
       <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -212,12 +213,26 @@ export function ToastViewport() {
   return (
     <div className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="flex items-center gap-2 bg-forest text-white text-[13px] rounded-lg pl-3 pr-2 py-2 shadow-lg max-w-sm">
-          {t.tone === "error" ? <AlertCircle className="w-4 h-4 text-[#ff8a95]" /> : <Check className="w-4 h-4 text-[#5fe0b0]" />}
+        <div key={t.id} className="on-dark flex items-center gap-2 bg-forest text-white text-[13px] rounded-lg pl-3 pr-2 py-2.5 shadow-lg max-w-sm">
+          {t.tone === "error" ? <AlertCircle className="w-4 h-4 text-danger-soft" /> : <Check className="w-4 h-4 text-brand-200" />}
           <span className="flex-1">{t.message}</span>
-          <button type="button" aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="w-6 h-6 rounded hover:bg-white/10 flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
+          <button type="button" aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="w-8 h-8 rounded hover:bg-white/10 flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
         </div>
       ))}
     </div>
   );
+}
+
+/**
+ * A banner for a state the whole screen needs to know about: demo data, out of credits, a failed load. One shape for
+ * every tone so warnings never look like decoration. `role="status"` (polite) unless `tone="danger"` (assertive alert).
+ */
+export function Notice({ tone = "info", className, children }) {
+  const t = {
+    info: "bg-info-soft text-info-deep",
+    warning: "bg-warning-soft text-warning-deep",
+    danger: "bg-danger-soft text-danger-deep",
+    success: "bg-success-soft text-success-deep",
+  }[tone];
+  return <div role={tone === "danger" ? "alert" : "status"} className={cn("text-[12.5px] px-4 py-2 text-center", t, className)}>{children}</div>;
 }

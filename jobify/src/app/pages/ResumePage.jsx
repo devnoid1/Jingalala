@@ -9,7 +9,7 @@ import AtsReview from "../AtsReview.jsx";
 import { BusyNotice, queueText, useBusyNotice } from "../BusyNotice.jsx";
 import ProfileEditor from "../ProfileEditor.jsx";
 import ResumeDocument, { PrintableResume, THEMES } from "../ResumeDocument.jsx";
-import { Badge, Button, EmptyState, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { Badge, Button, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
 
 const POLL_MS = 3000;
 const POLL_MAX = 150; // ~7.5 min: a tailor makes three model calls; the server fails and refunds a stuck run itself
@@ -59,7 +59,7 @@ function UnitEditor({ unit, entry, onSave }) {
         <p className="mt-1 text-[12px] text-muted">{unit.repaired === 1 ? "One line was" : `${unit.repaired} lines were`} put back to your own wording because the rewrite added things your profile doesn't show.</p>
       )}
       {unit.weak?.length > 0 && (
-        <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-[#9A6A00]">
+        <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-warning-deep">
           <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
           Check wording: {unit.weak.length === 1 ? "a line says" : `${unit.weak.length} lines say`} more than the profile line it came from.
         </p>
@@ -75,7 +75,7 @@ function UnitEditor({ unit, entry, onSave }) {
         </details>
       )}
       {unit.unverified?.length > 0 && (
-        <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-[#9A6A00]">
+        <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-warning-deep">
           <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
           Check this: {unit.unverified.join(", ")} isn't in your profile or the job posting. Edit or remove it before you use this resume.
         </p>
@@ -195,11 +195,54 @@ export default function ResumePage() {
         <PageHeader icon={FileText} title="Resume">
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />Edit resume profile</Button>
         </PageHeader>
-        <div className="p-4 md:p-6 max-w-2xl">
-          <EmptyState icon={FileText} title="Your resume, sharpened for each job"
-            text="Open any job and choose “Improve my resume for this job”. You'll see how your resume scores against that posting, then get stronger versions of your own lines. Nothing is invented and your format never changes."
-            action={<div className="flex gap-2"><Link to={`${base}/jobs`}><Button size="sm">Browse jobs</Button></Link><Button size="sm" variant="outline" onClick={() => setEditing(true)}>{usable ? "Edit resume profile" : "Set up your resume profile"}</Button></div>} />
-          {!usable && profile !== null && <p className="mt-3 text-[12.5px] text-[#9A6A00]">Your resume profile needs a name and at least one role or project with bullets before a resume can be written.</p>}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-8">
+          <div className="max-w-[920px] mx-auto">
+            <h2 className="font-display text-[clamp(1.6rem,1.2rem+1.6vw,2.4rem)] leading-[1.05] text-ink">Your resume, <span className="bg-[linear-gradient(transparent_58%,var(--app-marker)_58%_94%,transparent_94%)]">sharpened for each job.</span></h2>
+            <p className="mt-3 max-w-[620px] text-[14px] leading-relaxed text-ink-2">
+              Open a job and see how your resume scores against that posting, then get stronger versions of your own lines. Nothing is invented and your format never changes.
+            </p>
+
+            <ol className="mt-8 grid gap-3 md:grid-cols-3">
+              <li className="rounded-xl border border-line bg-white p-4 flex flex-col">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">1 · Your resume profile</span>
+                <p className="mt-2 text-[13.5px] text-ink flex items-start gap-2">
+                  {profile === null ? <Loader2 className="w-4 h-4 mt-0.5 animate-spin text-muted" aria-label="Loading" />
+                    : usable ? <Check className="w-4 h-4 mt-0.5 shrink-0 text-success" aria-hidden="true" />
+                    : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-warning-deep" aria-hidden="true" />}
+                  <span>{profile === null ? "Checking your profile…" : usable ? "Ready. Edit it any time." : "Needs a name and at least one role or project with bullets."}</span>
+                </p>
+                <Button size="sm" variant={usable ? "outline" : "primary"} className="mt-auto self-start" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />{usable ? "Edit resume profile" : "Set up your profile"}</Button>
+              </li>
+              <li className="rounded-xl border border-line bg-white p-4 flex flex-col">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">2 · Pick a job</span>
+                <p className="mt-2 mb-4 text-[13.5px] text-ink">Choose any role on the job board, then open it and select “Improve my resume for this job”.</p>
+                <Link to={`${base}/jobs`} className="mt-auto self-start"><Button size="sm">Browse jobs</Button></Link>
+              </li>
+              <li className="rounded-xl border border-line bg-white p-4 flex flex-col">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">3 · Use it</span>
+                <p className="mt-2 text-[13.5px] text-ink">Review the suggestions for that job, edit your own lines, and download a PDF. Nothing is sent to an employer.</p>
+              </li>
+            </ol>
+
+            <section aria-labelledby="resume-costs" className="mt-8">
+              <h3 id="resume-costs" className="font-display text-[17px]">What each step costs</h3>
+              <dl className="mt-3 rounded-xl border border-line bg-white divide-y divide-line-soft text-[13.5px]">
+                {[
+                  ["Keyword and ATS check for a job", "Free, instant", "Shows which requirements your resume already covers."],
+                  ["Line-by-line suggestions", `${costs.review ?? resumeService.costs.review} credits`, "Rewrites of your own lines. Credits are restored if no line can be safely improved."],
+                  ["Full rewrite for one job", `${costs.tailor} credits`, "Writes a tailored version from your profile only; restored if it can't be written."],
+                  ["Ask for a change to a rewrite", `${costs.refine} credits`, "Restored if nothing changes."],
+                ].map(([k, v, note]) => (
+                  <div key={k} className="px-4 py-3 grid gap-x-4 gap-y-0.5 sm:grid-cols-[1fr_auto]">
+                    <dt className="font-medium text-ink">{k}</dt>
+                    <dd className="tnum font-mono text-[12.5px] text-ink sm:text-right">{v}</dd>
+                    <dd className="text-[12.5px] text-muted sm:col-span-2">{note}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-3 text-[12px] text-muted">The cost of an action is shown before you spend it. Your profile and the posting are sent to a third-party AI model for the paid steps.</p>
+            </section>
+          </div>
         </div>
         <ProfileEditor open={editing} onClose={() => setEditing(false)} onSaved={(r) => { setProfile(r.profile); setUsable(r.usable); }} />
       </div>
@@ -241,8 +284,8 @@ export default function ResumePage() {
             <p className="mt-1.5 text-[13px] text-muted">
               AI reads the posting, compares it with your resume profile, and rewrites your own experience to fit this job. It only uses facts from your profile and flags anything it can't back.
             </p>
-            {state.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{state.task.error}</p>}
-            {!usable && <p className="mt-3 text-[12.5px] text-[#9A6A00]">Add your name and at least one role or project with bullets to your resume profile first.</p>}
+            {state.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{state.task.error}</p>}
+            {!usable && <p className="mt-3 text-[12.5px] text-warning-deep">Add your name and at least one role or project with bullets to your resume profile first.</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               {usable
                 ? <Button onClick={() => write(false)}>Write my resume · {costs.tailor} credits</Button>
