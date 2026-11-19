@@ -37,7 +37,7 @@ function LiveCheckout() {
 
   if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
   if (!plan) return <Navigate to="/plans" replace />;
-  if (!isLoaded || welcome === "checking") return <div className="min-h-screen flex items-center justify-center bg-cream"><Skeleton className="w-40 h-6" /></div>;
+  if (!isLoaded || welcome === "checking") return <div className="app min-h-screen flex items-center justify-center bg-cream"><Skeleton className="w-40 h-6" /></div>;
   if (welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
 
   // One subscription per account: a second one would bill the customer twice for the same service.
@@ -59,7 +59,7 @@ function LiveCheckout() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-cream p-6 font-body">
+    <div className="app min-h-screen flex items-center justify-center bg-cream p-6 font-body">
       <div className="w-full max-w-[480px] bg-white border border-line rounded-2xl p-7">
         <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-ink-2"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
         <h1 className="mt-6 text-[18px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
@@ -77,19 +77,19 @@ function LiveCheckout() {
           </p>
         </div>
         <p className="mt-2 text-[12px] text-muted">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
-        {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-[#FFF7E6] border border-[#F3DFAE] text-[#7A5A00] px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
-        {hasPlan && <p role="status" className="mt-3 text-[12.5px] rounded-lg bg-[#FDF3DC] text-[#7a5600] px-3 py-2">You already have a plan. To change it, cancel it first (see the <Link to="/refund#how-to-cancel" className={legalLink}>cancellation steps</Link>) or contact support.</p>}
+        {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-warning-soft border border-line-strong text-warning-deep px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
+        {hasPlan && <p role="status" className="mt-3 text-[12.5px] rounded-lg bg-warning-soft text-warning-deep px-3 py-2">You already have a plan. To change it, cancel it first (see the <Link to="/refund#how-to-cancel" className={legalLink}>cancellation steps</Link>) or contact support.</p>}
 
         {/* Acceptance of the no-refund policy: required before we create the payment, and recorded with it. */}
         <label className="mt-5 flex items-start gap-2.5 text-[12.5px] leading-relaxed text-ink-2 cursor-pointer">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#002B24]" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} aria-describedby="policy-terms" />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} aria-describedby="policy-terms" />
           <span id="policy-terms">
             I have read the <Link to="/terms" target="_blank" className={legalLink}>Terms of Service</Link> and the <Link to="/refund" target="_blank" className={legalLink}>Refund &amp; Cancellation Policy</Link>.
             I understand that <strong>all payments are final and non-refundable</strong>, and that my plan renews automatically until I cancel.
           </span>
         </label>
 
-        {error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{error}</p>}
         <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || hasPlan || !accepted}>
           {state === "redirecting" ? <><Loader2 className="w-4 h-4 animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
         </Button>
@@ -163,9 +163,9 @@ function DemoCheckout() {
   if (state === "success" || state === "failed" || state === "cancelled") {
     const ok = state === "success";
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white p-6 font-body">
+      <div className="app min-h-screen flex items-center justify-center bg-white p-6 font-body">
         <div className="max-w-[420px] text-center flex flex-col items-center gap-3">
-          {ok ? <CheckCircle2 className="w-10 h-10 text-success" /> : <XCircle className="w-10 h-10 text-[#DC4C5C]" />}
+          {ok ? <CheckCircle2 className="w-10 h-10 text-success" /> : <XCircle className="w-10 h-10 text-danger-deep" />}
           <h1 className="text-[20px] font-semibold">{ok ? "Simulated payment complete" : state === "failed" ? "Simulated payment failed" : "Checkout cancelled"}</h1>
           <p className="text-[13px] text-muted">{ok ? "No money was charged and no payment provider was contacted. When the backend is connected, this screen will follow a real payment confirmation." : "Nothing was charged. You can try again or change your plan."}</p>
           <div className="flex gap-2 mt-2">
@@ -179,7 +179,7 @@ function DemoCheckout() {
 
   const row = "flex justify-between text-[13px]";
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-white font-body">
+    <div className="app min-h-screen grid lg:grid-cols-2 bg-white font-body">
       <section className="px-6 lg:px-16 py-8 lg:py-12" aria-label="Order summary">
         <div className="max-w-[512px] ml-auto">
           <div className="flex items-center justify-between">
@@ -194,7 +194,7 @@ function DemoCheckout() {
             <div className="flex items-center gap-2"><label htmlFor="code" className="sr-only">Discount code</label>
               <Input id="code" placeholder="Have a discount code?" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && applyCode()} className="border-0 h-9" />
               <Button variant="outline" size="sm" onClick={applyCode}>Apply</Button></div>
-            {codeErr && <p role="alert" className="text-[12px] text-[#DC4C5C] px-1 pt-1">{codeErr}</p>}
+            {codeErr && <p role="alert" className="text-[12px] text-danger-deep px-1 pt-1">{codeErr}</p>}
             {applied && <p className="text-[12px] text-success px-1 pt-1">{applied} applied. Try WELCOME10 or STUDENT20 (demo codes).</p>}
           </div>
           <div className="mt-6 flex flex-col gap-3">

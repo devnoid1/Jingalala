@@ -64,7 +64,7 @@ export default function InboxPanel({ open, onClose, sending, onChanged }) {
             <div>To {current.to} · {fmt(current.receivedAt)}</div>
           </div>
           {current.senderVerified === false && (
-            <div className="flex items-start gap-2 rounded-lg bg-[#FFF4E5] text-[#8A5300] px-3 py-2 text-[12.5px]">
+            <div className="flex items-start gap-2 rounded-lg bg-warning-soft text-warning-deep px-3 py-2 text-[12.5px]">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />The sender couldn't be verified, so this email didn't move any card. Be careful with links.
             </div>
           )}
@@ -82,7 +82,7 @@ export default function InboxPanel({ open, onClose, sending, onChanged }) {
             <li key={m.id}>
               <button type="button" onClick={() => openMessage(m)} className="w-full text-left py-3 px-1 hover:bg-cream-2 rounded-lg">
                 <div className="flex items-center gap-2">
-                  {m.direction === "in" && !m.read && <span className="w-2 h-2 rounded-full bg-[#2685E8]" aria-label="Unread" />}
+                  {m.direction === "in" && !m.read && <span className="w-2 h-2 rounded-full bg-info-deep" aria-label="Unread" />}
                   <span className={cn("text-[13px] truncate", m.direction === "in" && !m.read && "font-semibold")}>
                     {m.direction === "out" ? `To ${m.to}` : m.from.name || m.from.email}
                   </span>

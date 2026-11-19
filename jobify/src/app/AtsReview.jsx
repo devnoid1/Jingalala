@@ -19,7 +19,7 @@ import { cn } from "../lib/utils.js";
 const POLL_MS = 3000;
 const POLL_MAX = 150; // ~7.5 min; the server fails and refunds a stuck run on its own
 const ACTIVE = ["queued", "running"];
-const color = (v) => (v >= 80 ? "#118D57" : v >= 60 ? "#EBAA20" : "#E07A3F");
+const color = (v) => (v >= 80 ? "var(--color-success)" : v >= 60 ? "var(--color-sun-deep)" : "var(--color-danger-deep)");
 const ICONS = { headline: Type, keyword_show: Tag, keyword_missing: Hash, impact: Zap, verbs: Sparkles, line: Lightbulb };
 
 function Dial({ value, size = 76, caption, faded }) {
@@ -32,7 +32,7 @@ function Dial({ value, size = 76, caption, faded }) {
     <figure className="flex flex-col items-center gap-1 m-0">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#EDEAE5" strokeWidth={stroke} />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={faded ? "#BDBDBD" : color(value)} strokeWidth={stroke} strokeLinecap="round"
             strokeDasharray={c} strokeDashoffset={c * (1 - shown / 100)} className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none" />
         </svg>
@@ -50,7 +50,7 @@ function Highlighted({ text, keywords = [] }) {
   const rx = new RegExp(`(\\[[^\\]]+\\]${keywords.map((k) => `|${escapeRx(k)}`).join("")})`, "gi");
   return text.split(rx).map((seg, i) => {
     if (!seg) return null;
-    if (/^\[[^\]]+\]$/.test(seg)) return <mark key={i} title="A number only you know: fill it in, or delete it" className="rounded px-1 bg-[#FDF3DC] text-[#9A6A00] font-medium">{seg}</mark>;
+    if (/^\[[^\]]+\]$/.test(seg)) return <mark key={i} title="A number only you know: fill it in, or delete it" className="rounded px-1 bg-warning-soft text-warning-deep font-medium">{seg}</mark>;
     if (keywords.some((k) => k.toLowerCase() === seg.toLowerCase())) return <mark key={i} title="A keyword from the posting" className="rounded px-1 bg-[#E4F6EE] text-success font-medium">{seg}</mark>;
     return <React.Fragment key={i}>{seg}</React.Fragment>;
   });
@@ -143,13 +143,13 @@ function RewriteCard({ p, onCopy, onDismiss }) {
       </div>
       <p className="mt-3 text-[11px] uppercase tracking-wide text-faint">Your line</p>
       <p className="text-[13px] text-muted leading-relaxed">{p.original}</p>
-      <div className="mt-2.5 rounded-lg bg-[#F6FBF8] border border-[#DDF0E6] p-3">
+      <div className="mt-2.5 rounded-lg bg-success-soft border border-line p-3">
         <p className="text-[11px] uppercase tracking-wide text-success">Stronger</p>
         <p className="mt-0.5 text-[14px] text-ink leading-relaxed"><Highlighted text={p.suggestion} keywords={p.keywords} /></p>
       </div>
       {p.why && <p className="mt-2 text-[12px] text-muted">{p.why}</p>}
       {p.speaksTo && <p className="mt-1 text-[12px] text-muted">Answers: “{p.speaksTo}”</p>}
-      {p.placeholders?.length > 0 && <p className="mt-1 text-[12px] text-[#9A6A00]">Put your real number in {p.placeholders.join(", ")}, or delete it. Never guess.</p>}
+      {p.placeholders?.length > 0 && <p className="mt-1 text-[12px] text-warning-deep">Put your real number in {p.placeholders.join(", ")}, or delete it. Never guess.</p>}
       <div className="mt-3 flex items-center gap-2">
         <Button size="sm" variant={applied ? "outline" : "primary"} onClick={() => onCopy(p)}>{applied ? <><Check className="w-3.5 h-3.5" />Copied</> : <><Copy className="w-3.5 h-3.5" />Copy line</>}</Button>
         {!applied && <Button size="sm" variant="ghost" onClick={() => onDismiss(p)}>Not for me</Button>}
@@ -330,7 +330,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
             <p className="mt-1.5 text-[13px] text-muted leading-relaxed">
               We read every line of your resume against this posting and rewrite the ones that matter most: stronger openings, the posting's keywords where your work really shows them, and a slot for each number only you know. Nothing gets added that your resume doesn't already say, and your format stays yours.
             </p>
-            {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-[#DC4C5C]">{state.task.error}</p>}
+            {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{state.task.error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button onClick={() => start(false)}><Sparkles className="w-3.5 h-3.5" />Get my pointers · {costs.review} credits</Button>
               <span className="text-[12px] text-muted">Credits are restored if no line can be improved.</span>

@@ -183,7 +183,7 @@ export default function ApplicationsPage() {
         {inbox?.address && (
           <>
             <Button variant="outline" onClick={copyAddress} title="Use this address on applications"><Copy className="w-3.5 h-3.5" /><span className="hidden lg:inline max-w-[220px] truncate">{inbox.address}</span><span className="lg:hidden">Job email</span></Button>
-            <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-[12px] bg-[#2685E8] text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
+            <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-[12px] bg-info-deep text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
           </>
         )}
         <Button variant="outline" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>

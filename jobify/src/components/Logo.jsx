@@ -10,6 +10,7 @@ export default function Logo({
   variant = "nav", // "nav" | "footer"
   className = "",
   showWordmark = true,
+  onDark = false, // on a graphite panel: white wordmark, marker-yellow tile
   onClick,
 }) {
   const isFooter = variant === "footer";
@@ -21,14 +22,14 @@ export default function Logo({
       onClick={onClick}
       aria-label="Jingalala Home"
       className={cn(
-        "inline-flex items-center gap-2.5 select-none text-ink transition-opacity hover:opacity-90 focus-visible:rounded-md",
+        "inline-flex items-center gap-2.5 select-none transition-opacity hover:opacity-90 focus-visible:rounded-md", onDark ? "text-white" : "text-ink",
         className
       )}
     >
       {/* Sleek Jingalala Geometric Monogram */}
       <div
         style={{ width: iconSize, height: iconSize }}
-        className="rounded-lg bg-brand text-white flex items-center justify-center shrink-0 shadow-xs"
+        className={cn("rounded-lg flex items-center justify-center shrink-0", onDark ? "bg-sun text-ink" : "bg-brand text-white")}
         aria-hidden="true"
       >
         <svg
@@ -51,11 +52,11 @@ export default function Logo({
       {showWordmark && (
         <span
           className={cn(
-            "font-display text-ink leading-none",
+            "font-display leading-none", onDark ? "text-white" : "text-ink",
             isFooter ? "wordmark-footer" : "wordmark-nav"
           )}
         >
-          Jingalala<span className="text-brand" aria-hidden="true">.</span>
+          Jingalala<span className={onDark ? "text-sun" : "text-brand"} aria-hidden="true">.</span>
         </span>
       )}
     </Link>

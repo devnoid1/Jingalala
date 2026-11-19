@@ -6,7 +6,7 @@ import { cn } from "../../lib/utils.js";
 /* Visual primitives of the welcome flow: warm paper background, one 400px column, a segmented progress bar on
    top and a Back / Skip / Next bar pinned to the bottom. Tokens are local to this folder on purpose. */
 
-export const PAPER = "bg-[#FBFBF9]";
+export const PAPER = "bg-cream";
 const LINE = "border-line";
 
 /** Small face tile that introduces each question. Decorative. */
@@ -40,7 +40,7 @@ export function ProgressBar({ sections, current, fraction, overall }) {
           const last = sections.length > 1 && i === sections.length - 1;
           return (
             <div key={s.id} className={cn("min-w-0", last ? "w-[84px] shrink-0" : "flex-1")}>
-              <div className="h-[3px] rounded-full bg-[#E9E9E5] overflow-hidden">
+              <div className="h-[3px] rounded-full bg-line overflow-hidden">
                 <div className="h-full bg-ink transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
               </div>
               <div className={cn("mt-1.5 flex items-center gap-1 text-[12px] leading-none truncate", last && "justify-end", i === current ? "text-ink font-medium" : "text-muted")}>
@@ -76,7 +76,7 @@ const base = "h-9 rounded-md px-4 text-[13.5px] font-medium inline-flex items-ce
  */
 export function Footer({ onBack, onSkip, next, wide, skipDisabled }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 px-5 pb-8 pt-6 bg-gradient-to-t from-[#FBFBF9] from-60% to-transparent pointer-events-none">
+    <div className="fixed inset-x-0 bottom-0 px-5 pb-8 pt-6 bg-gradient-to-t from-cream from-60% to-transparent pointer-events-none">
       <div className="mx-auto w-full max-w-[400px] flex items-center justify-between gap-2 pointer-events-auto">
         {!wide && (
           <button type="button" onClick={onBack} disabled={!onBack} className={cn(base, "px-2 text-ink-2 hover:text-ink disabled:invisible")}>

@@ -4,7 +4,7 @@ import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, PanelLeft, Menu,
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
-import { Avatar, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
+import { Avatar, Notice, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 import { POLICY } from "../data/business.js";
 import Logo from "../components/Logo.jsx";
@@ -37,7 +37,7 @@ function NavItem({ item, base, collapsed, onNavigate }) {
       onFocus={() => prefetchRoute(item.to)}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        cn("flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13px] transition-colors", isActive ? "bg-line-soft text-ink font-medium" : "text-ink-2 hover:bg-line-soft", collapsed && "justify-center px-0")
+        cn("flex items-center gap-2.5 h-9 max-md:h-11 px-2.5 rounded-lg text-[13.5px] transition-colors", isActive ? "nav-active bg-white text-ink font-medium ring-1 ring-line" : "text-ink-2 hover:bg-cream-2 hover:text-ink", collapsed && "justify-center px-0")
       }
     >
       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -98,6 +98,31 @@ function ProfileMenu({ collapsed }) {
   );
 }
 
+/**
+ * What the account has right now, from the same state the rest of the app uses (server values in live mode). It makes no
+ * claim beyond that: plan name, credits left, and where to manage it. The bar compares credits with the plan's monthly
+ * allowance; a yearly purchase can hold more than one month, so the bar simply stays full.
+ */
+function PlanCard({ onNavigate }) {
+  const { mode, plan, credits } = useApp();
+  const allowance = plan?.credits || 0;
+  const pct = allowance ? Math.max(0, Math.min(100, Math.round((credits / allowance) * 100))) : 0;
+  const low = allowance > 0 && credits / allowance < 0.15;
+  return (
+    <div className="mx-2 mb-2 rounded-xl border border-line bg-white p-3">
+      <span className="block font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : "No plan"}</span>
+      <p className="mt-1.5 text-[13px] text-ink"><span className="tnum font-semibold">{credits.toLocaleString("en-US")}</span> <span className="text-muted">AI credits</span></p>
+      {allowance > 0 && (
+        <div className={cn("meter mt-2", low && "low")} role="img" aria-label={`${credits} of ${allowance} monthly credits left`}><i style={{ width: `${pct}%` }} /></div>
+      )}
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
+        <Link to={mode === "demo" ? "/signup" : "/plans"} onClick={onNavigate} className="font-medium text-brand-deep underline-offset-4 hover:underline max-md:py-2">{mode === "demo" ? "Choose a plan" : "Manage plan"}</Link>
+        <Link to="/pricing#credits" target="_blank" rel="noopener" className="text-muted hover:text-ink underline underline-offset-4 max-md:py-2">Credit costs</Link>
+      </div>
+    </div>
+  );
+}
+
 function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true }) {
   return (
     <div className="flex flex-col h-full">
@@ -105,7 +130,7 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         {!collapsed && <Brand />}
         {collapsed && <Brand collapsed />}
         {showToggle && !collapsed && (
-          <button type="button" onClick={onToggle} aria-label="Collapse sidebar" className="w-8 h-8 rounded-lg hover:bg-line-soft flex items-center justify-center text-muted">
+          <button type="button" onClick={onToggle} aria-label="Collapse sidebar" className="w-8 h-8 rounded-lg hover:bg-cream-2 flex items-center justify-center text-muted hover:text-ink">
             <PanelLeft className="w-4 h-4" />
           </button>
         )}
@@ -116,12 +141,13 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         </button>
       )}
       <nav aria-label="Application" className="flex-1 overflow-y-auto px-2 pt-2">
-        {!collapsed && <p className="px-2.5 pb-1.5 text-[12px] tracking-wide text-muted uppercase">Career</p>}
+        {!collapsed && <p className="px-2.5 pb-1.5 font-mono text-[11px] tracking-[0.06em] text-muted uppercase">Career</p>}
         <div className="flex flex-col gap-0.5">{CAREER.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
-        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-[12px] tracking-wide text-muted uppercase">Tools</p>}
+        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 font-mono text-[11px] tracking-[0.06em] text-muted uppercase">Tools</p>}
         {collapsed && <div className="h-4" />}
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       </nav>
+      {!collapsed && <PlanCard onNavigate={onNavigate} />}
       <ProfileMenu collapsed={collapsed} />
     </div>
   );
@@ -160,7 +186,7 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="h-screen flex bg-cream text-ink font-body overflow-hidden">
+    <div className="app h-screen flex bg-cream text-ink font-body overflow-hidden">
       <a href="#dash-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:px-3 focus:py-2 focus:rounded-md">Skip to content</a>
       <aside className={cn("hidden md:block shrink-0 border-r border-line bg-cream transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
         <SidebarBody collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} base={base} />
@@ -168,7 +194,7 @@ export default function DashboardLayout() {
 
       {drawer && (
         <div className="md:hidden fixed inset-0 z-[60] flex">
-          <div className="absolute inset-0 bg-black/30" onClick={() => setDrawer(false)} aria-hidden="true" />
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} aria-hidden="true" />
           <aside role="dialog" aria-modal="true" aria-label="Navigation" className="relative w-[272px] max-w-[85vw] bg-cream shadow-xl">
             <SidebarBody base={base} showToggle={false} onNavigate={() => setDrawer(false)} />
           </aside>
@@ -177,19 +203,17 @@ export default function DashboardLayout() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <div className="md:hidden h-14 shrink-0 flex items-center gap-3 px-3 border-b border-line bg-white">
-          <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className="w-10 h-10 rounded-lg hover:bg-cream-2 flex items-center justify-center"><Menu className="w-5 h-5" /></button>
+          <button type="button" onClick={() => setDrawer(true)} aria-label="Open navigation" className="w-11 h-11 rounded-lg hover:bg-cream-2 flex items-center justify-center"><Menu className="w-5 h-5" /></button>
           <Brand />
         </div>
         {mode === "demo" && (
-          <div className="shrink-0 bg-[#FDF3DC] text-[#7a5600] text-[12px] px-4 py-1.5 text-center">
-            Demo workspace: sample data only. No real email, AI, billing or job listings are connected.
-          </div>
+          <Notice tone="warning" className="shrink-0">Demo workspace: sample data only. No real email, AI, billing or job listings are connected.</Notice>
         )}
         {mode === "app" && plan && credits <= 0 && (
-          <div className="shrink-0 bg-[#E6F0FD] text-[#1B66C0] text-[12px] px-4 py-1.5 text-center">
+          <Notice tone="info" className="shrink-0">
             You're out of AI credits. Your plan adds more when it renews.{" "}
-            <Link to="/pricing#credits" className="underline font-medium">See what each action costs</Link>.
-          </div>
+            <Link to="/pricing#credits" className="underline font-medium underline-offset-4">See what each action costs</Link>.
+          </Notice>
         )}
         <main id="dash-main" className="flex-1 min-h-0 overflow-y-auto">
           <Suspense fallback={<div className="p-6"><Skeleton className="h-8 w-48 mb-4" /><Skeleton className="h-64 w-full" /></div>}>
