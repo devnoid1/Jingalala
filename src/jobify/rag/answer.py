@@ -23,13 +23,13 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from src.config import settings
-from src.core.analytics import is_opted_out
 from src.core.ai_observability import (
     capture_generation,
     elapsed_s,
     reset_generation_context,
     set_generation_context,
 )
+from src.core.analytics import is_opted_out
 from src.jobify.rag import embeddings as emb
 from src.jobify.rag import gate, store
 from src.jobify.rag.embeddings import RagError

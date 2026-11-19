@@ -4,6 +4,8 @@ POST /api/applications
 DELETE /api/applications/{app_id:int}
 PATCH /api/applications/{app_id:int}
 POST /api/auth/account/delete
+GET /api/auth/analytics-preference
+PUT /api/auth/analytics-preference
 GET /api/auth/credits/history
 POST /api/auth/credits/topup
 POST /api/auth/login
