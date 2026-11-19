@@ -1,5 +1,5 @@
 import { env } from "../config/env.js";
-import { isPortfolioPath } from "./portfolioView.js";
+import { isPortfolioPath } from "./portfolioPath.js";
 
 const PREFERENCE_KEY = "jingalala:analytics-enabled";
 

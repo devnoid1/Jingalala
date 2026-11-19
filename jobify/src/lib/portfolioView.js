@@ -8,8 +8,7 @@
 
 export const USERNAME_RE = /^[a-z0-9-]{3,24}$/;
 
-/** True for a candidate's public page (/p/<username>). Analytics never run there: see lib/analytics.js. */
-export const isPortfolioPath = (pathname) => /^\/p\/[^/]/.test(String(pathname || ""));
+export { isPortfolioPath } from "./portfolioPath.js";   // defined apart so the entry chunk does not have to load this whole module
 
 /** The URL if it is http(s), else null (never javascript:, data:, vbscript: ...). */
 export function safeHref(value) {
@@ -93,7 +92,7 @@ export function sectionsOf(data) {
   const out = [];
   if ((id.bio || "").trim() || (id.skills || []).length) out.push({ id: "about", label: "About" });
   if (has(d.experience)) out.push({ id: "experience", label: "Experience" });
-  if (has(d.projects)) out.push({ id: "projects", label: "Projects" });
+  if (has(d.projects)) out.push({ id: "projects", label: "Work" });
   if (has(d.education)) out.push({ id: "education", label: "Education" });
   if (has(d.hacks) || has(d.research) || (d.custom || []).some((x) => x && (x.title || x.body))) out.push({ id: "more", label: "More" });
   if (safeEmail(c.email) || safeHref(c.website) || safeHref(c.calendar) || safeHref(c.resume) || safeHref(s.github) || safeHref(s.linkedin) || safeHref(s.x)) {
@@ -114,4 +113,124 @@ export function pageDescription(data) {
   const id = (data && data.identity) || {};
   const text = (id.tagline || id.bio || "").replace(/\s+/g, " ").trim();
   return text.length > 160 ? text.slice(0, 157).trimEnd() + "..." : text;
+}
+
+// ── sections derived from what the portfolio itself says ───────────────────────────────────────────────────────────
+// Nothing here is invented: each value is counted, grouped or quoted from the user's own published text.
+
+const withTitle = (list) => (Array.isArray(list) ? list.filter((x) => x && String(x.title || "").trim()) : []);
+
+const GROUPS = [
+  ["Languages", ["python", "javascript", "typescript", "go", "golang", "java", "kotlin", "swift", "rust", "c", "c++", "c#", "ruby", "php", "scala",
+    "r", "dart", "sql", "bash", "shell", "html", "css", "sass"]],
+  ["Frameworks and libraries", ["react", "next.js", "nextjs", "vue", "angular", "svelte", "node.js", "nodejs", "express", "django", "flask", "fastapi",
+    "spring", "spring boot", "rails", "laravel", ".net", "flutter", "react native", "tailwind", "redux", "celery", "numpy", "pandas", "pytorch",
+    "tensorflow", "scikit-learn"]],
+  ["Data", ["postgresql", "postgres", "mysql", "mongodb", "redis", "sqlite", "elasticsearch", "kafka", "rabbitmq", "snowflake", "bigquery", "spark",
+    "airflow", "dynamodb", "sql server"]],
+  ["Cloud and infrastructure", ["aws", "gcp", "azure", "docker", "kubernetes", "terraform", "ansible", "linux", "nginx", "github actions", "jenkins",
+    "serverless"]],
+  ["Ways of working", ["agile", "scrum", "kanban", "tdd", "rest apis", "rest", "graphql", "grpc", "microservices", "ci/cd", "system design", "oop"]],
+];
+const GROUP_OF = new Map(GROUPS.flatMap(([name, list]) => list.map((skill) => [skill, name])));
+
+/** Skills grouped by kind, in a fixed group order. Unknown skills go last under "More" (or flat, with no name, if none is known). */
+export function skillGroups(skills) {
+  const buckets = new Map(GROUPS.map(([name]) => [name, []]));
+  const rest = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(skills) ? skills : []) {
+    const skill = String(raw || "").trim();
+    if (!skill || seen.has(skill.toLowerCase())) continue;
+    seen.add(skill.toLowerCase());
+    const group = GROUP_OF.get(skill.toLowerCase());
+    (group ? buckets.get(group) : rest).push(skill);
+  }
+  const out = GROUPS.map(([name]) => ({ name, items: buckets.get(name) })).filter((g) => g.items.length);
+  if (rest.length) out.push({ name: out.length ? "More" : "", items: rest });
+  return out;
+}
+
+const YEAR = /(?:19|20)\d{2}/g;
+const THIS_YEAR = (now) => (now instanceof Date ? now : new Date()).getFullYear();
+
+/** The year of the earliest role in the portfolio, read from the roles' own periods; null if none is dated plausibly. */
+export function firstYear(experience, now = new Date()) {
+  const years = [];
+  for (const e of withTitle(experience)) {
+    const found = splitSubtitle(e.subtitle).period.match(YEAR);
+    if (found) years.push(Math.min(...found.map(Number)));
+  }
+  const y = years.length ? Math.min(...years) : null;
+  return y !== null && y >= 1960 && y <= THIS_YEAR(now) ? y : null;
+}
+
+/** The numbers shown in "At a glance": counted from the portfolio, shown only if there are at least two. `count` marks values that may count up. */
+export function statsOf(data, now = new Date()) {
+  const d = data || {};
+  const roles = withTitle(d.experience).length;
+  const projects = withTitle(d.projects).length;
+  const skills = ((d.identity && d.identity.skills) || []).filter(Boolean).length;
+  const since = firstYear(d.experience, now);
+  const out = [];
+  if (since) out.push({ key: "since", value: since, label: "first role", count: false });
+  if (roles) out.push({ key: "roles", value: roles, label: roles === 1 ? "role" : "roles", count: true });
+  if (projects) out.push({ key: "projects", value: projects, label: projects === 1 ? "project" : "projects", count: true });
+  if (skills) out.push({ key: "skills", value: skills, label: skills === 1 ? "skill" : "skills", count: true });
+  return out.length >= 2 ? out : [];
+}
+
+/** The role the person holds now (a period that ends in Present), or null. */
+export function currentRole(experience) {
+  for (const e of withTitle(experience)) {
+    const { primary, period } = splitSubtitle(e.subtitle);
+    if (/present|current|now/i.test(period)) return { title: e.title.trim(), company: primary, period };
+  }
+  return null;
+}
+
+const hasFigure = (text) => /\d/.test(String(text).replace(YEAR, ""));
+
+/** The person's own bullet points that contain a figure (not just a year), with where each came from: for the "Results" section. */
+export function impactLines(experience, projects, limit = 4) {
+  const out = [];
+  const seen = new Set();
+  const take = (items, source) => {
+    for (const item of withTitle(items)) {
+      const place = source === "role" ? [item.title.trim(), splitSubtitle(item.subtitle).primary].filter(Boolean).join(", ") : item.title.trim();
+      for (const b of describe(item.description).bullets) {
+        const text = b.trim().slice(0, 200);
+        if (text && hasFigure(text) && !seen.has(text.toLowerCase())) {
+          seen.add(text.toLowerCase());
+          out.push({ text, from: place });
+        }
+      }
+    }
+  };
+  take(experience, "role");
+  take(projects, "project");
+  return out.slice(0, limit);
+}
+
+/** A sentence as [{ text, figure }] so numbers can be set differently from the words around them. */
+export function splitFigures(text) {
+  const parts = [];
+  let last = 0;
+  for (const m of String(text || "").matchAll(/(?:\b[pP](?=\d))?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s?(?:%|[kKmMbB]\b|x\b|ms\b|s\b))?/g)) {
+    if (m.index > last) parts.push({ text: text.slice(last, m.index), figure: false });
+    parts.push({ text: m[0], figure: true });
+    last = m.index + m[0].length;
+  }
+  if (last < String(text || "").length) parts.push({ text: text.slice(last), figure: false });
+  return parts;
+}
+
+/**
+ * What the page may animate on this device. Reduced motion, "save data", a small screen, a weak device or no WebGL each switch off
+ * the heavy part (the 3D hero); reduced motion switches off all of it, so the page is then fully static and fully readable.
+ */
+export function motionPlan({ reducedMotion = false, saveData = false, cores, memory, width = 1280, webgl = true, embedded = false } = {}) {
+  if (embedded || reducedMotion) return { gsap: false, scene: false };
+  const capable = webgl && !saveData && width >= 720 && (cores == null || cores >= 4) && (memory == null || memory >= 4);
+  return { gsap: true, scene: capable };
 }
