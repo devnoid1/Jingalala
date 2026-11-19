@@ -160,6 +160,19 @@ def schedule_founder_enrichment(cfg=settings) -> None:
 schedule_founder_enrichment()
 
 
+def schedule_job_logos(cfg=settings) -> None:
+    """Opt-in: scheduled only while JOB_LOGO_CHUNK > 0 (see core/config.py); otherwise the entry is removed."""
+    name = "jobify-job-logos"
+    if cfg.job_logo_chunk > 0:
+        app.conf.beat_schedule[name] = {"task": "src.tasks.enrich_job_logos",
+                                        "schedule": crontab(minute="10", hour=cfg.job_logo_hours_utc)}
+    else:
+        app.conf.beat_schedule.pop(name, None)
+
+
+schedule_job_logos()
+
+
 def run_async(coro):
     """Run an async coroutine from a sync Celery task."""
     return asyncio.run(coro)

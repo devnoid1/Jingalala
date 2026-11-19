@@ -198,6 +198,12 @@ class Settings(BaseSettings):
     founder_enrich_chunk: int = 0
     founder_enrich_hours_utc: str = "1,5,9,13,17,21"
     founder_enrich_retry_days: int = 60
+    # Company logos for the Jobs page (src/jobify/jobs/logo_enrich.py). Off by default: set JOB_LOGO_CHUNK to the number of employers
+    # to look at per run (try `python -m src.cli job-logos` first). Runs at minute 10 of each hour in the list (UTC), after the
+    # catalog refreshes (08:00 and 20:00 IST = 02:30 and 14:30 UTC). Reads Ashby/Lever job boards only; sends nothing.
+    job_logo_chunk: int = 0
+    job_logo_hours_utc: str = "3,15"
+    job_logo_retry_days: int = 30
     # Comma-separated job-board title searches; empty = the defaults in src/tasks.py.
     catalog_queries: str = ""
     # GET /api/admin/catalog-runs reports stale when no run succeeded within this window.

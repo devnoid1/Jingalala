@@ -82,3 +82,24 @@ class CatalogRefreshRun(Base):
     queries = Column(Integer, nullable=False, default=0)
     new_jobs = Column(Integer, nullable=False, default=0)
     results = Column(Text, nullable=True)  # JSON [{query, stored, error}]
+
+
+class CompanyLogo(Base):
+    """A logo for one employer, found by src/jobify/jobs/logo_enrich.py and shown on the Jobs page.
+
+    Shared public catalog data (no user_id). `company_key` is the employer name with case, punctuation, spacing and one
+    legal suffix ignored (the same rule the Founders match uses), so a logo is only ever attached to an exact-name
+    employer. `status="none"` records that we looked and found nothing reliable, so it is not retried until
+    `checked_at` is old; the UI then shows the initial letter. Only https URLs are stored.
+    """
+    __tablename__ = "company_logos"
+
+    id = Column(Integer, primary_key=True)
+    company_key = Column(String(200), nullable=False, unique=True)
+    name = Column(String(500), nullable=True)           # the employer name as the jobs spell it (for people reading the table)
+    status = Column(String(8), nullable=False, default="found")        # found | none
+    source = Column(String(16), nullable=True)          # ashby | lever | founders
+    website = Column(String(500), nullable=True)
+    logo_url = Column(Text, nullable=True)
+    checked_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
