@@ -128,6 +128,16 @@ def test_guides_make_none_of_the_promises_the_business_has_ruled_out():
                 assert not bad, f"{g.id} ({name}): {sentence}"
 
 
+def test_nothing_the_assistant_says_claims_jingalala_reads_gmail():
+    """Production never requests gmail.readonly and the policy says Jingalala does not read Gmail, so no passage may say it does
+    (the FAQ passages come from the site's copy, the guides are ours: both are checked)."""
+    reads_mail = re.compile(r"(read|reads|reading)[^.]{0,60}(gmail|replies|mailbox|email)", re.I)
+    for p in knowledge.passages():
+        for sentence in guard._sentences(p.text):
+            if reads_mail.search(sentence):
+                assert guard._NEGATION.search(sentence), f"{p.id}: {sentence}"
+
+
 def test_no_passage_carries_an_email_other_than_supports_or_a_phone_number():
     for p in knowledge.passages():
         assert set(guard._EMAIL.findall(p.text)) <= {knowledge.support_email()}, p.id
