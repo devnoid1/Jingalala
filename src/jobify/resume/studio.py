@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from src.config import settings
+from src.core.ai_observability import reset_generation_context, set_generation_context
 from src.jobify.jobs import service as jobs_service
 from src.jobify.onboarding import service as onboarding
 from src.jobify.resume import capacity
@@ -238,6 +239,12 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
     t = db.get(ResumeTask, task_id)
     if t is None or t.status in ("done", "failed"):
         return {"status": "missing" if t is None else t.status}
+    user = db.get(User, t.user_id)
+    context_token = set_generation_context(
+        distinct_id=(user.auth_user_id or user.clerk_user_id or str(user.id)) if user else None,
+        session_id=f"resume-{t.id}",
+        analytics_enabled=bool(user and user.analytics_enabled),
+    )
     t.status, t.started_at = "running", _now()
     db.commit()
     try:
@@ -265,6 +272,8 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
         return _fail(db, task_id, "The AI model couldn't finish this. Your credits were refunded.", exc)
     except Exception as exc:
         return _fail(db, task_id, "The run didn't complete. Your credits were refunded.", exc)
+    finally:
+        reset_generation_context(context_token)
 
 
 def _fail(db: Session, task_id: int, message: str, exc: BaseException) -> dict[str, Any]:

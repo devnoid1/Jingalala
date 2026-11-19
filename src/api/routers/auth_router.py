@@ -64,6 +64,10 @@ class TopupRequest(BaseModel):
     amount: int = Field(..., gt=0, le=1000, description="Amount of credits to add")
 
 
+class AnalyticsPreferenceRequest(BaseModel):
+    enabled: bool
+
+
 # --- Endpoints ---
 
 def legacy_password_auth_guard() -> None:
@@ -178,6 +182,22 @@ def get_current_user_profile(user: User = Depends(get_current_user)):
     Get the authenticated user's current profile, subscription tier, and credit balance.
     """
     return UserResponse.model_validate(user)
+
+
+@router.get("/analytics-preference")
+def get_analytics_preference(user: User = Depends(get_current_user)):
+    return {"enabled": user.analytics_enabled}
+
+
+@router.put("/analytics-preference")
+def update_analytics_preference(
+    req: AnalyticsPreferenceRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user.analytics_enabled = req.enabled
+    db.commit()
+    return {"enabled": user.analytics_enabled}
 
 
 class DeleteAccountRequest(BaseModel):

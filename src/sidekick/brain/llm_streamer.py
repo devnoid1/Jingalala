@@ -120,7 +120,7 @@ class InterviewLLMStreamer:
                     from google import genai
                     from src.core.analytics import get_client
 
-                    posthog_client = get_client()   # shared, lazy, None when PostHog is unconfigured
+                    posthog_client = get_client() if generation_context.analytics_enabled else None
                     if posthog_client is not None:
                         from posthog.ai.gemini import Client
 
@@ -138,7 +138,7 @@ class InterviewLLMStreamer:
                                 "$ai_session_id": generation_context.session_id
                                 or f"sidekick-process-{os.getpid()}",
                             },
-                            posthog_privacy_mode=False,
+                            posthog_privacy_mode=True,
                         )
                         if generation_context.distinct_id:
                             kwargs["posthog_distinct_id"] = generation_context.distinct_id

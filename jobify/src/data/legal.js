@@ -9,7 +9,7 @@ import {
 } from "./business.js";
 import { PLANS } from "./plans.js";
 
-const UPDATED = "17 November 2026";
+const UPDATED = "19 November 2026";
 
 const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
@@ -46,6 +46,7 @@ export const PRIVACY = {
         `Billing details from our payment partner: your name, email, billing country, plan, payment status and the payment and subscription IDs. We never see or store your card number; ${partner} collects it on its own checkout page.`,
         "Mail handled by your Jingalala address: messages sent to your personal Jingalala inbox address (name.xxxx@mail.jingalala.work), and the replies you send from it.",
         "Technical data: request logs with a trace ID, error details, IP address and browser type, kept for security and debugging.",
+        "When PostHog analytics is enabled: page paths, product events, API route templates, response status and duration, plus a pseudonymous browser or account identifier. We do not send request bodies, search text, resumes, messages, email addresses, or AI prompts and responses to PostHog.",
       ],
     },
     {
@@ -53,6 +54,7 @@ export const PRIVACY = {
       items: [
         "To run the product: show jobs, score your match, build tailored resumes, track applications and move cards when a reply arrives.",
         "To charge and protect your account: credits, payments, abuse and fraud prevention, rate limits.",
+        "To understand which pages and product workflows are used and to measure application/API reliability through PostHog.",
         "To contact you about your account, such as a new-reply notice that contains a link only, never the message body, and to answer your support requests.",
         "To send product updates by email only if you ticked the optional updates box in the welcome flow. Your consent to this policy and our terms is recorded with the date and time.",
         "We do not sell your personal data and we do not use it for advertising.",
@@ -84,6 +86,7 @@ export const PRIVACY = {
         `${partner}: checkout and billing, as ${POLICY.paymentPartnerRole}. It receives your name, email and billing details to take payment and issue receipts.`,
         "OpenRouter and the model providers behind it: AI resume features, as described above.",
         "Cloudflare: receives mail addressed to your Jingalala inbox and passes it to us.",
+        "PostHog: product usage and API performance analytics. The project region is determined by the PostHog host configured for the service and may be outside India.",
         "Google: only when you connect Gmail, to send or read mail on your behalf.",
         "Our hosting, database and email-delivery providers.",
         "Authorities or other parties when the law requires it, or to protect the rights and safety of users and the service.",
@@ -92,7 +95,7 @@ export const PRIVACY = {
     {
       heading: "Where your data is processed",
       paragraphs: [
-        "Our main database and application servers are in Mumbai, India. Some providers listed above, such as sign-in, AI model providers, email delivery and Google, may process data in other countries. We choose providers that protect data in transit and limit what they receive to what the feature needs.",
+        "Our main database and application servers are in Mumbai, India. Some providers listed above, such as sign-in, AI model providers, PostHog analytics, email delivery and Google, may process data in other countries. We choose providers that protect data in transit and limit what they receive to what the feature needs.",
       ],
     },
     {
@@ -104,7 +107,7 @@ export const PRIVACY = {
     {
       heading: "Cookies and browser storage",
       paragraphs: [
-        "We use only what the service needs: your sign-in session and a few preferences stored in your browser. We do not use advertising cookies, and we do not load third-party analytics or tracking scripts on this website.",
+        "We use your sign-in session and product preferences in browser storage. When configured, PostHog is used for product analytics; analytics is on by default after the notice is shown, and you can turn it off at any time using Privacy settings in the footer or account menu. We do not use advertising cookies, autocapture, or session replay. PostHog receives page paths and defined product/API events, not form values or page contents.",
       ],
     },
     {
@@ -118,6 +121,7 @@ export const PRIVACY = {
       items: [
         "Access, correct or export your data: edit most of it in the app, or email us for the rest.",
         "Delete your account or any Google connection at any time.",
+        "Turn PostHog product analytics off or on in Privacy settings. For signed-in accounts, the preference is also saved to your account and applied to server-side product events.",
         "Depending on where you live, you may have further rights, such as objecting to processing or complaining to a data-protection authority. Email us and we will respond.",
       ],
     },

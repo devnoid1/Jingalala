@@ -32,20 +32,13 @@ security_bearer = HTTPBearer(auto_error=False)
 
 def _identify_posthog_user(user: User) -> User:
     """Bind the authenticated user to the PostHog request context."""
-    if not analytics.is_configured():
+    analytics.apply_user_preference(getattr(user, "analytics_enabled", True))
+    if not analytics.is_configured() or analytics.is_opted_out():
         return user
 
     try:
-        properties = {
-            key: value
-            for key, value in {
-                "email": user.email,
-                "full_name": user.full_name,
-                "subscription_tier": user.subscription_tier,
-            }.items()
-            if value
-        }
-        analytics.identify_user(str(user.id), properties)
+        distinct_id = user.auth_user_id or user.clerk_user_id or str(user.id)
+        analytics.identify_user(str(distinct_id))
     except Exception:
         log.debug("Unable to identify authenticated user in PostHog", exc_info=True)
 

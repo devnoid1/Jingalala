@@ -1,7 +1,7 @@
 """Users, their credits and payments, and the welcome-flow answers."""
 
 from sqlalchemy import (
-    Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint,
+    Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true,
 )
 from sqlalchemy.orm import relationship
 from datetime import datetime
@@ -28,6 +28,7 @@ class User(Base):
     dodo_subscription_id = Column(String(255), nullable=True, index=True)  # resolves renewal payments that carry no metadata
     subscription_status = Column(String(50), default="active")  # active, past_due, canceled
     current_period_end = Column(DateTime, nullable=True)
+    analytics_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

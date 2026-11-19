@@ -5,6 +5,8 @@ import { SUPPORT_EMAIL } from "../data/business.js";
 import { PRIVACY, TERMS, REFUND, DELIVERY } from "../data/legal.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 import IdentityList from "./BusinessIdentity.jsx";
+import { isAnalyticsConfigured } from "../lib/analytics.js";
+import { openAnalyticsSettings } from "./AnalyticsControls.jsx";
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
@@ -84,6 +86,11 @@ function LegalPage({ path, doc, others }) {
                 </React.Fragment>
               ))}
             </p>
+            {path === "/privacy" && isAnalyticsConfigured() && (
+              <p className="mt-3">
+                <button type="button" className="link" onClick={openAnalyticsSettings}>Manage analytics settings</button>
+              </p>
+            )}
             <IdentityList className="mt-5" />
           </section>
         </article>

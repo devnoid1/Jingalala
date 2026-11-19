@@ -123,7 +123,7 @@ The stack summary you shared does not fully match the code at `cc0a1ac5`. Wrong 
 | **Auth** | not stated | **Custom HS256 JWT** (`src/auth/jwt_handler.py`), `/api/auth/register`, `/login`, bcrypt-style hashing in `crypto.py` | Frontend uses **Clerk**. Must reconcile. [§6](#6-authentication-clerk--fastapi) |
 | **Payments** | "Dodopayment or Razorpay or Cashfree" | **Stripe only** (`billing_router.py`, `billing_service.py`, 52 files mention stripe). Razorpay/Cashfree matches are *company names in scrapers*, not payment code | Pick a provider. [§7](#7-billing-plans-and-credits) |
 | **Email** | Mailjet | **No Mailjet code.** Providers are SMTP (Gmail), SendGrid, AWS SES | Add a Mailjet provider or change the plan. |
-| **Metrics** | PostHog | **No PostHog integration.** 3 files match the word (scraped company names). `/metrics` is Prometheus | Add PostHog in the frontend and server events. |
+| **Metrics** | PostHog | Browser pageviews/session starts, API route/status/duration events, and named product events are wired; AI generation sends metadata only. PostHog project keys and an account dashboard still need production configuration. | Set `VITE_POSTHOG_KEY` / `VITE_POSTHOG_HOST` in the frontend build and `POSTHOG_PROJECT_TOKEN` / `POSTHOG_HOST` on the API/workers. |
 | Scraping | Playwright, Selenium, BS4 | ✅ plus `playwright-stealth`, `camoufox`, `nodriver`, `curl-cffi` (anti-detection) and a "Common Crawl stealth miner" | Legal risk. [§4](#4-p0-blockers-fix-before-anything-is-public) |
 | Frontend | not stated | The backend repo contains **its own** React 19 + MUI + zustand + react-query dashboard (175 files, 40+ endpoint modules, pages: Dashboard, Jobs, Contacts, Outreach, AgentsHub, Copilot…) | Two UIs now exist. [§12](#12-how-to-merge-the-two-repos) |
 | Extras | not stated | Electron app (`sidekick-desktop`), browser extension, Telegram bot, Workday/NextRaise auto-apply, voice interviewer, n8n workflows, `.kiro`, `.idea`, `.claude` folders | Scope decision: ship, park, or delete. |
@@ -426,7 +426,7 @@ Write these into the API contract so both sides build the same thing.
 | F7 | Settings page (profile, email connection, notifications, delete account, export data) | Legal requirement (GDPR/DPDP) |
 | F8 | Terms, Privacy, Cookie pages and consent banner (`/terms` is a stub) | Legal |
 | F9 | Contact form backend (currently local only) and newsletter | |
-| F10 | Analytics (PostHog) and error monitoring (Sentry) | Blind without them |
+| F10 | PostHog dashboard setup and error monitoring (Sentry) | Code instrumentation is present; configure keys, create dashboard insights, and verify live events |
 | F11 | Tests: unit (Vitest), component, and Playwright end-to-end for sign-in → plan → app | None exist in this repo |
 | F12 | Accessibility audit (keyboard drag and drop alternative for Kanban, focus order, contrast) | Only spot-checked |
 | F13 | Bundle size: main chunk about 640 kB; split Clerk and marketing sections | Speed |

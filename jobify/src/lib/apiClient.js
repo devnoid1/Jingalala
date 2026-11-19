@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { isAnalyticsEnabled } from "./analytics.js";
 
 /**
  * Thin fetch wrapper for the Jingalala backend. Services call this instead of fetch().
@@ -59,6 +60,7 @@ export async function api(path, { method = "GET", query, body, signal, timeout =
         Accept: "application/json",
         ...(body !== undefined && !(body instanceof FormData) && { "Content-Type": "application/json" }),
         ...(token && { Authorization: `Bearer ${token}` }),
+        ...(!isAnalyticsEnabled() && { "X-Analytics-Disabled": "true" }),
         ...headers,
       },
       body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
@@ -89,6 +91,7 @@ export async function apiStream(path, { method = "POST", body, signal, onEvent }
       Accept: "text/event-stream",
       "Content-Type": "application/json",
       ...(token && { Authorization: `Bearer ${token}` }),
+      ...(!isAnalyticsEnabled() && { "X-Analytics-Disabled": "true" }),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });

@@ -21,6 +21,7 @@ class GenerationContext:
     trace_id: str
     session_id: str | None = None
     distinct_id: str | None = None
+    analytics_enabled: bool = True
 
 
 _generation_context: ContextVar[GenerationContext | None] = ContextVar(
@@ -29,12 +30,19 @@ _generation_context: ContextVar[GenerationContext | None] = ContextVar(
 
 
 def set_generation_context(
-    *, distinct_id: str | None = None, session_id: str | None = None, trace_id: str | None = None
+    *,
+    distinct_id: str | None = None,
+    session_id: str | None = None,
+    trace_id: str | None = None,
+    analytics_enabled: bool | None = None,
 ) -> Token[GenerationContext | None]:
     """Bind one trace to the current request or worker task."""
-    return _generation_context.set(
-        GenerationContext(trace_id=trace_id or str(uuid.uuid4()), session_id=session_id, distinct_id=distinct_id)
-    )
+    return _generation_context.set(GenerationContext(
+        trace_id=trace_id or str(uuid.uuid4()),
+        session_id=session_id,
+        distinct_id=distinct_id,
+        analytics_enabled=not analytics.is_opted_out() if analytics_enabled is None else analytics_enabled,
+    ))
 
 
 def reset_generation_context(token: Token[GenerationContext | None]) -> None:
@@ -48,7 +56,10 @@ def reset_generation_context(token: Token[GenerationContext | None]) -> None:
 
 def current_generation_context() -> GenerationContext:
     """Return the active trace, or create an anonymous one-shot trace."""
-    return _generation_context.get() or GenerationContext(trace_id=str(uuid.uuid4()))
+    return _generation_context.get() or GenerationContext(
+        trace_id=str(uuid.uuid4()),
+        analytics_enabled=not analytics.is_opted_out(),
+    )
 
 
 def capture_generation(
@@ -68,13 +79,13 @@ def capture_generation(
 ) -> None:
     """Capture a completed direct LLM call without affecting product work."""
     context = context or current_generation_context()
+    if not context.analytics_enabled:
+        return
     properties: dict[str, Any] = {
         "$ai_trace_id": context.trace_id,
         "$ai_session_id": context.session_id,
         "$ai_model": model,
         "$ai_provider": provider,
-        "$ai_input": input_messages,
-        "$ai_output_choices": [{"role": "assistant", "content": output}],
         "$ai_latency": latency_s,
         "$ai_stream": stream,
     }

@@ -16,6 +16,7 @@ from __future__ import annotations
 import atexit
 import logging
 import threading
+from contextvars import ContextVar, Token
 from typing import Any
 
 from src.core.config import settings
@@ -24,11 +25,31 @@ log = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _state: dict[str, Any] = {"client": None, "failed": False, "atexit": False}
+_request_opted_out: ContextVar[bool] = ContextVar("posthog_request_opted_out", default=False)
 
 
 def is_configured() -> bool:
     """True when both the project token and the host are set (PostHog stays optional everywhere)."""
     return bool(settings.posthog_project_token and settings.posthog_host)
+
+
+def begin_request(opted_out: bool) -> Token[bool]:
+    """Set request-local analytics preference; the caller must reset the returned token."""
+    return _request_opted_out.set(bool(opted_out))
+
+
+def end_request(token: Token[bool]) -> None:
+    _request_opted_out.reset(token)
+
+
+def is_opted_out() -> bool:
+    return _request_opted_out.get()
+
+
+def apply_user_preference(enabled: bool) -> None:
+    """An account-level opt-out can only further restrict the current request."""
+    if not enabled:
+        _request_opted_out.set(True)
 
 
 def get_client() -> Any | None:
@@ -46,7 +67,7 @@ def get_client() -> Any | None:
             _state["client"] = Posthog(
                 project_api_key=settings.posthog_project_token,
                 host=settings.posthog_host,
-                enable_exception_autocapture=True,
+                enable_exception_autocapture=False,
             )
             if not _state["atexit"]:
                 atexit.register(shutdown)
@@ -59,6 +80,8 @@ def get_client() -> Any | None:
 
 def capture(event: str, properties: dict[str, Any] | None = None) -> None:
     """Capture a request-context event without affecting the product response."""
+    if is_opted_out():
+        return
     try:
         client = get_client()
         if client:
@@ -69,6 +92,8 @@ def capture(event: str, properties: dict[str, Any] | None = None) -> None:
 
 def capture_ai(event: str, *, distinct_id: str | None, properties: dict[str, Any]) -> None:
     """Capture an LLM-analytics event (`$ai_generation`) without affecting the product response."""
+    if is_opted_out():
+        return
     try:
         client = get_client()
         if client:
@@ -79,7 +104,7 @@ def capture_ai(event: str, *, distinct_id: str | None, properties: dict[str, Any
 
 def identify_user(distinct_id: str, properties: dict[str, Any] | None = None) -> None:
     """Bind the authenticated user to the PostHog request context and, when given, set person properties."""
-    if not is_configured():
+    if not is_configured() or is_opted_out():
         return
     try:
         from posthog import identify_context

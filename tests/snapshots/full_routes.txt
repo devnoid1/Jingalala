@@ -34,6 +34,8 @@ POST /api/attention/match
 POST /api/attention/outreach
 POST /api/attention/tailor
 POST /api/auth/account/delete
+GET /api/auth/analytics-preference
+PUT /api/auth/analytics-preference
 GET /api/auth/credits/history
 POST /api/auth/credits/topup
 POST /api/auth/login
