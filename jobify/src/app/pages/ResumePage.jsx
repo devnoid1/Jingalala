@@ -13,7 +13,8 @@ import ResumeDocument, { PrintableResume, THEMES } from "../ResumeDocument.jsx";
 import { Badge, Button, Select, Skeleton, Textarea } from "../ui.jsx";
 
 const POLL_MS = 3000;
-const POLL_MAX = 150; // ~7.5 min: a tailor makes three model calls; the server fails and refunds a stuck run itself
+const POLL_MAX = 80; // ~4 min: a run stops at 90 s on the server, which fails and refunds anything stuck after 3 min
+const STALLED = "This is taking longer than it should. Reload the page in a minute to see the result. If it didn't finish, your credits come back automatically.";
 const RESULT = { covered: ["success", "Covered"], partial: ["warning", "Partly"], gap: ["neutral", "Gap"] };
 
 function MatchPanel({ match }) {
@@ -113,6 +114,7 @@ function JobResume({ jobId }) {
   const [view, setView] = useState("pointers"); // pointers = improve the user's own resume (default); tailored = full rewrite
   const [profileVersion, setProfileVersion] = useState(0);
   const [request, setRequest] = useState("");
+  const [stalled, setStalled] = useState(false); // polling gave up while the run still said queued/running
   const [busy, setBusy] = useState(false);
   const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
   const alive = useRef(true);
@@ -137,8 +139,10 @@ function JobResume({ jobId }) {
       const s = await resumeService.get(id);
       if (!alive.current || token !== pollId.current) return;
       setState(s);
+      setStalled(false);
       if (s.status === "queued" || s.status === "running") {
         if (tries < POLL_MAX) setTimeout(() => poll(id, tries + 1, token), POLL_MS);
+        else setStalled(true); // never leave the spinner up forever
       } else if (s.task?.refunded && !refundSeen.current.has(s.task.id)) {
         refundSeen.current.add(s.task.id);
         spendCredits(0); // credits came back: refetch the balance, once
@@ -202,8 +206,10 @@ function JobResume({ jobId }) {
     } catch (e) { failed(e, "Nothing to undo."); }
   };
 
-  const working = busy || state?.status === "queued" || state?.status === "running";
+  const working = busy || (!stalled && (state?.status === "queued" || state?.status === "running"));
   const resume = state?.resume;
+  // A refine that failed leaves the earlier resume in place (status stays "done"), so its error must be shown on its own.
+  const refineError = resume && !working && state?.task?.kind === "refine" && state.task.status === "failed" ? state.task.error : "";
   const title = job ? `${job.title} · ${job.company}` : "this job";
 
   return (
@@ -256,11 +262,13 @@ function JobResume({ jobId }) {
           <p role="status" className="max-w-xl flex items-center gap-2 text-[13px] text-muted rounded-xl border border-line p-5">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             <span>
-              {resume ? "Applying your change…" : "Writing your resume. This can take a minute or two."}
+              {resume ? "Applying your change. This usually takes a few seconds." : "Writing your resume. This usually takes under a minute."}
               {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}
             </span>
           </p>
         )}
+
+        {stalled && <p role="alert" className="max-w-xl mb-4 text-[12.5px] text-warning-deep rounded-xl border border-line p-4">{STALLED}</p>}
 
         {resume && (
           <div className="grid gap-5 lg:grid-cols-[minmax(300px,380px)_1fr] items-start">
@@ -273,7 +281,8 @@ function JobResume({ jobId }) {
                   <Button size="sm" onClick={refine} disabled={working || request.trim().length < 3}><Send className="w-3.5 h-3.5" />Send · {costs.refine} credits</Button>
                   <span className="text-[12px] text-muted">Credits are restored if nothing changes.</span>
                 </div>
-                {resume.lastReply && <p role="status" className="mt-2 text-[12.5px] text-ink-2 flex items-start gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" />{resume.lastReply}</p>}
+                {refineError && <p role="alert" className="mt-2 text-[12.5px] text-danger-deep">{refineError}</p>}
+                {resume.lastReply && !refineError && <p role="status" className="mt-2 text-[12.5px] text-ink-2 flex items-start gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" />{resume.lastReply}</p>}
               </section>
               <section aria-label="Edit sections" className="rounded-xl border border-line p-3">
                 <h3 className="text-[13px] font-semibold mb-2">Edit sections</h3>

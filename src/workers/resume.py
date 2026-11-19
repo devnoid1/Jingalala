@@ -10,10 +10,11 @@ from __future__ import annotations
 from .app import app, run_async
 
 
-@app.task(name="src.tasks.run_resume_task", time_limit=420, soft_time_limit=390)
+@app.task(name="src.tasks.run_resume_task", time_limit=150, soft_time_limit=130)
 def run_resume_task(task_id: int) -> dict:
-    """Jobify paid resume run (import / tailor / refine / review). A tailor makes three model calls, so the limit is
-    generous; failures refund the credits (src/jobify/resume/studio.py)."""
+    """Jobify paid resume run (import / tailor / refine / review). The run itself stops at RESUME_RUN_DEADLINE_S (90 s)
+    and refunds; these limits only catch a run stuck outside the model call. Failures refund the credits
+    (src/jobify/resume/studio.py), and studio.STALE_AFTER (3 min) reaps a run killed here."""
     from src.core.database import SessionLocal
     from src.jobify.resume import studio as resume_studio
 

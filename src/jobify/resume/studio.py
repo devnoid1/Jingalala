@@ -8,6 +8,7 @@ src/jobify/resume/tailoring/.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -50,7 +51,9 @@ MAX_ITEMS = {"skills": 200, "experience": 40, "projects": 40, "education": 20, "
 MAX_BULLETS = 15
 MAX_BULLET_CHARS = 500
 MAX_ACTIVE_PER_USER = 2
-STALE_AFTER = timedelta(minutes=8)
+# A run the worker never finished (killed at its 150 s hard limit, or a lost worker) is failed and refunded after this.
+# It must stay above resume_run_deadline_s + the worker's time limit, and below the frontend's polling window (~4 min).
+STALE_AFTER = timedelta(minutes=3)
 HISTORY_LIMIT = 10
 ACTIVE = ("queued", "running")
 COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine", "review": "resume_review"}
@@ -253,10 +256,11 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
         if llm is None:
             llm, label = llm_mod.review_llm() if t.kind == "review" else (llm_mod.ChatChainLLM(), "chain")
         if t.kind == "review":
-            produced = await _run_review(db, t, llm, label)
+            work = _run_review(db, t, llm, label)
         else:
             runner = {"import": _run_import, "tailor": _run_tailor, "refine": _run_refine}[t.kind]
-            produced = await runner(db, t, llm)
+            work = runner(db, t, llm)
+        produced = await asyncio.wait_for(work, timeout=settings.resume_run_deadline_s)
         t.status, t.finished_at, t.payload = "done", _now(), None
         if not produced and t.credits_charged == 0:
             t.status = "failed"                                            # a free read that found nothing doesn't use up the gift
@@ -269,6 +273,8 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
             db.commit()
         _log_run(t)
         return {"status": "done", "refunded": bool(t.credits_refunded)}
+    except TimeoutError as exc:
+        return _fail(db, task_id, "The AI model was too slow this time, so we stopped. Your credits were refunded; please try again.", exc)
     except (llm_mod.LLMUnavailableError, llm_mod.LLMBadOutputError) as exc:
         return _fail(db, task_id, "The AI model couldn't finish this. Your credits were refunded.", exc)
     except Exception as exc:

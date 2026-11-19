@@ -262,6 +262,60 @@ def test_a_stuck_run_is_failed_and_refunded_when_next_read(db, sent):
     assert rs.get_state(db, u, j.id)["status"] == "failed" and balance(db, u) == 100
 
 
+class SlowLLM:
+    """Never answers in time: stands in for a model that is still thinking."""
+
+    async def complete(self, system, user, schema):
+        await asyncio.sleep(30)
+
+
+def test_a_run_past_the_deadline_fails_fast_and_refunds(db, sent, monkeypatch):
+    monkeypatch.setattr(rs.settings, "resume_run_deadline_s", 0.2)
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    tid = rs.start_tailor(db, u, j.id)["task"]["id"]
+    began = datetime.now(UTC)
+    out = run(rs.run_task(db, tid, llm=SlowLLM()))
+    assert (datetime.now(UTC) - began).total_seconds() < 5                     # the user sees a result, not an endless spinner
+    assert out == {"status": "failed", "refunded": True} and balance(db, u) == 100
+    state = rs.get_state(db, u, j.id)
+    assert state["status"] == "failed" and "too slow" in state["task"]["error"]
+
+
+def test_a_failed_refine_reports_its_error_and_keeps_the_resume(db, sent, monkeypatch):
+    monkeypatch.setattr(rs.settings, "resume_run_deadline_s", 0.2)
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    run(rs.run_task(db, rs.start_tailor(db, u, j.id)["task"]["id"], llm=tailor_llm()))
+    tid = rs.start_refine(db, u, j.id, "Lead with my API work")["task"]["id"]
+    run(rs.run_task(db, tid, llm=SlowLLM()))
+    state = rs.get_state(db, u, j.id)
+    assert state["status"] == "done" and state["resume"]                        # the earlier resume stays
+    assert state["task"]["kind"] == "refine" and state["task"]["status"] == "failed" and state["task"]["error"]
+
+
+def test_the_server_reaps_a_stuck_run_before_the_frontend_stops_polling():
+    # ResumePage/AtsReview poll for POLL_MAX x 3 s = 240 s; a run killed by the worker must be resolved before that.
+    stale, deadline, worker_limit = rs.STALE_AFTER.total_seconds(), float(rs.settings.resume_run_deadline_s), 150.0
+    assert stale < 240
+    assert stale > max(deadline, worker_limit)          # never reap a run still allowed to finish (both count from its start)
+
+
+def test_resume_runs_turn_model_reasoning_off(monkeypatch):
+    from src.jobify.chat import providers
+
+    monkeypatch.setattr(providers.settings, "chat_provider", "openrouter,ollama")
+    monkeypatch.setattr(providers.settings, "openrouter_api_key", "k")
+    monkeypatch.setattr(providers.settings, "chat_reasoning", True)               # even when chat may think
+    monkeypatch.setattr(providers.settings, "chat_timeout_s", 60.0)
+    chain = llm_mod._tuned_provider().providers
+    by = {p.name: p for p in chain}
+    assert by["openrouter"].extra_body["reasoning"] == {"enabled": False, "exclude": True}
+    assert by["ollama"].extra_body["reasoning_effort"] == "none"
+    assert all(p.timeout_s <= providers.settings.tailor_chunk_timeout_s for p in chain)
+    assert providers.get_chat_provider().providers[0].extra_body["reasoning"] == {"exclude": True}   # chat itself unchanged
+
+
 def test_too_many_active_runs_is_a_429(db, sent):
     u = user(db)
     rs.save_profile(db, u, PROFILE)

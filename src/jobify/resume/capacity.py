@@ -1,6 +1,6 @@
 """Admission control for the paid resume runs: say "busy" before charging, instead of queueing work that can't finish.
 
-Why it exists: runs wait in one queue for a few worker slots, and `studio.STALE_AFTER` (8 minutes) fails and refunds
+Why it exists: runs wait in one queue for a few worker slots, and `studio.STALE_AFTER` (3 minutes) fails and refunds
 any run that hasn't finished by then. Without a gate, a burst of users all get charged, wait, and are refunded: a
 bad experience that looks like an outage. With it, the user who can't be served in time gets an honest "busy, try in
 N minutes" and is never charged; everyone already accepted finishes inside the window.
@@ -26,8 +26,8 @@ from src.config import settings
 from src.models import ResumeTask
 
 SAMPLE = 20                                           # finished runs used to measure the real duration
-MIN_SECONDS, MAX_SECONDS = 15, 400
-_STALE = timedelta(minutes=8)                         # keep equal to studio.STALE_AFTER (a test pins it)
+MIN_SECONDS, MAX_SECONDS = 5, 120                    # a run stops at resume_run_deadline_s (90 s)
+_STALE = timedelta(minutes=3)                         # keep equal to studio.STALE_AFTER (a test pins it)
 
 
 def _now() -> datetime:
