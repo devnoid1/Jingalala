@@ -191,6 +191,19 @@ class Settings(BaseSettings):
     # Production: https://api.jingalala.work/readyz (also warms the DB pool and the Redis connection).
     api_keepwarm_url: str = ""
     api_keepwarm_minutes: int = 4
+    # Founder enrichment (src/jobify/founders/enrich.py): Celery beat reads a few employers' own public sites per run and
+    # saves the founders it finds. Employers per run; 0 = off (the default: turn it on only after dry-running the CLI
+    # `python -m src.cli founders-enrich` and checking what it finds). Runs at minute 40 of each hour in the list (UTC),
+    # away from the catalog refresh. Sends nothing and calls no paid API.
+    founder_enrich_chunk: int = 0
+    founder_enrich_hours_utc: str = "1,5,9,13,17,21"
+    founder_enrich_retry_days: int = 60
+    # Company logos for the Jobs page (src/jobify/jobs/logo_enrich.py). Off by default: set JOB_LOGO_CHUNK to the number of employers
+    # to look at per run (try `python -m src.cli job-logos` first). Runs at minute 10 of each hour in the list (UTC), after the
+    # catalog refreshes (08:00 and 20:00 IST = 02:30 and 14:30 UTC). Reads Ashby/Lever job boards only; sends nothing.
+    job_logo_chunk: int = 0
+    job_logo_hours_utc: str = "3,15"
+    job_logo_retry_days: int = 30
     # Comma-separated job-board title searches; empty = the defaults in src/tasks.py.
     catalog_queries: str = ""
     # GET /api/admin/catalog-runs reports stale when no run succeeded within this window.
@@ -275,6 +288,31 @@ class Settings(BaseSettings):
     rag_rate_per_minute: int = 4
     rag_rate_per_day: int = 100
     rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
+
+    # Help assistant (src/jobify/help/): answers only about using Jingalala, from the product's own FAQ/guides.
+    # Cosine floor; below it the question is "not about Jingalala" and no model runs. Calibrated 2026-11-19 on the real
+    # qwen3-embedding:0.6b (30 on-topic, 30 off-topic questions incl. near-misses such as "cancel my Netflix subscription"):
+    # 0.50 wrongly refuses 1/30 real questions and lets 9/30 off-topic ones through to the model, whose OUT_OF_SCOPE answer is
+    # the second filter; 0.55 refuses 2/30 and lets 3/30 through. The old guess (0.40) let 20/30 through.
+    help_min_score: float = 0.50
+    help_top_k: int = 4
+    help_answer_max_tokens: int = 220
+    help_rate_per_minute: int = 6
+    help_rate_per_day: int = 150
+    help_answer_cache_seconds: int = 86400       # answers come from public product text only, so one user's is safe for all; 0 = off
+    # The hosted chat model for the help answers (embeddings stay on the shared server). Picked 2026-11-19 from a benchmark of
+    # four ~25B models on 30 help questions through OpenRouter: google/gemma-3-27b-it answered 19/19 real questions
+    # faithfully, refused every off-topic one, median 4.1 s (the self-hosted CPU model took 20-50 s, over Vercel's 60 s limit),
+    # $0.08/$0.16 per million tokens. Non-reasoning on purpose: reasoning tokens eat max_tokens and give empty replies.
+    # The key falls back to OPENROUTER_API_KEY for an openrouter.ai base URL (already set for the resume studio), so no new
+    # secret is needed; with no key, or an empty base URL, the shared self-hosted model is used. EXTRA_JSON merges into the
+    # request body: the default makes OpenRouter itself retry on qwen3-30b-a3b if gemma is unavailable. When the call still
+    # fails the answer is the vetted passage text at once (no slow second attempt).
+    help_chat_base_url: str = "https://openrouter.ai/api/v1"
+    help_chat_model: str = "google/gemma-3-27b-it"
+    help_chat_api_key: Optional[str] = None
+    help_chat_timeout_s: float = 15.0
+    help_chat_extra_json: str = '{"models": ["google/gemma-3-27b-it", "qwen/qwen3-30b-a3b-instruct-2507"]}'
     # Resume review (ATS pointers, src/jobify/resume/tailoring/ats_review.py). Runs on the worker, one short model
     # call per resume line, so the CPU-hosted small model fits; the budget stops it well inside the Celery limit.
     ats_review_model: str = "auto"               # auto = the small RAG model when configured, else CHAT_PROVIDER; or small | chain

@@ -25,7 +25,8 @@ from src.models import RagChunk, User
 
 log = logging.getLogger(__name__)
 
-Scope = Literal["all", "catalog", "me"]
+Scope = Literal["all", "catalog", "me", "help"]
+HELP_TYPE = "help"          # source_type of the product help passages (src/jobify/help/)
 
 
 @dataclass
@@ -153,6 +154,22 @@ def count(db: Session, scope: str, user: User | None = None) -> int:
     return db.query(RagChunk).filter(_owner_filter(scope, uid)).count()
 
 
+def count_help(db: Session) -> int:
+    return db.query(RagChunk).filter(_owner_filter("catalog", None), RagChunk.source_type == HELP_TYPE).count()
+
+
+def prune_help(db: Session, keep_ids: Iterable[str]) -> int:
+    """Remove help passages whose source id no longer exists (an FAQ entry that was deleted from the site)."""
+    keep = set(keep_ids)
+    removed = 0
+    for r in db.query(RagChunk).filter(_owner_filter("catalog", None), RagChunk.source_type == HELP_TYPE).all():
+        if r.source_id not in keep:
+            db.delete(r)
+            removed += 1
+    db.commit()
+    return removed
+
+
 # --- searching -------------------------------------------------------------------------------------
 
 _pgvector: dict[str, bool] = {}
@@ -173,11 +190,16 @@ def has_pgvector(db: Session) -> bool:
     return _pgvector[key]
 
 
-def _visible(scope: Scope, user: User):
-    """The only place a search's WHERE clause is built."""
+def _visible(scope: Scope, user: User | None):
+    """The only place a search's WHERE clause is built.
+
+    The product help passages (source_type HELP_TYPE) live in the shared catalog rows but are their own search scope:
+    "help" sees only them, and "catalog"/"all" never do, so job questions don't surface FAQ text and vice versa."""
+    if scope == "help":
+        return and_(RagChunk.scope == "catalog", RagChunk.user_id.is_(None), RagChunk.source_type == HELP_TYPE)
     uid = _owner("user", user)
     mine = and_(RagChunk.scope == "user", RagChunk.user_id == uid)
-    shared = and_(RagChunk.scope == "catalog", RagChunk.user_id.is_(None))
+    shared = and_(RagChunk.scope == "catalog", RagChunk.user_id.is_(None), RagChunk.source_type != HELP_TYPE)
     return shared if scope == "catalog" else mine if scope == "me" else or_(shared, mine)
 
 
@@ -190,7 +212,7 @@ def _hit(row: RagChunk, score: float) -> Hit:
                title=row.title, content=row.content, meta=meta)
 
 
-def search(db: Session, user: User, query_vec: list[float], *, scope: Scope = "all", k: int | None = None,
+def search(db: Session, user: User | None, query_vec: list[float], *, scope: Scope = "all", k: int | None = None,
            min_score: float | None = None) -> list[Hit]:
     k = k or settings.rag_top_k
     floor = settings.rag_min_score if min_score is None else min_score

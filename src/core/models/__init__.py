@@ -2,7 +2,7 @@
 
   base          Base, fit_to_columns
   accounts      User, CreditTransaction, PaymentEvent, UserOnboarding
-  jobs          Job, UserJob, CatalogRefreshRun
+  jobs          Job, UserJob, CatalogRefreshRun, CompanyLogo
   applications  Application, Contact
   candidate     CandidateProfile, CandidateExperience, CandidateProject
   resume        ResumeProfile, TailoredResume, ResumeReview, ResumeTask, Resume
@@ -19,7 +19,7 @@ src/core/model_registry.py, or Alembic autogenerate will offer to drop its table
 
 from .base import Base, fit_to_columns
 from .accounts import User, CreditTransaction, PaymentEvent, UserOnboarding
-from .jobs import Job, UserJob, CatalogRefreshRun
+from .jobs import Job, UserJob, CatalogRefreshRun, CompanyLogo
 from .applications import Application, Contact
 from .candidate import CandidateProfile, CandidateExperience, CandidateProject
 from .resume import ResumeProfile, TailoredResume, ResumeReview, ResumeTask, Resume
@@ -40,6 +40,7 @@ __all__ = [
     "Job",
     "UserJob",
     "CatalogRefreshRun",
+    "CompanyLogo",
     "Application",
     "Contact",
     "CandidateProfile",

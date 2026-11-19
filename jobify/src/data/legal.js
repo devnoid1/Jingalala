@@ -67,8 +67,8 @@ export const PRIVACY = {
       ],
       items: [
         "Send from my Gmail (scope gmail.send): lets you send an email you wrote from your own Gmail account. We send only when you click Send and confirm. We cannot read your mailbox with this permission. We keep a record of what was sent (recipient, subject, time) so you can see it and so we can enforce the daily limit.",
-        "Read replies (scope gmail.readonly, only if you connect it): we look for messages that relate to your own applications. We store only messages that match your applications, not your whole mailbox, and they move your cards forward only.",
-        "Your Google refresh token is encrypted at rest. You can disconnect at any time in the app, which revokes the token; disconnecting the read connection also deletes the stored message bodies.",
+        "Reading your Gmail: Jingalala does not ask to read your mailbox and does not request the gmail.readonly scope. Replies reach you through your Jingalala job inbox address instead. If that ever changes, this policy will be updated before any such connection is offered, and it would need your separate consent.",
+        "Your Google refresh token is encrypted at rest. You can disconnect at any time in the app (Write email, then Disconnect Gmail), which revokes the token at Google. You can also remove Jingalala at myaccount.google.com/permissions.",
         "Jingalala's use and transfer of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We use Google user data only to provide the features you asked for. We do not transfer it to others except as needed to provide those features or to comply with law, we do not use it for advertising, and no person reads it unless you ask us to for support, it is needed for security or abuse investigation, or the law requires it. We do not use it to train AI models.",
       ],
     },

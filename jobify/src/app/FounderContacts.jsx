@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Linkedin, Mail, PenLine, Unlock } from "lucide-react";
+import { Check, ExternalLink, Linkedin, Mail, PenLine, Unlock } from "lucide-react";
 import { founderService } from "../services/founderService.js";
 import { isLive } from "../lib/apiClient.js";
 import { useApp } from "./AppProvider.jsx";
 import ComposeEmail from "./ComposeEmail.jsx";
-import { Avatar, Badge, Button } from "./ui.jsx";
+import { Avatar, Badge, Button, Skeleton } from "./ui.jsx";
 
 /**
  * Founders of the job's employer, in the job popup. Same data, same unlock and same credit charge as the
  * Founders page: names and profile links are free, the email appears only after the user unlocks the company.
- * Shown only when the employer is in the founders dataset and has founders on file (nothing is guessed, and
- * there is no phone number in the data, so none is shown). "Write email" opens the shared composer; nothing
+ * Always visible, so the user can tell the feature exists. When the employer isn't in the founders dataset (or has
+ * no founders on file) it says so; nothing is guessed. Once unlocked, the user can email a founder and go straight
+ * on to the posting or mark the job as applied, from the same card. There is no phone number in
+ * the data, so none is shown. "Write email" opens the shared composer; nothing
  * is sent without a click there.
  */
-export default function FounderContacts({ job }) {
+export default function FounderContacts({ job, posting, applied, onApply }) {
   const { toast, credits, spendCredits, plan } = useApp();
   const [info, setInfo] = useState(null); // null while loading | { company, unlocked, unlockCost }
   const [busy, setBusy] = useState(false);
@@ -22,12 +24,22 @@ export default function FounderContacts({ job }) {
   useEffect(() => {
     let off = false;
     setInfo(null);
-    founderService.forJob(job).then((d) => !off && setInfo(d)).catch(() => !off && setInfo({ company: null }));
+    founderService.forJob(job).then((d) => !off && setInfo(d)).catch(() => !off && setInfo({ company: null, failed: true }));
     return () => { off = true; };
   }, [job.id]);
 
   const co = info?.company;
-  if (!co) return null;
+  if (!info) return <Skeleton className="h-16" />;
+  if (!co) {
+    return (
+      <div className="rounded-xl border border-line bg-white p-4">
+        <h4 className="text-[13px] font-semibold">Founders at {job.company}</h4>
+        <p className="mt-1 text-[12px] text-muted">
+          {info.failed ? "Couldn't check right now. Try again in a moment." : "We don't have founders on file for this company yet."}
+        </p>
+      </div>
+    );
+  }
 
   const unlock = async () => {
     setBusy(true);
@@ -75,6 +87,18 @@ export default function FounderContacts({ job }) {
           </li>
         ))}
       </ul>
+      {info.unlocked && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-line-soft px-4 py-3">
+          <span className="mr-auto text-[12px] text-muted">Email a founder, then apply.</span>
+          {posting && (
+            <a href={posting} target="_blank" rel="noopener noreferrer"
+              className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover">
+              <ExternalLink className="w-3.5 h-3.5" />Go to the application<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
+          {onApply && <Button size="sm" variant="outline" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>}
+        </div>
+      )}
       <ComposeEmail open={!!compose} onClose={() => setCompose(null)} initial={compose?.initial} />
     </div>
   );

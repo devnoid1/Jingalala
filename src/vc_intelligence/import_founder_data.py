@@ -59,6 +59,23 @@ def _domain(raw: Optional[str]) -> Optional[str]:
     return d or None
 
 
+_LEGAL_SUFFIXES = ("private limited", "pvt ltd", "corporation", "limited", "gmbh", "corp", "inc", "llc", "ltd", "co")
+
+
+def company_key(name: Optional[str]) -> str:
+    """Identity of a company by name: lower-case letters and digits only, without one trailing legal suffix
+    ("Lenskart", "LENSKART Ltd." and "Lens-kart" are one company; "Meta" and "Metabase" are not).
+
+    Why: the same company arrives from several sources with a different domain ("lenskart.in" vs "lenskart.com") and
+    under a different firm, so neither the domain nor (firm, slug) matches and it was stored twice."""
+    base = re.sub(r"\s+", " ", re.sub(r"[.,]", " ", (name or "").lower())).strip()
+    for suffix in _LEGAL_SUFFIXES:
+        if base.endswith(f" {suffix}"):
+            base = base[: -len(suffix) - 1]
+            break
+    return re.sub(r"[^a-z0-9]", "", base)
+
+
 def is_placeholder(name: Optional[str], email: Optional[str], linkedin: Optional[str]) -> bool:
     n = (name or "").strip().lower()
     local = (email or "").lower().split("@")[0] if email and "@" in email else ""
@@ -94,7 +111,8 @@ class Importer:
         self.firms: Dict[str, VCFirm] = {f.slug: f for f in db.query(VCFirm)}
         self.by_domain: Dict[str, PortfolioCompany] = {}
         self.by_firm_slug: Dict[tuple, PortfolioCompany] = {}
-        for c in db.query(PortfolioCompany):
+        self.by_name: Dict[str, PortfolioCompany] = {}
+        for c in db.query(PortfolioCompany).order_by(PortfolioCompany.id):  # oldest row wins a name
             self._index(c)
         # In-memory founder index: the session doesn't autoflush, so a query can't see founders
         # added earlier in this run (the same person often appears in several batches).
@@ -110,6 +128,9 @@ class Importer:
         if c.domain:
             self.by_domain[c.domain] = c
         self.by_firm_slug[(c.vc_firm_id, c.slug)] = c
+        key = company_key(c.name)
+        if key:
+            self.by_name.setdefault(key, c)
 
     def firm(self, slug: str, name: str, **fields) -> VCFirm:
         f = self.firms.get(slug)
@@ -128,7 +149,8 @@ class Importer:
     def company(self, firm: VCFirm, name: str, domain: Optional[str], **fields) -> PortfolioCompany:
         domain = _domain(domain)
         slug = _slugify(fields.pop("slug", None) or name)
-        c = (self.by_domain.get(domain) if domain else None) or self.by_firm_slug.get((firm.id, slug))
+        c = ((self.by_domain.get(domain) if domain else None) or self.by_firm_slug.get((firm.id, slug))
+             or self.by_name.get(company_key(name)))      # same company under another firm / domain (Lenskart)
         if c is None:
             c = PortfolioCompany(vc_firm_id=firm.id, name=name, slug=slug, domain=domain)
             self.db.add(c)
@@ -140,6 +162,10 @@ class Importer:
             if domain and not c.domain:
                 c.domain = domain
                 self._index(c)
+            elif domain:
+                # Matched by name under another domain: remember this one too, so a later record with this domain
+                # resolves to the same row in this run and the next (otherwise the second run attaches it elsewhere).
+                self.by_domain.setdefault(domain, c)
         # Clip to column lengths (Postgres rejects over-long values; the source data is unchanged).
         fields = fit_to_columns(PortfolioCompany, fields)
         for k, v in fields.items():  # fill blanks only; first good value wins

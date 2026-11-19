@@ -2,11 +2,16 @@
 
     python -m scripts.dodo_go_live                       # dry run: checks everything against Dodo, changes nothing
     python -m scripts.dodo_go_live --apply               # sets the live values on the two Vercel projects
+    python -m scripts.dodo_go_live --require-scoped      # dry run that fails unless the app key is limited to checkouts
     python -m scripts.dodo_go_live --rollback --apply    # puts the TEST values back (read from .env, see below)
 
 Where the values come from (nothing is typed):
-  * the live API key: DODO_PAYMENTS_LIVE_SECRET in the repo's .env. Anything before the key's own "dodo_live_" prefix
-    (a copy-paste accident that once made Dodo answer 401) is dropped, and the key is proven against Dodo's live host.
+  * the live API key the APP uses: DODO_PAYMENTS_LIVE_SECRET in the repo's .env. Anything before the key's own "dodo_live_"
+    prefix (a copy-paste accident that once made Dodo answer 401) is dropped, and the key is proven against Dodo's live host.
+    The running app makes ONE Dodo call (POST /checkouts), so this key only needs "Checkout Sessions: Write" and nothing else.
+  * optionally a second, READ-ONLY key for this script's own checks: DODO_PAYMENTS_LIVE_ADMIN_KEY (Products: Read, Webhooks:
+    Read). It never goes to Vercel. Without it the app key is used for the checks too, which only works while that key is broad.
+    --require-scoped refuses an app key that can do more than create checkouts.
   * the live webhook signing secret: fetched from Dodo for the endpoint at WEBHOOK_URL.
   * the four live product ids: found in Dodo by name and compared with src/services/plan_catalog.py first.
   * rollback: the TEST key, test webhook secret and test product ids that are in .env as DODO_PAYMENTS_API_KEY,
@@ -100,45 +105,73 @@ def dodo_get(host: str, key: str, path: str) -> httpx.Response:
     return httpx.get(f"{host}{path}", headers={"Authorization": f"Bearer {key}"}, timeout=30)
 
 
-def gather_live(env: dict[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+def dodo_probe_checkout(host: str, key: str) -> int:
+    """HTTP status of POST /checkouts with an EMPTY body, which can never create anything. 422 = the key may create checkouts
+    (it only failed validation); 403 = a valid key without Checkout Sessions: Write; 401 = not a valid key for this host."""
+    return httpx.post(f"{host}/checkouts", headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, json={}, timeout=30).status_code
+
+
+def gather_live(env: dict[str, str], require_scoped: bool = False) -> tuple[dict[str, str], dict[str, str]]:
     """Check Dodo's live account and return (values for the API project, values for the frontend project)."""
     from scripts import dodo_preflight as pf
     from src.services.plan_catalog import PLANS
 
-    key, stray = clean_live_key(env.get("DODO_PAYMENTS_LIVE_SECRET", ""))
-    print(f"  live key: found ({fingerprint(key)}), {stray} stray leading characters dropped" if stray else f"  live key: found ({fingerprint(key)})")
-    if env.get("DODO_PAYMENTS_API_KEY") and fingerprint(env["DODO_PAYMENTS_API_KEY"]) == fingerprint(key):
-        raise Abort("DODO_PAYMENTS_API_KEY in .env is the live key; it must keep the TEST key (the rollback needs it)")
+    runtime, stray = clean_live_key(env.get("DODO_PAYMENTS_LIVE_SECRET", ""))
+    print(f"  app key: found ({fingerprint(runtime)})" + (f", {stray} stray leading characters dropped" if stray else ""))
+    admin = clean_live_key(env["DODO_PAYMENTS_LIVE_ADMIN_KEY"])[0] if env.get("DODO_PAYMENTS_LIVE_ADMIN_KEY") else runtime
+    for name, key in (("app", runtime), ("read-only", admin)):
+        if env.get("DODO_PAYMENTS_API_KEY") and fingerprint(env["DODO_PAYMENTS_API_KEY"]) == fingerprint(key):
+            raise Abort(f"DODO_PAYMENTS_API_KEY in .env is the live {name} key; it must keep the TEST key (the rollback needs it)")
 
-    r = dodo_get(LIVE_HOST, key, "/products")
+    # The app key must be a live key that can create checkouts: the one thing the running app does.
+    code = dodo_probe_checkout(LIVE_HOST, runtime)
+    if code == 401:
+        raise Abort("Dodo's LIVE host rejected the app key (HTTP 401)")
+    if code == 403:
+        raise Abort("the app key is valid but cannot create checkouts: give it Checkout Sessions: Write")
+    if code not in (400, 422):
+        raise Abort(f"unexpected answer from the live host for the app key (HTTP {code})")
+    if dodo_probe_checkout(TEST_HOST, runtime) != 401:
+        raise Abort("the app key is also accepted by the TEST host: it is not a live-mode key")
+    print("  app key: may create checkouts on the live host, refused by the test host")
+    if dodo_get(LIVE_HOST, runtime, "/products").status_code in (401, 403):
+        print("  app key: scoped (it cannot read products), so a leak could only create checkout pages")
+    elif require_scoped:
+        raise Abort("the app key can do more than create checkouts (it reads products). Create a key with only "
+                    "Checkout Sessions: Write and put it in DODO_PAYMENTS_LIVE_SECRET")
+    else:
+        print("  WARNING  the app key is broad (it can read products, and likely refunds and payouts too); the app only needs "
+              "Checkout Sessions: Write. Re-run with --require-scoped once you have a narrow key")
+
+    # Everything below only reads Dodo, so it uses the read-only key when there is one.
+    r = dodo_get(LIVE_HOST, admin, "/products")
     if r.status_code != 200:
-        raise Abort(f"Dodo's LIVE host rejected the key (HTTP {r.status_code})")
-    if dodo_get(TEST_HOST, key, "/products").status_code == 200:
-        raise Abort("this key also works on the TEST host: it is not a live-mode key")
-    print("  live key: accepted by the live host, refused by the test host")
+        raise Abort(f"the key used for checks cannot read products (HTTP {r.status_code}): put a key with Products: Read and "
+                    "Webhooks: Read in DODO_PAYMENTS_LIVE_ADMIN_KEY")
+    print(f"  checks use the {'read-only' if admin != runtime else 'app'} key ({fingerprint(admin)})")
 
     ids = find_products(r.json().get("items", []))
     for (plan_id, interval), pid in ids.items():
-        full = dodo_get(LIVE_HOST, key, f"/products/{pid}").json()
+        full = dodo_get(LIVE_HOST, admin, f"/products/{pid}").json()
         problems = pf.check_product(full, PLANS[plan_id], interval)
         if problems:
             raise Abort(f"live product {PRODUCT_NAMES[(plan_id, interval)]} ({pid}): " + "; ".join(problems))
     print("  4 live products found and they match the catalog")
 
-    w = dodo_get(LIVE_HOST, key, "/webhooks")
+    w = dodo_get(LIVE_HOST, admin, "/webhooks")
     if w.status_code != 200:
-        raise Abort(f"could not list live webhooks (HTTP {w.status_code})")
+        raise Abort(f"could not list live webhooks (HTTP {w.status_code}); the key used for checks needs Webhooks: Read")
     body = w.json()
     endpoint, problems = pf.check_webhook(body.get("data") or body.get("items") or [], WEBHOOK_URL)
     if problems or endpoint is None:
         raise Abort("live webhook endpoint: " + "; ".join(problems))
-    s = dodo_get(LIVE_HOST, key, f"/webhooks/{endpoint['id']}/secret")
+    s = dodo_get(LIVE_HOST, admin, f"/webhooks/{endpoint['id']}/secret")
     if s.status_code != 200 or not s.json().get("secret"):
-        raise Abort(f"could not read the live webhook's signing secret (HTTP {s.status_code}); the key needs Webhooks: Read")
+        raise Abort(f"could not read the live webhook's signing secret (HTTP {s.status_code}); the key used for checks needs Webhooks: Read")
     secret = s.json()["secret"]
     print(f"  live webhook {endpoint['id']}: enabled, 8 events, signing secret fetched ({fingerprint(secret)})")
 
-    api = {"DODO_PAYMENTS_ENVIRONMENT": "live_mode", "DODO_PAYMENTS_API_KEY": key, "DODO_PAYMENTS_WEBHOOK_SECRET": secret,
+    api = {"DODO_PAYMENTS_ENVIRONMENT": "live_mode", "DODO_PAYMENTS_API_KEY": runtime, "DODO_PAYMENTS_WEBHOOK_SECRET": secret,
            **{PRODUCT_VARS[k]: v for k, v in ids.items()}}
     return api, {"VITE_PAYMENTS_LIVE": "true"}
 
@@ -186,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--apply", action="store_true", help="really change Vercel (without it nothing is changed)")
     ap.add_argument("--rollback", action="store_true", help="go back to the TEST values from .env")
+    ap.add_argument("--require-scoped", action="store_true", help="refuse an app key that can do more than create checkouts")
     args = ap.parse_args(argv)
     sys.path.insert(0, str(ROOT))
     direction = "ROLLBACK to TEST" if args.rollback else "GO LIVE"
@@ -201,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Abort("the Vercel CLI is not logged in (run: npx vercel login)")
         print("Checking Dodo:")
         env = read_env_file(ROOT / ".env")
-        api_vals, web_vals = (gather_test if args.rollback else gather_live)(env)
+        api_vals, web_vals = gather_test(env) if args.rollback else gather_live(env, require_scoped=args.require_scoped)
         changes = build_changes(live=not args.rollback, api=api_vals, web=web_vals)
         print("\nWill set (production):")
         for project, vals in changes.items():

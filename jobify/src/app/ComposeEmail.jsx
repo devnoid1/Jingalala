@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Copy, ExternalLink, Mail, Send, ShieldCheck } from "lucide-react";
+import { Copy, ExternalLink, Mail, Send, ShieldCheck, Unplug } from "lucide-react";
 import { gmailSendService } from "../services/gmailSendService.js";
 import { inboxService } from "../services/inboxService.js";
 import { draftText, gmailComposeUrl, trackedAddress } from "../lib/mailDraft.js";
@@ -29,11 +29,12 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
   const [form, setForm] = useState({ to: "", subject: "", body: "" });
   const [track, setTrack] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setForm({ to: initial?.to || "", subject: initial?.subject || "", body: initial?.body || "" });
-    setConn(null); setInbox(null); setTrack(true);
+    setConn(null); setInbox(null); setTrack(true); setConfirmingDisconnect(false);
     gmailSendService.getConnection().then(setConn).catch(() => setConn({ status: "not_connected", available: false }));
     inboxService.getInbox().then(setInbox).catch(() => setInbox(null));
   }, [open, initial]);
@@ -53,6 +54,18 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
     } catch (e) {
       toast(ERRORS[e?.code] || "Couldn't send the email. Try again.", "error");
       if (e?.code === "GMAIL_REAUTH_REQUIRED") gmailSendService.getConnection().then(setConn).catch(() => {});
+    } finally { setBusy(false); }
+  };
+
+  // Revokes Jingalala's access at Google and clears the stored token (server: DELETE /gmail/send/connection).
+  const disconnect = async () => {
+    setBusy(true);
+    try {
+      setConn(await gmailSendService.disconnect());
+      setConfirmingDisconnect(false);
+      toast("Gmail disconnected. Jingalala can no longer send from your account.");
+    } catch {
+      toast("Couldn't disconnect Gmail. Try again, or remove Jingalala at myaccount.google.com/permissions.", "error");
     } finally { setBusy(false); }
   };
 
@@ -98,6 +111,19 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
               : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can't read your mail)."}
             {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jingalala."}
           </p>
+          {connected && (
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              {confirmingDisconnect ? (
+                <>
+                  <span className="text-muted">Stop Jingalala sending from {conn.email}? This revokes its access at Google.</span>
+                  <Button size="sm" variant="danger" onClick={disconnect} disabled={busy}>{busy ? "Disconnecting…" : "Yes, disconnect"}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmingDisconnect(false)} disabled={busy}>Keep connected</Button>
+                </>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => setConfirmingDisconnect(true)}><Unplug className="w-3.5 h-3.5" />Disconnect Gmail</Button>
+              )}
+            </div>
+          )}
           {!connected && <p className="text-[12px] text-muted">Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
           <Field label="To"><Input type="email" value={form.to} onChange={set("to")} placeholder="founder@company.com" autoComplete="off" /></Field>
           <Field label="Subject"><Input value={form.subject} onChange={set("subject")} maxLength={300} /></Field>
