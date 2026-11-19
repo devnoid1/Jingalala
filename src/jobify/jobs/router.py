@@ -202,7 +202,7 @@ def get_job(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) ->
     job = db.query(Job).filter(Job.id == job_id).first()
     if not job:
         raise HTTPException(404, "Job not found")
-    return jj.to_ui_job(job, jj.profile_for(db, user))
+    return jj.to_ui_job(job, jj.profile_for(db, user), logos=jj.logos_for(db, [job.company]))
 
 
 # --- per-user job state ----------------------------------------------------------

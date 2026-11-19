@@ -768,6 +768,26 @@ def cmd_founders_enrich(args):
         db.close()
 
 
+def cmd_job_logos(args):
+    """Find company logos for the Jobs page from each employer's OWN Ashby/Lever job board (or a logo the Founders directory
+    already has for the exact same name). Dry run unless --apply. Rules: src/jobify/jobs/logo_enrich.py (no guessed websites,
+    no favicon service, no LinkedIn/X/Google)."""
+    from src.database import SessionLocal
+    from src.jobify.jobs import logo_enrich
+
+    db = SessionLocal()
+    try:
+        out = logo_enrich.run_chunk(db, limit=args.limit, apply=args.apply, retry_days=args.retry_days,
+                                    concurrency=args.concurrency, delay=args.delay)
+        for e in out["examples"]:
+            print(f"  {e['name']}: {e['status']}" + (f" via {e['source']} {e['logo']}" if e["logo"] else ""))
+        print(f"Tried {out['tried']} employers: {out['found']} logos found ({out['from_founders']} Founders, {out['from_ashby']} Ashby, "
+              f"{out['from_lever']} Lever), {out['none']} with none, {out['errors']} errors (tried again next run).")
+        print("Saved." if args.apply else "Dry run: nothing saved. Re-run with --apply to save.")
+    finally:
+        db.close()
+
+
 def cmd_vc_seed_100(args):
     """Seed all 100 global VC firms into the database."""
     from src.database import SessionLocal
@@ -904,6 +924,7 @@ COMMANDS = {
     "founders-import": cmd_founders_import,
     "founders-enrich": cmd_founders_enrich,
     "founders-dedupe": cmd_founders_dedupe,
+    "job-logos": cmd_job_logos,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
     "vc-scrape-batch": cmd_vc_scrape_batch,
@@ -1002,6 +1023,12 @@ def main():
     p_enrich.add_argument("--state", default="data/.founder_enrich_state.json", help="Where attempts are remembered")
     p_enrich.add_argument("--concurrency", type=int, default=3, help="Companies fetched at once (default: 3)")
     p_enrich.add_argument("--delay", type=float, default=1.0, help="Seconds a worker waits between companies (default: 1)")
+    p_logos = subparsers.add_parser("job-logos", help="Find company logos for the Jobs page from employers' own Ashby/Lever boards (dry run unless --apply)")
+    p_logos.add_argument("--limit", type=int, default=25, help="Employers per chunk (default: 25)")
+    p_logos.add_argument("--apply", action="store_true", help="Save what was found")
+    p_logos.add_argument("--retry-days", type=int, default=30, help="Don't retry an employer with no logo for this many days (default: 30)")
+    p_logos.add_argument("--concurrency", type=int, default=3, help="Employers fetched at once (default: 3)")
+    p_logos.add_argument("--delay", type=float, default=0.5, help="Seconds a worker waits between employers (default: 0.5)")
     subparsers.add_parser("backfill-skill-keys", help="Derive jobs.skill_keys from posting text for rows that have none")
 
     p_vc_single = subparsers.add_parser("vc-scrape-single", help="Scrape portfolio companies and founders for a specific VC")

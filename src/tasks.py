@@ -36,6 +36,7 @@ from src.workers.catalog import (
     scrape_query,
 )
 from src.workers.founders import enrich_founders
+from src.workers.job_logos import enrich_job_logos
 from src.workers.legacy_pipeline import (
     regenerate_tracker,
     run_full_pipeline,
@@ -48,7 +49,7 @@ from src.workers.ops import keep_api_warm
 from src.workers.resume import run_resume_task
 
 __all__ = [
-    "ROOT", "SCRAPE_QUERIES", "_scrape", "app", "catalog_queries", "catalog_refresh_done", "enrich_founders", "keep_api_warm", "log",
+    "ROOT", "SCRAPE_QUERIES", "_scrape", "app", "catalog_queries", "catalog_refresh_done", "enrich_founders", "enrich_job_logos", "keep_api_warm", "log",
     "refresh_job_catalog", "regenerate_tracker", "run_full_pipeline", "run_llm_pipeline", "run_resume_task",
     "score_new_jobs", "scrape_catalog_query", "scrape_query", "send_outreach", "settings",
     "sweep_ghosted_applications", "sync_gmail_mailboxes",

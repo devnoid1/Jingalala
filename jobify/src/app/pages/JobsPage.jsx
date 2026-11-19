@@ -240,7 +240,7 @@ export default function JobsPage() {
                 <td className="px-4 pl-6">
                   <div className="h-[59px] overflow-hidden flex flex-col justify-center">
                     <div className="flex items-center gap-3">
-                      <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={32} />
+                      <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={32} src={j.logo} />
                       <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-[12px] text-muted truncate">{j.company}</div></div>
                     </div>
                   </div>
@@ -265,7 +265,7 @@ export default function JobsPage() {
           <li key={j.id} style={{ height: CARD }}>
             <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
               <div className="flex items-start gap-3">
-                <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} />
+                <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} src={j.logo} />
                 <div className="min-w-0 flex-1"><div className="font-medium text-[14px]">{j.title}</div><div className="text-[12.5px] text-muted">{j.company}</div></div>
                 <span className="text-[13px] font-semibold">{noMatch ? "—" : `${j.match}%`}</span>
               </div>

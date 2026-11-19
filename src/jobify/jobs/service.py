@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from src.jobify.jobs.logos import company_key, logos_for
 from src.jobify.jobs.sections import MAX_OVERVIEW, split_sections
 from src.jobify.resume.tailoring.skills import vocab_key
 from src.models import CandidateProfile, Job, User
@@ -320,7 +321,8 @@ def facts_overview(card: dict[str, Any]) -> str:
     return f"{who} is hiring for {card.get('title') or 'this role'}{where}{tail}. The listing came without a description; open the posting for the full details."
 
 
-def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, *, detail: bool = True) -> dict[str, Any]:
+def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, *, detail: bool = True,
+              logos: dict[str, str] | None = None) -> dict[str, Any]:
     """A job as the UI shows it. `detail=False` leaves out the description and responsibilities: the list never shows
     them, they were ~80% of the page's bytes, and the drawer fetches them (GET /jobs/{id}) only when a job is opened."""
     card = {
@@ -337,6 +339,7 @@ def to_ui_job(job: Job, profile: CandidateProfile | MatchProfile | None = None, 
         "type": job_type(job),
         "postedDaysAgo": job_posted_days_ago(job),
         "url": job.url or "",
+        "logo": (logos or {}).get(company_key(job.company), ""),   # "" = no reliable logo: the UI shows the initial
     }
     if detail:
         text = clean_description(job.description)
@@ -445,7 +448,8 @@ def page_of(db: Any, ranked: list[tuple[int, int]], profile: CandidateProfile | 
     found = ({j.id: j for j in db.query(Job).filter(Job.id.in_(ids)).options(defer(Job.provider_payload), defer(Job.provider_sources), defer(Job.description))}
              if ids else {})
     mp = MatchProfile.of(profile)
-    items = [to_ui_job(found[i], mp, detail=False) for i in ids if i in found]
+    logos = logos_for(db, [j.company for j in found.values()])
+    items = [to_ui_job(found[i], mp, detail=False, logos=logos) for i in ids if i in found]
     return {"items": items, "total": len(ranked), "page": page, "pageSize": page_size}
 
 
