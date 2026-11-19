@@ -4,6 +4,8 @@ import PubLogo from "./PubLogo.jsx";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { OperatorLine } from "./BusinessIdentity.jsx";
 import { operatorName } from "../data/business.js";
+import { isAnalyticsConfigured } from "../lib/analytics.js";
+import { openAnalyticsSettings } from "./AnalyticsControls.jsx";
 
 const linkCls = "inline-flex min-h-[44px] items-center font-body text-[14px] text-white/75 hover:text-[#FFE14D] transition-colors";
 
@@ -54,6 +56,11 @@ export default function Footer() {
           <p>{`© ${new Date().getFullYear()} ${operatorName() ? operatorName().replace(/ \(.*\)$/, "") : "Jingalala"}. All rights reserved.`}</p>
           <div className="flex flex-wrap gap-x-6">
             <Link to="/privacy" className="inline-flex min-h-[44px] items-center hover:text-white transition-colors">Privacy Policy</Link>
+            {isAnalyticsConfigured() && (
+              <button type="button" onClick={openAnalyticsSettings} className="inline-flex min-h-[44px] items-center hover:text-white transition-colors">
+                Privacy settings
+              </button>
+            )}
             <Link to="/terms" className="inline-flex min-h-[44px] items-center hover:text-white transition-colors">Terms of Service</Link>
             <Link to="/refund" className="inline-flex min-h-[44px] items-center hover:text-white transition-colors">Refund &amp; Cancellation</Link>
           </div>

@@ -13,6 +13,9 @@ export const env = Object.freeze({
   // Supabase (Auth -> Providers), otherwise its button leads to an error. Add "linkedin_oidc" once LinkedIn is set up.
   authProviders: (import.meta.env.VITE_AUTH_PROVIDERS || "google").split(",").map((s) => s.trim()).filter(Boolean),
   apiBaseUrl: trimSlash(import.meta.env.VITE_API_BASE_URL || ""),
+  // PostHog project key is public by design; never expose a personal API key or server project token.
+  posthogKey: import.meta.env.VITE_POSTHOG_KEY || "",
+  posthogHost: trimSlash(import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.com"),
   newsletterEndpoint: import.meta.env.VITE_NEWSLETTER_ENDPOINT || "",
   supportEmail: import.meta.env.VITE_SUPPORT_EMAIL || "",
   isProd: import.meta.env.PROD,

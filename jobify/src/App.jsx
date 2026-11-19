@@ -4,6 +4,7 @@ import { AppProvider } from "./app/AppProvider.jsx";
 import AuthGate from "./components/AuthGate.jsx";
 import DashboardLayout from "./app/DashboardLayout.jsx";
 import NotFound from "./components/NotFound.jsx";
+import AnalyticsControls from "./components/AnalyticsControls.jsx";
 import { PublicLayout, publicRoutes } from "./PublicRoutes.jsx";
 import "./styles/app.css";
 
@@ -43,29 +44,32 @@ const workspace = (
 
 function AppContent() {
   return (
-    <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
-      <Routes>
-        {/* Marketing + policy pages: src/PublicRoutes.jsx (also pre-rendered to static HTML at build time) */}
-        {publicRoutes}
+    <>
+      <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
+        <Routes>
+          {/* Marketing + policy pages: src/PublicRoutes.jsx (also pre-rendered to static HTML at build time) */}
+          {publicRoutes}
 
-        {/* Account flow */}
-        <Route path="/signin" element={<SignInPage />} />
-        <Route path="/login" element={<Navigate to="/signin" replace />} />
-        <Route path="/signup" element={<SignupRedirect />} />
-        <Route path="/plans" element={<PlansPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
+          {/* Account flow */}
+          <Route path="/signin" element={<SignInPage />} />
+          <Route path="/login" element={<Navigate to="/signin" replace />} />
+          <Route path="/signup" element={<SignupRedirect />} />
+          <Route path="/plans" element={<PlansPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
 
-        {/* Welcome flow: its own full-screen layout (signs in first when needed) */}
-        <Route path="/app/welcome" element={<OnboardingPage />} />
-        <Route path="/demo/welcome" element={<OnboardingPage />} />
+          {/* Welcome flow: its own full-screen layout (signs in first when needed) */}
+          <Route path="/app/welcome" element={<OnboardingPage />} />
+          <Route path="/demo/welcome" element={<OnboardingPage />} />
 
-        {/* Product workspaces: /demo is open sample data, /app requires a signed-in session */}
-        <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>
-        <Route path="/app" element={<DashboardLayout />}>{workspace}</Route>
+          {/* Product workspaces: /demo is open sample data, /app requires a signed-in session */}
+          <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>
+          <Route path="/app" element={<DashboardLayout />}>{workspace}</Route>
 
-        <Route element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
-      </Routes>
-    </Suspense>
+          <Route element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
+        </Routes>
+      </Suspense>
+      <AnalyticsControls />
+    </>
   );
 }
 

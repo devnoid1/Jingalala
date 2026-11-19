@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ANON, AuthCtx, rememberSignedIn } from "./auth.jsx";
 import { getAccessToken, hasAuthConfig, supabase } from "./supabase.js";
+import { trackEvent } from "./analytics.js";
 
 /** Loaded on demand (see AuthGate): starts the Supabase session and publishes it through the app's auth context. */
 function Bridge({ children }) {
@@ -10,7 +11,10 @@ function Bridge({ children }) {
     const sb = supabase();
     let alive = true;
     sb.auth.getSession().then(({ data }) => { if (alive) setState({ isLoaded: true, session: data.session }); });
-    const { data } = sb.auth.onAuthStateChange((_event, session) => { if (alive) setState({ isLoaded: true, session }); });
+    const { data } = sb.auth.onAuthStateChange((event, session) => {
+      if (alive) setState({ isLoaded: true, session });
+      if (event === "SIGNED_IN") void trackEvent("user_signed_in");
+    });
     return () => { alive = false; data.subscription.unsubscribe(); };
   }, []);
 
