@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  USERNAME_RE, describe, hostLabel, initials, introLabels, pageDescription, pageTitle, safeEmail, safeHref, sectionsOf, splitSubtitle,
+  USERNAME_RE, describe, isPortfolioPath, hostLabel, initials, introLabels, pageDescription, pageTitle, safeEmail, safeHref, sectionsOf, splitSubtitle,
 } from "../src/lib/portfolioView.js";
 
 test("only plain http(s) links are followed", () => {
@@ -87,4 +87,11 @@ test("page title and description", () => {
   assert.equal(pageDescription({ identity: { tagline: "I build things." } }), "I build things.");
   assert.equal(pageDescription({ identity: { bio: "x".repeat(300) } }).length, 160);
   assert.equal(pageDescription({}), "");
+});
+
+test("a candidate's public page is recognised (so no analytics run there)", () => {
+  for (const yes of ["/p/kushall-jain", "/p/a", "/p/abc/", "/p/abc?x=1".split("?")[0]]) assert.equal(isPortfolioPath(yes), true, yes);
+  for (const no of ["/", "/p", "/p/", "/pricing", "/plans", "/app/portfolio", "/demo/portfolio", "/prefix/p/x", "", null, undefined]) {
+    assert.equal(isPortfolioPath(no), false, String(no));
+  }
 });

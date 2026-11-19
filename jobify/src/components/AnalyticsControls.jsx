@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuthState } from "../lib/auth.jsx";
+import { isPortfolioPath } from "../lib/portfolioView.js";
 import { api } from "../lib/apiClient.js";
 import { hasApi } from "../config/env.js";
 import {
@@ -40,7 +41,7 @@ function rememberNotice() {
 
 export default function AnalyticsControls() {
   const { pathname } = useLocation();
-  const onPortfolio = pathname.startsWith("/p/"); // a candidate's public page: no notice, no page views
+  const onPortfolio = isPortfolioPath(pathname); // a candidate's public page: no notice, no page views (lib/analytics.js also starts no client there)
   const { isLoaded, isSignedIn, user } = useAuthState();
   const [enabled, setEnabled] = useState(isAnalyticsEnabled);
   const [readyIdentity, setReadyIdentity] = useState(null);

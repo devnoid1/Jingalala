@@ -147,7 +147,11 @@ def test_public_portfolio_route_is_client_only_and_sends_no_analytics():
     so a recruiter reading a candidate's page sees no analytics notice and is not counted."""
     assert 'path="/p/:username"' in _read("src/App.jsx")
     controls = _read("src/components/AnalyticsControls.jsx")
-    assert 'pathname.startsWith("/p/")' in controls
+    assert "isPortfolioPath(pathname)" in controls
     assert "!onPortfolio && readyIdentity === identity" in controls and "|| onPortfolio) return null" in controls
+    # ...and the analytics client itself is never started there, and API calls from there ask the server to skip analytics
+    analytics = _read("src/lib/analytics.js")
+    assert "|| isCandidatePage()) return null" in analytics
+    assert _read("src/lib/apiClient.js").count("|| isCandidatePage()) && { \"X-Analytics-Disabled\": \"true\" }") == 2
     page = _read("src/components/PortfolioPublicPage.jsx")
     assert "portfolioService.getPublic" in page and "trackEvent" not in page and "trackPageView" not in page

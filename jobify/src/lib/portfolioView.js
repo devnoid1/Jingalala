@@ -8,6 +8,9 @@
 
 export const USERNAME_RE = /^[a-z0-9-]{3,24}$/;
 
+/** True for a candidate's public page (/p/<username>). Analytics never run there: see lib/analytics.js. */
+export const isPortfolioPath = (pathname) => /^\/p\/[^/]/.test(String(pathname || ""));
+
 /** The URL if it is http(s), else null (never javascript:, data:, vbscript: ...). */
 export function safeHref(value) {
   try {
