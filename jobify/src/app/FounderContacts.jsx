@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Linkedin, Mail, PenLine, Unlock } from "lucide-react";
 import { founderService } from "../services/founderService.js";
 import { isLive } from "../lib/apiClient.js";
 import { useApp } from "./AppProvider.jsx";
 import ComposeEmail from "./ComposeEmail.jsx";
-import { Avatar, Badge, Button } from "./ui.jsx";
+import { Avatar, Badge, Button, Skeleton } from "./ui.jsx";
 
 /**
  * Founders of the job's employer, in the job popup. Same data, same unlock and same credit charge as the
  * Founders page: names and profile links are free, the email appears only after the user unlocks the company.
- * Shown only when the employer is in the founders dataset and has founders on file (nothing is guessed, and
- * there is no phone number in the data, so none is shown). "Write email" opens the shared composer; nothing
+ * Always visible, so the user can tell the feature exists. When the employer isn't in the founders dataset (or has
+ * no founders on file) it says so and points to the Founders page; nothing is guessed. There is no phone number in
+ * the data, so none is shown. "Write email" opens the shared composer; nothing
  * is sent without a click there.
  */
-export default function FounderContacts({ job }) {
+export default function FounderContacts({ job, base }) {
   const { toast, credits, spendCredits, plan } = useApp();
   const [info, setInfo] = useState(null); // null while loading | { company, unlocked, unlockCost }
   const [busy, setBusy] = useState(false);
@@ -22,12 +24,23 @@ export default function FounderContacts({ job }) {
   useEffect(() => {
     let off = false;
     setInfo(null);
-    founderService.forJob(job).then((d) => !off && setInfo(d)).catch(() => !off && setInfo({ company: null }));
+    founderService.forJob(job).then((d) => !off && setInfo(d)).catch(() => !off && setInfo({ company: null, failed: true }));
     return () => { off = true; };
   }, [job.id]);
 
   const co = info?.company;
-  if (!co) return null;
+  if (!info) return <Skeleton className="h-16" />;
+  if (!co) {
+    return (
+      <div className="rounded-xl border border-line bg-white p-4">
+        <h4 className="text-[13px] font-semibold">Founders at {job.company}</h4>
+        <p className="mt-1 text-[12px] text-muted">
+          {info.failed ? "Couldn't check right now. Try again in a moment." : "We don't have founders on file for this company yet."}
+          {base && <> You can browse the companies we do have on the <Link to={`${base}/founders`} className="underline underline-offset-2 hover:text-ink">Founders page</Link>.</>}
+        </p>
+      </div>
+    );
+  }
 
   const unlock = async () => {
     setBusy(true);

@@ -188,7 +188,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             <Section id="next" title="Next steps" hint="Things you can do with this role">
               <div className="space-y-3">
                 <AtsTeaser jobId={job.id} base={base} />
-                <FounderContacts job={job} />
+                <FounderContacts job={job} base={base} />
                 <p className="text-[12px] text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
               </div>
             </Section>
