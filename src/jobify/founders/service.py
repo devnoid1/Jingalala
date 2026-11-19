@@ -12,7 +12,8 @@ Rules:
   - Country comes from the stored location (startups.gallery), else the domain's ccTLD or the
     VC firm's country focus, else "Unknown" (never guessed).
   - Scraped founder emails are pattern guesses: they're returned with emailVerified=false so the
-    UI can label them; companies with no founders on file can't be unlocked (nothing to sell).
+    UI can label them; companies with no founders on file can't be unlocked (nothing to sell), so the
+    list, search and facets leave them out entirely (see `catalog`).
 """
 
 from __future__ import annotations
@@ -178,12 +179,16 @@ def user_state(db: Session, user: User) -> dict[str, list[str]]:
     return {"saved": saved, "unlocked": unlocked}
 
 
-def load_companies(db: Session, user: User | None, ids: list[int] | None = None) -> list[dict[str, Any]]:
+def load_companies(db: Session, user: User | None, ids: list[int] | None = None,
+                   with_founders_only: bool = False) -> list[dict[str, Any]]:
     """Companies in the UI shape. `user=None` builds the PUBLIC view (no founder emails at all); with a user, emails
-    are filled in only for the companies that user has unlocked."""
+    are filled in only for the companies that user has unlocked. `with_founders_only` drops companies that have no
+    founder on file (filtered in SQL, so they never use up the MAX_SCAN window)."""
     query = db.query(PortfolioCompany)
     if ids is not None:
         query = query.filter(PortfolioCompany.id.in_(ids))
+    if with_founders_only:
+        query = query.filter(db.query(CompanyFounder.id).filter(CompanyFounder.company_id == PortfolioCompany.id).exists())
     companies = query.order_by(PortfolioCompany.name).limit(MAX_SCAN).all()
     if not companies:
         return []
@@ -253,7 +258,8 @@ def catalog(db: Session) -> Catalog:
     with _cache.lock:                            # one build at a time; the others wait and reuse it
         if fresh(_cache.current):
             return _cache.current
-        items = load_companies(db, None)
+        # Only companies with founders on file: a card with "Founders not on file yet" can't be unlocked and is just noise.
+        items = load_companies(db, None, with_founders_only=True)
         _cache.current = Catalog(key, time.monotonic(), items, sorted({c["country"] for c in items}),
                                  sorted({c["industry"] for c in items}))
         return _cache.current

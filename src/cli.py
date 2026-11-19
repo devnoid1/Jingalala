@@ -711,6 +711,32 @@ def cmd_founders_import(args):
         db.close()
 
 
+def cmd_founders_dedupe(args):
+    """Merge portfolio companies that were imported twice (same name, e.g. Lenskart). Dry run unless --apply."""
+    from src.database import SessionLocal
+    from src.jobify.founders import service as founders_service
+    from src.vc_intelligence import dedupe_companies
+
+    db = SessionLocal()
+    try:
+        out = dedupe_companies.run(db, apply=args.apply)
+        for d in out["details"]:
+            print(f"keep  {d['keep']}")
+            for row in d["merge"]:
+                print(f"  {'merged' if args.apply else 'would merge'}  {row}")
+            for row in d["skip"]:
+                print(f"  SKIPPED (different domain, review by hand)  {row}")
+        print(f"{out['groups']} groups, {out['merged']} rows {'merged' if args.apply else 'to merge'}, "
+              f"{out['skipped']} skipped; founders moved {out['founders_moved']}, dropped {out['founders_dropped']}, "
+              f"unlocks moved {out['unlocks_moved']}, saves moved {out['saves_moved']}")
+        if args.apply:
+            founders_service.reset_catalog()
+        else:
+            print("Dry run: nothing changed. Re-run with --apply.")
+    finally:
+        db.close()
+
+
 def cmd_founders_enrich(args):
     """Add founders/leaders to employers with open jobs, from each company's OWN public site, one small chunk at a time.
     Dry run unless --apply. See src/jobify/founders/enrich.py for the rules (no LinkedIn/X/search scraping, no guessed emails)."""
@@ -873,6 +899,7 @@ COMMANDS = {
     "vc-seed-100": cmd_vc_seed_100,
     "founders-import": cmd_founders_import,
     "founders-enrich": cmd_founders_enrich,
+    "founders-dedupe": cmd_founders_dedupe,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
     "vc-scrape-batch": cmd_vc_scrape_batch,
@@ -960,6 +987,8 @@ def main():
     # VC Intelligence subparsers
     subparsers.add_parser("vc-seed-100", help="Seed 100 global VC firms into DB across 6 regions")
     subparsers.add_parser("founders-import", help="Import all repo founder/startup datasets into the Founders tables")
+    p_dedupe = subparsers.add_parser("founders-dedupe", help="Merge companies imported twice, e.g. Lenskart (dry run unless --apply)")
+    p_dedupe.add_argument("--apply", action="store_true", help="Merge the rows (default: only list them)")
     p_enrich = subparsers.add_parser("founders-enrich", help="Find founders for employers with open jobs from their own public sites (dry run unless --apply)")
     p_enrich.add_argument("--limit", type=int, default=25, help="Employers per chunk (default: 25)")
     p_enrich.add_argument("--apply", action="store_true", help="Save what was found and remember which employers were tried")
