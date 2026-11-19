@@ -139,7 +139,7 @@ export default function PortfolioPage() {
   }
 
   const live = p.status === "published";
-  const url = `https://${p.username || uname || "username"}.${baseHost}`;
+  const url = portfolioService.publicUrl(p.username || uname || "username");
 
   const validateContact = () => {
     const e = {};
@@ -211,9 +211,9 @@ export default function PortfolioPage() {
 
         {live && (
           <div className="rounded-xl border border-[#BEE8D6] bg-[#EAF8F2] p-4 flex flex-wrap items-center gap-3">
-            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div></div>
+            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-[12px] text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn't available yet.</div>}</div>
             <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast("Copy failed.", "error"); } }}><Copy className="w-3.5 h-3.5" />Copy</Button>
-            <Button variant="outline" size="sm" onClick={() => setPreview("visitor")}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
+            <Button variant="outline" size="sm" onClick={() => (isLive ? window.open(url, "_blank", "noopener,noreferrer") : setPreview("visitor"))}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
             <Button variant="danger" size="sm" onClick={unpublish}><EyeOff className="w-3.5 h-3.5" />Unpublish</Button>
           </div>
         )}
@@ -296,12 +296,12 @@ export default function PortfolioPage() {
           <h2 className="text-[14px] font-semibold flex items-center gap-1.5"><Eye className="w-4 h-4" />Publish</h2>
           <p className="text-[12px] text-muted mb-3">{isLive ? "Publishing claims your username and snapshots this draft for your public page. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-[12px] text-muted">https://</span>
+            <span className="font-mono text-[12px] text-muted break-all">{isLive ? portfolioService.publicUrl("") : "https://"}</span>
             <Input aria-label="Username" className="w-[180px]" value={uname} onChange={(e) => setUname(e.target.value.toLowerCase())} placeholder="username" />
-            <span className="font-mono text-[12px] text-muted">.{baseHost}</span>
+            {!isLive && <span className="font-mono text-[12px] text-muted">.{baseHost}</span>}
           </div>
           <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-success" : "text-danger-deep")}>
-            {unameState === "checking" ? <span className="text-muted">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
+            {live && uname === p.username ? <span className="text-muted">Your published username</span> : unameState === "checking" ? <span className="text-muted">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
           </p>
           <Button className="w-full mt-3 h-10" disabled={busy === "publish"} onClick={publish}>{busy === "publish" ? <><Loader2 className="w-4 h-4 animate-spin" />Publishing…</> : <><Eye className="w-4 h-4" />{live ? "Update & Publish" : "Publish"}</>}</Button>
         </section>

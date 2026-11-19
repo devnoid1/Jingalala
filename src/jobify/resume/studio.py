@@ -38,6 +38,7 @@ from src.jobify.resume.tailoring import (
 from src.jobify.resume.tailoring import llm as llm_mod
 from src.jobify.resume.tailoring.grounding import Grounding
 from src.jobify.resume.tailoring.profile import Basics, Experience, Profile, Project, Skill
+from src.jobify.textclean import clean_data
 from src.models import Job, ResumeProfile, ResumeReview, ResumeTask, TailoredResume, User
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
@@ -127,7 +128,7 @@ def _fix_ids(profile: Profile) -> Profile:
 
 def save_profile(db: Session, user: User, data: dict[str, Any]) -> Profile:
     try:
-        profile = Profile.model_validate(data)
+        profile = Profile.model_validate(clean_data(data))
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail="The profile isn't valid: " + str(exc.errors()[0].get("msg", "check the fields"))) from exc
     for group, cap in MAX_ITEMS.items():
@@ -327,6 +328,7 @@ def _capped(profile: Profile) -> Profile:
 
 def store_import(db: Session, user_id: int, profile: Profile) -> Profile:
     """Save an imported profile, keeping highlights the user entered manually."""
+    profile = Profile.model_validate(clean_data(profile.model_dump()))      # no control characters are stored
     row = db.query(ResumeProfile).filter_by(user_id=user_id).first()
     if row is not None and not profile.highlights:
         try:

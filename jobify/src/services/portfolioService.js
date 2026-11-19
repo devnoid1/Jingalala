@@ -1,6 +1,7 @@
 import { PORTFOLIO } from "../mocks/portfolio.js";
 import { readStore, writeStore, wait } from "../lib/storage.js";
 import { api, isLive } from "../lib/apiClient.js";
+import { env } from "../config/env.js";
 
 /**
  * PortfolioService contract (all methods return Promises).
@@ -15,6 +16,12 @@ import { api, isLive } from "../lib/apiClient.js";
  * /demo or no API: local fixtures; nothing is hosted.
  */
 const TAKEN = ["admin", "jobify", "jingalala", "demo", "test"];
+
+/**
+ * The address a published portfolio is really reachable at. Live: the public API route, which returns the published
+ * snapshot as data (there is no hosted page yet, so no <username>.<domain> address exists). /demo: a labelled sample.
+ */
+const publicUrl = (username) => (isLive() ? `${env.apiBaseUrl}/portfolio/${username}` : `https://${username}.jingalala.example`);
 
 const mock = {
   async get() {
@@ -75,6 +82,7 @@ const live = {
 const impl = () => (isLive() ? live : mock);
 
 export const portfolioService = {
+  publicUrl,
   isLive: () => isLive(),
   get: () => impl().get(),
   saveDraft: (p) => impl().saveDraft(p),
