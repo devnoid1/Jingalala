@@ -164,6 +164,15 @@ def create_app() -> FastAPI:
                         "duration_ms": duration_ms,
                     },
                 )
+            route = getattr(request.scope.get("route"), "path", "")
+            if route.startswith("/api/") and route not in {"/api/health", "/api/healthz"}:
+                analytics.capture("api_request_completed", {
+                "method": request.method,
+                "route": route,
+                "status_code": 500,
+                "duration_ms": duration_ms,
+                "environment": settings.env,
+                })
             return JSONResponse(error_payload(500, "An internal server error occurred. Please try again later.", trace_id=tid),
                                 status_code=500, headers={"X-Trace-ID": tid})
         finally:

@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
-from src.core.analytics import capture
+from src.core.analytics import capture, is_opted_out
 from src.database import SessionLocal
 from src.jobify.chat import service as jc
 from src.jobify.chat.context import build_user_context
@@ -126,6 +126,8 @@ async def send_message(conversation_id: int, body: SendBody, request: Request, u
     db.refresh(conv)
     prompt = build_prompt(jc.history(conv), body.mode, context=build_user_context(db, user))
     events = jc.stream_reply(session_factory=session_factory, provider=provider, user_id=user.id,
+                             distinct_id=user.auth_user_id or user.clerk_user_id or str(user.id),
+                             analytics_enabled=bool(user.analytics_enabled) and not is_opted_out(),
                              conversation_id=conv.id, user_message=jc.message_out(user_msg), prompt=prompt,
                              mode=body.mode, is_disconnected=request.is_disconnected)
     return StreamingResponse(events, media_type="text/event-stream",

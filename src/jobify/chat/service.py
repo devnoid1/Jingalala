@@ -132,6 +132,8 @@ async def stream_reply(  # noqa: PLR0915 -- linear SSE flow; keeps charge/refund
     session_factory: Callable[[], Session],
     provider: ChatProvider,
     user_id: int,
+    distinct_id: str | None = None,
+    analytics_enabled: bool = True,
     conversation_id: int,
     user_message: dict[str, Any],
     prompt: list[dict[str, str]],
@@ -181,7 +183,9 @@ async def stream_reply(  # noqa: PLR0915 -- linear SSE flow; keeps charge/refund
     yield sse("user", user_message)
     try:
         context_token = set_generation_context(
-            distinct_id=str(user_id), session_id=f"conversation-{conversation_id}"
+            distinct_id=distinct_id or str(user_id),
+            session_id=f"conversation-{conversation_id}",
+            analytics_enabled=analytics_enabled,
         )
         try:
             async for chunk in provider.stream(prompt, mode=mode):

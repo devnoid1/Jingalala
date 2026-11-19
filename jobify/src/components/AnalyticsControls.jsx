@@ -82,7 +82,7 @@ export default function AnalyticsControls() {
             }
           } else {
             nextEnabled = Boolean(accountPreference.enabled);
-            await setAnalyticsEnabled(nextEnabled, { remember: false });
+            await setAnalyticsEnabled(nextEnabled);
           }
         } catch (syncError) {
           console.warn("Could not sync the PostHog preference with this account.", syncError);

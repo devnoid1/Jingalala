@@ -1121,6 +1121,15 @@ async def trace_middleware(request: Request, call_next):
                     "duration_ms": round(duration_ms, 2),
                 },
             )
+        route = getattr(request.scope.get("route"), "path", "")
+        if route.startswith("/api/") and route not in {"/api/health", "/api/healthz"}:
+            analytics.capture("api_request_completed", {
+                "method": request.method,
+                "route": route,
+                "status_code": 500,
+                "duration_ms": round(duration_ms, 2),
+                "environment": settings.env,
+            })
         
         # Same {error:{code,message}} envelope as every other error (src/api/contract.py),
         # so the frontend can always read error.code; trace_id lets support find the log line.

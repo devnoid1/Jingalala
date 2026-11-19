@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from src.config import settings
+from src.core.analytics import is_opted_out
 from src.core.ai_observability import (
     capture_generation,
     elapsed_s,
@@ -142,7 +143,10 @@ def ask(db: Session, user: User, question: str, scope: store.Scope = "all", *,
     if (cached := _cache_get(scope, question)) is not None:        # public-data answer another user already paid for
         _log(db, user, scope, len(cached.get("sources", [])), True)
         return cached
-    context_token = set_generation_context(distinct_id=str(user.id))
+    context_token = set_generation_context(
+        distinct_id=user.auth_user_id or user.clerk_user_id or str(user.id),
+        analytics_enabled=bool(user.analytics_enabled) and not is_opted_out(),
+    )
     try:
         with gate.slot():                                          # 503 BUSY (no waiting) when the model is already full
             result = _answer(db, user, question, scope, embed_query=embed_query, complete=complete, index_user=index_user)
