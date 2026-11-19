@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.config import settings
+from src.core.analytics import capture
 from src.jobify.mail import gmail_send as gsend
 from src.jobify.mail import gmail_sync as gs
 from src.models import User
@@ -78,6 +79,7 @@ def sync(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
         result = gs.sync_mailbox(db, mb, gs.get_client())
     except gs.GmailError as exc:
         _raise(exc)
+    capture("gmail_mailbox_synced")
     return {**gs.connection_state(mb), "result": result}
 
 
@@ -117,8 +119,10 @@ def disconnect_send(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict
 @router.post("/send", status_code=201)
 def send_email(payload: SendBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     try:
-        return gsend.send_outreach(db, user, to=payload.to, subject=payload.subject, body=payload.body,
-                                   application_id=payload.applicationId, confirm=payload.confirm,
-                                   client=gsend.get_client())
+        result = gsend.send_outreach(db, user, to=payload.to, subject=payload.subject, body=payload.body,
+                                     application_id=payload.applicationId, confirm=payload.confirm,
+                                     client=gsend.get_client())
     except gs.GmailError as exc:
         _raise(exc)
+    capture("outreach_email_sent", {"has_linked_application": payload.applicationId is not None})
+    return result

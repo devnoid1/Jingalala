@@ -29,11 +29,21 @@ from src.auth.dependencies import enforce_auth_unless_public
 from src.core import analytics
 from src.config import settings
 from src.database import init_db
-from src.observability import configure_logging, init_sentry, trace_id_var
+from src.observability import (
+    configure_logging,
+    configure_posthog_log_capture,
+    init_sentry,
+    shutdown_posthog_log_capture,
+    trace_id_var,
+)
 
 configure_logging(settings.env, settings.log_level)
 init_sentry(settings.sentry_dsn, settings.env)
 log = logging.getLogger("customer_app")
+posthog_log = configure_posthog_log_capture(
+    settings.posthog_project_token,
+    settings.posthog_host,
+)
 
 
 @asynccontextmanager
@@ -42,6 +52,7 @@ async def lifespan(_app: FastAPI):
     log.info("customer API ready")
     yield
     analytics.flush()               # serverless instances can be frozen right after a response: send queued events
+    shutdown_posthog_log_capture()
 
 
 def _cors_kwargs() -> dict:
@@ -121,11 +132,30 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
             response.headers["X-Trace-ID"] = tid
+            duration_ms = round((time.time() - started) * 1000, 2)
             log.info("[%s] %s %s -> %d in %.0fms", tid, request.method, request.url.path, response.status_code,
-                     (time.time() - started) * 1000)
+                     duration_ms)
+            if posthog_log:
+                posthog_log.info(
+                    "customer_api_request_completed",
+                    extra={
+                        "http_method": request.method,
+                        "http_status_code": response.status_code,
+                        "duration_ms": duration_ms,
+                    },
+                )
             return response
         except Exception as exc:
+            duration_ms = round((time.time() - started) * 1000, 2)
             log.error("[%s] request failed: %s %s: %s", tid, request.method, request.url.path, exc, exc_info=True)
+            if posthog_log:
+                posthog_log.warning(
+                    "customer_api_request_failed",
+                    extra={
+                        "http_method": request.method,
+                        "duration_ms": duration_ms,
+                    },
+                )
             return JSONResponse(error_payload(500, "An internal server error occurred. Please try again later.", trace_id=tid),
                                 status_code=500, headers={"X-Trace-ID": tid})
         finally:

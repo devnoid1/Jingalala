@@ -134,8 +134,14 @@ class InterviewLLMStreamer:
                     if posthog_client is not None:
                         kwargs.update(
                             posthog_trace_id=generation_context.trace_id,
+                            posthog_properties={
+                                "$ai_session_id": generation_context.session_id
+                                or f"sidekick-process-{os.getpid()}",
+                            },
                             posthog_privacy_mode=False,
                         )
+                        if generation_context.distinct_id:
+                            kwargs["posthog_distinct_id"] = generation_context.distinct_id
                     res = client.models.generate_content(**kwargs)
                     return res.text if res and res.text else ""
 

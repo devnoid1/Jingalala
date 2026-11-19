@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.config import settings
+from src.core.analytics import capture
 from src.jobify.mail import inbox as ib
 from src.models import InboundRecruiterMessage, MailboxAccount, User
 
@@ -91,6 +92,8 @@ class ReplyBody(BaseModel):
 @router.post("/api/inbox/messages/{msg_id:int}/reply", status_code=201)
 def reply(msg_id: int, payload: ReplyBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     try:
-        return ib.to_ui(ib.reply(db, user, msg_id, payload.body), full=True)
+        result = ib.to_ui(ib.reply(db, user, msg_id, payload.body), full=True)
     except ib.InboxError as exc:
         _raise(exc)
+    capture("inbox_reply_sent", {"message_length": len(payload.body)})
+    return result
