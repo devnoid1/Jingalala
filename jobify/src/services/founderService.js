@@ -9,7 +9,9 @@ import { api, isLive } from "../lib/apiClient.js";
  *   getState()         -> Promise<{ saved: string[], unlocked: string[] }>
  *   toggleSaved(id)    -> Promise<state>
  *   unlock(id, credits)-> Promise<{ ok, state, cost?, company?, error? }>
- * Live (/app + API): GET /founders, GET /founders/facets, GET /me/founders/state,
+ *   forJob(job)        -> Promise<{ company: Company|null, unlocked, unlockCost }>  (job popup; company is null
+ *                         when the employer isn't in the dataset. Emails only after unlock, like the list.)
+ * Live (/app + API): GET /jobs/:id/founders, GET /founders, GET /founders/facets, GET /me/founders/state,
  *   PUT /me/founders/:id/saved, POST /founders/:id/unlock. The server charges credits and
  *   only returns founder emails for companies the user has unlocked. Each founder then carries
  *   `email` and `emailVerified`; false means a pattern guess that may bounce, and the UI labels it.
@@ -40,6 +42,13 @@ const mock = {
     writeStore("founders:state", s);
     return s;
   },
+  async forJob(job) {
+    await wait(120);
+    const name = (job?.company || "").trim().toLowerCase();
+    const company = COMPANIES.find((c) => c.name.toLowerCase() === name && c.founders.length) || null;
+    const s = await this.getState();
+    return { company, unlocked: !!company && s.unlocked.includes(company.id), unlockCost: UNLOCK_COST };
+  },
   async unlock(id, availableCredits) {
     const s = await this.getState();
     if (s.unlocked.includes(id)) return { ok: true, state: s, cost: 0 };
@@ -54,6 +63,7 @@ const live = {
   list: (query = {}) => api("/founders", { query }),
   facets: () => api("/founders/facets"),
   getState: () => api("/me/founders/state"),
+  forJob: (job) => api(`/jobs/${encodeURIComponent(job.id)}/founders`),
   toggleSaved: (id) => api(`/me/founders/${encodeURIComponent(id)}/saved`, { method: "PUT" }),
   async unlock(id) {
     try {
@@ -73,4 +83,5 @@ export const founderService = {
   getState: () => impl().getState(),
   toggleSaved: (id) => impl().toggleSaved(id),
   unlock: (id, credits) => impl().unlock(id, credits),
+  forJob: (job) => impl().forJob(job),
 };

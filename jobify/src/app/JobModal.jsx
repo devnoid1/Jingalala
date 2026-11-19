@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Check, ExternalLink, Link2, Sparkles, X } from "lucide-react";
 import { AtsTeaser } from "./AtsReview.jsx";
+import FounderContacts from "./FounderContacts.jsx";
 import { Avatar, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 
@@ -187,6 +188,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             <Section id="next" title="Next steps" hint="Things you can do with this role">
               <div className="space-y-3">
                 <AtsTeaser jobId={job.id} base={base} />
+                <FounderContacts job={job} />
                 <p className="text-[12px] text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
               </div>
             </Section>

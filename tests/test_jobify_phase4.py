@@ -251,3 +251,48 @@ def test_import_keeps_catalog_industries(db_session):
     run_import(db_session)
     notion = db_session.query(PortfolioCompany).filter(PortfolioCompany.domain == "makenotion.com").one()
     assert json.loads(notion.industry_tags) and "Productivity" in json.loads(notion.industry_tags)
+
+
+# ── founders of a job's employer (job popup) ────────────────────────────────────────────────────────────
+
+def _job(db_session, company, job_id="jx"):
+    job = Job(job_id=job_id, title="Engineer", company=company, url="https://x")
+    db_session.add(job)
+    db_session.commit()
+    return job.id
+
+
+def test_job_founders_requires_auth(client, db_session, data):
+    assert client.get(f"/api/jobs/{_job(db_session, 'Freshworks')}/founders").status_code == 401
+
+
+def test_job_founders_hide_emails_until_unlock(client, supabase_auth, db_session, data):
+    h = _auth(supabase_auth)
+    jid = _job(db_session, "Freshworks, Inc.")           # legal suffix and punctuation still match
+    body = client.get(f"/api/jobs/{jid}/founders", headers=h).json()
+    assert body["unlocked"] is False and body["unlockCost"] == 5
+    assert body["company"]["name"] == "Freshworks" and len(body["company"]["founders"]) == 2
+    assert "@example.com" not in json.dumps(body) and '"email"' not in json.dumps(body)
+
+    cid = body["company"]["id"]
+    assert client.post(f"/api/founders/{cid}/unlock", headers=h).status_code == 200
+    after = client.get(f"/api/jobs/{jid}/founders", headers=h).json()
+    assert after["unlocked"] is True
+    assert {f["email"] for f in after["company"]["founders"]} == {"founder@example.com", "sample@example.com"}
+
+
+def test_job_founders_unlock_is_per_user(client, supabase_auth, db_session, data):
+    jid = _job(db_session, "Freshworks")
+    a, b = _auth(supabase_auth, "a"), _auth(supabase_auth, "b")
+    cid = client.get(f"/api/jobs/{jid}/founders", headers=a).json()["company"]["id"]
+    client.post(f"/api/founders/{cid}/unlock", headers=a)
+    other = client.get(f"/api/jobs/{jid}/founders", headers=b).json()
+    assert other["unlocked"] is False and "@example.com" not in json.dumps(other)
+
+
+def test_job_founders_none_when_not_on_file(client, supabase_auth, db_session, data):
+    h = _auth(supabase_auth)
+    for company in ("Unknown Startup", "Fresh", "Stripe"):   # no match, no partial match, company without founders
+        body = client.get(f"/api/jobs/{_job(db_session, company, job_id='j-' + company)}/founders", headers=h).json()
+        assert body["company"] is None and body["unlocked"] is False
+    assert client.get("/api/jobs/999999/founders", headers=h).status_code == 404
