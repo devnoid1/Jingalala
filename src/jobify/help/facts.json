@@ -133,7 +133,7 @@
     },
     {
       "q": "Is my Gmail data safe?",
-      "a": "Connecting Gmail is optional. Sending needs only permission to send mail you wrote, and only when you click Send. Reading replies is a separate connection that stores only messages matching your own applications. You can disconnect any time. We do not use Google user data for advertising or to train AI models.",
+      "a": "Connecting Gmail is optional. Sending needs only permission to send mail you wrote, and only when you click Send. Jingalala does not read your Gmail: replies reach you through your Jingalala job inbox address. You can disconnect any time. We do not use Google user data for advertising or to train AI models.",
       "link": "/privacy"
     },
     {
