@@ -147,6 +147,17 @@ if settings.api_keepwarm_url:      # only where it is configured (the production
         "task": "src.tasks.keep_api_warm",
         "schedule": crontab(minute=f"*/{max(1, settings.api_keepwarm_minutes)}"),
     }
+def schedule_founder_enrichment(cfg=settings) -> None:
+    """Opt-in: scheduled only while FOUNDER_ENRICH_CHUNK > 0 (see core/config.py); otherwise the entry is removed."""
+    name = "jobify-founder-enrichment"
+    if cfg.founder_enrich_chunk > 0:
+        app.conf.beat_schedule[name] = {"task": "src.tasks.enrich_founders",
+                                        "schedule": crontab(minute="40", hour=cfg.founder_enrich_hours_utc)}
+    else:
+        app.conf.beat_schedule.pop(name, None)
+
+
+schedule_founder_enrichment()
 
 
 def run_async(coro):

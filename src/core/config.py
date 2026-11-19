@@ -191,6 +191,13 @@ class Settings(BaseSettings):
     # Production: https://api.jingalala.work/readyz (also warms the DB pool and the Redis connection).
     api_keepwarm_url: str = ""
     api_keepwarm_minutes: int = 4
+    # Founder enrichment (src/jobify/founders/enrich.py): Celery beat reads a few employers' own public sites per run and
+    # saves the founders it finds. Employers per run; 0 = off (the default: turn it on only after dry-running the CLI
+    # `python -m src.cli founders-enrich` and checking what it finds). Runs at minute 40 of each hour in the list (UTC),
+    # away from the catalog refresh. Sends nothing and calls no paid API.
+    founder_enrich_chunk: int = 0
+    founder_enrich_hours_utc: str = "1,5,9,13,17,21"
+    founder_enrich_retry_days: int = 60
     # Comma-separated job-board title searches; empty = the defaults in src/tasks.py.
     catalog_queries: str = ""
     # GET /api/admin/catalog-runs reports stale when no run succeeded within this window.
