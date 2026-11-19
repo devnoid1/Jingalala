@@ -32,7 +32,7 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
   const primary = plan.id === "pro";
 
   return (
-    <article aria-label={`${plan.name} plan`} className="rounded-2xl bg-white border border-line shadow-subtle overflow-hidden flex flex-col text-left">
+    <article aria-label={`${plan.name} plan`} className="plan-card rounded-2xl bg-white border border-line shadow-subtle overflow-hidden flex flex-col text-left">
       {/* Billing switch */}
       <div className="flex items-center justify-between gap-3 bg-cream-2 border-b border-line-soft px-3.5 py-2">
         <div className="flex items-center gap-2.5">
@@ -121,7 +121,7 @@ export function PlanCards({ defaultYearly = false, NameTag = "h3" }) {
   const yearly = defaultYearly || params.get("billing") === "yearly";   // /pricing?billing=yearly opens on yearly prices
   const reserveBanner = PLANS.some((p) => p.banner);
   return (
-    <div className="mx-auto max-w-[860px] grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+    <div className="plan-grid mx-auto max-w-[860px] grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
       {PLANS.map((plan) => <PlanCard key={plan.id} plan={plan} defaultYearly={yearly} reserveBanner={reserveBanner} NameTag={NameTag} />)}
     </div>
   );
@@ -131,38 +131,33 @@ export default function Pricing({ page = false }) {
   const Heading = page ? "h1" : "h2";
 
   return (
-    <Section id="pricing" className="py-16 md:py-24 bg-cream">
-      <div className="mx-auto max-w-[820px] text-center">
-        <div className="tag-chip tag-sky mb-5">
-          <CreditCard className="w-4 h-4" aria-hidden="true" />
-          <span>Simple pricing</span>
-        </div>
-
-        <Reveal>
-          <Heading className="font-display text-section-h2 text-ink tracking-tight">
-            Choose the plan for your whole job search.
+    <Section id="pricing" fullWidth className="band band-rule">
+      <div className="wrap">
+        <p className="kicker">{page ? <b>Pricing</b> : <><b>04</b> / Pricing</>}</p>
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
+          <Heading className="lg:col-span-7 font-display text-section-h2 text-ink">
+            One plan for your <span className="marker">whole job search.</span>
           </Heading>
-          <p className="mt-4 mx-auto max-w-[520px] font-body text-[15px] sm:text-[16px] text-muted leading-relaxed">
-            Two plans, one difference: how many AI credits you get each month.{" "}
-            <Link to="/refund" className={cn(dotted, "text-ink")}>Cancel any time</Link>.
+          <p className="lg:col-span-5 font-body text-[16px] leading-relaxed text-ink-2">
+            Two plans, one difference: how many AI credits you get each month. There is no free plan.{" "}
+            <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
           </p>
-        </Reveal>
-      </div>
-
-      <div className="mt-10 md:mt-12">
+        </div>
+      <div className="mt-12">
         <PlanCards NameTag={page ? "h2" : "h3"} />
       </div>
 
-      <p className="mt-8 text-center font-body text-[12px] text-muted">
+      <p className="mt-10 font-body text-[13px] leading-relaxed text-muted max-w-[760px]">
         Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel. All payments are final and non-refundable.{" "}
-        <Link to="/refund" className="underline hover:text-ink">Refund &amp; Cancellation Policy</Link>
+        <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>
         {!page && (
           <>
             {" · "}
-            <Link to="/pricing" className="underline hover:text-ink">Full pricing details</Link>
+            <Link to="/pricing" className="link">Full pricing details</Link>
           </>
         )}
       </p>
+      </div>
     </Section>
   );
 }

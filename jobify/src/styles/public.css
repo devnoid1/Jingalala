@@ -1,0 +1,204 @@
+/*
+ * Public-site design layer ("Ledger"). Loaded only by PublicRoutes.jsx and scoped to `.pub`, the wrapper of every public
+ * page (PublicLayout). The signed-in app (/app, /demo, /signin, /plans, /checkout) never sits inside `.pub`, so its look
+ * is untouched. Tailwind 4 utilities read `var(--color-*)` at run time, so redefining a token on `.pub` re-skins every
+ * utility inside it without editing the app's palette in globals.css.
+ *
+ * The idea: a job search is a ledger of evidence. Chalk paper, graphite ink, ONE highlighter yellow for emphasis, pine
+ * green for "done" and for links, mono index labels, hairline rules, and a hard-offset frame for real product captures.
+ * Buttons are graphite and light up pine on hover. No gradients, no glass, no violet.
+ *
+ * Contrast (measured): ink #12161B on chalk 16.6:1 | ink-2 #343B43 on chalk 10.4:1 | muted #454D55 on chalk 7.9:1, on white 8.6:1,
+ * on chalk-2 7.1:1 | pine #0E5C45 on chalk 7.3:1 | white on graphite 18.2:1 | white on pine 8.0:1 | graphite on marker 13.9:1.
+ */
+.pub {
+  /* surfaces */
+  --color-cream: #F6F5F0;
+  --color-cream-2: #ECEAE1;
+  --color-paper: #FFFFFF;
+  /* ink */
+  --color-ink: #12161B;
+  --color-ink-2: #343B43;
+  --color-muted: #454D55;
+  --color-faint: #8A9097;
+  /* hairlines */
+  --color-line: #DAD6CA;
+  --color-line-soft: #E6E3D9;
+  --color-line-strong: #C4BFAE;
+  /* action = graphite; hover = pine; text accent = pine; highlighter = marker */
+  --color-brand: #12161B;
+  --color-brand-hover: #0E5C45;
+  --color-brand-deep: #0E5C45;
+  --color-brand-tint: #FFE14D;
+  --color-brand-50: #EFEEE5;
+  --color-brand-100: #E4E2D5;
+  --color-brand-200: #CFCCBC;
+  --color-brand-300: #FFE14D;
+  --color-brand-400: #F2CF2A;
+  --color-brand-500: #12161B;
+  --color-brand-600: #1D242B;
+  --color-brand-700: #0E5C45;
+  --color-brand-800: #0E5C45;
+  --color-brand-900: #0A4332;
+  /* dark bands: graphite, not green */
+  --color-forest: #12161B;
+  --color-forest-2: #1D242B;
+  --color-forest-3: #0C0F13;
+  --color-forest-4: #181E24;
+  --color-forest-50: #E6F1EC;
+  --color-forest-100: #CFE5DA;
+  --color-forest-200: #9FCDB9;
+  --color-forest-300: #5FAE8E;
+  --color-forest-400: #2E8A68;
+  /* pastels collapse into the marker + one cool grey-blue */
+  --color-sun: #FFE14D;
+  --color-sun-soft: #FFF6C2;
+  --color-sun-deep: #6B5600;
+  --color-lilac: #FFE14D;
+  --color-lilac-soft: #FFF6C2;
+  --color-lilac-deep: #6B5600;
+  --color-sky: #C9DCE6;
+  --color-sky-soft: #E4EEF3;
+  --color-sky-deep: #1D4F6B;
+  --color-success: #0E5C45;
+
+  /* signature tokens */
+  --pub-marker: #FFE14D;
+  --pub-pine: #0E5C45;
+  --pub-graphite: #12161B;
+  --pub-display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+body:has(.pub) { background: #F6F5F0; }
+
+/* ---- type -------------------------------------------------------------------------------------------------------- */
+.pub .font-display {
+  font-family: var(--pub-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  font-optical-sizing: auto;
+}
+.pub .text-hero-h1 { font-size: clamp(2.4rem, 1.5rem + 3.6vw, 4.4rem); line-height: 1; letter-spacing: -0.042em; }
+.pub .text-section-h2 { font-size: clamp(2rem, 1.3rem + 2.8vw, 3.5rem); line-height: 1.02; letter-spacing: -0.038em; }
+.pub .text-card-h3 { font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.65rem); line-height: 1.12; letter-spacing: -0.028em; }
+.pub .wordmark-nav, .pub .wordmark-footer { font-family: var(--pub-display); font-weight: 700; letter-spacing: -0.04em; }
+
+/* Highlighter: the one emphasis device. Sits behind the lower half of the words. */
+.pub .marker {
+  background-image: linear-gradient(transparent 58%, var(--pub-marker) 58% 94%, transparent 94%);
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  padding: 0 0.08em;
+}
+
+/* Mono index label: "01 / How it works" with a rule that runs to the edge of its container. */
+.pub .kicker {
+  display: flex; align-items: center; gap: 12px;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted);
+}
+.pub .kicker::after { content: ""; flex: 1; height: 1px; background: var(--color-line); }
+.pub .kicker b { font-weight: 500; color: var(--color-ink); }
+.pub .on-dark .kicker, .pub .kicker.on-dark { color: rgba(255,255,255,0.62); }
+.pub .on-dark .kicker::after, .pub .kicker.on-dark::after { background: rgba(255,255,255,0.18); }
+.pub .on-dark .kicker b { color: #fff; }
+
+/* Tag chip, restyled: square marker label, no corner tick. */
+.pub .tag-chip { background: var(--pub-marker); color: var(--color-ink); border-radius: 2px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.05em; padding: 3px 8px; }
+.pub .tag-chip::before { display: none; }
+.pub .tag-sky { background: var(--color-sky); }
+.pub .tag-sun, .pub .tag-lilac, .pub .tag-peach { background: var(--pub-marker); }
+
+/* ---- surfaces ---------------------------------------------------------------------------------------------------- */
+/* One flat, hairline card for everything; depth comes from rules, not blur. */
+.pub .shadow-subtle, .pub .shadow-card-hover { box-shadow: none; }
+.pub .shadow-app { box-shadow: 0 1px 0 rgba(18,22,27,.04); }
+
+/* A real product capture: graphite hairline frame, hard marker-yellow offset block behind it. */
+.pub .frame {
+  position: relative; background: #fff; border: 1px solid var(--pub-graphite); border-radius: 6px; overflow: hidden;
+  box-shadow: 10px 10px 0 -1px var(--pub-marker), 10px 10px 0 0 var(--pub-graphite);
+}
+.pub .frame img { display: block; width: 100%; height: auto; }
+.pub .frame-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px;
+  background: var(--color-cream-2); border-bottom: 1px solid var(--color-line); font-family: var(--font-mono); font-size: 11.5px; color: var(--color-muted);
+}
+.pub .plain-frame { background: #fff; border: 1px solid var(--color-line); border-radius: 6px; overflow: hidden; }
+.pub .plain-frame img { display: block; width: 100%; height: auto; }
+
+/* ---- controls ---------------------------------------------------------------------------------------------------- */
+.pub .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px;
+  border-radius: 8px; border: 1px solid var(--pub-graphite); background: var(--pub-graphite); color: #fff;
+  font-family: var(--font-sans); font-size: 14.5px; font-weight: 500; line-height: 1; text-decoration: none;
+  transition: background-color .15s, color .15s, border-color .15s, transform .15s;
+}
+.pub .btn:hover { background: var(--pub-pine); border-color: var(--pub-pine); }
+.pub .btn:active { transform: translateY(1px); }
+.pub .btn-ghost { background: transparent; color: var(--color-ink); border-color: var(--color-line-strong); }
+.pub .btn-ghost:hover { background: var(--pub-marker); border-color: var(--pub-graphite); color: var(--color-ink); }
+.pub .btn-on-dark { background: var(--pub-marker); border-color: var(--pub-marker); color: var(--color-ink); }
+.pub .btn-on-dark:hover { background: #fff; border-color: #fff; color: var(--color-ink); }
+
+.pub .link { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 4px; transition: text-decoration-color .15s, color .15s; }
+.pub .link:hover { color: var(--pub-pine); text-decoration-color: var(--pub-pine); }
+.pub .on-dark .link { color: #fff; text-decoration-color: rgba(255,255,255,.4); }
+.pub .on-dark .link:hover { color: var(--pub-marker); text-decoration-color: var(--pub-marker); }
+
+/* Focus: pine on light, marker on dark. Beats the app-wide orange ring in globals.css. */
+.pub :focus-visible { outline: 2px solid var(--pub-pine) !important; outline-offset: 3px !important; }
+.pub .on-dark :focus-visible, .pub .on-dark:focus-visible { outline-color: var(--pub-marker) !important; }
+.pub ::selection { background: var(--pub-marker); color: var(--color-ink); }
+.pub input, .pub textarea, .pub select { caret-color: var(--pub-pine); }
+
+/* ---- layout helpers ---------------------------------------------------------------------------------------------- */
+.pub .wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: 20px; }
+@media (min-width: 640px) { .pub .wrap { padding-inline: 32px; } }
+.pub .band { padding-block: 72px; }
+@media (min-width: 1024px) { .pub .band { padding-block: 112px; } }
+.pub .band-dark { background: var(--pub-graphite); color: #fff; }
+.pub .band-rule { border-top: 1px solid var(--color-line); }
+
+/* Numbered step: big mono numeral + rule. */
+.pub .step-n { font-family: var(--font-mono); font-size: 13px; color: var(--color-muted); }
+
+/* Hairline definition rows (used by pricing facts, contact, support). */
+.pub .rows > * + * { border-top: 1px solid var(--color-line); }
+
+/* Pre-JS fallbacks never hide content; entrance motion is off for reduced-motion users. */
+@media (prefers-reduced-motion: reduce) {
+  .pub *, .pub *::before, .pub *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+
+/* Zoomed crop of a real capture: --zoom is the image width as % of the frame, --x/--y shift it (negative = left/up).
+   Percentages follow the frame width, so the crop scales with the layout and never overflows it. */
+.pub .crop { position: relative; overflow: hidden; aspect-ratio: var(--ar, 16 / 10); background: var(--color-cream-2); }
+.pub .crop img { position: absolute; max-width: none; height: auto; width: var(--zoom, 100%); left: var(--x, 0); top: var(--y, 0); }
+
+/* Plan cards (components/Pricing.jsx is shared with the signed-in /plans page, so only this scope restyles them). */
+.pub .plan-grid { max-width: none; }
+.pub .plan-card { border-radius: 6px; border-color: var(--color-line-strong); background: #fff; }
+.pub .plan-card:last-child { border-color: var(--pub-graphite); box-shadow: 8px 8px 0 -1px var(--pub-marker), 8px 8px 0 0 var(--pub-graphite); }
+.pub .plan-card [role="switch"] { outline-offset: 2px; }
+.pub .plan-card s { color: var(--color-muted); }
+
+/* Per-capture crops. Desktop shows the table from Role to Match %; phones zoom further so the rows stay readable. */
+.pub .crop-hero   { --ar: 16 / 11; --zoom: 140%; --x: -22.6%; --y: 0; }
+.pub .crop-board  { --ar: 4 / 3;   --zoom: 128%; --x: -20.5%; --y: 0; }
+.pub .crop-founders { --ar: 16 / 9; --zoom: 150%; --x: -37.5%; --y: -31.5%; }
+@media (max-width: 639px) {
+  .pub .crop-hero   { --ar: 4 / 3.3; --zoom: 200%; --x: -32.2%; --y: 0; }
+  .pub .crop-board  { --ar: 4 / 3.6; --zoom: 190%; --x: -30.5%; --y: 0; }
+  .pub .crop-founders { --ar: 4 / 3; --zoom: 210%; --x: -52.5%; --y: -33%; }
+}
+
+/* Touch targets: links inside the shared plan cards and the footer reach 44px on phones. */
+@media (max-width: 639px) {
+  .pub .plan-card li a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pub .plan-card li { margin-block: -6px; }
+}

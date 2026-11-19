@@ -9,7 +9,7 @@ export function OperatorLine({ className = "" }) {
   const ids = [IDENTITY.gstin && `GSTIN ${IDENTITY.gstin}`, IDENTITY.cin && `CIN ${IDENTITY.cin}`].filter(Boolean);
   return (
     <p className={className}>
-      Jingalala is operated by <span className="text-ink font-medium">{name}</span>
+      Jingalala is operated by <span className="font-medium text-white">{name}</span>
       {address ? `, ${address}` : ""}
       {ids.length ? `. ${ids.join(" · ")}` : ""}.
     </p>
