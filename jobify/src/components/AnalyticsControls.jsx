@@ -10,11 +10,13 @@ import {
   isAnalyticsEnabled,
   resetAnalyticsIdentity,
   setAnalyticsEnabled,
+  trackEvent,
   trackPageView,
 } from "../lib/analytics.js";
 
 const OPEN_SETTINGS = "jingalala:open-analytics-settings";
 const NOTICE_KEY = "jingalala:analytics-notice-seen";
+const sessionEvents = new Set();
 
 export function openAnalyticsSettings() {
   window.dispatchEvent(new Event(OPEN_SETTINGS));
@@ -86,13 +88,19 @@ export default function AnalyticsControls() {
           }
         } catch (syncError) {
           console.warn("Could not sync the PostHog preference with this account.", syncError);
+          if (active) setError("We couldn't check this account's analytics preference. Your browser choice remains active.");
         }
       }
 
       if (!active) return;
       setEnabled(nextEnabled);
-      if (nextEnabled) await identifyAnalyticsUser(user.id);
-      else resetAnalyticsIdentity();
+      if (nextEnabled) {
+        await identifyAnalyticsUser(user.id);
+        if (!sessionEvents.has(identity)) {
+          sessionEvents.add(identity);
+          await trackEvent("user_session_started");
+        }
+      } else resetAnalyticsIdentity();
       if (active) setReadyIdentity(identity);
     };
 
@@ -146,7 +154,7 @@ export default function AnalyticsControls() {
             <Link to="/privacy" onClick={dismissNotice} className="underline underline-offset-2">the Privacy Policy</Link>.
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-            <button type="button" onClick={() => { void changePreference(false); dismissNotice(); }}
+            <button type="button" onClick={() => { dismissNotice(); setSettingsOpen(true); void changePreference(false); }}
               className="min-h-9 rounded-lg border border-line px-3 text-[12.5px] font-medium hover:bg-cream-2">
               Turn analytics off
             </button>

@@ -49,6 +49,7 @@ def test_the_product_surface_is_all_there():
     paths = {re.sub(r":\w+", "", p) for _, p in _routes(customer)}          # "{job_id:int}" -> "{job_id}"
     for needed in ("/api/jobs", "/api/me/subscription", "/api/applications", "/api/founders", "/api/portfolio",
                    "/api/conversations", "/api/me/resume-profile", "/api/jobs/{job_id}/resume",
+                   "/api/auth/analytics-preference",
                    "/api/billing/plans", "/api/billing/webhook/dodo", "/api/auth/account/delete", "/api/inbound/email", "/healthz", "/readyz"):
         assert needed in paths, needed
 

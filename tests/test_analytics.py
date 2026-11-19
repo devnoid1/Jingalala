@@ -16,7 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(autouse=True)
 def _fresh_state():
     analytics._state.update(client=None, failed=False)
+    token = analytics.begin_request(False)
     yield
+    analytics.end_request(token)
     analytics._state.update(client=None, failed=False)
 
 
@@ -91,6 +93,41 @@ def test_events_flow_through_the_shared_client(monkeypatch):
     assert ("flush",) in sent
 
 
+def test_authenticated_identity_is_pseudonymous_and_uses_supabase_id(monkeypatch):
+    from src.core.auth.dependencies import _identify_posthog_user
+
+    _configure(monkeypatch)
+    sent = _fake_posthog(monkeypatch)
+    user = SimpleNamespace(
+        id=42,
+        auth_user_id="supabase-user-id",
+        clerk_user_id="legacy-id",
+        analytics_enabled=True,
+        email="private@example.com",
+        full_name="Private Name",
+        subscription_tier="pro",
+    )
+    _identify_posthog_user(user)
+    assert ("identify", "supabase-user-id") in sent
+    assert not any(item[0] == "set" for item in sent)
+
+
+def test_opted_out_request_sends_no_product_or_ai_events(monkeypatch):
+    _configure(monkeypatch)
+    sent = _fake_posthog(monkeypatch)
+    token = analytics.begin_request(True)
+    try:
+        analytics.capture("job_saved")
+        analytics.identify_user("42")
+        ai_observability.capture_generation(
+            provider="p", model="m", input_messages=[{"content": "private"}], output="private",
+            latency_s=0.1,
+        )
+    finally:
+        analytics.end_request(token)
+    assert not sent
+
+
 def test_ai_generation_is_captured_with_trace_attribution(monkeypatch):
     _configure(monkeypatch)
     sent = _fake_posthog(monkeypatch)
@@ -105,6 +142,18 @@ def test_ai_generation_is_captured_with_trace_attribution(monkeypatch):
     assert event == "$ai_generation" and kwargs["distinct_id"] == "42"
     assert props["$ai_trace_id"] == "t1" and props["$ai_session_id"] == "s1" and props["$ai_model"] == "m"
     assert props["$ai_input_tokens"] == 3 and props["$ai_is_error"] is True and props["$ai_error"] == "Boom"
+    assert "$ai_input" not in props and "$ai_output_choices" not in props
+
+
+def test_disabled_generation_context_does_not_send_ai_metadata(monkeypatch):
+    _configure(monkeypatch)
+    sent = _fake_posthog(monkeypatch)
+    token = ai_observability.set_generation_context(distinct_id="42", analytics_enabled=False)
+    try:
+        ai_observability.capture_generation(provider="p", model="m", input_messages=[], output="", latency_s=0.1)
+    finally:
+        ai_observability.reset_generation_context(token)
+    assert not [item for item in sent if item[0] == "capture_ai"]
 
 
 def test_a_broken_sdk_never_breaks_the_caller_and_is_not_retried_every_call(monkeypatch):
