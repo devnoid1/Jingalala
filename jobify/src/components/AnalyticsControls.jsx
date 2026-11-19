@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuthState } from "../lib/auth.jsx";
-import { isPortfolioPath } from "../lib/portfolioView.js";
+import { isPortfolioPath } from "../lib/portfolioPath.js";
 import { api } from "../lib/apiClient.js";
 import { hasApi } from "../config/env.js";
 import {

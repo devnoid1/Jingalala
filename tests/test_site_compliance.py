@@ -155,3 +155,21 @@ def test_public_portfolio_route_is_client_only_and_sends_no_analytics():
     assert _read("src/lib/apiClient.js").count("|| isCandidatePage()) && { \"X-Analytics-Disabled\": \"true\" }") == 2
     page = _read("src/components/PortfolioPublicPage.jsx")
     assert "portfolioService.getPublic" in page and "trackEvent" not in page and "trackPageView" not in page
+
+
+def test_portfolio_motion_and_3d_are_lazy_and_stay_out_of_the_main_chunks():
+    """GSAP (~45 KB gzipped) and three.js (~130 KB gzipped) are only ever dynamic imports, loaded on a capable device that allows motion;
+    the entry chunk (analytics, API client, controls) must not pull in the large portfolio helper module either (size budget)."""
+    view = _read("src/components/PortfolioView.jsx")
+    assert not re.search(r'^import .* from "(gsap|three)', view, re.M)
+    assert 'import("../lib/portfolioScene.js")' in view and 'import("../lib/portfolioMotion.js")' in view
+    motion, scene = _read("src/lib/portfolioMotion.js"), _read("src/lib/portfolioScene.js")
+    assert 'import("gsap")' in motion and 'import("gsap/ScrollTrigger")' in motion
+    assert not re.search(r'^import .* from "gsap', motion, re.M)
+    assert 'from "three"' in scene and "dispose" in scene and "forceContextLoss" in scene   # releases the GL context
+    for rel in ("src/lib/analytics.js", "src/lib/apiClient.js", "src/components/AnalyticsControls.jsx", "src/main.tsx", "src/App.jsx"):
+        assert "portfolioView.js" not in _read(rel), f"{rel} would pull the whole portfolio helper module into the entry chunk"
+    # reduced motion switches everything off before anything is requested
+    helper = _read("src/lib/portfolioView.js")
+    assert "if (embedded || reducedMotion) return { gsap: false, scene: false }" in helper
+    assert "prefers-reduced-motion" in view and "plan.gsap" in view

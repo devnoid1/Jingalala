@@ -1,18 +1,30 @@
-import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, CalendarDays, FileText, Github, Globe, Linkedin, Mail, Moon, Sun } from "lucide-react";
-import { describe, hostLabel, initials, introLabels, safeEmail, safeHref, sectionsOf, splitSubtitle } from "../lib/portfolioView.js";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Moon, Sun } from "lucide-react";
+import {
+  currentRole, describe, hostLabel, impactLines, introLabels, motionPlan, safeEmail, safeHref, sectionsOf, skillGroups, splitFigures,
+  splitSubtitle, statsOf,
+} from "../lib/portfolioView.js";
 import "../styles/portfolio.css";
 
 /**
  * A candidate's portfolio, as a visitor sees it. Used by the public page (/p/:username) and by the in-app previews.
  *
- * `data` is the published snapshot (or the draft): { identity, contact, socials, projects, experience, education, hacks,
- * research, custom }. Every string is user text and is rendered as text; links only if they are plain http(s) URLs and the
- * email only if it is a valid address (lib/portfolioView.js). Sections with nothing in them are not rendered, so a thin
- * portfolio is a short, tidy page rather than a page of empty headings.
+ * `data` is the published snapshot (or the draft): { identity, contact, socials, projects, experience, education, hacks, research,
+ * custom }. Every string is user text and is rendered as text; a link is followed only if it is a plain http(s) URL and the email
+ * only if it is a valid address (lib/portfolioView.js). A section with nothing in it is not rendered.
+ *
+ * The page is complete and readable with no JavaScript motion at all. Enhancements are loaded on demand and only where the device
+ * allows (`motionPlan`): GSAP (lib/portfolioMotion.js) for the load sequence, the timeline, counters and tilt, and three.js
+ * (lib/portfolioScene.js) for the skills constellation in the hero. Both are dynamic imports, so they are not part of this file's
+ * chunk and a visitor who prefers reduced motion, is on a phone or has "save data" on never downloads them.
+ *
+ * The sections beyond what the owner typed are all derived from it, never invented: Currently (the role that ends in Present), At a
+ * glance (counted), Results (their own bullets that contain a figure) and Toolbox (their skills, grouped).
  */
 
 const THEME_KEY = "jingalala:portfolio-theme";
+const FONTS = "https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap";
+
 const readTheme = () => {
   try {
     const t = window.localStorage.getItem(THEME_KEY);
@@ -21,111 +33,67 @@ const readTheme = () => {
     return "auto";
   }
 };
-const systemDark = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const media = (q) => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(q).matches;
+const systemDark = () => media("(prefers-color-scheme: dark)");
 
-/** Fade sections in as they scroll into view. Content is visible without JS or IntersectionObserver. */
-function useReveal(rootRef, deps) {
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return undefined;
-    const items = [...root.querySelectorAll(".pf-reveal")];
-    if (typeof IntersectionObserver !== "function" || reducedMotion()) {
-      items.forEach((el) => el.classList.add("in"));
-      return undefined;
-    }
-    root.classList.add("pf-js");
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    items.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+function hasWebGL() {
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-/** The hero's rotating label: one at a time (every 2.6 s), or all of them listed when the visitor prefers reduced motion. */
-function Rotor({ labels }) {
-  const [i, setI] = useState(0);
-  const still = reducedMotion();
-  useEffect(() => {
-    if (labels.length < 2 || still) return undefined;
-    const t = setInterval(() => setI((n) => (n + 1) % labels.length), 2600);
-    return () => clearInterval(t);
-  }, [labels, still]);
-  if (!labels.length) return null;
+/** The page's two typefaces (Syne for display and UI, Newsreader for reading), loaded once, only on this page. */
+function ensureFonts() {
+  if (typeof document === "undefined" || document.querySelector("link[data-pf-fonts]")) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = FONTS;
+  link.setAttribute("data-pf-fonts", "");
+  document.head.appendChild(link);
+}
+
+function SplitName({ name }) {
+  const words = name.split(/\s+/).filter(Boolean);
+  const long = words.reduce((m, w) => Math.max(m, w.length), 0) > 11;
   return (
-    <div className="pf-rotor" aria-label={labels.join(", ")}>
-      <span className="pf-dot" aria-hidden="true" />
-      <span className="pf-rotor-word" key={still ? "all" : i} aria-hidden="true">{still ? labels.join(" / ") : labels[i]}</span>
-    </div>
+    <h1 className={`pf-name${long ? " pf-name-long" : ""}`} aria-label={name}>
+      {words.map((w, i) => (
+        <React.Fragment key={i}>
+          <span className="pf-word" aria-hidden="true">{[...w].map((c, k) => <span className="pf-char" key={k}>{c}</span>)}</span>
+          {i < words.length - 1 && " "}
+        </React.Fragment>
+      ))}
+    </h1>
   );
 }
 
-function Body({ item, className = "" }) {
+function Body({ item }) {
   const { lead, bullets } = describe(item.description);
   return (
     <>
-      {lead.map((p, k) => <p key={k} className={`pf-lead ${className}`}>{p}</p>)}
+      {lead.map((p, k) => <p key={k} className="pf-lead">{p}</p>)}
       {bullets.length > 0 && <ul className="pf-bullets">{bullets.map((b, k) => <li key={k}>{b}</li>)}</ul>}
     </>
   );
 }
 
-function Role({ item, delay }) {
+function Row({ item }) {
   const { primary, period } = splitSubtitle(item.subtitle);
-  return (
-    <li className="pf-tl-item pf-reveal" style={{ "--d": `${delay}ms` }}>
-      <article className="pf-card">
-        <div className="pf-card-top"><h3>{item.title}</h3>{period && <span className="pf-period">{period}</span>}</div>
-        {primary && <p className="pf-sub">{primary}</p>}
-        <Body item={item} />
-      </article>
-    </li>
-  );
-}
-
-function Project({ item, delay }) {
   const link = safeHref(item.subtitle);
   return (
-    <li className="pf-reveal" style={{ "--d": `${delay}ms` }}>
-      <article className="pf-card pf-project">
-        <h3>{item.title}</h3>
-        {!link && item.subtitle && <p className="pf-sub">{item.subtitle}</p>}
-        <Body item={item} />
-        {link && (
-          <a className="pf-visit" href={link} target="_blank" rel="noopener noreferrer">
-            {hostLabel(link) || "View project"} <ArrowUpRight aria-hidden="true" />
-          </a>
-        )}
-      </article>
+    <li className="pf-row">
+      <div className="pf-row-top"><h3>{item.title}</h3>{period && <span className="pf-period">{period}</span>}</div>
+      {link
+        ? <p className="pf-sub"><a href={link} target="_blank" rel="noopener noreferrer">{hostLabel(link)}</a></p>
+        : primary && <p className="pf-sub">{primary}</p>}
+      <Body item={item} />
     </li>
-  );
-}
-
-function Compact({ title, items }) {
-  if (!items.length) return null;
-  return (
-    <div>
-      <h3 className="pf-h3">{title}</h3>
-      <ul className="pf-list">
-        {items.map((it, k) => {
-          const { primary, period } = splitSubtitle(it.subtitle);
-          const link = safeHref(it.subtitle);
-          return (
-            <li key={it.id || k} className="pf-reveal" style={{ "--d": `${k * 60}ms` }}>
-              <article className="pf-card">
-                <div className="pf-card-top"><h3>{it.title}</h3>{period && <span className="pf-period">{period}</span>}</div>
-                {link
-                  ? <p className="pf-sub"><a href={link} target="_blank" rel="noopener noreferrer">{hostLabel(link)}</a></p>
-                  : primary && <p className="pf-sub">{primary}</p>}
-                <Body item={it} />
-              </article>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 
@@ -137,6 +105,8 @@ export default function PortfolioView({ data, embedded = false }) {
   const contact = d.contact || {};
   const socials = d.socials || {};
   const rootRef = useRef(null);
+  const sceneRef = useRef(null);
+  const sceneApi = useRef(null);
   const [theme, setTheme] = useState(embedded ? "auto" : readTheme);
   const [active, setActive] = useState("");
 
@@ -159,8 +129,70 @@ export default function PortfolioView({ data, embedded = false }) {
   const github = safeHref(socials.github);
   const linkedin = safeHref(socials.linkedin);
   const x = safeHref(socials.x);
+  const now = currentRole(experience);
+  const stats = statsOf(d);
+  const results = impactLines(experience, projects);
+  const groups = skillGroups(skills);
 
-  useReveal(rootRef, [d]);
+  const dark = theme === "dark" || (theme === "auto" && systemDark());
+  const darkRef = useRef(dark);
+  darkRef.current = dark;
+
+  // What this device may animate. Decided once per mount.
+  const plan = useMemo(
+    () => motionPlan({
+      embedded,
+      reducedMotion: media("(prefers-reduced-motion: reduce)"),
+      saveData: Boolean(typeof navigator !== "undefined" && navigator.connection && navigator.connection.saveData),
+      cores: typeof navigator !== "undefined" ? navigator.hardwareConcurrency : undefined,
+      memory: typeof navigator !== "undefined" ? navigator.deviceMemory : undefined,
+      width: typeof window !== "undefined" ? window.innerWidth : 1280,
+      webgl: typeof document !== "undefined" ? hasWebGL() : false,
+    }),
+    [embedded],
+  );
+
+  useEffect(ensureFonts, []);
+
+  // Hide the lines the load sequence will bring in (CSS keys off .pf-js) before the first paint, and put them back if the
+  // enhancement does not start, so the page can never be left blank.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!plan.gsap || !root) return undefined;
+    root.classList.add("pf-js");
+    return () => root.classList.remove("pf-js");
+  }, [plan]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!plan.gsap || !root) return undefined;
+    let dead = false;
+    let stop = () => {};
+    const giveUp = setTimeout(() => { if (!root.dataset.pfReady) root.classList.remove("pf-js"); }, 6000);
+    (async () => {
+      try {
+        let scene = null;
+        if (plan.scene && sceneRef.current) {
+          const mod = await import("../lib/portfolioScene.js");
+          if (dead) return;
+          scene = mod.mountScene(sceneRef.current, { count: skills.length, seed: d.username || name, theme: darkRef.current ? "dark" : "light" });
+          sceneApi.current = scene;
+        }
+        const { startMotion } = await import("../lib/portfolioMotion.js");
+        if (dead) { scene?.dispose(); return; }
+        const undo = await startMotion(root, { scene });
+        root.dataset.pfReady = "1";
+        stop = () => { undo(); scene?.dispose(); sceneApi.current = null; };
+        if (dead) stop();
+      } catch {
+        root.classList.remove("pf-js");           // the enhancement failed to load: show everything as it is
+      }
+    })();
+    return () => { dead = true; clearTimeout(giveUp); stop(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, d.username, name, skills.length]);
+
+  useEffect(() => { sceneApi.current?.setTheme(dark ? "dark" : "light"); }, [dark]);
 
   // Highlight the section being read in the top bar.
   useEffect(() => {
@@ -174,25 +206,23 @@ export default function PortfolioView({ data, embedded = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [embedded, sections.map((s) => s.id).join(",")]);
 
-  const dark = theme === "dark" || (theme === "auto" && systemDark());
   const toggleTheme = () => {
     const next = dark ? "light" : "dark";
     setTheme(next);
     try { window.localStorage.setItem(THEME_KEY, next); } catch { /* the choice just isn't remembered */ }
   };
 
-  const socialLinks = [
-    github && { href: github, label: "GitHub", icon: <Github aria-hidden="true" /> },
-    linkedin && { href: linkedin, label: "LinkedIn", icon: <Linkedin aria-hidden="true" /> },
-    x && { href: x, label: "X", icon: <span aria-hidden="true">X</span> },
-    website && { href: website, label: "Website", icon: <Globe aria-hidden="true" /> },
+  const social = [
+    github && { href: github, label: "GitHub" },
+    linkedin && { href: linkedin, label: "LinkedIn" },
+    x && { href: x, label: "X" },
+    website && { href: website, label: hostLabel(website) || "Website" },
   ].filter(Boolean);
 
   return (
     <div ref={rootRef} className={`pf${embedded ? " pf-embedded" : ""}`} data-theme={theme === "auto" ? undefined : theme}>
       <header className="pf-nav">
         <div className="pf-wrap pf-nav-in">
-          <a className="pf-badge" href="#pf-top" aria-label={`${name}, back to the top`}>{initials(name)}</a>
           <a className="pf-nav-name" href="#pf-top">{name}</a>
           <nav className="pf-links" aria-label="Sections">
             {sections.map((s) => (
@@ -203,41 +233,69 @@ export default function PortfolioView({ data, embedded = false }) {
             {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
         </div>
+        <div className="pf-progress" aria-hidden="true" />
       </header>
 
       <main id="pf-top">
-        <section className="pf-hero">
-          <div className="pf-wrap">
-            <Rotor labels={labels} />
-            <h1 className="pf-name pf-reveal">{name}</h1>
-            {id.jobTitle && <p className="pf-role pf-reveal" style={{ "--d": "80ms" }}><span className="pf-mark">{id.jobTitle}</span></p>}
-            {id.tagline && <p className="pf-tagline pf-reveal" style={{ "--d": "140ms" }}>{id.tagline}</p>}
-            <div className="pf-cta pf-reveal" style={{ "--d": "200ms" }}>
-              {email && <a className="pf-btn pf-btn-primary" href={`mailto:${email}`}><Mail aria-hidden="true" />Get in touch</a>}
-              {resume && <a className="pf-btn" href={resume} target="_blank" rel="noopener noreferrer"><FileText aria-hidden="true" />Résumé</a>}
-              {calendar && <a className="pf-btn" href={calendar} target="_blank" rel="noopener noreferrer"><CalendarDays aria-hidden="true" />Book a call</a>}
-            </div>
-            {socialLinks.length > 0 && (
-              <div className="pf-social pf-reveal" style={{ "--d": "260ms" }}>
-                {socialLinks.map((s) => (
-                  <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.label}>{s.icon}</a>
-                ))}
+        <section className="pf-hero" data-pf-hero>
+          <div className="pf-scene" ref={sceneRef} aria-hidden="true" />
+          <div className="pf-hero-in">
+            <SplitName name={name} />
+            {id.jobTitle && <p className="pf-title" data-pf-in>{id.jobTitle}</p>}
+            {id.tagline && <p className="pf-tagline" data-pf-in>{id.tagline}</p>}
+            {labels.length > 0 && <p className="pf-also" data-pf-in>{labels.join(", ")}</p>}
+            {(email || resume || calendar) && (
+              <div className="pf-cta" data-pf-in>
+                {email && <a className="pf-btn pf-btn-primary" href={`mailto:${email}`}>Get in touch</a>}
+                {resume && <a className="pf-btn" href={resume} target="_blank" rel="noopener noreferrer">Résumé</a>}
+                {calendar && <a className="pf-btn" href={calendar} target="_blank" rel="noopener noreferrer">Book a call</a>}
               </div>
+            )}
+            {now && (
+              <p className="pf-now" data-pf-in>
+                <span className="pf-now-dot" aria-hidden="true" />
+                Currently {now.title}{now.company ? ` at ${now.company}` : ""}
+              </p>
+            )}
+            {social.length > 0 && (
+              <ul className="pf-social" data-pf-in>
+                {social.map((s) => <li key={s.label}><a href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}
+              </ul>
             )}
           </div>
         </section>
 
+        {stats.length > 0 && (
+          <section className="pf-glance" aria-labelledby="pf-glance-h">
+            <h2 id="pf-glance-h" className="pf-sr">At a glance</h2>
+            <ul className="pf-wrap pf-stats">
+              {stats.map((s) => (
+                <li key={s.key}>
+                  <strong {...(s.count ? { "data-count": s.value } : {})}>{s.value}</strong>
+                  <span>{s.label}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {has("about") && (
           <section id="pf-about" className="pf-section">
             <div className="pf-wrap">
-              <div className="pf-eyebrow pf-reveal">About</div>
+              <h2 className="pf-h2">About</h2>
               <div className={`pf-about${bio.length && skills.length ? " has-both" : ""}`}>
-                {bio.length > 0 && <div className="pf-bio pf-reveal">{bio.map((p, k) => <p key={k}>{p}</p>)}</div>}
-                {skills.length > 0 && (
-                  <div className="pf-reveal" style={{ "--d": "100ms" }}>
-                    <h2 className="pf-h3">Skills</h2>
-                    <ul className="pf-skills">{skills.map((s) => <li key={s} className="pf-skill">{s}</li>)}</ul>
-                    <p className="pf-skills-count">{skills.length} skills</p>
+                {bio.length > 0 && <div className="pf-bio">{bio.map((p, k) => <p key={k}>{p}</p>)}</div>}
+                {groups.length > 0 && (
+                  <div className="pf-toolbox">
+                    <h3 className="pf-h3">Toolbox</h3>
+                    <dl>
+                      {groups.map((g) => (
+                        <div key={g.name || "all"}>
+                          {g.name && <dt>{g.name}</dt>}
+                          <dd>{g.items.join(", ")}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                 )}
               </div>
@@ -245,14 +303,45 @@ export default function PortfolioView({ data, embedded = false }) {
           </section>
         )}
 
+        {results.length >= 2 && (
+          <section id="pf-results" className="pf-section pf-results-band">
+            <div className="pf-wrap">
+              <h2 className="pf-h2">Results</h2>
+              <ol className="pf-results">
+                {results.map((r, k) => (
+                  <li key={k}>
+                    <p>{splitFigures(r.text).map((part, i) => (part.figure ? <b key={i} className="pf-fig">{part.text}</b> : part.text))}</p>
+                    {r.from && <small>{r.from}</small>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        )}
+
         {experience.length > 0 && (
           <section id="pf-experience" className="pf-section">
             <div className="pf-wrap">
-              <div className="pf-eyebrow pf-reveal">Experience</div>
-              <h2 className="pf-h2 pf-reveal">Where I've worked</h2>
-              <ol className="pf-timeline" style={{ listStyle: "none" }}>
-                {experience.map((e, k) => <Role key={e.id || k} item={e} delay={Math.min(k, 4) * 70} />)}
-              </ol>
+              <h2 className="pf-h2">Experience</h2>
+              <div className="pf-timeline">
+                <div className="pf-spine" aria-hidden="true"><div className="pf-spine-fill" /></div>
+                <ol className="pf-roles">
+                  {experience.map((e, k) => {
+                    const { primary, period } = splitSubtitle(e.subtitle);
+                    return (
+                      <li className="pf-role" key={e.id || k}>
+                        <span className="pf-role-dot" aria-hidden="true" />
+                        <p className="pf-role-period">{period}</p>
+                        <div className="pf-role-body">
+                          <h3>{e.title}</h3>
+                          {primary && <p className="pf-role-co">{primary}</p>}
+                          <Body item={e} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </div>
           </section>
         )}
@@ -260,28 +349,16 @@ export default function PortfolioView({ data, embedded = false }) {
         {projects.length > 0 && (
           <section id="pf-projects" className="pf-section">
             <div className="pf-wrap">
-              <div className="pf-eyebrow pf-reveal">Projects</div>
-              <h2 className="pf-h2 pf-reveal">Things I've built</h2>
-              <ul className="pf-grid">{projects.map((p, k) => <Project key={p.id || k} item={p} delay={(k % 2) * 90} />)}</ul>
-            </div>
-          </section>
-        )}
-
-        {education.length > 0 && (
-          <section id="pf-education" className="pf-section">
-            <div className="pf-wrap">
-              <div className="pf-eyebrow pf-reveal">Education</div>
-              <h2 className="pf-h2 pf-reveal">Where I studied</h2>
-              <ul className="pf-list">
-                {education.map((e, k) => {
-                  const { primary, period } = splitSubtitle(e.subtitle);
+              <h2 className="pf-h2">Work</h2>
+              <ul className="pf-work">
+                {projects.map((p, k) => {
+                  const link = safeHref(p.subtitle);
                   return (
-                    <li key={e.id || k} className="pf-reveal" style={{ "--d": `${Math.min(k, 4) * 70}ms` }}>
-                      <article className="pf-card">
-                        <div className="pf-card-top"><h3>{e.title}</h3>{period && <span className="pf-period">{period}</span>}</div>
-                        {primary && <p className="pf-sub">{primary}</p>}
-                        <Body item={e} />
-                      </article>
+                    <li key={p.id || k} className={`pf-tile pf-tilt${k === 0 ? " pf-tile-feature" : ""}`}>
+                      <h3>{p.title}</h3>
+                      {!link && p.subtitle && <p className="pf-sub">{p.subtitle}</p>}
+                      <Body item={p} />
+                      {link && <a className="pf-visit" href={link} target="_blank" rel="noopener noreferrer">{hostLabel(link) || "Visit project"}</a>}
                     </li>
                   );
                 })}
@@ -290,21 +367,28 @@ export default function PortfolioView({ data, embedded = false }) {
           </section>
         )}
 
+        {education.length > 0 && (
+          <section id="pf-education" className="pf-section">
+            <div className="pf-wrap">
+              <h2 className="pf-h2">Education</h2>
+              <ul className="pf-rows">{education.map((e, k) => <Row key={e.id || k} item={e} />)}</ul>
+            </div>
+          </section>
+        )}
+
         {has("more") && (
           <section id="pf-more" className="pf-section">
             <div className="pf-wrap">
-              <div className="pf-eyebrow pf-reveal">More</div>
-              {(hacks.length > 0 || research.length > 0) && (
-                <div className={`pf-two${hacks.length && research.length ? " cols-2" : ""}`}>
-                  <Compact title="Hackathons and hacks" items={hacks} />
-                  <Compact title="Research" items={research} />
-                </div>
-              )}
+              <h2 className="pf-h2">More</h2>
+              <div className={`pf-two${hacks.length && research.length ? " cols-2" : ""}`}>
+                {hacks.length > 0 && <div><h3 className="pf-h3">Hackathons and hacks</h3><ul className="pf-rows">{hacks.map((h, k) => <Row key={h.id || k} item={h} />)}</ul></div>}
+                {research.length > 0 && <div><h3 className="pf-h3">Research</h3><ul className="pf-rows">{research.map((r, k) => <Row key={r.id || k} item={r} />)}</ul></div>}
+              </div>
               {custom.length > 0 && (
                 <div className="pf-custom">
                   {custom.map((c, k) => (
-                    <div key={c.id || k} className="pf-reveal">
-                      {c.title && <h2 className="pf-h3">{c.title}</h2>}
+                    <div key={c.id || k}>
+                      {c.title && <h3 className="pf-h3">{c.title}</h3>}
                       {c.body && <p>{c.body}</p>}
                     </div>
                   ))}
@@ -317,21 +401,15 @@ export default function PortfolioView({ data, embedded = false }) {
         {has("contact") && (
           <section id="pf-contact" className="pf-section pf-contact">
             <div className="pf-wrap">
-              <div className="pf-eyebrow pf-reveal">Contact</div>
-              <h2 className="pf-h2 pf-reveal">Let's talk.</h2>
-              {email && <div className="pf-reveal"><a className="pf-big-mail" href={`mailto:${email}`}>{email}</a></div>}
-              <div className="pf-cta pf-reveal">
-                {calendar && <a className="pf-btn pf-btn-primary" href={calendar} target="_blank" rel="noopener noreferrer"><CalendarDays aria-hidden="true" />Book a call</a>}
-                {resume && <a className="pf-btn" href={resume} target="_blank" rel="noopener noreferrer"><FileText aria-hidden="true" />Résumé</a>}
-                {website && <a className="pf-btn" href={website} target="_blank" rel="noopener noreferrer"><Globe aria-hidden="true" />{hostLabel(website)}</a>}
-              </div>
-              {socialLinks.length > 0 && (
-                <div className="pf-social pf-reveal">
-                  {socialLinks.map((s) => (
-                    <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} title={s.label}>{s.icon}</a>
-                  ))}
+              <h2 className="pf-h2">Contact</h2>
+              {email && <a className="pf-big-mail" href={`mailto:${email}`}>{email.split("@")[0]}@<wbr />{email.split("@")[1]}</a>}
+              {(calendar || resume) && (
+                <div className="pf-cta">
+                  {calendar && <a className="pf-btn pf-btn-primary" href={calendar} target="_blank" rel="noopener noreferrer">Book a call</a>}
+                  {resume && <a className="pf-btn" href={resume} target="_blank" rel="noopener noreferrer">Download résumé</a>}
                 </div>
               )}
+              {social.length > 0 && <ul className="pf-social">{social.map((s) => <li key={s.label}><a href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}</ul>}
             </div>
           </section>
         )}

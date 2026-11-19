@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  USERNAME_RE, describe, isPortfolioPath, hostLabel, initials, introLabels, pageDescription, pageTitle, safeEmail, safeHref, sectionsOf, splitSubtitle,
+  USERNAME_RE, currentRole, describe, firstYear, impactLines, isPortfolioPath, motionPlan, skillGroups, splitFigures, statsOf, hostLabel, initials, introLabels, pageDescription, pageTitle, safeEmail, safeHref, sectionsOf, splitSubtitle,
 } from "../src/lib/portfolioView.js";
 
 test("only plain http(s) links are followed", () => {
@@ -94,4 +94,82 @@ test("a candidate's public page is recognised (so no analytics run there)", () =
   for (const no of ["/", "/p", "/p/", "/pricing", "/plans", "/app/portfolio", "/demo/portfolio", "/prefix/p/x", "", null, undefined]) {
     assert.equal(isPortfolioPath(no), false, String(no));
   }
+});
+
+const NOW = new Date("2026-11-19T00:00:00Z");
+const roles = [
+  { title: "Staff Engineer", subtitle: "Northwind \u00b7 Jan 2022 \u2013 Present", description: "\u2022 Cut p99 latency from 1.8 s to 420 ms\n\u2022 Mentored four engineers" },
+  { title: "Engineer", subtitle: "Lattice \u00b7 2018 \u2013 2021", description: "Owned the deploy platform.\n\u2022 Moved CI from 40 minutes to 9" },
+];
+
+test("skills are grouped by kind in a fixed order, unknown ones last", () => {
+  const g = skillGroups(["Kubernetes", "python", "React", "Scrum", "Postgres", "underwater basket weaving", "python"]);
+  assert.deepEqual(g.map((x) => x.name), ["Languages", "Frameworks and libraries", "Data", "Cloud and infrastructure", "Ways of working", "More"]);
+  assert.deepEqual(g[0].items, ["python"]);                                   // a repeated skill is listed once
+  assert.deepEqual(g.at(-1).items, ["underwater basket weaving"]);
+  assert.deepEqual(skillGroups(["zzz", "yyy"]), [{ name: "", items: ["zzz", "yyy"] }]);      // nothing recognised: one flat, unnamed list
+  assert.deepEqual(skillGroups(["go"]), [{ name: "Languages", items: ["go"] }]);
+  assert.deepEqual(skillGroups(null), []);
+  assert.deepEqual(skillGroups(["", "  "]), []);
+});
+
+test("the first-role year is read from the roles' own periods", () => {
+  assert.equal(firstYear(roles, NOW), 2018);
+  assert.equal(firstYear([{ title: "x", subtitle: "Acme \u00b7 Remote" }], NOW), null);           // undated
+  assert.equal(firstYear([{ title: "x", subtitle: "Studio 2020 Inc" }], NOW), null);               // a year inside a name is not a period
+  assert.equal(firstYear([{ title: "x", subtitle: "Acme \u00b7 1850 \u2013 1860" }], NOW), null);    // implausible
+  assert.equal(firstYear([{ title: "x", subtitle: "Acme \u00b7 2031 \u2013 2032" }], NOW), null);    // in the future
+  assert.equal(firstYear([], NOW), null);
+});
+
+test("'At a glance' counts what is there and needs at least two facts", () => {
+  const d = { identity: { skills: ["a", "b", "c"] }, experience: roles, projects: [{ title: "P" }] };
+  assert.deepEqual(statsOf(d, NOW).map((x) => [x.key, x.value, x.count]), [["since", 2018, false], ["roles", 2, true], ["projects", 1, true], ["skills", 3, true]]);
+  assert.equal(statsOf(d, NOW).find((x) => x.key === "projects").label, "project");        // singular
+  assert.deepEqual(statsOf({ identity: { skills: ["a"] } }, NOW), []);                      // one fact is not a band
+  assert.deepEqual(statsOf({}, NOW), []);
+  assert.deepEqual(statsOf(null, NOW), []);
+});
+
+test("the current role is the one that ends in Present", () => {
+  assert.deepEqual(currentRole(roles), { title: "Staff Engineer", company: "Northwind", period: "Jan 2022 \u2013 Present" });
+  assert.equal(currentRole([roles[1]]), null);
+  assert.equal(currentRole([]), null);
+});
+
+test("results are the person's own bullets that contain a figure, with their source", () => {
+  const lines = impactLines(roles, [{ title: "Gridline", description: "\u2022 1.2k stars, used by 40 teams\n\u2022 A tiny scheduler" }]);
+  assert.deepEqual(lines.map((l) => l.text), ["Cut p99 latency from 1.8 s to 420 ms", "Moved CI from 40 minutes to 9", "1.2k stars, used by 40 teams"]);
+  assert.deepEqual(lines.map((l) => l.from), ["Staff Engineer, Northwind", "Engineer, Lattice", "Gridline"]);
+  // a year alone is not a figure; neither is a bullet with no digits
+  assert.deepEqual(impactLines([{ title: "x", subtitle: "", description: "\u2022 Joined in 2019\n\u2022 Mentored people" }], []), []);
+  assert.equal(impactLines(roles, [], 1).length, 1);                                       // the limit
+  assert.deepEqual(impactLines([{ title: "x", description: "\u2022 Cut cost 40%\n\u2022 cut cost 40%" }], []).length, 1);   // de-duplicated
+  assert.deepEqual(impactLines(null, null), []);
+});
+
+test("figures in a sentence can be set apart", () => {
+  assert.deepEqual(splitFigures("Cut latency 40% in 3 months"),
+    [{ text: "Cut latency ", figure: false }, { text: "40%", figure: true }, { text: " in ", figure: false }, { text: "3", figure: true }, { text: " months", figure: false }]);
+  assert.deepEqual(splitFigures("No numbers"), [{ text: "No numbers", figure: false }]);
+  assert.deepEqual(splitFigures("Grew 1.8 s to 420 ms."), [{ text: "Grew ", figure: false }, { text: "1.8 s", figure: true }, { text: " to ", figure: false }, { text: "420 ms", figure: true }, { text: ".", figure: false }]);
+  assert.deepEqual(splitFigures("Saved 40."), [{ text: "Saved ", figure: false }, { text: "40", figure: true }, { text: ".", figure: false }]);   // a final full stop is not part of the figure
+  assert.deepEqual(splitFigures("1.2k stars, 40M events"), [{ text: "1.2k", figure: true }, { text: " stars, ", figure: false }, { text: "40M", figure: true }, { text: " events", figure: false }]);
+  assert.deepEqual(splitFigures("cut p99 latency"), [{ text: "cut ", figure: false }, { text: "p99", figure: true }, { text: " latency", figure: false }]);   // a percentile is one figure
+  assert.deepEqual(splitFigures("a pop of 5"), [{ text: "a pop of ", figure: false }, { text: "5", figure: true }]);                                          // a p inside a word is not
+  assert.deepEqual(splitFigures(""), []);
+  assert.equal(splitFigures("p99 at 420 ms").map((p) => p.text).join(""), "p99 at 420 ms");        // never loses text
+});
+
+test("motion: nothing for reduced motion or the in-app preview, 3D only on capable devices", () => {
+  const good = { width: 1440, cores: 8, memory: 8, webgl: true };
+  assert.deepEqual(motionPlan(good), { gsap: true, scene: true });
+  assert.deepEqual(motionPlan({ ...good, reducedMotion: true }), { gsap: false, scene: false });
+  assert.deepEqual(motionPlan({ ...good, embedded: true }), { gsap: false, scene: false });
+  assert.deepEqual(motionPlan({ ...good, saveData: true }), { gsap: true, scene: false });
+  assert.deepEqual(motionPlan({ ...good, width: 390 }), { gsap: true, scene: false });
+  assert.deepEqual(motionPlan({ ...good, cores: 2 }), { gsap: true, scene: false });
+  assert.deepEqual(motionPlan({ ...good, memory: 2 }), { gsap: true, scene: false });
+  assert.deepEqual(motionPlan({ ...good, webgl: false }), { gsap: true, scene: false });
+  assert.deepEqual(motionPlan({ width: 1280, webgl: true }), { gsap: true, scene: true });          // unknown cores/memory: allowed
 });
