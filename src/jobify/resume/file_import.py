@@ -20,6 +20,8 @@ import zipfile
 from html import unescape
 from typing import Any
 
+from src.jobify.textclean import strip_nul
+
 MAX_BYTES = 1_500_000          # request bodies are capped at 2 MB by the API (MAX_REQUEST_BYTES)
 MAX_PDF_PAGES = 10
 MAX_TEXT_CHARS = 200_000
@@ -56,7 +58,7 @@ def extract_text(filename: str, data: bytes) -> tuple[str, int]:
     if ext == "txt":
         if b"\x00" in data[:4096]:
             raise ResumeError("That file is not plain text.", 415)
-        return data.decode("utf-8", errors="replace")[:MAX_TEXT_CHARS], 1
+        return strip_nul(data.decode("utf-8", errors="replace"))[:MAX_TEXT_CHARS], 1
     raise ResumeError("Only PDF, DOCX and TXT resumes are supported.", 415)
 
 
@@ -73,7 +75,7 @@ def _pdf_text(data: bytes) -> tuple[str, int]:
         raise
     except Exception as exc:
         raise ResumeError("We couldn't read that PDF.") from exc
-    text = text[:MAX_TEXT_CHARS]
+    text = strip_nul(text)[:MAX_TEXT_CHARS]       # some PDFs come back as "T\x00r\x00a\x00..."
     if len(text.strip()) < 40:
         raise ResumeError("No readable text found. Scanned or image-only PDFs aren't supported yet; try a text PDF, DOCX or TXT.")
     return text, len(pages)
@@ -95,7 +97,7 @@ def _docx_text(data: bytes) -> str:
         raise ResumeError("We couldn't read that document.") from exc
     xml = re.sub(r"</w:p>|<w:br\s*/?>|<w:tab\s*/?>", "\n", xml)
     runs = re.sub(r"<[^>]+>", "", xml)
-    text = unescape(runs)[:MAX_TEXT_CHARS]
+    text = strip_nul(unescape(runs))[:MAX_TEXT_CHARS]
     if len(text.strip()) < 40:
         raise ResumeError("No readable text found in that document.")
     return text

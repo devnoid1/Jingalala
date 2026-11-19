@@ -15,8 +15,11 @@ Rules:
     snapshot, so draft autosaves never leak to the public page.
   - Usernames: ^[a-z0-9-]{3,24}$, no leading/trailing hyphen (it becomes a subdomain), not reserved,
     not held by another user. Unpublishing keeps the username claimed.
-  - Regenerate is deterministic: it fills EMPTY fields and appends missing items from the user's
-    CandidateProfile (+ its experiences/projects). It never overwrites manual edits and never
+  - Regenerate is deterministic: it fills EMPTY fields and appends missing items from the profile the user saved on the
+    Resume page (name, headline, summary, skills, roles, projects, education, LinkedIn/website) and from their
+    CandidateProfile (+ its experiences/projects). The resume's email and phone are never copied (the portfolio keeps the
+    account email unless it is blank), and a bare first name from the account ("kushall") is upgraded to the resume's
+    full name ("Kushall Jain") when the resume name starts with it. It never overwrites manual edits and never
     invents content; nothing on file means nothing is added. (LLM polishing waits on the provider decision.)
 """
 
@@ -29,14 +32,16 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc
 from src.auth.supabase_auth import is_placeholder_email
 from src.jobify.jobs import service as jj
-from src.models import CandidateExperience, CandidateProject, Portfolio, User
+from src.jobify.resume.tailoring.profile import Profile as ResumeData
+from src.jobify.textclean import clean_data
+from src.models import CandidateExperience, CandidateProject, Portfolio, ResumeProfile, User
 
 USERNAME_RE = re.compile(r"^[a-z0-9-]{3,24}$")
 RESERVED = {
@@ -186,8 +191,13 @@ def to_api(db: Session, user: User, row: Portfolio) -> dict[str, Any]:
     return out
 
 
+def _cleaned(content: PortfolioContent) -> PortfolioContent:
+    """The same content with control characters (NUL from a PDF, form feeds) removed from every string."""
+    return PortfolioContent.model_validate(clean_data(content.model_dump()))
+
+
 def save_draft(db: Session, row: Portfolio, content: PortfolioContent) -> Portfolio:
-    row.content = content.with_ids().model_dump_json()
+    row.content = _cleaned(content).with_ids().model_dump_json()
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
@@ -289,6 +299,57 @@ def _append_missing(items: list[Item], new: list[Item]) -> None:
             have.add(key)
 
 
+def _saved_resume(db: Session, user: User) -> ResumeData | None:
+    """The profile the user saved on the Resume page, or None (no row, or one that no longer validates)."""
+    row = db.query(ResumeProfile).filter_by(user_id=user.id).first()
+    if row is None:
+        return None
+    try:
+        return ResumeData.model_validate_json(row.data or "{}")
+    except ValidationError:
+        return None
+
+
+def _public_url(value: str | None) -> str | None:
+    value = (value or "").strip()
+    if value.lower().startswith(("linkedin.com/", "www.")):
+        value = "https://" + value
+    return value if _URL_RE.match(value) else None
+
+
+def _bullets(lines: list[str]) -> str:
+    return "\n".join(f"\u2022 {b.strip()}" for b in lines if b and b.strip())[:3000]
+
+
+def _resume_items(resume: ResumeData) -> dict[str, list[Item]]:
+    def period(start: str, end: str, current: bool = False) -> str:
+        return _period(start, "Present" if current and not end else end)
+
+    return {
+        "experience": [
+            Item(title=e.role[:200], subtitle=" \u00b7 ".join(p for p in (e.company, period(e.start, e.end, e.current)) if p)[:300],
+                 description=_bullets(e.bullets)) for e in resume.experience if e.role.strip()],
+        "projects": [
+            Item(title=p.name[:200], subtitle=(_public_url(p.link) or "")[:300], description=_bullets(p.bullets))
+            for p in resume.projects if p.name.strip()],
+        "education": [
+            Item(title=d.degree[:200], subtitle=" \u00b7 ".join(x for x in (d.school, _period(d.start, d.end)) if x)[:300],
+                 description=d.notes.strip()[:3000]) for d in resume.education if d.degree.strip()],
+    }
+
+
+def _upgrade_name(ident: Identity, resume_name: str) -> None:
+    """Fill a blank name from the resume, or replace a bare first name ("kushall") with the resume's longer name that
+    starts with it ("Kushall Jain"). Anything else the user has typed is left alone."""
+    name = " ".join(clean_data(resume_name or "").split())[:120]
+    cur = ident.fullName.strip()
+    if not name:
+        return
+    if not cur or (cur.lower() != name.lower() and name.lower().startswith(cur.lower() + " ")):
+        ident.fullName = name
+        ident.firstName = name.split(" ")[0][:60]
+
+
 def regenerate(db: Session, user: User, row: Portfolio) -> Portfolio:
     content = load_content(row.content)
     profile = jj.profile_for(db, user)
@@ -300,6 +361,18 @@ def regenerate(db: Session, user: User, row: Portfolio) -> Portfolio:
 
     def real_email(value: str | None) -> str | None:
         return value if value and not is_placeholder_email(value) else None  # placeholder, not an address
+
+    resume = _saved_resume(db, user)
+    if resume is not None:
+        b = resume.basics
+        _upgrade_name(ident, b.name)
+        fill(ident, "jobTitle", b.headline or (resume.experience[0].role if resume.experience else ""), 120)
+        fill(ident, "bio", b.summary, 3000)
+        fill(contact, "website", _public_url(b.website), 500)
+        fill(socials, "linkedin", _public_url(b.linkedin), 500)
+        ident.skills = Identity(skills=ident.skills + [s.name for s in resume.skills]).skills
+        for section, items in _resume_items(resume).items():
+            _append_missing(getattr(content, section), items)
 
     fill(ident, "fullName", _real_name(user, profile.full_name if profile else None) or _real_name(user, user.full_name), 120)
     fill(ident, "firstName", ident.fullName.split(" ")[0] if ident.fullName else None, 60)
@@ -325,7 +398,7 @@ def regenerate(db: Session, user: User, row: Portfolio) -> Portfolio:
             Item(title=(p.title or "")[:200], subtitle=(p.demo_url or p.github_repo_url or "")[:300],
                  description=(p.description or p.tagline or "")[:3000]) for p in projs])
 
-    row.content = content.with_ids().model_dump_json()
+    row.content = _cleaned(content).with_ids().model_dump_json()
     row.snapshot_at = datetime.utcnow()
     row.updated_at = row.snapshot_at
     db.commit()
