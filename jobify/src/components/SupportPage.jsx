@@ -14,7 +14,7 @@ const TOPICS = [
   ["Cancel your subscription", `Cancel yourself in the ${POLICY.paymentPartner} customer portal, or email us and we will do it within ${POLICY.cancelByEmailBusinessDays} business days.`, ["/refund", "How to cancel"]],
   ["A wrong or double charge", `All payments are final, but a charge made in error, such as the same period billed twice, is reversed. Write to us with your payment date, amount and receipt; we reply ${POLICY.supportResponse}.`, ["/refund#billing-errors-and-your-legal-rights", "Refund policy"]],
   ["Delete your account and data", "Open the account menu in the app and choose Delete account, or email us. Cancel any paid subscription first, because deleting the account does not stop billing.", ["/privacy", "Privacy Policy"]],
-  ["Disconnect Gmail", "Disconnect Gmail in the app at any time. This revokes our access, and disconnecting the read connection also deletes the stored message bodies.", ["/privacy", "How Gmail data is handled"]],
+  ["Disconnect Gmail", "Disconnect Gmail in the app at any time (Write email, then Disconnect Gmail). This revokes our access at Google. You can also remove Jingalala at myaccount.google.com/permissions.", ["/privacy", "How Gmail data is handled"]],
   ["Remove a founder listing", "If you are listed in our founder data and want to be removed, email us with your name and company and we will remove you.", null],
   ["Report a problem", "Tell us what you expected, what happened and, if you can, the page and time. Credits for a failed paid task are returned automatically.", null],
 ];
