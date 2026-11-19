@@ -40,6 +40,7 @@ function rememberNotice() {
 
 export default function AnalyticsControls() {
   const { pathname } = useLocation();
+  const onPortfolio = pathname.startsWith("/p/"); // a candidate's public page: no notice, no page views
   const { isLoaded, isSignedIn, user } = useAuthState();
   const [enabled, setEnabled] = useState(isAnalyticsEnabled);
   const [readyIdentity, setReadyIdentity] = useState(null);
@@ -113,10 +114,10 @@ export default function AnalyticsControls() {
   }, [identity, isLoaded, user?.id]);
 
   useEffect(() => {
-    if (isAnalyticsConfigured() && readyIdentity === identity) void trackPageView(pathname);
-  }, [identity, pathname, readyIdentity]);
+    if (isAnalyticsConfigured() && !onPortfolio && readyIdentity === identity) void trackPageView(pathname);
+  }, [identity, pathname, readyIdentity, onPortfolio]);
 
-  if (!isAnalyticsConfigured()) return null;
+  if (!isAnalyticsConfigured() || onPortfolio) return null;
 
   const dismissNotice = () => {
     rememberNotice();
