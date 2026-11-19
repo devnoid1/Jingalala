@@ -95,6 +95,29 @@ def test_apply_merges_into_the_row_with_founders_and_keeps_what_users_paid_for(d
     assert dedupe_companies.run(db, apply=True)["groups"] == 0                                                  # idempotent
 
 
+def test_exclude_keeps_a_name_unmerged_even_when_domains_look_compatible(db):
+    # The real case: Brazilian bank neon.com.br and Postgres host neon.com share the label "neon".
+    one, two = _firm(db, "one"), _firm(db, "two")
+    bank = PortfolioCompany(vc_firm_id=one.id, name="Neon", slug="neon", domain="neon.com.br")
+    pg = PortfolioCompany(vc_firm_id=two.id, name="Neon", slug="neon", domain="neon.com")
+    db.add_all([bank, pg])
+    db.commit()
+    _two_lenskarts(db)               # an unrelated duplicate that must still merge
+    assert dedupe_companies.run(db)["merged"] == 2                                  # without the flag Neon would be merged
+    out = dedupe_companies.run(db, apply=True, exclude=["neon"])                    # name is matched like the grouping does
+    assert (out["merged"], out["skipped"]) == (1, 1)
+    assert {d["keep"][1]: d["excluded"] for d in out["details"]} == {"Neon": True, "Lenskart": False}
+    names = sorted((c.name, c.domain) for c in db.query(PortfolioCompany))
+    assert names == [("Lenskart", "lenskart.in"), ("Neon", "neon.com"), ("Neon", "neon.com.br")]
+
+
+def test_a_mistyped_exclude_fails_before_anything_is_written(db):
+    _two_lenskarts(db)
+    with pytest.raises(ValueError, match="Lenskrat"):
+        dedupe_companies.run(db, apply=True, exclude=["Lenskrat"])
+    assert db.query(PortfolioCompany).count() == 2          # nothing merged: the safety flag failed closed
+
+
 def test_same_name_with_a_different_domain_is_reported_not_merged(db):
     one, two = _firm(db, "one"), _firm(db, "two")
     a = PortfolioCompany(vc_firm_id=one.id, name="Mercury", slug="mercury", domain="mercury.com")

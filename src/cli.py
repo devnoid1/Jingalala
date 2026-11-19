@@ -719,13 +719,17 @@ def cmd_founders_dedupe(args):
 
     db = SessionLocal()
     try:
-        out = dedupe_companies.run(db, apply=args.apply)
+        try:
+            out = dedupe_companies.run(db, apply=args.apply, exclude=args.exclude)
+        except ValueError as exc:       # a mistyped --exclude: nothing was written
+            print(f"error: {exc}")
+            sys.exit(2)
         for d in out["details"]:
-            print(f"keep  {d['keep']}")
+            print(f"keep  {d['keep']}" + ("   [EXCLUDED: not merged]" if d["excluded"] else ""))
             for row in d["merge"]:
                 print(f"  {'merged' if args.apply else 'would merge'}  {row}")
             for row in d["skip"]:
-                print(f"  SKIPPED (different domain, review by hand)  {row}")
+                print(f"  SKIPPED ({'excluded by you' if d['excluded'] else 'different domain, review by hand'})  {row}")
         print(f"{out['groups']} groups, {out['merged']} rows {'merged' if args.apply else 'to merge'}, "
               f"{out['skipped']} skipped; founders moved {out['founders_moved']}, dropped {out['founders_dropped']}, "
               f"unlocks moved {out['unlocks_moved']}, saves moved {out['saves_moved']}")
@@ -989,6 +993,8 @@ def main():
     subparsers.add_parser("founders-import", help="Import all repo founder/startup datasets into the Founders tables")
     p_dedupe = subparsers.add_parser("founders-dedupe", help="Merge companies imported twice, e.g. Lenskart (dry run unless --apply)")
     p_dedupe.add_argument("--apply", action="store_true", help="Merge the rows (default: only list them)")
+    p_dedupe.add_argument("--exclude", action="append", default=[], metavar="NAME",
+                          help="Never merge this company (repeatable), e.g. --exclude Neon. An unknown name is an error")
     p_enrich = subparsers.add_parser("founders-enrich", help="Find founders for employers with open jobs from their own public sites (dry run unless --apply)")
     p_enrich.add_argument("--limit", type=int, default=25, help="Employers per chunk (default: 25)")
     p_enrich.add_argument("--apply", action="store_true", help="Save what was found and remember which employers were tried")

@@ -14,12 +14,14 @@ Rules (so the merge never joins two different companies):
   - Founders are moved (a founder already on the keeper by name only fills the keeper's blanks), unlocks and saved
     hearts are re-pointed (a user who already has one on the keeper keeps that one), blank fields on the keeper are
     filled from the merged row, then the row is deleted. Nothing a user paid for is lost.
-Dry run unless apply=True. Run it with `python -m src.cli founders-dedupe [--apply]`.
+  - `exclude` names companies that must never be merged (domains can look compatible for two different companies).
+Dry run unless apply=True. Run it with `python -m src.cli founders-dedupe [--apply] [--exclude NAME ...]`.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -51,28 +53,43 @@ class Plan:
     keeper: PortfolioCompany
     merge: list[PortfolioCompany] = field(default_factory=list)
     skipped: list[PortfolioCompany] = field(default_factory=list)
+    excluded: bool = False          # the caller named this company: nothing in the group is merged
 
 
 def _blank(value: Any) -> bool:
     return value in (None, "", "[]", "{}")
 
 
-def plan(db: Session) -> list[Plan]:
-    """Groups of rows that are the same company, with the keeper and what would be merged or left alone."""
+def plan(db: Session, exclude: Iterable[str] = ()) -> list[Plan]:
+    """Groups of rows that are the same company, with the keeper and what would be merged or left alone.
+
+    `exclude` = company names that must NOT be merged even though the domains look compatible (two different companies
+    that share a name and a domain label, like the Brazilian bank neon.com.br and the Postgres host neon.com). Names
+    are compared like the grouping does (`company_key`). A name that matches no duplicate group raises ValueError:
+    a mistyped safety flag must not silently let a wrong merge through."""
+    typed = {company_key(n): n for n in exclude if company_key(n)}      # key -> the spelling the caller used
+    excluded = set(typed)
     founder_counts = dict(db.query(CompanyFounder.company_id, func.count(CompanyFounder.id)).group_by(CompanyFounder.company_id))
     groups: dict[str, list[PortfolioCompany]] = {}
     for c in db.query(PortfolioCompany).order_by(PortfolioCompany.id):
         key = company_key(c.name)
         if key:
             groups.setdefault(key, []).append(c)
+    unknown = excluded - {k for k, rows in groups.items() if len(rows) > 1}
+    if unknown:
+        raise ValueError("--exclude matches no duplicate company: " + ", ".join(sorted(typed[k] for k in unknown))
+                         + " (use the company name as listed by a dry run)")
     out: list[Plan] = []
-    for rows in groups.values():
+    for key, rows in groups.items():
         if len(rows) < 2:
             continue
         rows.sort(key=lambda c: (-founder_counts.get(c.id, 0), 0 if c.logo_url else 1, c.id))
-        p = Plan(keeper=rows[0])
+        p = Plan(keeper=rows[0], excluded=key in excluded)
         for other in rows[1:]:
-            (p.merge if _compatible(p.keeper, other) else p.skipped).append(other)
+            if p.excluded or not _compatible(p.keeper, other):
+                p.skipped.append(other)
+            else:
+                p.merge.append(other)
         out.append(p)
     return out
 
@@ -115,13 +132,14 @@ def _merge_one(db: Session, keeper: PortfolioCompany, other: PortfolioCompany) -
     return moved
 
 
-def run(db: Session, apply: bool = False) -> dict[str, Any]:
-    """{groups, merged, skipped, details[...], <moved counts>}. Nothing is written unless `apply`."""
-    plans = plan(db)
+def run(db: Session, apply: bool = False, exclude: Iterable[str] = ()) -> dict[str, Any]:
+    """{groups, merged, skipped, details[...], <moved counts>}. Nothing is written unless `apply`.
+    Raises ValueError (before anything is written) when an `exclude` name matches no duplicate group."""
+    plans = plan(db, exclude)
     totals = {"founders_moved": 0, "founders_dropped": 0, "unlocks_moved": 0, "saves_moved": 0}
     details = []
     for p in plans:
-        details.append({"keep": (p.keeper.id, p.keeper.name, p.keeper.domain),
+        details.append({"keep": (p.keeper.id, p.keeper.name, p.keeper.domain), "excluded": p.excluded,
                         "merge": [(c.id, c.name, c.domain) for c in p.merge],
                         "skip": [(c.id, c.name, c.domain) for c in p.skipped]})
         if apply:
