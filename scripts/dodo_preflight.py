@@ -10,7 +10,7 @@ compares it with src/services/plan_catalog.py, then checks the webhook endpoint 
 
 Run it before pointing production at new keys or products, and again after. For live, put the live values in the
 environment for that one command (they override .env): DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_ENVIRONMENT=live_mode,
-DODO_PRODUCT_{BASIC,PRO}_{MONTHLY,YEARLY}, DODO_PAYMENTS_WEBHOOK_SECRET. Secrets are never printed. Exit status 1 = a failure.
+DODO_PRODUCT_{BASIC,PRO}_{MONTHLY,YEARLY,ONCE}, DODO_PAYMENTS_WEBHOOK_SECRET. Secrets are never printed. Exit status 1 = a failure.
 """
 
 from __future__ import annotations
@@ -27,6 +27,8 @@ REQUIRED_EVENTS = (
     "subscription.failed", "subscription.expired", "subscription.on_hold", "subscription.cancelled",
 )
 DEFAULT_WEBHOOK_URL = "https://api.jingalala.work/api/billing/webhook/dodo"
+LABELS = {"month": "monthly", "year": "yearly", "once": "1 month (one-time)"}
+ENV_SUFFIX = {"month": "MONTHLY", "year": "YEARLY", "once": "ONCE"}
 
 
 # ── pure checks (unit-tested in tests/test_dodo_preflight.py) ────────────────────────────────────────────────
@@ -38,6 +40,8 @@ def check_product(product: dict[str, Any], plan: dict[str, Any], interval: str, 
     problems: list[str] = []
     if product.get("is_archived") or product.get("archived"):
         problems.append("the product is archived")
+    if interval == "once":
+        return problems + _check_one_time(price, plan, currency)
     if price.get("type") != "recurring_price" or product.get("is_recurring") is False:
         problems.append(f"not a subscription (price type {price.get('type')!r})")
     expected = (plan["monthly"] if monthly else plan["yearly"]) * 100
@@ -62,6 +66,26 @@ def check_product(product: dict[str, Any], plan: dict[str, Any], interval: str, 
             problems.append(f"trial amount is {trial_amount}, the intro payment is {plan['intro_amount'] * 100} cents")
     elif trial_days or trial_amount:
         problems.append("a yearly plan must have no trial (the intro offer is monthly only)")
+    return problems
+
+
+def _check_one_time(price: dict[str, Any], plan: dict[str, Any], currency: str) -> list[str]:
+    """One month, no autopay: a ONE-TIME product (no mandate) at the monthly price, with no trial."""
+    problems: list[str] = []
+    if price.get("type") != "one_time_price":
+        problems.append(f"not a one-time product (price type {price.get('type')!r}): it would set up autopay")
+    if price.get("price") != plan["monthly"] * 100:
+        problems.append(f"price is {price.get('price')} cents, the catalog says {plan['monthly'] * 100}")
+    if (price.get("currency") or "").upper() != currency:
+        problems.append(f"currency is {price.get('currency')}, expected {currency}")
+    if price.get("discount") or price.get("discount_bps"):
+        problems.append("a default discount is set: customers would pay less than the catalog price")
+    if price.get("purchasing_power_parity"):
+        problems.append("purchasing-power pricing is on: some countries would pay less than the catalog price")
+    if price.get("tax_inclusive"):
+        problems.append("tax-inclusive pricing is on, but the site says taxes are added at checkout")
+    if price.get("pay_what_you_want"):
+        problems.append("pay-what-you-want is on")
     return problems
 
 
@@ -152,9 +176,9 @@ def main(argv: list[str] | None = None) -> int:
     seen: dict[str, str] = {}
     for plan_id, by_interval in dodo_product_ids(settings).items():
         for interval, pid in by_interval.items():
-            label = f"{plan_id} {'monthly' if interval == 'month' else 'yearly'}"
+            label = f"{plan_id} {LABELS[interval]}"
             if not pid:
-                r.fail(f"{label}: no product id configured (DODO_PRODUCT_{plan_id.upper()}_{interval.upper()}LY)")
+                r.fail(f"{label}: no product id configured (DODO_PRODUCT_{plan_id.upper()}_{ENV_SUFFIX[interval]})")
                 continue
             if pid in seen:
                 r.fail(f"{label}: uses the same product id as {seen[pid]}")

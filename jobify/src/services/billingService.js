@@ -18,7 +18,7 @@ export const billingService = {
       method: "POST",
       body: {
         target: plan,
-        interval: interval === "yearly" ? "year" : "month",
+        interval: interval === "yearly" ? "year" : interval === "once" ? "once" : "month",   // once = one month, no autopay
         // The customer ticked "all payments are final and non-refundable"; the server records it with the payment.
         accepted_policy: acceptedPolicy === true,
         success_url: `${origin}/app/resume?checkout=success`,

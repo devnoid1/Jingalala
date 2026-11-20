@@ -116,19 +116,19 @@ function ProfileMenu({ collapsed }) {
  * allowance; a yearly purchase can hold more than one month, so the bar simply stays full.
  */
 function PlanCard({ onNavigate }) {
-  const { mode, plan, credits } = useApp();
+  const { mode, plan, credits, freeStart } = useApp();
   const allowance = plan?.credits || 0;
   const pct = allowance ? Math.max(0, Math.min(100, Math.round((credits / allowance) * 100))) : 0;
   const low = allowance > 0 && credits / allowance < 0.15;
   return (
     <div className="mx-2 mb-2 rounded-xl border border-line bg-white p-3">
-      <span className="block font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : "No plan"}</span>
+      <span className="block font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : freeStart ? "Welcome credits" : "No plan"}</span>
       <p className="mt-1.5 text-[13px] text-ink"><span className="tnum font-semibold">{credits.toLocaleString("en-US")}</span> <span className="text-muted">AI credits</span></p>
       {allowance > 0 && (
         <div className={cn("meter mt-2", low && "low")} role="img" aria-label={`${credits} of ${allowance} monthly credits left`}><i style={{ width: `${pct}%` }} /></div>
       )}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
-        <Link to={mode === "demo" ? SIGNUP_PATH : "/plans"} onClick={onNavigate} className="font-medium text-brand-deep underline-offset-4 hover:underline max-md:py-2">{mode === "demo" ? "Create account" : "Manage plan"}</Link>
+        <Link to={mode === "demo" ? SIGNUP_PATH : "/plans"} onClick={onNavigate} className="font-medium text-brand-deep underline-offset-4 hover:underline max-md:py-2">{mode === "demo" ? "Create account" : freeStart ? "Choose a plan" : "Manage plan"}</Link>
         <Link to="/pricing#credits" target="_blank" rel="noopener" className="text-muted hover:text-ink underline underline-offset-4 max-md:py-2">Credit costs</Link>
       </div>
     </div>
@@ -189,7 +189,8 @@ export default function DashboardLayout() {
   if (mode === "app" && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname)}`} replace />;
   if (mode === "app" && welcome === "checking") return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
-  // No free plan: until the account has an active Basic or Pro plan the app is closed and the plans page opens instead.
+  // No free plan: without access (an active plan, or a free start on the welcome credits) the app is closed and the
+  // plans page opens instead.
   // (Someone who has just paid is waiting for the payment webhook: AppProvider holds `needsPlan` back while it polls.)
   if (mode === "app" && subscriptionLoading) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && needsPlan) {

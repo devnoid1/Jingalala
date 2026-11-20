@@ -34,7 +34,7 @@ export default function PlansPage() {
 
   const message =
     checkout === "cancelled" ? "Checkout cancelled. You have not been charged."
-    : checkout === "required" ? "You're in. Jingalala has no free plan, so choose Basic or Pro to open your workspace."
+    : checkout === "required" ? (credits > 0 ? "Choose Basic or Pro, or one month with no autopay, to open your workspace." : "Your welcome credits are used up. Choose Basic or Pro, or one month with no autopay, to keep going.")
     : checkout === "pending" ? `Your payment is still being confirmed. If your plan does not appear within a few minutes, email ${SUPPORT_EMAIL}.`
     : checkout === "processing" ? `Your bank hasn't confirmed the payment yet (UPI can take a few minutes). Your plan switches on by itself as soon as it is confirmed, so please don't pay again. Reload this page in a few minutes; if nothing has changed after 30 minutes, email ${SUPPORT_EMAIL}.`
     : checkout === "failed" ? `That payment didn't go through, so no plan was started. If your bank or UPI app shows a debit for it, email ${SUPPORT_EMAIL} with the time and amount. You can choose a plan below to try again.`
@@ -56,7 +56,9 @@ export default function PlansPage() {
           <section aria-label="Your subscription" className="mt-6 mx-auto max-w-[860px] rounded-xl border border-line bg-white px-4 py-3 text-left grid gap-x-8 gap-y-2 sm:grid-cols-4">
             {[
               ["Current plan", plan.name],
-              ["Billing", subscription?.interval === "yearly" || subscription?.interval === "year" ? "Yearly" : "Monthly"],
+              ["Billing", subscription?.interval === "once"
+                ? `1 month, no autopay${subscription?.endsAt ? `, ends ${new Date(subscription.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`
+                : subscription?.interval === "yearly" || subscription?.interval === "year" ? "Yearly" : "Monthly"],
               ["Status", subscription?.status ? String(subscription.status).replace(/_/g, " ") : "active"],
               ["AI credits left", Number(credits).toLocaleString("en-US")],
             ].map(([k, v]) => (
@@ -75,7 +77,7 @@ export default function PlansPage() {
           {!hasApi
             ? "Prices shown are demo placeholders. No payment is taken in this build."
             : env.paymentsLive
-              ? `Prices are in ${POLICY.currency}; taxes are added at checkout. Plans renew until you cancel.`
+              ? `Prices are in ${POLICY.currency}; taxes are added at checkout. Plans renew until you cancel; a one-month payment does not renew.`
               : "Payments are in test mode right now: no real charge is made."}{" "}
           All payments are final and non-refundable.{" "}
           <Link to="/refund" className="underline hover:text-ink">Refund &amp; Cancellation Policy</Link>

@@ -1,7 +1,7 @@
 """Every database table, one module per feature. Import from here (or the old path `src.models`, an alias).
 
   base          Base, fit_to_columns
-  accounts      User, CreditTransaction, PaymentEvent, UserOnboarding
+  accounts      User, CreditTransaction, PaymentEvent, WelcomeGrant, UserOnboarding
   jobs          Job, UserJob, CatalogRefreshRun, CompanyLogo
   applications  Application, Contact
   candidate     CandidateProfile, CandidateExperience, CandidateProject
@@ -19,7 +19,7 @@ module for its feature (or a new one, added here); a model defined outside this 
 src/core/model_registry.py, or Alembic autogenerate will offer to drop its table."""
 
 from .base import Base, fit_to_columns
-from .accounts import User, CreditTransaction, PaymentEvent, UserOnboarding
+from .accounts import User, CreditTransaction, PaymentEvent, WelcomeGrant, UserOnboarding
 from .jobs import Job, UserJob, CatalogRefreshRun, CompanyLogo
 from .applications import Application, Contact
 from .candidate import CandidateProfile, CandidateExperience, CandidateProject
@@ -38,6 +38,7 @@ __all__ = [
     "User",
     "CreditTransaction",
     "PaymentEvent",
+    "WelcomeGrant",
     "UserOnboarding",
     "Job",
     "UserJob",

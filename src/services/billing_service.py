@@ -11,7 +11,7 @@ import hmac
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
@@ -28,6 +28,7 @@ from src.services.plan_catalog import (  # noqa: F401
     FREE_TIER,
     INTERVALS,
     LEGACY_TIERS,
+    PASS_DAYS,
     PLANS,
     RETIRED_TARGETS,
     credits_for,
@@ -83,6 +84,21 @@ def apply_purchase(db: Session, user: User, target: str, kind: str, interval: st
                     notes=f"{provider} {PLANS[target]['name']} ({'intro, ' if intro else ''}{interval}) +{granted} credits".strip())
         db.commit()
         return {"status": "success", "action": "subscription_activated", "tier": target, "credits": granted, "intro": bool(intro)}
+    if kind == "one_time" and target in PLANS:
+        # One month, no autopay: the monthly allowance and PASS_DAYS of access, extended (never shortened) by another one.
+        # Status "one_time" + current_period_end is what /me/subscription reads; no subscription.* event touches it.
+        now = datetime.utcnow()
+        running = (user.subscription_status or "").lower() == "one_time" and user.current_period_end and user.current_period_end > now
+        user.subscription_tier = target
+        user.subscription_status = "one_time"
+        user.current_period_end = (user.current_period_end if running else now) + timedelta(days=PASS_DAYS)
+        granted = credits_for(target, "once")
+        add_credits(db=db, user_id=user.id, amount=granted, action="one_time_month",
+                    reference_id=reference_id,
+                    notes=f"{provider} {PLANS[target]['name']} (1 month, no autopay) +{granted} credits".strip())
+        db.commit()
+        return {"status": "success", "action": "one_time_month", "tier": target, "credits": granted,
+                "until": user.current_period_end.isoformat()}
     if kind == "topup" and target in CREDIT_PACKS:
         granted = CREDIT_PACKS[target]["credits"]
         add_credits(db=db, user_id=user.id, amount=granted, action="credit_pack_topup",
@@ -203,9 +219,10 @@ def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webho
     plan_id = _event_plan(user, data)
 
     if event_type == "payment.succeeded":
-        kind = metadata.get("type") or ("subscription" if sub_id else "")
+        bought = plan_catalog.plan_for_dodo_product(settings, _event_product_id(data))
+        kind = metadata.get("type") or ("subscription" if sub_id else "one_time" if bought and bought[1] == "once" else "")
         target = normalize_target(metadata.get("target")) if kind == "topup" else (plan_id or "")
-        interval = metadata.get("interval") or (
+        interval = metadata.get("interval") or ("once" if kind == "one_time" else
             "year" if str(data.get("payment_frequency_interval", "")).lower().startswith("year") else "month")
         payment_id = data.get("payment_id") or data.get("id") or webhook_id
         if not payment_id:
@@ -289,7 +306,7 @@ def create_checkout_session(
     is_pack = target_clean in CREDIT_PACKS
     if interval not in INTERVALS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Invalid interval '{interval}'. Use 'month' or 'year'.")
+                            detail=f"Invalid interval '{interval}'. Use 'month', 'year' or 'once'.")
     if not is_plan and not is_pack:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -332,7 +349,7 @@ def create_checkout_session(
             "metadata": {
                 "user_id": str(user.id),
                 "target": target_clean,
-                "type": "subscription",
+                "type": "one_time" if interval == "once" else "subscription",
                 "interval": interval,
                 "accepted_policy": f"{NO_REFUND_POLICY_VERSION}:{datetime.now(timezone.utc).isoformat(timespec='seconds')}",
             },
@@ -349,7 +366,7 @@ def create_checkout_session(
                 return {
                     "checkout_url": dodo_data.get("checkout_url") or dodo_data.get("url"),
                     "session_id": dodo_data.get("session_id") or dodo_data.get("id"),
-                    "mode": "subscription",
+                    "mode": "payment" if interval == "once" else "subscription",
                     "provider": "dodo",
                 }
         except Exception as exc:
@@ -361,6 +378,8 @@ def create_checkout_session(
 
     # ── Real Stripe API Call ──────────────────────────────────────────────────
     if settings.billing_provider == "stripe" and settings.stripe_secret_key and not settings.stripe_secret_key.startswith("sk_test_mock"):
+        if interval == "once":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="One-month purchases are only available through Dodo.")
         stripe_mode = "subscription" if is_plan else "payment"
         unit_amount = int(amount_usd * 100)
         item_name = PLANS[target_clean]["name"] if is_plan else CREDIT_PACKS[target_clean]["name"]

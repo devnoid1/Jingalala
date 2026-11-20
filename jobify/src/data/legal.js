@@ -7,7 +7,7 @@
 import {
   SUPPORT_EMAIL, IDENTITY, POLICY, formatAddress, operatorName, grievanceEmail,
 } from "./business.js";
-import { PLANS } from "./plans.js";
+import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS } from "./plans.js";
 
 const UPDATED = "20 November 2026";
 
@@ -43,6 +43,7 @@ export const PRIVACY = {
         "What you give us: your resume or profile text, your job preferences, notes on applications, portfolio content, and your answers in the welcome flow.",
         "Optional contact details from the welcome flow: a WhatsApp number and a portfolio link, only if you enter them. We store the number as you typed it, we do not verify it, and we do not share it with employers or anyone else.",
         "Your activity: jobs you save or mark as applied, applications on your board, founders you unlock, and your credit balance and payment status.",
+        "Welcome credits: to give the free starting credits only once per email address, we keep a one-way hash of your email address after the credits are given, even if you delete your account. It cannot be turned back into your address.",
         "Referrals: if you sign up through someone's referral link, we record that their link brought you, and whether your account goes on to pay. The person who shared the link sees only counts (how many people signed up and how many paid), never your name or email. If you share your own link, we record the accounts it brought.",
         `Billing details from our payment partner: your name, email, billing country, plan, payment status and the payment and subscription IDs. We never see or store your card number; ${partner} collects it on its own checkout page.`,
         "Mail handled by your Jingalala address: messages sent to your personal Jingalala inbox address (name.xxxx@mail.jingalala.work), and the replies you send from it.",
@@ -160,7 +161,7 @@ export const TERMS = {
     {
       heading: "The service",
       paragraphs: [
-        "Jingalala is a paid digital service delivered online. It provides job search, resume tailoring, application tracking, an application inbox, founder contact lookup and related tools. You need an active Basic or Pro plan to use the app; there is no free plan. The demo workspace is open to everyone and uses sample data only.",
+        `Jingalala is a paid digital service delivered online. It provides job search, resume tailoring, application tracking, an application inbox, founder contact lookup and related tools. A new account with a verified email gets ${n(WELCOME_CREDITS)} AI credits once and can use the app until they are spent or it buys a plan; after that you need an active Basic or Pro plan or a one-month payment. There is no free plan. The demo workspace is open to everyone and uses sample data only.`,
         "We do not apply to jobs for you and we do not send email unless you press Send. We are not an employer or recruiter and do not guarantee interviews, offers or any outcome.",
       ],
     },
@@ -179,9 +180,11 @@ export const TERMS = {
       items: [
         `Basic costs ${usd(BASIC.monthly)} per month or ${usd(BASIC.yearly)} per year and adds ${n(BASIC.credits)} credits for each month of the plan. Pro costs ${usd(PRO.monthly)} per month or ${usd(PRO.yearly)} per year and adds ${n(PRO.credits)} credits for each month of the plan. A yearly payment adds twelve months of credits at once.`,
         `Intro offer: a new monthly subscriber can pay ${usd(BASIC.intro.amount)} (Basic) or ${usd(PRO.intro.amount)} (Pro) for the first ${BASIC.intro.days} days, with an introductory allowance of ${n(BASIC.intro.credits)} or ${n(PRO.intro.credits)} credits. After those ${BASIC.intro.days} days the plan renews automatically at the monthly price, and that month's credits are added when the payment is confirmed. The intro offer is for a customer's first subscription only. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
+        `Welcome credits: a new account with a verified email address gets ${n(WELCOME_CREDITS)} AI credits once, to try the product. They are given only once per email address, including after an account is deleted. While they last and before any purchase, you can use the app without a plan. They have no cash value, and this is a one-time starting balance, not a free plan.`,
         `Some actions cost credits (for example resume tailoring and founder unlock). The cost is shown before you spend it and is decided by our servers. Credits have no cash value, cannot be transferred or sold, and do not expire while your account is active.`,
         `Prices are in ${POLICY.currency}. Plans are billed in advance through ${partner}, ${POLICY.paymentPartnerRole}, and renew automatically every month or year until cancelled. Taxes are added at checkout where they apply. If a renewal payment fails, your plan may be paused until it succeeds.`,
         "We will tell you before a price change and it applies from your next renewal, not to a period you have already paid for.",
+        `One month, no autopay: you can instead pay the monthly price of a plan (${usd(BASIC.monthly)} for Basic, ${usd(PRO.monthly)} for Pro) once. It gives ${ONE_TIME_DAYS} days of the plan and that month's credits, sets up no mandate or automatic payment, and does not renew. Buying another while one is running adds ${ONE_TIME_DAYS} more days. It has no intro offer. You cannot buy one while a subscription is active; if you subscribe while one is running, the subscription replaces it and the days left are not carried over.`,
         "All payments are final and non-refundable, as set out in the Refund & Cancellation Policy, which is part of these terms. You must confirm that you have read it at checkout.",
         "Credits are restored automatically when a paid task fails or produces nothing. This restores credits; it is not a refund of money.",
         "You can cancel at any time to stop future charges. Cancelling does not refund anything already paid.",
@@ -251,6 +254,7 @@ export const REFUND = {
       items: [
         "The intro-week payment, whether or not you cancel afterwards.",
         "Monthly renewals and yearly plans, including a renewal you forgot to cancel before it was charged.",
+        "A one-month payment, including any days left on it when you subscribe.",
         "The unused part of a billing period, including after you cancel or delete your account.",
         "Unused credits. Credits have no cash value.",
         "Change of mind, not using the service, or not needing it any more.",
@@ -332,6 +336,7 @@ export const DELIVERY = {
       items: [
         "Your plan and credits are applied automatically when our payment partner confirms your payment. This is usually within a few minutes.",
         `If you take the intro offer, the first ${BASIC.intro.days} days include an introductory allowance of credits. The full monthly credits are added when the first full-price payment is confirmed. Each later monthly renewal adds that month's credits when the renewal payment is confirmed.`,
+        `A one-month payment gives access for ${ONE_TIME_DAYS} days from the moment it is confirmed (or from the end of a month you already have) and adds that month's credits at once. Nothing renews.`,
         "Open the app and refresh the page if your plan is not showing yet.",
       ],
     },

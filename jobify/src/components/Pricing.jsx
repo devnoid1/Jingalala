@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Check, Command, CreditCard, Flame } from "lucide-react";
 import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
-import { PLANS, introLabel, yearlyListPrice, yearlyMonthsFree, yearlyOffPercent } from "../data/plans.js";
+import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS, introLabel, yearlyListPrice, yearlyMonthsFree, yearlyOffPercent } from "../data/plans.js";
 import { POLICY } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
@@ -107,6 +107,10 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
           >
             Get Started
           </Link>
+          {/* One month, no autopay: a one-time payment for people who want to try it without a mandate. */}
+          <Link to={`/checkout?plan=${plan.id}&interval=once`} className="mt-2.5 block text-center font-body text-[13px] text-ink-2 underline underline-offset-4 hover:text-ink">
+            Or pay ${plan.monthly} once for {ONE_TIME_DAYS} days, no autopay
+          </Link>
           <p className="mt-3 text-center font-body text-[12px] leading-relaxed text-muted">
             All payments are final and non-refundable.{" "}
             <Link to="/refund" className="underline hover:text-ink">Read the policy</Link>
@@ -140,7 +144,7 @@ export default function Pricing() {
             One plan for your <span className="marker">whole job search.</span>
           </h1>
           <p className="mt-5 max-w-[540px] text-[16px] leading-relaxed text-ink-2">
-            Two plans, one difference: how many AI credits you get each month. There is no free plan.{" "}
+            Two plans, one difference: how many AI credits you get each month. There is no free plan, but a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try it.{" "}
             <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
           </p>
         </div>
@@ -149,7 +153,7 @@ export default function Pricing() {
       </div>
 
       <p className="mt-10 mx-auto text-center text-[13px] leading-relaxed text-muted max-w-[760px]">
-        Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel. All payments are final and non-refundable.{" "}
+        Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel; a one-month payment does not renew. All payments are final and non-refundable.{" "}
         <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>
       </p>
       </div>

@@ -10,6 +10,10 @@ drift. The server is authoritative for charging and granting. Prices live on the
 Intro offer ("first week $2, then $5/month"): a *paid trial* configured on the Dodo product's monthly price
 (`trial_period_days` = intro_days, `trial_amount` = intro_amount in cents). The trial payment grants `intro_credits`;
 the first full-price payment after it grants the full monthly allowance. Yearly plans have no intro.
+
+One month, no autopay (interval "once", added 2026-11-20): a ONE-TIME Dodo product at the monthly price, so no mandate
+or subscription is created. It grants the monthly allowance and opens the app for PASS_DAYS; buying another while one
+is running extends it. It has no intro week and never renews.
 """
 from __future__ import annotations
 
@@ -18,7 +22,8 @@ from typing import Any, Dict, Optional, Tuple
 # "No plan": stored on accounts that never subscribed or whose subscription ended. Not a sold plan, no credits attached.
 FREE_TIER = "free"
 
-INTERVALS = ("month", "year")
+INTERVALS = ("month", "year", "once")
+PASS_DAYS = 30                       # how long one "once" purchase keeps the app open
 
 PLANS: Dict[str, Dict[str, Any]] = {
     "basic": {
@@ -74,12 +79,12 @@ def normalize_target(target: Optional[str]) -> str:
 
 def plan_price_usd(plan_id: str, interval: str) -> int:
     plan = PLANS[plan_id]
-    return plan["yearly"] if interval == "year" else plan["monthly"]
+    return plan["yearly"] if interval == "year" else plan["monthly"]          # "once" costs the monthly price
 
 
 def credits_for(plan_id: str, interval: str = "month", intro: bool = False) -> int:
     """Credits one payment grants. Plan credits are monthly; a yearly purchase grants twelve months at once; the paid-trial
-    payment of a monthly plan grants only the introductory allowance."""
+    payment of a monthly plan grants only the introductory allowance; a one-month purchase ("once") grants one month."""
     plan = PLANS[plan_id]
     if intro and interval == "month":
         return plan["intro_credits"]
@@ -112,16 +117,17 @@ def dodo_base_url(environment: Optional[str]) -> str:
 
 
 def dodo_product_ids(cfg: Any) -> Dict[str, Dict[str, Optional[str]]]:
-    """Dodo product ids (dashboard -> Products) per plan and interval, read from settings. Monthly and yearly are separate
-    Dodo products. A missing id is None (checkout answers 503 for it)."""
+    """Dodo product ids (dashboard -> Products) per plan and interval, read from settings. Monthly, yearly and one-month
+    ("once", a one-time product) are separate Dodo products. A missing id is None (checkout answers 503 for it)."""
     return {
-        "basic": {"month": getattr(cfg, "dodo_product_basic_monthly", None), "year": getattr(cfg, "dodo_product_basic_yearly", None)},
-        "pro": {"month": getattr(cfg, "dodo_product_pro_monthly", None), "year": getattr(cfg, "dodo_product_pro_yearly", None)},
+        plan: {"month": getattr(cfg, f"dodo_product_{plan}_monthly", None), "year": getattr(cfg, f"dodo_product_{plan}_yearly", None),
+               "once": getattr(cfg, f"dodo_product_{plan}_once", None)}
+        for plan in ("basic", "pro")
     }
 
 
 def dodo_product_id(cfg: Any, plan_id: str, interval: str) -> Optional[str]:
-    return dodo_product_ids(cfg).get(plan_id, {}).get("year" if interval == "year" else "month")
+    return dodo_product_ids(cfg).get(plan_id, {}).get(interval if interval in INTERVALS else "month")
 
 
 def plan_for_dodo_product(cfg: Any, product_id: Optional[str]) -> Optional[Tuple[str, str]]:

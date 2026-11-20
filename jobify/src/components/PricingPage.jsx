@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, ArrowRight } from "lucide-react";
 import Section from "./Section.jsx";
 import Pricing from "./Pricing.jsx";
-import { PLANS, CREDIT_COSTS } from "../data/plans.js";
+import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS, CREDIT_COSTS } from "../data/plans.js";
 import { POLICY, SUPPORT_EMAIL } from "../data/business.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 
@@ -43,7 +43,7 @@ export default function PricingPage() {
             <p className="kicker"><b>What you get after you pay</b></p>
             <h2 className="mt-8 font-display text-card-h3 text-ink">Here is exactly what a plan delivers.</h2>
             <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
-              Jingalala is a digital service. There is no free plan, so look before you pay: the{" "}
+              Jingalala is a digital service. There is no free plan, but a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try the real product. You can also look before you sign up: the{" "}
               <Link to="/demo/resume" className="link">demo workspace</Link> shows the product with sample data and needs no sign-up.
               After you pay, this is what you receive.
             </p>
@@ -111,6 +111,7 @@ export default function PricingPage() {
                 `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
                 `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,
                 "Plans renew automatically at the end of each month or year until you cancel. You pay in advance for the period.",
+                `One month, no autopay: pay $${BASIC.monthly} (Basic) or $${PRO.monthly} (Pro) once for ${ONE_TIME_DAYS} days and that month's credits. No mandate is set up and it does not renew; buy again or subscribe when it ends.`,
                 `Payments are taken by ${POLICY.paymentPartner}, ${POLICY.paymentPartnerRole}, on its secure checkout page. Jingalala never sees or stores your card details.`,
                 "Cancel any time, and you will not be charged again. Cancelling stops future charges; it does not refund anything already paid.",
                 "All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm that you have read this before you pay.",

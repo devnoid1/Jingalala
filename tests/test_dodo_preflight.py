@@ -199,3 +199,26 @@ def test_development_without_a_key_still_gets_the_simulated_checkout(monkeypatch
     monkeypatch.setattr(settings, "dodo_payments_api_key", None)
     monkeypatch.setattr(settings, "env", "development")
     assert "mock-checkout" in billing_service.create_checkout_session(None, _buyer(), "pro", accepted_policy=True)["checkout_url"]
+
+
+# ── one month, no autopay (one-time products) ─────────────────────────────────────────────────────────────
+
+def one_time(plan, **price_overrides):
+    price = {"type": "one_time_price", "currency": "USD", "price": plan["monthly"] * 100, "discount": 0,
+             "purchasing_power_parity": False, "tax_inclusive": False, "pay_what_you_want": False}
+    price.update(price_overrides)
+    return {"is_recurring": False, "tax_category": "saas", "price": price}
+
+
+@pytest.mark.parametrize("plan_id", ["basic", "pro"])
+def test_a_one_time_month_configured_like_the_catalog_passes(plan_id):
+    assert pf.check_product(one_time(PLANS[plan_id]), PLANS[plan_id], "once") == []
+
+
+def test_a_one_time_month_that_would_set_up_autopay_or_charge_another_price_is_caught():
+    basic = PLANS["basic"]
+    assert any("autopay" in p for p in pf.check_product(product(basic, "month"), basic, "once"))   # a subscription product
+    assert any("price is" in p for p in pf.check_product(one_time(basic, price=800), basic, "once"))
+    for override, word in ((dict(tax_inclusive=True), "tax"), (dict(pay_what_you_want=True), "pay-what"),
+                           (dict(purchasing_power_parity=True), "purchasing"), (dict(discount=10), "discount")):
+        assert any(word in p for p in pf.check_product(one_time(basic, **override), basic, "once")), override

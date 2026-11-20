@@ -88,7 +88,7 @@
     },
     {
       "q": "How much does Jingalala cost?",
-      "a": "Basic is $5 per month or $50 per year with 500 credits a month. Pro is $8 per month or $80 per year with 1,500 credits a month. Prices are in USD, taxes are added at checkout, and payments are handled by Dodo Payments. Plans renew automatically until you cancel.",
+      "a": "Basic is $5 per month or $50 per year with 500 credits a month. Pro is $8 per month or $80 per year with 1,500 credits a month. Prices are in USD, taxes are added at checkout, and payments are handled by Dodo Payments. Plans renew automatically until you cancel. You can also pay $5 or $8 once for 30 days with no autopay. A new account starts with 280 AI credits to try it.",
       "link": "/pricing"
     },
     {
@@ -98,7 +98,7 @@
     },
     {
       "q": "Can I try Jingalala before paying?",
-      "a": "Yes, in two ways. Open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $2 (Basic) or $3 (Pro) before the plan renews. Jingalala has no free plan.",
+      "a": "Yes. A new account starts with 280 AI credits, so you can use the real product until they run out and then choose a plan. You can also open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $2 (Basic) or $3 (Pro) before the plan renews. If you would rather not set up autopay, pay $5 (Basic) or $8 (Pro) once for 30 days; it does not renew. Jingalala has no free plan.",
       "link": "/demo/resume"
     },
     {

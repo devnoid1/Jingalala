@@ -11,7 +11,7 @@ they always have a real user row.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException, Query
@@ -23,6 +23,7 @@ from src.api.contract import iso_utc, scoped
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.config import settings
 from src.core.analytics import capture
+from src.core.auth import welcome
 from src.core.auth.supabase_auth import on_user_created
 from src.jobify.jobs import rank_cache
 from src.jobify.jobs import service as jj
@@ -65,18 +66,31 @@ def get_me(user: User = CURRENT_USER) -> dict[str, Any]:
 
 
 @router.get("/me/subscription")
-def get_subscription(user: User = CURRENT_USER) -> dict[str, Any]:
+def get_subscription(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     plan = PLAN_BY_TIER.get((user.subscription_tier or "").lower())
-    status = STATUS_BY_SUB.get((user.subscription_status or "").lower(), "none") if plan else "none"
+    raw = (user.subscription_status or "").lower()
+    one_time = raw == "one_time"
+    if one_time:
+        # One month, no autopay (plan_catalog.PASS_DAYS): open until current_period_end, then closed. It never renews.
+        until = user.current_period_end
+        status = "active" if plan and until and until > datetime.now(UTC).replace(tzinfo=None) else ("cancelled" if plan else "none")
+    else:
+        status = STATUS_BY_SUB.get(raw, "none") if plan else "none"
+    paid_access = bool(plan and status == "active")
+    # Free start: a new account's welcome credits open the app until they are spent or the account pays (welcome.py).
+    free_start = not paid_access and not user.is_superuser and welcome.has_free_start(db, user)
     return {
         "plan": plan,
-        "interval": "monthly",  # no interval column yet; set by the Phase 7 billing webhook
+        "interval": "once" if one_time else "monthly",  # no interval column for subscriptions yet
         "status": status,
-        # There is no free plan: the app is open only to an active plan (admins excepted). A payment that failed
-        # (past_due) pauses access until it succeeds, as the Terms say. The frontend sends everyone else to /plans.
-        "access": bool(user.is_superuser or (plan and status == "active")),
+        # There is no free plan: the app is open to an active plan, a free start (welcome credits left, never paid) and
+        # admins. A payment that failed (past_due) pauses access until it succeeds, as the Terms say. The frontend sends
+        # everyone else to /plans.
+        "access": bool(user.is_superuser or paid_access or free_start),
+        "freeStart": free_start,
         "creditsRemaining": user.credits_balance or 0,
-        "renewsAt": iso_utc(user.current_period_end),
+        "renewsAt": None if one_time else iso_utc(user.current_period_end),
+        "endsAt": iso_utc(user.current_period_end) if one_time else None,
     }
 
 

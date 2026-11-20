@@ -1,6 +1,7 @@
 /**
- * Plans. Jingalala has NO free plan: Basic and Pro are the only ways in (new accounts get no credits; see
- * DEFAULT_SIGNUP_CREDITS in the backend). The home page, /pricing, /plans and checkout all render from this list.
+ * Plans. Jingalala has NO free plan: Basic and Pro are what is sold. A new account with a verified email starts with
+ * WELCOME_CREDITS once (a one-time starting balance, not a plan; see welcome.py in the backend) and can use the app
+ * until they are spent. The home page, /pricing, /plans and checkout all render from this list.
  *
  * The backend mirrors id / monthly / yearly / credits / intro in src/services/plan_catalog.py and is authoritative for
  * charging and granting; tests/test_billing_catalog.py fails if the two drift. The Dodo products must match too: the
@@ -10,6 +11,15 @@
  * Only list what the product really does. Nothing is gated by plan except the monthly credit allowance, so that is the
  * one thing Pro adds. Prices, percentages and counts below are derived, never typed, so they cannot drift or be inflated.
  */
+
+/**
+ * One month, no autopay: a ONE-TIME payment of the plan's monthly price that opens the app for this many days and adds one
+ * month of credits. No mandate, no renewal, no intro week. Mirrors PASS_DAYS in src/services/plan_catalog.py (tested).
+ */
+export const ONE_TIME_DAYS = 30;
+
+/** AI credits a NEW account with a verified email gets once, to try the product. Mirrors settings.welcome_credits (tested). */
+export const WELCOME_CREDITS = 280;
 
 /** What the credit-spending actions cost, shown on /pricing. tests/test_site_compliance.py ties it to credit_service. */
 export const CREDIT_COSTS = [

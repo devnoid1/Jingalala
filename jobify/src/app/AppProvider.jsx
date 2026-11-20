@@ -97,13 +97,15 @@ export function AppProvider({ children }) {
       isSignedIn: mode === "demo" || !!isSignedIn,
       signOut: () => { clearAll(); return signOut({ redirectUrl: "/" }); },
       subscription: activeSub,
-      // There is no free plan: a signed-in account without an active plan (admins excepted, the server says so) is sent to /plans.
+      // There is no free plan: a signed-in account without access (no active plan and no free start; the server says so) is sent to /plans.
       subscriptionLoading: mode === "app" && live && !!isSignedIn && subState === "loading",
       needsPlan: mode === "app" && live && !!isSignedIn && subState === "ready" && serverSub?.access === false && !checkoutPending,
       checkoutPending,
       setSubscription,
       refreshSubscription,
       plan: effectivePlan,
+      // Free start: a new account using its welcome credits (no plan yet). Only the server decides it.
+      freeStart: live && serverSub?.freeStart === true,
       credits,
       spendCredits,
       toasts,

@@ -4,7 +4,7 @@ import { Check, X, ArrowRight } from "lucide-react";
 import Section from "./Section.jsx";
 import PageHeader from "./PageHeader.jsx";
 import IdentityList from "./BusinessIdentity.jsx";
-import { PLANS } from "../data/plans.js";
+import { WELCOME_CREDITS, PLANS } from "../data/plans.js";
 import { POLICY } from "../data/business.js";
 import { usePageTitle } from "../hooks/usePageTitle.js";
 
@@ -86,7 +86,7 @@ export default function AboutPage() {
           <div className="lg:col-span-7">
             <h2 className="font-display text-card-h3 text-ink">How Jingalala earns money</h2>
             <p className="mt-4 font-body text-[15.5px] text-ink-2 leading-[1.7]">
-              Jingalala is a paid service with no free plan. Basic costs ${BASIC.monthly} per month or ${BASIC.yearly} per year and adds{" "}
+              Jingalala is a paid service with no free plan; a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try it. Basic costs ${BASIC.monthly} per month or ${BASIC.yearly} per year and adds{" "}
               {BASIC.credits.toLocaleString("en-US")} credits a month; Pro costs ${PRO.monthly} per month or ${PRO.yearly} per year and adds{" "}
               {PRO.credits.toLocaleString("en-US")}. Those subscriptions are our only source of income: we do not sell data, run ads or take
               commission from employers. All payments are final and non-refundable, and you can cancel any time to stop future charges. Payments are handled

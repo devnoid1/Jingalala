@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.core.config import settings
-from src.core.models import CreditTransaction, User
+from src.core.models import User
 
 log = logging.getLogger(__name__)
 
@@ -161,15 +161,19 @@ def user_for(db: Session, claims: dict[str, Any]) -> User:
 
 
 def _provision(db: Session, sub: str, email: str, claims: dict[str, Any]) -> User:
-    credits = settings.signup_credits   # 0 in production: no free plan
+    # `email` is non-empty only when the provider verified it (user_for). Only then can the welcome credits be given, and
+    # only once per address ever (src/core/auth/welcome.py); an unverified sign-up starts at 0 and must choose a plan.
+    from src.core.auth import welcome
+
+    grant = welcome.eligible(db, email)
+    credits = settings.welcome_credits if grant else 0
     user = User(auth_user_id=sub, email=email or f"{sub}@auth.user", full_name=_display_name(claims, email),
                 hashed_password="", subscription_tier="free", credits_balance=credits, is_active=True, is_superuser=False)
     try:
         db.add(user)
         db.flush()
-        if credits > 0:   # no free plan: by default there is no welcome balance, so no "welcome bonus" row either
-            db.add(CreditTransaction(user_id=user.id, amount=credits, balance_after=credits, action="welcome_bonus",
-                                     notes="Complimentary signup credits"))
+        if grant:
+            welcome.record(db, user, email, credits)
         db.commit()
     except IntegrityError:          # two first requests raced: the other one created the user
         db.rollback()
