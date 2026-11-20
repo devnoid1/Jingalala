@@ -11,6 +11,7 @@
   portfolio     Portfolio, CandidateKnowledgeChunk, PortfolioChatLog
   chat          ChatConversation, ChatMessage
   rag           RagChunk, RagQuery
+  referrals     ReferralCode, Referral
   legacy        OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 Importing this package imports every module, so all tables are on Base.metadata. A new table goes in the
@@ -28,6 +29,7 @@ from .mail import MailboxAccount, GmailSendAccount, OutreachSend, InboundRecruit
 from .portfolio import Portfolio, CandidateKnowledgeChunk, PortfolioChatLog
 from .chat import ChatConversation, ChatMessage
 from .rag import RagChunk, RagQuery
+from .referrals import ReferralCode, Referral
 from .legacy import OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 __all__ = [
@@ -68,6 +70,8 @@ __all__ = [
     "ChatMessage",
     "RagChunk",
     "RagQuery",
+    "ReferralCode",
+    "Referral",
     "OutreachRecord",
     "ProcessingResult",
     "PipelineMetric",

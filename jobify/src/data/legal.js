@@ -9,7 +9,7 @@ import {
 } from "./business.js";
 import { PLANS } from "./plans.js";
 
-const UPDATED = "19 November 2026";
+const UPDATED = "20 November 2026";
 
 const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
@@ -43,6 +43,7 @@ export const PRIVACY = {
         "What you give us: your resume or profile text, your job preferences, notes on applications, portfolio content, and your answers in the welcome flow.",
         "Optional contact details from the welcome flow: a WhatsApp number and a portfolio link, only if you enter them. We store the number as you typed it, we do not verify it, and we do not share it with employers or anyone else.",
         "Your activity: jobs you save or mark as applied, applications on your board, founders you unlock, and your credit balance and payment status.",
+        "Referrals: if you sign up through someone's referral link, we record that their link brought you, and whether your account goes on to pay. The person who shared the link sees only counts (how many people signed up and how many paid), never your name or email. If you share your own link, we record the accounts it brought.",
         `Billing details from our payment partner: your name, email, billing country, plan, payment status and the payment and subscription IDs. We never see or store your card number; ${partner} collects it on its own checkout page.`,
         "Mail handled by your Jingalala address: messages sent to your personal Jingalala inbox address (name.xxxx@mail.jingalala.work), and the replies you send from it.",
         "Technical data: request logs with a trace ID, error details, IP address and browser type, kept for security and debugging.",
@@ -107,7 +108,7 @@ export const PRIVACY = {
     {
       heading: "Cookies and browser storage",
       paragraphs: [
-        "We use your sign-in session and product preferences in browser storage. When configured, PostHog is used for product analytics; analytics is on by default after the notice is shown, and you can turn it off at any time using Privacy settings in the footer or account menu. We do not use advertising cookies, autocapture, or session replay. PostHog receives page paths and defined product/API events, not form values or page contents.",
+        "We use your sign-in session and product preferences in browser storage. If you open a referral link, its code is kept in browser storage for up to 30 days, or until you sign in. When configured, PostHog is used for product analytics; analytics is on by default after the notice is shown, and you can turn it off at any time using Privacy settings in the footer or account menu. We do not use advertising cookies, autocapture, or session replay. PostHog receives page paths and defined product/API events, not form values or page contents.",
       ],
     },
     {

@@ -235,6 +235,9 @@ class Settings(BaseSettings):
     chat_reasoning: bool = False
     chat_reasoning_max_tokens: int = 4096
     chat_max_tokens: int = 1024
+    # Referral links (src/jobify/referrals): a new account can be credited to the person whose link brought it, but only
+    # within this many hours of the account being created (an existing user opening someone's link changes nothing).
+    referral_claim_window_hours: int = 72
     tailor_max_tokens: int = 6000            # a whole tailored resume as JSON (chat replies are far shorter)
     tailor_temperature: float = 0.2          # structured output: stay close to the profile
     # Resume runs (tailor, refine, import, review) never let the model "think" first, whatever CHAT_REASONING says:

@@ -711,6 +711,30 @@ def cmd_founders_import(args):
         db.close()
 
 
+def cmd_referrals(args):
+    """Who shared their referral link: sign-ups and paying customers per referrer (read only)."""
+    from src.database import SessionLocal
+    from src.jobify.referrals import service as referrals
+
+    db = SessionLocal()
+    try:
+        out = referrals.admin_report(db, detail=args.detail)
+    finally:
+        db.close()
+    if not out["referrers"]:
+        print("No referrals yet.")
+        return
+    print(f"{'referrer':<40} {'code':<10} {'signups':>7} {'paid':>5} {'payments':>8} {'paid USD':>9}")
+    for e in out["referrers"]:
+        print(f"{(e['email'] or '(no email) user ' + str(e['userId']))[:40]:<40} {e['code']:<10} {e['signups']:>7} "
+              f"{e['paid']:>5} {e['payments']:>8} {e['paidUsdCents'] / 100:>9.2f}")
+        for r in e.get("referred", []):
+            print(f"    {(r['email'] or 'user ' + str(r['userId']))[:36]:<36} joined {(r['joinedAt'] or '')[:10]}  "
+                  f"plan {r['plan'] or '-'} ({r['status'] or '-'})  payments {r['payments']}  ${r['paidUsdCents'] / 100:.2f}")
+    t = out["totals"]
+    print(f"{t['referrers']} referrers, {t['signups']} sign-ups, {t['paid']} paid, ${t['paidUsdCents'] / 100:.2f} paid in total")
+
+
 def cmd_founders_dedupe(args):
     """Merge portfolio companies that were imported twice (same name, e.g. Lenskart). Dry run unless --apply."""
     from src.database import SessionLocal
@@ -924,6 +948,7 @@ COMMANDS = {
     "founders-import": cmd_founders_import,
     "founders-enrich": cmd_founders_enrich,
     "founders-dedupe": cmd_founders_dedupe,
+    "referrals": cmd_referrals,
     "job-logos": cmd_job_logos,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
@@ -1012,6 +1037,8 @@ def main():
     # VC Intelligence subparsers
     subparsers.add_parser("vc-seed-100", help="Seed 100 global VC firms into DB across 6 regions")
     subparsers.add_parser("founders-import", help="Import all repo founder/startup datasets into the Founders tables")
+    p_ref = subparsers.add_parser("referrals", help="Who shared their referral link: sign-ups and paying customers per referrer")
+    p_ref.add_argument("--detail", action="store_true", help="Also list each referred account (email, plan, payments)")
     p_dedupe = subparsers.add_parser("founders-dedupe", help="Merge companies imported twice, e.g. Lenskart (dry run unless --apply)")
     p_dedupe.add_argument("--apply", action="store_true", help="Merge the rows (default: only list them)")
     p_dedupe.add_argument("--exclude", action="append", default=[], metavar="NAME",

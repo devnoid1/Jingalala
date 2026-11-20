@@ -71,6 +71,9 @@ class PaymentEvent(Base):
     event_key = Column(String(255), nullable=False)      # e.g. "payment:pay_123" (what was granted for)
     event_type = Column(String(100), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    # What a payment came to in US cents, tax included (Dodo's USD settlement), when the provider told us; NULL for
+    # subscription-state events, older rows and payments we can't read in dollars. Read by the referral report.
+    amount_usd_cents = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

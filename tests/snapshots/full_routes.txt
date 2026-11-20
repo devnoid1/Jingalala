@@ -4,6 +4,7 @@ POST /api/accelerators/mine-and-outreach
 POST /api/accelerators/sync-jobs
 GET /api/action-queue
 GET /api/admin/catalog-runs
+GET /api/admin/referrals
 GET /api/agents/companies
 POST /api/agents/daily
 POST /api/agents/interview-prep
@@ -180,6 +181,8 @@ PUT /api/me/onboarding
 GET /api/me/profile
 PUT /api/me/profile
 POST /api/me/profile/resume
+GET /api/me/referral
+POST /api/me/referral/claim
 GET /api/me/resume-profile
 PUT /api/me/resume-profile
 POST /api/me/resume-profile/import
