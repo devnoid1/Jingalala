@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, BookOpen, Check, CheckCircle2, ChevronDown, Copy, HelpCircle, Loader2, MessageSquareQuote, Mic, MicOff, RefreshCw, Sparkles, Target } from "lucide-react";
 import { useApp } from "../AppProvider.jsx";
@@ -83,11 +83,17 @@ function Coach({ jobId }) {
   const [stalled, setStalled] = useState(false);
   const [active, setActive] = useState(null);
   const practiceRef = useRef(null);
-  // On phones and tablets the practice box sits below the question list: bring it into view when a question is picked.
+  // On narrow screens, move focus to the practice panel after the selected question renders.
   const pick = (id) => {
     setActive(id);
     if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) {
-      requestAnimationFrame(() => practiceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      requestAnimationFrame(() => {
+        const panel = practiceRef.current;
+        if (!panel) return;
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        panel.focus({ preventScroll: true });
+        panel.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+      });
     }
   };
   const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
@@ -175,9 +181,7 @@ function Coach({ jobId }) {
               {pack.demo && <p className="text-[12px] text-muted">Sample prep pack in the demo workspace. Your own uses your resume and the real posting.</p>}
             </section>
             <div className="flex flex-col gap-5 min-w-0">
-              <div ref={practiceRef} className="scroll-mt-4">
-                {question && <Practice key={question.id} jobId={jobId} q={question} costs={costs} attempts={state.attempts?.[question.id] || []} onScored={onScored} mode={mode} />}
-              </div>
+              {question && <Practice key={question.id} panelRef={practiceRef} jobId={jobId} q={question} costs={costs} attempts={state.attempts?.[question.id] || []} onScored={onScored} mode={mode} />}
               <Extras jobId={jobId} pack={pack} onPick={pick} />
             </div>
           </div>
@@ -246,8 +250,9 @@ function QuestionCard({ q, active, best, tries, onSelect }) {
 
 const Speech = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
-function Practice({ jobId, q, costs, attempts, onScored, mode }) {
+function Practice({ panelRef, jobId, q, costs, attempts, onScored, mode }) {
   const { plan, credits, toast, spendCredits } = useApp();
+  const questionHeadingId = useId();
   const draftKey = `interview:draft:${jobId}:${q.id}`;
   const [text, setText] = useState(() => readStore(draftKey, ""));
   const [sending, setSending] = useState(false);
@@ -303,9 +308,9 @@ function Practice({ jobId, q, costs, attempts, onScored, mode }) {
   };
 
   return (
-    <section aria-label="Practise this question" className="rounded-xl border border-line p-4">
+    <section ref={panelRef} tabIndex={-1} aria-labelledby={questionHeadingId} className="scroll-mt-4 rounded-xl border border-line p-4">
       <p className="text-[11.5px] text-muted">{KIND[q.kind] || "Question"} · practise out loud, then write or dictate what you said</p>
-      <h2 className="mt-1 text-[15px] font-semibold leading-snug">{q.text}</h2>
+      <h2 id={questionHeadingId} className="mt-1 text-[15px] font-semibold leading-snug">{q.text}</h2>
       <Textarea aria-label="Your answer" value={text} onChange={(e) => setText(e.target.value)} placeholder="Say it as you would in the interview: the situation, what you did, and what changed because of it."
         className="mt-3 min-h-[150px] text-[13px]" />
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
