@@ -6,6 +6,7 @@ import { Button } from "../ui.jsx";
 import { useAuthState } from "../../lib/auth.jsx";
 import { hasAuthConfig, supabase } from "../../lib/supabase.js";
 import { env } from "../../config/env.js";
+import { getPlan } from "../../data/plans.js";
 
 /** Shown when sign-in can't work: this build has no Supabase keys. */
 function AuthUnavailable() {
@@ -83,6 +84,29 @@ function AuthPanel({ redirect }) {
   );
 }
 
+/** What happens after the account exists. Shown on sign-up so nobody is surprised by the questions or the plans step. */
+const NEXT_STEPS = [
+  ["Create your account", "Google or LinkedIn, one click"],
+  ["Answer two quick questions", "So jobs are scored for you"],
+  ["Choose a plan", "Nothing is charged before this step"],
+];
+
+function NextSteps({ planName }) {
+  return (
+    <ol aria-label="What happens next" className="w-full max-w-[380px] space-y-2.5 px-1">
+      {NEXT_STEPS.map(([title, hint], i) => (
+        <li key={title} className="flex items-start gap-3">
+          <span className={`mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${i === 0 ? "bg-brand text-white" : "border border-line-strong bg-white text-ink-2"}`} aria-hidden="true">{i + 1}</span>
+          <p className="text-[13px] leading-snug text-ink-2">
+            <span className="font-medium text-ink">{i === 2 && planName ? `Confirm your ${planName} plan` : title}</span>
+            <span className="text-muted"> · {hint}</span>
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Split-screen sign-in. Authentication is Supabase Auth with Google and LinkedIn; an account is created on first sign-in. */
 export default function SignInPage() {
   const [params] = useSearchParams();
@@ -90,6 +114,17 @@ export default function SignInPage() {
   const mode = params.get("mode") === "signup" ? "signup" : "signin";
   const raw = params.get("redirect_to") || "/app/resume";
   const redirect = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/app/resume"; // same-origin paths only
+
+  // Arrived from a plan card ("Get Started" on /pricing): remember which plan so the page can say so and checkout opens on it.
+  const picked = (() => {
+    try {
+      const u = new URL(redirect, window.location.origin);
+      return u.pathname === "/checkout" ? getPlan(u.searchParams.get("plan")) : null;
+    } catch { return null; }
+  })();
+  const other = new URLSearchParams(params);   // keeps redirect_to when switching between sign-in and sign-up
+  if (mode === "signup") other.delete("mode"); else other.set("mode", "signup");
+  const otherMode = `/signin${other.toString() ? `?${other}` : ""}`;
 
   useEffect(() => { document.title = `${mode === "signup" ? "Sign up" : "Sign in"} · Jingalala`; }, [mode]);
   if (isLoaded && isSignedIn) return <Navigate to={redirect} replace />;
@@ -113,14 +148,28 @@ export default function SignInPage() {
         <div className="lg:hidden"><Logo variant="nav" /></div>
 
         <div className="text-center">
-          <h1 className="font-display text-[28px]">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
-          <p className="mt-1 text-[13px] text-muted">Your account is created the first time you sign in.</p>
+          <h1 className="font-display text-[28px]">
+            {mode === "signup" ? (picked ? `Create your account to start ${picked.name}` : "Create your account") : "Welcome back"}
+          </h1>
+          <p className="mt-1 text-[13px] text-muted">
+            {mode === "signup"
+              ? "Sign up with Google or LinkedIn. You choose a plan right after, and nothing is charged until you do."
+              : "Sign in to pick up where you left off. New here? Signing in with Google or LinkedIn creates your account."}
+          </p>
         </div>
 
         {hasAuthConfig ? <AuthPanel redirect={redirect} /> : <AuthUnavailable />}
 
-        <div className="text-[12.5px] text-ink-2 flex gap-4">
+        {mode === "signup" && hasAuthConfig && <NextSteps planName={picked?.name} />}
+
+        <p className="text-[13px] text-ink-2">
+          {mode === "signup" ? "Already have an account?" : "New to Jingalala?"}{" "}
+          <Link to={otherMode} replace className="font-medium text-brand-deep underline underline-offset-4">{mode === "signup" ? "Sign in" : "Create an account"}</Link>
+        </p>
+
+        <div className="text-[12.5px] text-ink-2 flex flex-wrap justify-center gap-x-4">
           <Link to="/demo/resume" className="underline inline-flex items-center min-h-[44px]">Try the demo workspace</Link>
+          <Link to="/pricing" className="underline inline-flex items-center min-h-[44px]">See pricing</Link>
           <Link to="/" className="underline inline-flex items-center min-h-[44px]">Back to home</Link>
         </div>
       </main>

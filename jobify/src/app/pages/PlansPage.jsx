@@ -1,34 +1,45 @@
 import React, { useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuthState } from "../../lib/auth.jsx";
 import { ArrowLeft, LogOut } from "lucide-react";
 import { PlanCards } from "../../components/Pricing.jsx";
 import { POLICY, SUPPORT_EMAIL } from "../../data/business.js";
 import { env, hasApi } from "../../config/env.js";
 import { useApp } from "../AppProvider.jsx";
+import { useWelcomeGate, welcomeUrl } from "../../lib/welcomeGate.js";
+import { SIGNUP_PATH } from "../../data/routes.js";
+import { Skeleton } from "../ui.jsx";
 
 /**
- * Plan selection. Jingalala has no free plan: this is where a signed-in account without a plan lands (the app redirects
- * here), and where "Get Started" leads. The cards are the same component as the home page and /pricing, and each button
- * goes straight to /checkout for that plan and billing period.
+ * Plan selection, the step AFTER sign-up. Jingalala has no free plan: a signed-in account without a plan lands here (the
+ * app redirects here once the welcome questions are done). "Get Started" on the public site goes to sign-up first, so this
+ * page is only for signed-in people; anyone else is sent to create an account and returned here. The cards are the same
+ * component as /pricing, and each button goes straight to /checkout for that plan and billing period.
  */
 export default function PlansPage() {
   const [params] = useSearchParams();
-  const { isSignedIn, user: authUser, signOut } = useAuthState();
+  const { isLoaded, isSignedIn, user: authUser, signOut } = useAuthState();
   const email = authUser?.email;
   const checkout = params.get("checkout");
-  const { mode, plan, subscription, credits } = useApp();
+  const { mode, plan, subscription, credits, user: appUser } = useApp();
+  const { pathname, search } = useLocation();
+  // The welcome questions come before the plans (lib/welcomeGate.js), then the person returns here.
+  const welcome = useWelcomeGate({ enabled: isLoaded && isSignedIn, userId: appUser?.id });
 
   useEffect(() => { document.title = "Choose your plan · Jingalala"; }, []);
 
+  if (isLoaded && !isSignedIn) return <Navigate to={`${SIGNUP_PATH}&redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
+  if (!isLoaded || welcome === "checking") return <div className="app min-h-screen flex items-center justify-center bg-cream-2"><Skeleton className="w-40 h-6" /></div>;
+  if (welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
+
   const message =
     checkout === "cancelled" ? "Checkout cancelled. You have not been charged."
-    : checkout === "required" ? "Jingalala is a paid service with no free plan. Choose a plan to continue."
+    : checkout === "required" ? "You're in. Jingalala has no free plan, so choose Basic or Pro to open your workspace."
     : checkout === "pending" ? `Your payment is still being confirmed. If your plan does not appear within a few minutes, email ${SUPPORT_EMAIL}.`
     : checkout === "processing" ? `Your bank hasn't confirmed the payment yet (UPI can take a few minutes). Your plan switches on by itself as soon as it is confirmed, so please don't pay again. Reload this page in a few minutes; if nothing has changed after 30 minutes, email ${SUPPORT_EMAIL}.`
     : checkout === "failed" ? `That payment didn't go through, so no plan was started. If your bank or UPI app shows a debit for it, email ${SUPPORT_EMAIL} with the time and amount. You can choose a plan below to try again.`
     : email ? `Signed in as ${email}.`
-    : "Pick a plan, then sign in to continue.";
+    : "Choose the plan that fits your search.";
 
   return (
     <div className="app min-h-screen bg-cream-2 font-body">

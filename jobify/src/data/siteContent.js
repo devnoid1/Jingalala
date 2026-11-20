@@ -8,6 +8,7 @@
  * There is no free plan and no refunds: do not add copy that implies either.
  */
 import { PLANS, CREDIT_COSTS } from "./plans.js";
+import { SIGNUP_PATH } from "./routes.js";
 import { SUPPORT_EMAIL, POLICY, BRAND } from "./business.js";
 
 export { SUPPORT_EMAIL };
@@ -33,7 +34,7 @@ export const SITE_CONTENT = {
       "Jingalala lists jobs from public feeds and career pages, scores each one against your profile, tailors your resume to a single posting, and moves your application cards when replies reach your own Jingalala inbox. You decide where to apply. Nothing is sent until you press Send.",
     primaryCta: {
       label: "Get Started",
-      href: "/signup",
+      href: SIGNUP_PATH,
     },
     secondaryCta: {
       label: "Open the demo workspace",
@@ -227,7 +228,7 @@ export const SITE_CONTENT = {
     description:
       "Bring your job search into one place and take the next step in your career.",
     buttonLabel: "Get Started",
-    buttonHref: "/signup",
+    buttonHref: SIGNUP_PATH,
   },
 
   footer: {
@@ -263,7 +264,7 @@ export const SITE_CONTENT = {
         title: "ACCOUNT",
         links: [
           { label: "Sign In", href: "/signin" },
-          { label: "Get Started", href: "/signup" },
+          { label: "Get Started", href: SIGNUP_PATH },
         ],
       },
     ],

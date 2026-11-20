@@ -74,7 +74,7 @@ export default function Contact({ page = false }) {
       <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
         {/* Left Column: Context & Contact Details */}
         <div className="lg:col-span-5 flex flex-col text-left">
-          <p className="kicker"><b>{page ? "Contact" : "06 / Contact"}</b></p>
+          <p className="kicker"><b>{page ? "Contact" : "05 / Contact"}</b></p>
 
           <Reveal>
             <Heading className="mt-6 font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : <>Get in <span className="marker">touch.</span></>}</Heading>

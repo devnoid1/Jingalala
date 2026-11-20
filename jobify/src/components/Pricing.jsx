@@ -129,35 +129,28 @@ export function PlanCards({ defaultYearly = false, NameTag = "h3" }) {
   );
 }
 
-export default function Pricing({ page = false }) {
-  const Heading = page ? "h1" : "h2";
-
+/** The /pricing page header and plan cards. (Not on the home page any more: the nav links here.) */
+export default function Pricing() {
   return (
     <Section id="pricing" fullWidth className="band">
       <div className="wrap">
         <div className="mx-auto max-w-[760px] flex flex-col items-center text-center">
-          <p className="kicker">{page ? <b>Pricing</b> : <><b>04</b> / Pricing</>}</p>
-          <Heading className="mt-6 font-display text-section-h2 text-ink">
+          <p className="kicker"><b>Pricing</b></p>
+          <h1 className="mt-6 font-display text-section-h2 text-ink">
             One plan for your <span className="marker">whole job search.</span>
-          </Heading>
+          </h1>
           <p className="mt-5 max-w-[540px] text-[16px] leading-relaxed text-ink-2">
             Two plans, one difference: how many AI credits you get each month. There is no free plan.{" "}
             <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
           </p>
         </div>
       <div className="mt-12">
-        <PlanCards NameTag={page ? "h2" : "h3"} />
+        <PlanCards NameTag="h2" />
       </div>
 
       <p className="mt-10 mx-auto text-center text-[13px] leading-relaxed text-muted max-w-[760px]">
         Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel. All payments are final and non-refundable.{" "}
         <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>
-        {!page && (
-          <>
-            {" · "}
-            <Link to="/pricing" className="link">Full pricing details</Link>
-          </>
-        )}
       </p>
       </div>
     </Section>

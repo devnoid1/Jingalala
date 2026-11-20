@@ -57,10 +57,9 @@ export const preloadPublicPage = (pathname) =>
 const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 1750, order: 1 });
 const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { id: "features", minHeight: 1200, order: 2 });
 const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 930, order: 3 });
-const Pricing = deferred(() => import("./components/Pricing.jsx"), { id: "pricing", minHeight: 1300, order: 4 });
-const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 1440, order: 5 });
-const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 850, order: 6 });
-const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 660, order: 7 });
+const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 1440, order: 4 });
+const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 850, order: 5 });
+const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 660, order: 6 });
 
 /**
  * Main Jingalala Landing Page
@@ -69,11 +68,13 @@ const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight
  * 03. How Jingalala Works
  * 04. What is inside
  * 05. You stay in control
- * 06. Pricing Plans
- * 07. Frequently Asked Questions
- * 08. Get in Touch / Contact Form
- * 09. Final Conversion CTA
- * 10. Footer (rendered by layout wrapper)
+ * 06. Frequently Asked Questions
+ * 07. Get in Touch / Contact Form
+ * 08. Final Conversion CTA
+ * 09. Footer (rendered by layout wrapper)
+ *
+ * Pricing is deliberately NOT a section here: the nav's "Pricing" link opens the dedicated /pricing page, and "Get Started"
+ * opens sign-up first (plans are chosen after the account exists; see SIGNUP_PATH in data/routes.js).
  */
 function HomePage() {
   useEffect(() => {
@@ -86,7 +87,6 @@ function HomePage() {
       <HowItWorks />
       <EverythingYouNeed />
       <Controls />
-      <Pricing />
       <FAQ />
       <Contact />
       <FinalCTA />

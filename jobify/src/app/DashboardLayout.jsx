@@ -9,6 +9,7 @@ import { Avatar, Notice, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 import { POLICY } from "../data/business.js";
 import Logo from "../components/Logo.jsx";
+import { SIGNUP_PATH } from "../data/routes.js";
 import { openAnalyticsSettings } from "../components/AnalyticsControls.jsx";
 import { isAnalyticsConfigured } from "../lib/analytics.js";
 
@@ -74,7 +75,7 @@ function ProfileMenu({ collapsed }) {
           {mode === "demo" ? (
             <>
               <Link role="menuitem" to="/app/resume" className={item}><ArrowLeftRight className="w-4 h-4" />Switch to my account</Link>
-              <Link role="menuitem" to="/signup" className={item}><CreditCard className="w-4 h-4" />Choose a plan</Link>
+              <Link role="menuitem" to={SIGNUP_PATH} className={item}><CreditCard className="w-4 h-4" />Create account</Link>
             </>
           ) : (
             <>
@@ -127,7 +128,7 @@ function PlanCard({ onNavigate }) {
         <div className={cn("meter mt-2", low && "low")} role="img" aria-label={`${credits} of ${allowance} monthly credits left`}><i style={{ width: `${pct}%` }} /></div>
       )}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
-        <Link to={mode === "demo" ? "/signup" : "/plans"} onClick={onNavigate} className="font-medium text-brand-deep underline-offset-4 hover:underline max-md:py-2">{mode === "demo" ? "Choose a plan" : "Manage plan"}</Link>
+        <Link to={mode === "demo" ? SIGNUP_PATH : "/plans"} onClick={onNavigate} className="font-medium text-brand-deep underline-offset-4 hover:underline max-md:py-2">{mode === "demo" ? "Create account" : "Manage plan"}</Link>
         <Link to="/pricing#credits" target="_blank" rel="noopener" className="text-muted hover:text-ink underline underline-offset-4 max-md:py-2">Credit costs</Link>
       </div>
     </div>
