@@ -122,7 +122,7 @@ function PlanCard({ onNavigate }) {
   const low = allowance > 0 && credits / allowance < 0.15;
   return (
     <div className="mx-2 mb-2 rounded-xl border border-line bg-white p-3">
-      <span className="block font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : freeStart ? "Welcome credits" : "No plan"}</span>
+      <span className="block text-[12px] font-medium text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : freeStart ? "Welcome credits" : "No plan"}</span>
       <p className="mt-1.5 text-[13px] text-ink"><span className="tnum font-semibold">{credits.toLocaleString("en-US")}</span> <span className="text-muted">AI credits</span></p>
       {allowance > 0 && (
         <div className={cn("meter mt-2", low && "low")} role="img" aria-label={`${credits} of ${allowance} monthly credits left`}><i style={{ width: `${pct}%` }} /></div>
@@ -153,9 +153,9 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         </button>
       )}
       <nav aria-label="Application" className="flex-1 overflow-y-auto px-2 pt-2">
-        {!collapsed && <p className="px-2.5 pb-1.5 font-mono text-[11px] tracking-[0.06em] text-muted uppercase">Career</p>}
+        {!collapsed && <p className="px-2.5 pb-1.5 text-[12px] font-medium text-muted">Career</p>}
         <div className="flex flex-col gap-0.5">{CAREER.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
-        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 font-mono text-[11px] tracking-[0.06em] text-muted uppercase">Tools</p>}
+        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-[12px] font-medium text-muted">Tools</p>}
         {collapsed && <div className="h-4" />}
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       </nav>
@@ -201,7 +201,7 @@ export default function DashboardLayout() {
   return (
     <div className="app h-screen flex bg-cream text-ink font-body overflow-hidden">
       <a href="#dash-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-white focus:px-3 focus:py-2 focus:rounded-md">Skip to content</a>
-      <aside className={cn("hidden md:block shrink-0 border-r border-line bg-cream transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
+      <aside className={cn("hidden md:block shrink-0 border-r border-line bg-cream", collapsed ? "w-[64px]" : "w-[232px]")}>
         <SidebarBody collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} base={base} />
       </aside>
 
@@ -224,7 +224,7 @@ export default function DashboardLayout() {
         )}
         {mode === "app" && plan && credits <= 0 && (
           <Notice tone="info" className="shrink-0">
-            You're out of AI credits. Your plan adds more when it renews.{" "}
+            You’re out of AI credits. Your plan adds more when it renews.{" "}
             <Link to="/pricing#credits" className="underline font-medium underline-offset-4">See what each action costs</Link>.
           </Notice>
         )}

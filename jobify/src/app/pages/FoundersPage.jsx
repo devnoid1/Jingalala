@@ -21,7 +21,7 @@ export default function FoundersPage() {
   const [data, setData] = useState(null);
   const [state, setState] = useState({ saved: [], unlocked: [] });
   const [expanded, setExpanded] = useState({});
-  const [compose, setCompose] = useState(null); // null | { initial: { to, subject, body } } — kept in state so ComposeEmail's `initial` is stable
+  const [compose, setCompose] = useState(null); // null | { initial: { to, subject, body } } — kept in state so ComposeEmail’s `initial` is stable
   const live = isLive();
   const [facets, setFacets] = useState({ countries: [], industries: [], unlockCost: 5 });
   const UNLOCK_COST = facets.unlockCost;
@@ -37,24 +37,24 @@ export default function FoundersPage() {
     setData(null);
     founderService.list({ q: dq, country, industry, hiringOnly, page, pageSize: PAGE_SIZE })
       .then((d) => !c && setData(d))
-      .catch(() => { if (!c) { setData({ items: [], total: 0, page, pageSize: PAGE_SIZE }); toast("Couldn't load founders. Try again.", "error"); } });
+      .catch(() => { if (!c) { setData({ items: [], total: 0, page, pageSize: PAGE_SIZE }); toast("Couldn’t load founders. Try again.", "error"); } });
     return () => { c = true; };
   }, [dq, country, industry, hiringOnly, page]);
 
   const unlock = async (co) => {
     let r;
     try { r = await founderService.unlock(co.id, credits); }
-    catch { return toast("Couldn't unlock right now. Try again.", "error"); }
+    catch { return toast("Couldn’t unlock right now. Try again.", "error"); }
     if (!r.ok) return toast(plan ? "Not enough credits to unlock." : "Choose a plan to get credits.", "error");
     if (r.cost) spendCredits(r.cost);
     setState({ ...r.state });
     // Live: the server returns the company again, now with founder emails.
     if (r.company) setData((d) => d && { ...d, items: d.items.map((x) => (x.id === r.company.id ? r.company : x)) });
-    toast(live ? `Unlocked ${co.name}. Contact details are now visible.` : `Unlocked ${co.name} (demo). No real contact data is provided.`);
+    toast(live ? `Contact details for ${co.name} are now showing.` : `Contact details for ${co.name} shown (demo). No real contact data is provided.`);
   };
   const toggleSaved = async (co) => {
     try { setState({ ...(await founderService.toggleSaved(co.id)) }); }
-    catch { toast("Couldn't update saved companies.", "error"); }
+    catch { toast("Couldn’t update saved companies.", "error"); }
   };
 
   return (
@@ -67,7 +67,7 @@ export default function FoundersPage() {
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
           <input aria-label="Search founders and companies" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search founders, companies, industries…"
-            className="w-full h-10 rounded-lg border border-line pl-9 pr-3 text-[13.5px] focus:outline-none focus:border-ink" />
+            className="w-full h-10 rounded-lg border border-faint pl-9 pr-3 text-[13.5px] focus:outline-none focus:border-ink" />
         </div>
         <Select aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value)} className="w-[150px]"><option value="">All countries</option>{facets.countries.map((c) => <option key={c}>{c}</option>)}</Select>
         <Select aria-label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className="w-[160px]"><option value="">All industries</option>{facets.industries.map((c) => <option key={c}>{c}</option>)}</Select>
@@ -86,7 +86,7 @@ export default function FoundersPage() {
               <div className="p-4">
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
                   <Avatar label={co.name[0]} color={co.color} fg="#fff" square size={40} src={co.logo} />
-                  <div className="min-w-0 flex-1 basis-[9rem]">
+                  <div className="min-w-0 flex-1 basis-[7rem]">
                     <div className="flex items-center gap-1.5"><h2 className="text-[14px] font-semibold break-words">{co.name}</h2>
                       <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="inline-flex items-center justify-center text-faint hover:text-ink max-md:p-4 max-md:-m-4"><ExternalLink className="w-3 h-3" /></a></div>
                     <p className="flex items-center gap-1 text-[12px] text-muted"><MapPin className="w-3 h-3" />{co.location}</p>
@@ -95,7 +95,7 @@ export default function FoundersPage() {
                     {co.hiring && <Badge tone="success">Hiring</Badge>}
                     <div className="flex gap-1">
                       <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 max-md:w-11 max-md:h-11 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-danger-deep text-danger-deep")} /></button>
-                      {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Unlocked</> : <><Unlock className="w-3 h-3" />Unlock · {UNLOCK_COST} credits</>}</Button>}
+                      {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-[12px] whitespace-nowrap" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Contacts shown</> : <><Unlock className="w-3 h-3" />Show contacts · {UNLOCK_COST} credits</>}</Button>}
                     </div>
                   </div>
                 </div>
@@ -111,7 +111,7 @@ export default function FoundersPage() {
                       {unlocked && (f.email
                         ? <span className="text-[12px] flex items-center gap-1.5 flex-wrap">
                             <a href={`mailto:${f.email}`} className="text-info-deep inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
-                            {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
+                            {f.emailVerified === false && <span title="This address follows the company’s usual pattern but hasn’t been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
                             <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: "", body: "" } })}
                               className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
                           </span>

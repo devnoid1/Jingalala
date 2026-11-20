@@ -66,7 +66,7 @@ export default function Composer({
   return (
     <div>
       <div className={cn(
-        "relative rounded-[26px] border border-line-strong bg-white shadow-[0_2px_14px_-4px_rgba(20,24,28,0.12)] transition-colors",
+        "relative rounded-[26px] border border-faint bg-white shadow-subtle transition-colors",
         "focus-within:border-ink hover:border-ink-2 focus-within:hover:border-ink",
       )}>
         {(attachment || mode === "paste") && (
@@ -119,7 +119,7 @@ export default function Composer({
             <div ref={menuRef} role="menu" aria-label="Add a resume" className="absolute left-0 bottom-full mb-2 w-[300px] max-w-[calc(100vw-48px)] rounded-2xl border border-line bg-white p-1.5 shadow-lg z-20">
               <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); onUpload(); }}>
                 <Upload className="w-4 h-4 text-ink-2 shrink-0" aria-hidden="true" />
-                <span><span className="block font-medium">Upload resume</span><span className="block text-[12px] text-muted">PDF, Word or text · up to 1.5 MB</span></span>
+                <span><span className="block font-medium">Upload resume</span><span className="block text-[12px] text-muted">PDF, Word or text, up to 1.5 MB</span></span>
               </button>
               <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); onModeChange("paste"); taRef.current?.focus(); }}>
                 <Type className="w-4 h-4 text-ink-2 shrink-0" aria-hidden="true" />

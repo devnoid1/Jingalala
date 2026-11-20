@@ -35,7 +35,7 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
       <div className="rounded-xl border border-line bg-white p-4">
         <h4 className="text-[13px] font-semibold">Founders at {job.company}</h4>
         <p className="mt-1 text-[12px] text-muted">
-          {info.failed ? "Couldn't check right now. Try again in a moment." : "We don't have founders on file for this company yet."}
+          {info.failed ? "Couldn’t check right now. Try again in a moment." : "We don’t have founders on file for this company yet."}
         </p>
       </div>
     );
@@ -48,9 +48,9 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
       if (!r.ok) return toast(plan ? "Not enough credits to unlock." : "Choose a plan to get credits.", "error");
       if (r.cost) spendCredits(r.cost);
       setInfo((d) => ({ ...d, unlocked: true, company: r.company || d.company }));
-      toast(isLive() ? `Unlocked ${co.name}. Contact details are now visible.` : `Unlocked ${co.name} (demo). No real contact data is provided.`);
+      toast(isLive() ? `Contact details for ${co.name} are now showing.` : `Contact details for ${co.name} shown (demo). No real contact data is provided.`);
     } catch {
-      toast("Couldn't unlock right now. Try again.", "error");
+      toast("Couldn’t unlock right now. Try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -64,7 +64,7 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
           <p className="mt-1 text-[12px] text-muted">Reach out to the people behind the company. You decide what to send.</p>
         </div>
         {!info.unlocked && (
-          <Button size="sm" variant="outline" onClick={unlock} disabled={busy}><Unlock className="w-3.5 h-3.5" />Unlock contact details · {info.unlockCost} credits</Button>
+          <Button size="sm" variant="outline" onClick={unlock} disabled={busy}><Unlock className="w-3.5 h-3.5" />Show contact details · {info.unlockCost} credits</Button>
         )}
       </div>
       <ul className="border-t border-line-soft">
@@ -77,7 +77,7 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
               {info.unlocked && (f.email ? (
                 <span className="text-[12px] flex items-center gap-1.5 flex-wrap">
                   <a href={`mailto:${f.email}`} className="text-info-deep inline-flex items-center gap-1 hover:underline break-all"><Mail className="w-3 h-3" />{f.email}</a>
-                  {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
+                  {f.emailVerified === false && <span title="This address follows the company’s usual pattern but hasn’t been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
                   <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: `${job.title} at ${job.company}`, body: "" } })}
                     className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
                 </span>

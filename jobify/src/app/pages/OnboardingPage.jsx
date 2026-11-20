@@ -57,10 +57,10 @@ function Chips({ items, onChange, placeholder, max = 5, label }) {
           ))}
         </div>
       )}
-      <input aria-label={label} data-autofocus="" value={text} placeholder={items.length >= max ? `That's ${max}, nice` : placeholder} disabled={items.length >= max} maxLength={60}
+      <input aria-label={label} data-autofocus="" value={text} placeholder={items.length >= max ? `That’s ${max}, nice` : placeholder} disabled={items.length >= max} maxLength={60}
         onChange={(e) => setText(e.target.value)} onBlur={add}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
-        className={cn("w-full h-11 rounded-lg border border-line px-3.5 text-[14px] outline-none placeholder:text-muted", PAPER)} />
+        className={cn("w-full h-11 rounded-lg border border-muted px-3.5 text-[14px] outline-none placeholder:text-muted", PAPER)} />
       <p className="mt-1.5 text-[12px] text-muted">Press Enter to add. Up to {max}.</p>
     </div>
   );
@@ -132,7 +132,7 @@ export default function OnboardingPage() {
       markWelcomeDone(user?.id);
       nav(next || `${base}/jobs`);   // an account without a plan lands on the plans page from there (DashboardLayout)
     } catch (e) {
-      toast(e?.message || "Couldn't save your answers. Try again.", "error");
+      toast(e?.message || "Couldn’t save your answers. Try again.", "error");
     } finally {
       if (alive.current) setSaving(false);
     }
@@ -160,7 +160,7 @@ export default function OnboardingPage() {
           <section key={id} className="w-full max-w-[400px] animate-[fadeIn_.25s_ease-out]" aria-live="polite">
             {id === "roles" && (
               <Question headingRef={headingRef} title={first ? `Hey ${first}, what roles are you after?` : "What roles are you after?"}
-                hint="Two quick questions and we'll show you jobs that fit. Add the job titles you'd say yes to.">
+                hint="Two quick questions and we’ll show you jobs that fit. Add the job titles you’d say yes to.">
                 <Chips label="Target roles" items={a.roles} onChange={(roles) => set({ roles })} placeholder="e.g. Backend Engineer" />
               </Question>
             )}
@@ -168,7 +168,7 @@ export default function OnboardingPage() {
             {id === "where" && (
               <Question headingRef={headingRef} title="Where do you want to work?" hint="Pick whatever applies. You can leave this blank and change it any time.">
                 <div className="mt-5 grid grid-cols-3 gap-2.5">{MODES.map(([k, l]) => <Choice key={k} selected={a.workModes.includes(k)} onClick={() => set({ workModes: toggle(a.workModes, k) })}>{l}</Choice>)}</div>
-                <p className="mt-5 text-[13px] font-medium">Cities or countries you'd work in</p>
+                <p className="mt-5 text-[13px] font-medium">Cities or countries you’d work in</p>
                 <Chips label="Locations" items={a.locations} onChange={(locations) => set({ locations })} placeholder="e.g. Bengaluru, Remote - India" />
                 <label className="mt-6 pt-4 border-t border-line flex items-start gap-3 cursor-pointer text-[13.5px] leading-[1.5]">
                   <input type="checkbox" checked={a.acceptedTerms} onChange={(e) => set({ acceptedTerms: e.target.checked })} className="mt-1 h-4 w-4 shrink-0 accent-ink" />

@@ -133,7 +133,7 @@ export default function HelpAssistant() {
               <p className="mt-0.5 text-[12px] text-muted leading-snug">
                 {demo
                   ? "Demo: answers come from the public FAQ. No AI is used."
-                  : "Answers come from Jingalala's own help text. Don't type passwords, card numbers or personal details. Your question is processed by an AI service."}
+                  : "Answers come from Jingalala’s own help text. Don’t type passwords, card numbers or personal details. Your question is processed by an AI service."}
               </p>
             </div>
             {messages.length > 0 && (

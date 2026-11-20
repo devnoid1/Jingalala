@@ -14,7 +14,7 @@ import { Badge, Button, Select, Skeleton, Textarea } from "../ui.jsx";
 
 const POLL_MS = 3000;
 const POLL_MAX = 80; // ~4 min: a run stops at 90 s on the server, which fails and refunds anything stuck after 3 min
-const STALLED = "This is taking longer than it should. Reload the page in a minute to see the result. If it didn't finish, your credits come back automatically.";
+const STALLED = "This is taking longer than it should. Reload the page in a minute to see the result. If it didn’t finish, your credits come back automatically.";
 const RESULT = { covered: ["success", "Covered"], partial: ["warning", "Partly"], gap: ["neutral", "Gap"] };
 
 function MatchPanel({ match }) {
@@ -37,7 +37,7 @@ function MatchPanel({ match }) {
           );
         })}
       </ul>
-      <p className="mt-2 text-[12px] text-muted">A gap stays a gap: the resume never claims what your profile doesn't show.</p>
+      <p className="mt-2 text-[12px] text-muted">A gap stays a gap: the resume never claims what your profile doesn’t show.</p>
     </section>
   );
 }
@@ -54,11 +54,11 @@ function UnitEditor({ unit, entry, onSave }) {
   return (
     <div className="mb-3">
       <label className="flex items-center gap-2 text-[12px] font-medium mb-1" htmlFor={`unit-${unit.id}`}>
-        {unit.label}{saving && <Loader2 className="w-3 h-3 animate-spin" />}
+        {unit.label}{saving && <Loader2 className="w-3 h-3 motion-safe:animate-spin" />}
       </label>
       <Textarea id={`unit-${unit.id}`} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} className="min-h-[64px] text-[12.5px]" />
       {unit.repaired > 0 && (
-        <p className="mt-1 text-[12px] text-muted">{unit.repaired === 1 ? "One line was" : `${unit.repaired} lines were`} put back to your own wording because the rewrite added things your profile doesn't show.</p>
+        <p className="mt-1 text-[12px] text-muted">{unit.repaired === 1 ? "One line was" : `${unit.repaired} lines were`} put back to your own wording because the rewrite added things your profile doesn’t show.</p>
       )}
       {unit.weak?.length > 0 && (
         <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-warning-deep">
@@ -79,7 +79,7 @@ function UnitEditor({ unit, entry, onSave }) {
       {unit.unverified?.length > 0 && (
         <p role="note" className="mt-1 flex items-start gap-1.5 text-[12px] text-warning-deep">
           <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          Check this: {unit.unverified.join(", ")} isn't in your profile or the job posting. Edit or remove it before you use this resume.
+          Check this: {unit.unverified.join(", ")} isn’t in your profile or the job posting. Edit or remove it before you use this resume.
         </p>
       )}
     </div>
@@ -111,7 +111,7 @@ function JobResume({ jobId }) {
   const [usable, setUsable] = useState(true);
   const [editing, setEditing] = useState(false);
   const [theme, setTheme] = useState("classic");
-  const [view, setView] = useState("pointers"); // pointers = improve the user's own resume (default); tailored = full rewrite
+  const [view, setView] = useState("pointers"); // pointers = improve the user’s own resume (default); tailored = full rewrite
   const [profileVersion, setProfileVersion] = useState(0);
   const [request, setRequest] = useState("");
   const [stalled, setStalled] = useState(false); // polling gave up while the run still said queued/running
@@ -178,7 +178,7 @@ function JobResume({ jobId }) {
       setState(s);
       spendCredits(costs.tailor);
       if (s.status === "queued" || s.status === "running") poll(jobId);
-    } catch (e) { failed(e, "Couldn't start. You weren't charged.", () => write(regenerate)); } finally { setBusy(false); }
+    } catch (e) { failed(e, "Couldn’t start. You weren’t charged.", () => write(regenerate)); } finally { setBusy(false); }
   };
 
   const refine = async () => {
@@ -190,14 +190,14 @@ function JobResume({ jobId }) {
       setRequest("");
       spendCredits(costs.refine);
       if (s.status === "queued" || s.status === "running") poll(jobId);
-    } catch (e) { failed(e, "Couldn't start. You weren't charged.", refine); } finally { setBusy(false); }
+    } catch (e) { failed(e, "Couldn’t start. You weren’t charged.", refine); } finally { setBusy(false); }
   };
 
   const saveUnit = async (unitId, text) => {
     try {
       const resume = await resumeService.editUnit(jobId, unitId, text);
       setState((s) => ({ ...s, resume }));
-    } catch (e) { failed(e, "Couldn't save that change."); }
+    } catch (e) { failed(e, "Couldn’t save that change."); }
   };
   const undo = async () => {
     try {
@@ -245,7 +245,7 @@ function JobResume({ jobId }) {
           <div className="max-w-xl rounded-xl border border-line p-5">
             <h2 className="text-[15px] font-semibold">Write a resume for {title}</h2>
             <p className="mt-1.5 text-[13px] text-muted">
-              AI reads the posting, compares it with your resume profile, and rewrites your own experience to fit this job. It only uses facts from your profile and flags anything it can't back.
+              AI reads the posting, compares it with your resume profile, and rewrites your own experience to fit this job. It only uses facts from your profile and flags anything it can’t back.
             </p>
             {state.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{state.task.error}</p>}
             {!usable && <p className="mt-3 text-[12.5px] text-warning-deep">Add your name and at least one role or project with bullets to your resume profile first.</p>}
@@ -254,13 +254,13 @@ function JobResume({ jobId }) {
                 ? <Button onClick={() => write(false)}>Write my resume · {costs.tailor} credits</Button>
                 : <Button onClick={() => setEditing(true)}>Set up your resume profile</Button>}
             </div>
-            <p className="mt-3 text-[12px] text-muted">{costs.tailor} credits, restored if it can't be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
+            <p className="mt-3 text-[12px] text-muted">{costs.tailor} credits, restored if it can’t be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
           </div>
         )}
 
         {working && (
           <p role="status" className="max-w-xl flex items-center gap-2 text-[13px] text-muted rounded-xl border border-line p-5">
-            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 motion-safe:animate-spin shrink-0" />
             <span>
               {resume ? "Applying your change. This usually takes a few seconds." : "Writing your resume. This usually takes under a minute."}
               {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}

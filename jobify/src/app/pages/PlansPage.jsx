@@ -34,10 +34,10 @@ export default function PlansPage() {
 
   const message =
     checkout === "cancelled" ? "Checkout cancelled. You have not been charged."
-    : checkout === "required" ? (credits > 0 ? "Choose Basic or Pro, or one month with no autopay, to open your workspace." : "Your welcome credits are used up. Choose Basic or Pro, or one month with no autopay, to keep going.")
+    : checkout === "required" ? (credits > 0 ? "You’re in. Choose Basic or Pro, or one month with no autopay, to open your workspace." : "Your welcome credits are used up. Choose Basic or Pro, or one month with no autopay, to keep going.")
     : checkout === "pending" ? `Your payment is still being confirmed. If your plan does not appear within a few minutes, email ${SUPPORT_EMAIL}.`
-    : checkout === "processing" ? `Your bank hasn't confirmed the payment yet (UPI can take a few minutes). Your plan switches on by itself as soon as it is confirmed, so please don't pay again. Reload this page in a few minutes; if nothing has changed after 30 minutes, email ${SUPPORT_EMAIL}.`
-    : checkout === "failed" ? `That payment didn't go through, so no plan was started. If your bank or UPI app shows a debit for it, email ${SUPPORT_EMAIL} with the time and amount. You can choose a plan below to try again.`
+    : checkout === "processing" ? `Your bank hasn’t confirmed the payment yet (UPI can take a few minutes). Your plan switches on by itself as soon as it is confirmed, so please don’t pay again. Reload this page in a few minutes; if nothing has changed after 30 minutes, email ${SUPPORT_EMAIL}.`
+    : checkout === "failed" ? `That payment didn’t go through, so no plan was started. If your bank or UPI app shows a debit for it, email ${SUPPORT_EMAIL} with the time and amount. You can choose a plan below to try again.`
     : email ? `Signed in as ${email}.`
     : "Choose the plan that fits your search.";
 
@@ -63,7 +63,7 @@ export default function PlansPage() {
               ["AI credits left", Number(credits).toLocaleString("en-US")],
             ].map(([k, v]) => (
               <div key={k}>
-                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{k}</p>
+                <p className="text-[12px] font-medium text-muted">{k}</p>
                 <p className="mt-0.5 text-[14px] font-medium text-ink capitalize tnum">{v}</p>
               </div>
             ))}

@@ -54,24 +54,22 @@ export const preloadPublicPage = (pathname) =>
   PAGE_BY_PATH[pathname.replace(/\/+$/, "") || "/"]?.preload() ?? Promise.resolve();
 
 // Below the fold: placeholders of their real height until near the viewport (components/deferred.jsx).
-const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 1750, order: 1 });
-const EverythingYouNeed = deferred(() => import("./components/EverythingYouNeed.jsx"), { id: "features", minHeight: 1200, order: 2 });
-const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 930, order: 3 });
-const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 1440, order: 4 });
-const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 850, order: 5 });
-const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 660, order: 6 });
+const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 900, order: 1 });
+const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 760, order: 2 });
+const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 1440, order: 3 });
+const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 850, order: 4 });
+const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 560, order: 5 });
 
 /**
  * Main Jingalala Landing Page
  * 01. Header & Navigation (rendered by layout wrapper)
- * 02. Hero / Product Demonstration
- * 03. How Jingalala Works
- * 04. What is inside
- * 05. You stay in control
- * 06. Frequently Asked Questions
- * 07. Get in Touch / Contact Form
- * 08. Final Conversion CTA
- * 09. Footer (rendered by layout wrapper)
+ * 02. Hero: the headline, the way in, the real job board
+ * 03. The path: discover, prepare, apply, track, connect, present (tabbed tour of real demo screens)
+ * 04. You stay in control
+ * 05. Frequently Asked Questions
+ * 06. Get in Touch / Contact Form
+ * 07. Final Conversion CTA
+ * 08. Footer (rendered by layout wrapper)
  *
  * Pricing is deliberately NOT a section here: the nav's "Pricing" link opens the dedicated /pricing page, and "Get Started"
  * opens sign-up first (plans are chosen after the account exists; see SIGNUP_PATH in data/routes.js).
@@ -85,7 +83,6 @@ function HomePage() {
     <main id="main-content">
       <Hero />
       <HowItWorks />
-      <EverythingYouNeed />
       <Controls />
       <FAQ />
       <Contact />

@@ -1,6 +1,5 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
 import Section from "./Section.jsx";
 
 /**
@@ -20,28 +19,25 @@ export default function Controls() {
   return (
     <Section id="control" fullWidth className="band band-dark on-dark">
       <div className="wrap">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16">
           <div className="lg:col-span-5 lg:sticky lg:top-28 self-start">
-            <p className="kicker"><b>03</b> / Trust</p>
-            <h2 className="mt-6 font-display text-section-h2 text-white">You stay <span className="marker on-dark">in control.</span></h2>
-            <p className="mt-5 max-w-[420px] text-[16px] leading-relaxed text-white/80">
-              Plain statements of what Jingalala does and does not do, so there are no surprises after you pay.
+            <h2 className="font-display text-section-h2 text-white">You stay in control.</h2>
+            <p className="mt-5 max-w-[26rem] text-[16px] leading-relaxed text-white/80">
+              What Jingalala does and does not do, stated plainly, so nothing surprises you after you pay.
             </p>
-            <p className="mt-6 text-[14px] text-white/70">
+            <p className="mt-6 text-[14px] text-white/80">
               Read the <Link to="/privacy" className="link">Privacy Policy</Link> and the <Link to="/terms" className="link">Terms of Service</Link>.
             </p>
           </div>
-          <ul className="lg:col-span-7 flex flex-col gap-3">
+          {/* Hairline rows, not cards: five statements read as one list. */}
+          <dl className="lg:col-span-7 border-t border-white/20">
             {CONTROLS.map(([k, v]) => (
-              <li key={k} className="flex gap-4 rounded-[24px] border border-white/15 bg-white/[0.05] p-5 sm:p-6">
-                <span className="tick mt-0.5"><Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" /></span>
-                <div>
-                  <h3 className="font-display text-[21px] leading-tight text-white">{k}</h3>
-                  <p className="mt-1.5 text-[14.5px] leading-relaxed text-white/75">{v}</p>
-                </div>
-              </li>
+              <div key={k} className="grid grid-cols-1 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] gap-x-8 gap-y-2 py-6 border-b border-white/20">
+                <dt className="font-display text-[21px] leading-tight text-white">{k}</dt>
+                <dd className="text-[15px] leading-relaxed text-white/80">{v}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </div>
       </div>
     </Section>

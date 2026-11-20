@@ -40,9 +40,9 @@ export default function PricingPage() {
       <Section id="after-payment" fullWidth className="band band-quiet">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 lg:sticky lg:top-28 self-start">
-            <p className="kicker"><b>What you get after you pay</b></p>
-            <h2 className="mt-8 font-display text-card-h3 text-ink">Here is exactly what a plan delivers.</h2>
-            <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
+            <h2 className="font-display text-title-h2 text-ink">What you get after you pay</h2>
+            <p className="mt-4 font-body text-[17px] text-ink">Here is exactly what a plan delivers.</p>
+            <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
               Jingalala is a digital service. There is no free plan, but a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try the real product. You can also look before you sign up: the{" "}
               <Link to="/demo/resume" className="link">demo workspace</Link> shows the product with sample data and needs no sign-up.
               After you pay, this is what you receive.
@@ -69,9 +69,9 @@ export default function PricingPage() {
       <Section id="credits" fullWidth className="band band-white">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 self-start">
-            <p className="kicker"><b>How credits work</b></p>
-            <h2 className="mt-8 font-display text-card-h3 text-ink">Credits pay for AI actions. Everything else is included.</h2>
-            <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
+            <h2 className="font-display text-title-h2 text-ink">How credits work</h2>
+            <p className="mt-4 font-body text-[17px] text-ink">Credits pay for AI actions. Everything else is included.</p>
+            <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
               Browsing jobs, the application board and your inbox do not use credits. The cost of an action is always shown before you spend it, and credits come back automatically if a task fails.
               Basic adds {n(BASIC.credits)} credits a month and Pro adds {n(PRO.credits)}.
             </p>
@@ -102,8 +102,8 @@ export default function PricingPage() {
       <Section id="billing" fullWidth className="band band-quiet">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 self-start">
-            <p className="kicker"><b>Billing, renewal and cancellation</b></p>
-            <h2 className="mt-8 font-display text-card-h3 text-ink">Clear terms, no surprises.</h2>
+            <h2 className="font-display text-title-h2 text-ink">Billing, renewal and cancellation</h2>
+            <p className="mt-4 font-body text-[17px] text-ink">Clear terms, no surprises.</p>
           </div>
           <div className="lg:col-span-8">
             <ul className="rows card px-6 sm:px-9 text-[15px] text-ink-2 leading-relaxed">
@@ -123,8 +123,8 @@ export default function PricingPage() {
               ))}
             </ul>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <Link to="/refund" className="btn">Refund &amp; Cancellation Policy <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="btn btn-ghost">Billing questions? {SUPPORT_EMAIL}</a>
+              <Link to="/refund" className="btn whitespace-nowrap !px-5">Refund &amp; Cancellation Policy <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="btn btn-ghost whitespace-nowrap">Email billing support</a>
             </div>
           </div>
         </div>

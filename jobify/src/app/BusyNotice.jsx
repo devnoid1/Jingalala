@@ -63,5 +63,5 @@ export function queueText(task) {
   const q = task?.status === "queued" ? task.queue : null;
   if (!q?.position) return null;
   const eta = q.etaSeconds < 60 ? "under a minute" : `about ${Math.round(q.etaSeconds / 60)} min`;
-  return q.position === 1 ? `You're next in line · ${eta}` : `You're number ${q.position} in line · ${eta}`;
+  return q.position === 1 ? `You’re next in line, wait ${eta}.` : `You’re number ${q.position} in line, wait ${eta}.`;
 }

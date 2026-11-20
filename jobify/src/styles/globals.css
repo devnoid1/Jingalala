@@ -1,3 +1,18 @@
+/* Hallmark · shape: kept (the project's own routes) · genre: modern-minimal · theme: brand (Paper & Moss, kept) · redesign: full
+ * paper: oklch(0.975 0.007 107) · accent: oklch(0.485 0.116 129) · display: Bricolage Grotesque · body: Poppins · hero: Stage, cut at the fold · nav: floating pill, kept · footer: link columns over a giant wordmark, kept · signature: the real job board running off the first screen, then the six-stage tour of the real demo screens
+ * axes: light/grotesk-sans/chromatic-green · posture: Stage · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, the Prepare capture is the empty resume workspace because the demo has no seeded resume report; it shows the real entry screen rather than a drawn one */
+/* Hallmark · waive 48 · portfolio.css and ResumeDocument.jsx are separate surfaces by design: a candidate's published page has its own theme and the printable resume is paper, so neither takes the product tokens (docs/design-system/README.md section 13) */
+/* Hallmark · waive 58 · the FAQ, support, pricing, contact and legal pages carry payment-gateway-reviewed copy that must stay verbatim; their word counts are the content, not decoration */
+/* Hallmark · waive 49b · long in-prose policy links ("Read the Refund & Cancellation Policy") wrap inside a sentence; footer and button labels do not */
+/* Hallmark · waive 44a · standalone text pages (about, support, contact, legal, sign-in) open on a title block and then content, not a full-screen hero */
+/* Hallmark · waive 44d · /pricing opens on the two plan cards, which stand about 720px tall; the comparison is the page, so its first section cannot be shorter than the cards */
+/* Hallmark · waive 56 · .pf-nav (a candidate's published page) and .nav-shell (the marketing site) never render on the same page */
+/* Hallmark · waive 77 · sign-in and contact are single-purpose screens, not landing pages */
+/* Hallmark · dismissed 70 · the contact form hands the message to the visitor's own mail app and says so beside the button; it prints no success state */
+/* Hallmark · dismissed 62 · the six tour panels share one grid cell and the five inactive ones are visibility:hidden by design (a tab pattern, so the section never changes height); the hidden state is scoped under .js, so with scripting off all six panels show */
+/* Hallmark · reworded Contact form: the three inline onChange handlers became one set(field) helper with the same behaviour, the error banner became per-field messages, "Send Message" became "Open in my email app" because the form only opens the visitor's mail app; Jobs "Retry" became "Try again" */
+/* Hallmark · dropped #features, EverythingYouNeed, HoverCard, AnimatedTabs (onTabChange, handleKeyDown), the 30-days Ghosted line moved into the Track stage · the features section was folded into the six-stage tour (nav "Features" is now "How it works" and still lands on #how-it-works); the two ui components were unused */
 /*
  * Jingalala design tokens: ONE system for the whole product (marketing site, legal pages, signed-in app).
  *
@@ -203,6 +218,7 @@ body {
 /* Fluid display scale */
 .text-hero-h1    { font-size: clamp(2.5rem, 1.5rem + 3.7vw, 4.5rem);   line-height: 1;    letter-spacing: -0.04em; }
 .text-section-h2 { font-size: clamp(2rem, 1.3rem + 2.8vw, 3.5rem);    line-height: 1.04; letter-spacing: -0.035em; }
+.text-title-h2   { font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem);  line-height: 1.08; letter-spacing: -0.03em; }
 .text-card-h3    { font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.65rem); line-height: 1.12; letter-spacing: -0.025em; }
 .wordmark-nav    { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.04em; }
 .wordmark-footer { font-size: clamp(2rem, 1.5rem + 1.8vw, 2.6rem); font-weight: 700; letter-spacing: -0.04em; }
@@ -214,10 +230,10 @@ body {
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
   padding: 0 0.1em; margin-inline: -0.04em;
 }
-.on-dark .marker, .marker.on-dark { background-image: linear-gradient(transparent 62%, rgba(185, 210, 90, 0.38) 62% 94%, transparent 94%); }
+.on-dark .marker, .marker.on-dark { background-image: linear-gradient(transparent 62%, color-mix(in srgb, var(--color-leaf) 38%, transparent) 62% 94%, transparent 94%); }
 
 /* ---- Elevation ---------------------------------------------------------------------------------------------------- */
-.shadow-app          { box-shadow: var(--shadow-lift), 0 0 0 1px rgba(32, 36, 31, 0.05); }
+.shadow-app          { box-shadow: var(--shadow-lift), 0 0 0 1px color-mix(in srgb, var(--color-ink) 5%, transparent); }
 .shadow-subtle       { box-shadow: var(--shadow-subtle); }
 .shadow-card-hover   { box-shadow: var(--shadow-lift); }
 

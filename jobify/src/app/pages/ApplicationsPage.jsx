@@ -22,7 +22,7 @@ const CONNECT_ERRORS = {
   ACCESS_DENIED: "Gmail access was declined.",
   GMAIL_SCOPE_DENIED: "Jingalala needs read access to Gmail to track replies. Please allow it and try again.",
   GMAIL_IN_USE: "That Gmail account is already connected to another Jingalala account.",
-  GMAIL_NO_REFRESH_TOKEN: "Google didn't grant offline access. Please try connecting again.",
+  GMAIL_NO_REFRESH_TOKEN: "Google didn’t grant offline access. Please try connecting again.",
   INVALID_STATE: "The connect link expired. Please try again.",
 };
 const STATUS_TONE = { not_connected: "neutral", pending: "warning", connected: "success", syncing: "warning", failed: "danger", disconnected: "neutral" };
@@ -86,14 +86,14 @@ export default function ApplicationsPage() {
     const result = params.get("gmail");
     if (!result) return;
     if (result === "connected") toast("Gmail connected (read-only). Run Sync to pull recruiter replies.");
-    else toast(CONNECT_ERRORS[params.get("reason")] || "Couldn't connect Gmail. Please try again.", "error");
+    else toast(CONNECT_ERRORS[params.get("reason")] || "Couldn’t connect Gmail. Please try again.", "error");
     window.history.replaceState(null, "", window.location.pathname);
   }, [refreshConn, toast]);
   const [eventDraft, setEventDraft] = useState({ title: "", at: "" });
 
   const load = useCallback(async () => {
     try { setApps(await applicationService.list()); }
-    catch { setApps((prev) => prev || []); toast("Couldn't load applications. Try again.", "error"); }
+    catch { setApps((prev) => prev || []); toast("Couldn’t load applications. Try again.", "error"); }
   }, [toast]);
   useEffect(() => { load(); }, [load]);
 
@@ -113,12 +113,12 @@ export default function ApplicationsPage() {
       toast(`Moved ${a.company} to ${STAGES.find((s) => s.id === stage).label}.`);
     } catch {
       setApps((cur) => cur.map((x) => (x.id === id ? { ...x, stage: a.stage } : x)));
-      toast(`Couldn't move ${a.company}. Try again.`, "error");
+      toast(`Couldn’t move ${a.company}. Try again.`, "error");
     }
   };
   const patch = async (id, p) => {
     try { await applicationService.update(id, p); }
-    catch { toast("Couldn't save that change. Try again.", "error"); }
+    catch { toast("Couldn’t save that change. Try again.", "error"); }
     load();
   };
 
@@ -133,7 +133,7 @@ export default function ApplicationsPage() {
       else { await applicationService.create(form); toast("Application added."); }
       setForm(null); load();
     } catch {
-      toast("Couldn't save the application. Check the fields and try again.", "error");
+      toast("Couldn’t save the application. Check the fields and try again.", "error");
     }
   };
 
@@ -144,7 +144,7 @@ export default function ApplicationsPage() {
       if (!live) toast("Simulated Gmail connection. No real inbox is accessed.");
     } catch (e) {
       setConn(conn);
-      toast(e?.code === "GMAIL_NOT_CONFIGURED" ? "Gmail connection isn't available yet." : "Couldn't start the Gmail connection.", "error");
+      toast(e?.code === "GMAIL_NOT_CONFIGURED" ? "Gmail connection isn’t available yet." : "Couldn’t start the Gmail connection.", "error");
     }
   };
   const sync = async (fail) => {
@@ -159,12 +159,12 @@ export default function ApplicationsPage() {
       } else toast("Sync completed (simulated).");
     } catch (e) {
       refreshConn();
-      toast(e?.code === "GMAIL_REAUTH_REQUIRED" ? "Gmail access expired. Connect again." : live ? "Sync failed. Try again later." : "Sync failed (simulated).", "error");
+      toast(e?.code === "GMAIL_REAUTH_REQUIRED" ? "Gmail access expired. Connect again." : live ? "Couldn’t check for replies just now. Try again in a minute." : "Sync failed (simulated).", "error");
     }
   };
   const disconnect = async () => {
     try { setConn(await applicationService.disconnect()); toast(live ? "Gmail disconnected. Access revoked and synced email bodies removed." : "Disconnected."); }
-    catch { toast("Couldn't disconnect Gmail. Try again.", "error"); }
+    catch { toast("Couldn’t disconnect Gmail. Try again.", "error"); }
   };
 
   const connected = conn.status === "connected" || conn.status === "syncing";
@@ -178,7 +178,7 @@ export default function ApplicationsPage() {
         </>}>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
-          <input aria-label="Search applications" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 w-[160px] sm:w-[200px] rounded-lg border border-line pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
+          <input aria-label="Search applications" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 w-[160px] sm:w-[200px] rounded-lg border border-faint pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
         </div>
         {inbox?.address && (
           <>
@@ -190,7 +190,7 @@ export default function ApplicationsPage() {
         <Button variant="outline" onClick={() => { setErrors({}); setForm({ ...blank }); }}><Plus className="w-3.5 h-3.5" />Add</Button>
         {(!live || conn.available) && (connected ? (
           <>
-            <Button disabled={conn.status === "syncing"} onClick={() => sync(false)}><RefreshCw className={cn("w-3.5 h-3.5", conn.status === "syncing" && "animate-spin")} />Sync</Button>
+            <Button disabled={conn.status === "syncing"} onClick={() => sync(false)}><RefreshCw className={cn("w-3.5 h-3.5", conn.status === "syncing" && "motion-safe:animate-spin")} />Sync</Button>
             <Button variant="outline" onClick={disconnect}><Unplug className="w-3.5 h-3.5" />Disconnect</Button>
           </>
         ) : (
@@ -203,7 +203,7 @@ export default function ApplicationsPage() {
       <div role="tablist" aria-label="Stages" className="md:hidden flex gap-1 overflow-x-auto px-4 pt-3">
         {STAGES.map((s) => (
           <button key={s.id} type="button" role="tab" aria-selected={mobileStage === s.id} onClick={() => setMobileStage(s.id)}
-            className={cn("h-8 px-3 rounded-full text-[12.5px] whitespace-nowrap", mobileStage === s.id ? "bg-forest text-white" : "bg-line-soft")}>{s.label} {byStage(s.id).length}</button>
+            className={cn("h-8 px-3 shrink-0 rounded-full text-[12.5px] whitespace-nowrap", mobileStage === s.id ? "bg-forest text-white" : "bg-line-soft")}>{s.label} {byStage(s.id).length}</button>
         ))}
       </div>
 
@@ -280,7 +280,7 @@ export default function ApplicationsPage() {
       <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete application?" message={`${deleting?.position} at ${deleting?.company} will be removed.`}
         onConfirm={async () => {
           try { await applicationService.remove(deleting.id); toast("Application deleted."); setDetailId(null); }
-          catch { toast("Couldn't delete the application. Try again.", "error"); }
+          catch { toast("Couldn’t delete the application. Try again.", "error"); }
           setDeleting(null); load();
         }} />
     </div>

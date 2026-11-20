@@ -34,6 +34,7 @@ export default function Contact({ page = false }) {
   const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState({ type: "idle", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});   // { name, email, message }: shown under each field, the first one gets focus
   const Heading = page ? "h1" : "h2";
   const address = formatAddress();
 
@@ -41,23 +42,27 @@ export default function Contact({ page = false }) {
     e.preventDefault();
     const { name, email, subject, message } = formData;
 
-    if (!name.trim() || !email.trim() || !message.trim()) {
-      setStatus({ type: "error", message: "Please fill in all required fields (Name, Email, Message)." });
-      return;
-    }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      setStatus({ type: "error", message: "Please enter a valid email address." });
+    const found = {};
+    if (!name.trim()) found.name = "Enter your name so we know who to reply to.";
+    if (!email.trim()) found.email = "Enter the email address we should reply to.";
+    else if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = "That email address looks incomplete. It should look like you@example.com.";
+    if (!message.trim()) found.message = "Tell us what you need help with.";
+    setErrors(found);
+    const first = ["name", "email", "message"].find((k) => found[k]);
+    if (first) {
+      setStatus({ type: "idle", message: "" });
+      document.getElementById(`contact-${first}`)?.focus();
       return;
     }
 
     setIsSubmitting(true);
-    setStatus({ type: "loading", message: "Opening your email app..." });
+    setStatus({ type: "loading", message: "Opening your email app…" });
 
     setTimeout(() => {
       setIsSubmitting(false);
       setStatus({
         type: "success",
-        message: `Your email app should open with your message to ${SUPPORT_EMAIL} ready to send. If it does not, write to us at ${SUPPORT_EMAIL} directly.`,
+        message: `Your email app should open with your message to ${SUPPORT_EMAIL} filled in. Press Send there. If nothing opens, email us at ${SUPPORT_EMAIL} directly.`,
       });
       const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
         subject || "Jingalala enquiry"
@@ -66,18 +71,20 @@ export default function Contact({ page = false }) {
     }, 400);
   };
 
+  const set = (k) => (e) => { setFormData({ ...formData, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
+  const err = (k) => errors[k] && <p id={`contact-${k}-error`} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-deep"><AlertCircle className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />{errors[k]}</p>;
+  const a11y = (k) => ({ "aria-invalid": errors[k] ? "true" : undefined, "aria-describedby": errors[k] ? `contact-${k}-error` : undefined, "aria-required": k !== "subject" ? "true" : undefined });
+
   const field =
-    "w-full h-12 px-4 rounded-xl border border-line-strong bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors";
+    "w-full h-12 px-4 rounded-xl border border-muted bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors";
 
   return (
-    <Section id="contact" fullWidth className={cn("band", page ? "!pt-10 md:!pt-16" : "band-white")}>
+    <Section id="contact" fullWidth className={cn("band", page ? "!pt-10 md:!pt-16" : "band-quiet")}>
       <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
         {/* Left Column: Context & Contact Details */}
         <div className="lg:col-span-5 flex flex-col text-left">
-          <p className="kicker"><b>{page ? "Contact" : "05 / Contact"}</b></p>
-
           <Reveal>
-            <Heading className="mt-6 font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : <>Get in <span className="marker">touch.</span></>}</Heading>
+            <Heading className="font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : "Get in touch."}</Heading>
             <p className="mt-5 font-body text-[16px] text-ink-2 leading-relaxed max-w-[440px]">
               {contact.description}
             </p>
@@ -125,33 +132,36 @@ export default function Contact({ page = false }) {
           <form onSubmit={handleSubmit} noValidate className="space-y-4 font-body">
             <div>
               <label htmlFor="contact-name" className="block text-[13px] font-medium text-ink mb-1.5">
-                Full Name <span className="text-danger-deep">*</span>
+                Full name <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
-              <input id="contact-name" type="text" required autoComplete="name" value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Your name" className={field} />
+              <input id="contact-name" type="text" autoComplete="name" value={formData.name} {...a11y("name")}
+                onChange={set("name")} placeholder="Your name" className={field} />
+              {err("name")}
             </div>
 
             <div>
               <label htmlFor="contact-email" className="block text-[13px] font-medium text-ink mb-1.5">
-                Email Address <span className="text-danger-deep">*</span>
+                Email address <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
-              <input id="contact-email" type="email" required autoComplete="email" value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="you@example.com" className={field} />
+              <input id="contact-email" type="email" autoComplete="email" value={formData.email} {...a11y("email")}
+                onChange={set("email")} placeholder="you@example.com" className={field} />
+              {err("email")}
             </div>
 
             <div>
               <label htmlFor="contact-subject" className="block text-[13px] font-medium text-ink mb-1.5">Subject</label>
               <input id="contact-subject" type="text" value={formData.subject}
-                onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, cancellation, account..." className={field} />
+                onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, cancellation or account" className={field} />
             </div>
 
             <div>
               <label htmlFor="contact-message" className="block text-[13px] font-medium text-ink mb-1.5">
-                Message <span className="text-danger-deep">*</span>
+                Message <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
-              <textarea id="contact-message" required rows={4} value={formData.message}
-                onChange={(e) => setFormData({ ...formData, message: e.target.value })} placeholder="How can we help?"
-                className="w-full p-4 rounded-xl border border-line-strong bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors resize-y" />
+              <textarea id="contact-message" rows={4} value={formData.message} {...a11y("message")}
+                onChange={set("message")} placeholder="How can we help?"
+                className="w-full p-4 rounded-xl border border-muted bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors resize-y" />
+              {err("message")}
             </div>
 
             {status.message && (
@@ -170,10 +180,10 @@ export default function Contact({ page = false }) {
 
             <button type="submit" disabled={isSubmitting}
               className="btn w-full cursor-pointer disabled:opacity-60">
-              <span>{isSubmitting ? "Opening..." : "Send Message"}</span>
+              <span>{isSubmitting ? "Opening your email app…" : "Open in my email app"}</span>
               <Send className="w-4 h-4" />
             </button>
-            <p className="text-[12px] text-muted text-center">This opens your email app with your message ready to send.</p>
+            <p className="text-[12px] text-muted text-center">Nothing is sent from this page. Your email app opens with the message filled in, and you press Send there.</p>
           </form>
         </div>
       </div>

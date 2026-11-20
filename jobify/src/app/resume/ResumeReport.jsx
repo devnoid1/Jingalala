@@ -77,7 +77,7 @@ export default function ResumeReport({ insights, base, onEdit, fromJob }) {
       )}
 
       {strengths.length > 0 && (
-        <Section title="What's working">
+        <Section title="What’s working">
           <ul className="flex flex-col gap-2.5">
             {strengths.slice(0, 3).map((s) => (
               <li key={s.id} className="flex gap-2.5 text-[13.5px] leading-relaxed">
@@ -110,8 +110,8 @@ export default function ResumeReport({ insights, base, onEdit, fromJob }) {
           <Lightbulb className="w-5 h-5 shrink-0 text-ink-2 hidden sm:block" aria-hidden="true" />
           <p className="flex-1 text-[13.5px] leading-relaxed text-ink-2">
             {fromJob
-              ? "Your resume is ready. Go back to the job you were looking at to see your ATS match, the keywords you cover and the ones you don't."
-              : "Open any job and I'll show your ATS match for that posting, the keywords you cover and the ones you don't, and stronger versions of your own lines. The check is free."}
+              ? "Your resume is ready. Go back to the job you were looking at to see your ATS match, the keywords you cover and the ones you don’t."
+              : "Open any job and I’ll show your ATS match for that posting, the keywords you cover and the ones you don’t, and stronger versions of your own lines. The check is free."}
           </p>
           <Link to={fromJob ? `${base}/resume/${fromJob}` : `${base}/jobs`} className="inline-flex shrink-0 items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-brand text-white text-[13px] font-medium hover:bg-brand-hover [@media(pointer:coarse)]:min-h-11">
             {fromJob ? "See my ATS match" : "Browse jobs"}<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

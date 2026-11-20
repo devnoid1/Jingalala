@@ -13,7 +13,7 @@ function AuthUnavailable() {
   return (
     <div role="alert" className="w-full max-w-[400px] rounded-2xl border border-line bg-white p-6 text-center shadow-sm">
       <AlertTriangle className="w-6 h-6 mx-auto text-sun-deep" aria-hidden="true" />
-      <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn't available right now</h2>
+      <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn’t available right now</h2>
       <p className="mt-2 text-[13px] text-muted">
         This deployment has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment variables and redeploy.
       </p>
@@ -40,10 +40,12 @@ const LinkedInMark = () => (
 );
 
 const ALL_PROVIDERS = [
-  { id: "google", label: "Continue with Google", Mark: GoogleMark },
-  { id: "linkedin_oidc", label: "Continue with LinkedIn", Mark: LinkedInMark },
+  { id: "google", name: "Google", label: "Continue with Google", Mark: GoogleMark },
+  { id: "linkedin_oidc", name: "LinkedIn", label: "Continue with LinkedIn", Mark: LinkedInMark },
 ];
 const PROVIDERS = ALL_PROVIDERS.filter((p) => env.authProviders.includes(p.id));
+/** "Google" or "Google or LinkedIn": the copy names only the sign-in buttons that are really shown. */
+const PROVIDER_NAMES = (PROVIDERS.length ? PROVIDERS : ALL_PROVIDERS.slice(0, 1)).map((p) => p.name).join(" or ");
 
 /** A failed OAuth round trip comes back as ?error_description=... (or in the hash). Read it once for display. */
 function returnedError() {
@@ -64,7 +66,7 @@ function AuthPanel({ redirect }) {
       provider,
       options: { redirectTo: `${window.location.origin}${redirect}` },
     });
-    if (err) { setError(err.message || "Couldn't start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
+    if (err) { setError(err.message || "Couldn’t start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
   };
 
   return (
@@ -86,7 +88,7 @@ function AuthPanel({ redirect }) {
 
 /** What happens after the account exists. Shown on sign-up so nobody is surprised by the questions or the plans step. */
 const NEXT_STEPS = [
-  ["Create your account", "Google or LinkedIn, one click"],
+  ["Create your account", `${PROVIDER_NAMES}, one click`],
   ["Answer two quick questions", "So jobs are scored for you"],
   [`Use your ${WELCOME_CREDITS.toLocaleString("en-US")} welcome credits`, "Then choose a plan; nothing is charged before that"],
 ];
@@ -96,10 +98,10 @@ function NextSteps({ planName }) {
     <ol aria-label="What happens next" className="w-full max-w-[380px] space-y-2.5 px-1">
       {NEXT_STEPS.map(([title, hint], i) => (
         <li key={title} className="flex items-start gap-3">
-          <span className={`mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${i === 0 ? "bg-brand text-white" : "border border-line-strong bg-white text-ink-2"}`} aria-hidden="true">{i + 1}</span>
-          <p className="text-[13px] leading-snug text-ink-2">
-            <span className="font-medium text-ink">{i === 2 && planName ? `Confirm your ${planName} plan` : title}</span>
-            <span className="text-muted"> · {hint}</span>
+          <span className={`mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-medium tnum ${i === 0 ? "bg-brand text-white" : "border border-line-strong bg-white text-ink-2"}`} aria-hidden="true">{i + 1}</span>
+          <p className="text-[13px] leading-snug">
+            <span className="block font-medium text-ink">{i === 2 && planName ? `Confirm your ${planName} plan` : title}</span>
+            <span className="block text-muted">{hint}</span>
           </p>
         </li>
       ))}
@@ -134,8 +136,7 @@ export default function SignInPage() {
       <aside className="on-dark hidden lg:flex flex-col justify-between p-10 bg-forest text-white">
         <Logo variant="nav" onDark />
         <div className="max-w-[460px]">
-          <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-white/60">Your job-search workspace</p>
-          <h2 className="mt-4 font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
+          <h2 className="font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
           <ul className="mt-8 border-t border-white/20 text-[14.5px] text-white/85">
             {["Jobs scored against your profile", "A resume improved for each posting", "An application board that follows your replies", "You press Send. Nothing goes out on its own"].map((t) => (
               <li key={t} className="py-3 border-b border-white/15">{t}</li>
@@ -153,8 +154,8 @@ export default function SignInPage() {
           </h1>
           <p className="mt-1 text-[13px] text-muted">
             {mode === "signup"
-              ? `Sign up with Google and start with ${WELCOME_CREDITS.toLocaleString("en-US")} AI credits. Nothing is charged until you choose a plan.`
-              : "Sign in to pick up where you left off. New here? Signing in with Google or LinkedIn creates your account."}
+              ? `Sign up with ${PROVIDER_NAMES} and start with ${WELCOME_CREDITS.toLocaleString("en-US")} AI credits. Nothing is charged until you choose a plan.`
+              : `Sign in to pick up where you left off. New here? Signing in with ${PROVIDER_NAMES} creates your account.`}
           </p>
         </div>
 

@@ -27,11 +27,9 @@ export const SITE_CONTENT = {
   },
 
   hero: {
-    eyebrow: "Job-search workspace",
-    // `lead` is plain; `mark` is the highlighted phrase. Every clause is true of the shipped product (see FAQ).
-    headline: { lead: "A job-search workspace that tracks", mark: "every role, resume and reply." },
-    description:
-      "Jingalala lists jobs from public feeds and career pages, scores each one against your profile, tailors your resume to a single posting, and moves your application cards when replies reach your own Jingalala inbox. You decide where to apply. Nothing is sent until you press Send.",
+    // `lead` is plain; `mark` is the highlighted phrase. Every clause is true of the shipped product (see FAQ and the tour).
+    headline: { lead: "One workspace for your", mark: "whole job search." },
+    description: "Find roles, tailor resumes and track replies. Nothing is sent without you.",
     primaryCta: {
       label: "Get Started",
       href: SIGNUP_PATH,
@@ -224,9 +222,9 @@ export const SITE_CONTENT = {
   },
 
   finalCta: {
-    heading: "Ready to start applying?",
+    heading: "Start your search in one place.",
     description:
-      "Bring your job search into one place and take the next step in your career.",
+      "Find roles, tailor your resume and track every reply. You decide where to apply.",
     buttonLabel: "Get Started",
     buttonHref: SIGNUP_PATH,
   },
@@ -238,7 +236,7 @@ export const SITE_CONTENT = {
       {
         title: "PRODUCT",
         links: [
-          { label: "Features", href: "/#how-it-works" },
+          { label: "How it works", href: "/#how-it-works" },
           { label: "Pricing", href: "/pricing" },
           { label: "Demo Workspace", href: "/demo/resume" },
         ],

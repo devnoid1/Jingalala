@@ -52,7 +52,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
       toast(`Sent to ${form.to.trim()} from your Gmail.${inbox?.address ? " Replies will show up in your Jingalala inbox." : ""}`);
       onSent?.(); onClose();
     } catch (e) {
-      toast(ERRORS[e?.code] || "Couldn't send the email. Try again.", "error");
+      toast(ERRORS[e?.code] || "Couldn’t send the email. Try again.", "error");
       if (e?.code === "GMAIL_REAUTH_REQUIRED") gmailSendService.getConnection().then(setConn).catch(() => {});
     } finally { setBusy(false); }
   };
@@ -65,7 +65,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
       setConfirmingDisconnect(false);
       toast("Gmail disconnected. Jingalala can no longer send from your account.");
     } catch {
-      toast("Couldn't disconnect Gmail. Try again, or remove Jingalala at myaccount.google.com/permissions.", "error");
+      toast("Couldn’t disconnect Gmail. Try again, or remove Jingalala at myaccount.google.com/permissions.", "error");
     } finally { setBusy(false); }
   };
 
@@ -73,7 +73,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
     try {
       await navigator.clipboard.writeText(draftText(form));
       toast("Email copied. Paste it into your mail app and send it from there.");
-    } catch { toast("Couldn't copy. Select the text and copy it manually.", "error"); }
+    } catch { toast("Couldn’t copy. Select the text and copy it manually.", "error"); }
   };
 
   const openInGmail = () => {
@@ -95,7 +95,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
             {connected
               ? <Button onClick={send} disabled={busy || !filled}><Send className="w-3.5 h-3.5" />{busy ? "Sending…" : "Send from my Gmail"}</Button>
               : conn.available !== false && (
-                <Button onClick={() => gmailSendService.connect().catch(() => toast("Couldn't start the Gmail connection. Try again.", "error"))}>
+                <Button onClick={() => gmailSendService.connect().catch(() => toast("Couldn’t start the Gmail connection. Try again.", "error"))}>
                   <Mail className="w-3.5 h-3.5" />Connect Gmail to send
                 </Button>
               )}
@@ -108,7 +108,7 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
           <p className="text-[12.5px] text-muted">
             {connected
               ? `From ${conn.email}. ${inbox?.address ? "Replies go to your Jingalala inbox and to this Gmail." : "Replies come to this Gmail."} Limit ${conn.dailyLimit} emails per day.`
-              : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can't read your mail)."}
+              : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can’t read your mail)."}
             {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jingalala."}
           </p>
           {connected && (
@@ -127,13 +127,13 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
           {!connected && <p className="text-[12px] text-muted">Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
           <Field label="To"><Input type="email" value={form.to} onChange={set("to")} placeholder="founder@company.com" autoComplete="off" /></Field>
           <Field label="Subject"><Input value={form.subject} onChange={set("subject")} maxLength={300} /></Field>
-          <Field label="Message" hint="Plain text. Write it yourself or edit your draft: only claim what's true.">
+          <Field label="Message" hint="Plain text. Write it yourself or edit your draft: only claim what’s true.">
             <Textarea value={form.body} onChange={set("body")} className="min-h-[220px]" maxLength={10000} />
           </Field>
           {!connected && inbox?.address && (
             <label className="flex items-start gap-2 text-[12.5px] cursor-pointer">
               <input type="checkbox" className="mt-0.5" checked={track} onChange={(e) => setTrack(e.target.checked)} />
-              <span>Track replies in Jingalala: adds <b className="font-medium break-all">{trackedAddress(inbox.address, application?.id)}</b> to Cc in Gmail, so a "Reply all" reaches your inbox here. A plain Reply won't, so untick this if you'd rather the recipient doesn't see it.</span>
+              <span>Track replies in Jingalala: adds <b className="font-medium break-all">{trackedAddress(inbox.address, application?.id)}</b> to Cc in Gmail, so a "Reply all" reaches your inbox here. A plain Reply won’t, so untick this if you’d rather the recipient doesn’t see it.</span>
             </label>
           )}
         </div>
