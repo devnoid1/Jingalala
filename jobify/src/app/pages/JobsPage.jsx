@@ -4,6 +4,7 @@ import { jobService } from "../../services/jobService.js";
 import { applicationService } from "../../services/applicationService.js";
 import { profileService } from "../../services/profileService.js";
 import { isLive } from "../../lib/apiClient.js";
+import { trackEvent } from "../../lib/analytics.js";
 import { JOB_FILTER_OPTIONS as OPT } from "../../mocks/jobs.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton } from "../ui.jsx";
@@ -176,10 +177,32 @@ export default function JobsPage() {
   };
 
   const loading = total === null && !error;
+  const demoLoaded = useRef(false);
+  const demoInteracted = useRef(false);
+  const demoReady = mode === "demo" && !loading && !error;
+  useEffect(() => {
+    if (!demoReady || demoLoaded.current) return;
+    demoLoaded.current = true;
+    void trackEvent("demo_loaded", { surface: "jobs" });
+  }, [demoReady]);
+
+  const trackDemoInteraction = useCallback((action) => {
+    if (!demoReady || demoInteracted.current) return;
+    demoInteracted.current = true;
+    void trackEvent("demo_first_interaction", { surface: "jobs", action });
+  }, [demoReady]);
   const noMatch = live && !!profile && !profile.complete;   // nothing to match on yet: show a dash, not a made-up number
 
   // ?job=<id> opens that job (this is what "Copy job link" produces); closing the modal drops it from the URL.
-  const open = useCallback((j) => { setDetail(j); setParams((p) => { const n = new URLSearchParams(p); n.set("job", j.id); return n; }, { replace: true }); }, [setParams]);
+  const open = useCallback((j) => {
+    trackDemoInteraction("open_job");
+    setDetail(j);
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("job", j.id);
+      return next;
+    }, { replace: true });
+  }, [setParams, trackDemoInteraction]);
   const close = useCallback(() => { setDetail(null); setParams((p) => { const n = new URLSearchParams(p); n.delete("job"); return n; }, { replace: true }); }, [setParams]);
   const wanted = params.get("job");
   useEffect(() => {
@@ -201,7 +224,10 @@ export default function JobsPage() {
       <PageHeader icon={Briefcase} title="Jobs" sub={total !== null ? <span className="text-[12.5px] text-muted">{total.toLocaleString()} roles</span> : null}>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
-          <input aria-label="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…"
+          <input aria-label="Search jobs" value={q} onChange={(e) => {
+            if (e.target.value.trim()) trackDemoInteraction("search_jobs");
+            setQ(e.target.value);
+          }} placeholder="Search…"
             className="h-9 w-[180px] sm:w-[220px] rounded-lg border border-faint pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
         </div>
         <label className="sr-only" htmlFor="sort">Sort by</label>
@@ -326,7 +352,11 @@ export default function JobsPage() {
       <Dialog open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters" side width={400}
         footer={<>
           <Button variant="ghost" onClick={() => setDraft({ ...EMPTY, matchOnly: false })}>Reset</Button>
-          <Button onClick={() => { setFilters(draft); setFiltersOpen(false); }}>Apply filters</Button>
+          <Button onClick={() => {
+            trackDemoInteraction("apply_filters");
+            setFilters(draft);
+            setFiltersOpen(false);
+          }}>Apply filters</Button>
         </>}>
         <div className="flex flex-col gap-5">
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={draft.matchOnly} onChange={(e) => setDraft({ ...draft, matchOnly: e.target.checked })} />Strong matches only (80%+)</label>
