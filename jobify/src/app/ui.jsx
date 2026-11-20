@@ -7,7 +7,7 @@ import { useApp } from "./AppProvider.jsx";
 
 export function Button({ variant = "primary", size = "md", className, type = "button", ...p }) {
   const v = {
-    primary: "bg-brand text-white hover:bg-brand-hover",
+    primary: "bg-brand text-white hover:bg-brand-hover disabled:bg-cream-2 disabled:text-muted disabled:opacity-100",
     outline: "bg-white text-ink border border-line-strong hover:bg-cream-2 hover:border-ink",
     ghost: "text-ink-2 hover:bg-cream-2 hover:text-ink",
     danger: "bg-danger-deep text-white hover:opacity-90",

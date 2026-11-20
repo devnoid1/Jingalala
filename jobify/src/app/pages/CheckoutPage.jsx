@@ -91,9 +91,9 @@ function LiveCheckout() {
 
         {error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{error}</p>}
         <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || hasPlan || !accepted}>
-          {state === "redirecting" ? <><Loader2 className="w-4 h-4 animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
+          {state === "redirecting" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
         </Button>
-        <p className="mt-3 text-[12px] text-muted text-center">You will pay on our payment partner's hosted page. We never see or store card details.</p>
+        <p className="mt-3 text-[12px] text-muted text-center">You will pay on our payment partner’s hosted page. We never see or store card details.</p>
       </div>
     </div>
   );
@@ -136,7 +136,7 @@ function DemoCheckout() {
 
   const applyCode = () => {
     const c = code.trim().toUpperCase();
-    if (DISCOUNT_CODES[c]) { setApplied(c); setCodeErr(""); toast(`Code ${c} applied (demo).`); } else { setApplied(null); setCodeErr("That code isn't valid."); }
+    if (DISCOUNT_CODES[c]) { setApplied(c); setCodeErr(""); toast(`Code ${c} applied (demo).`); } else { setApplied(null); setCodeErr("That code isn’t valid."); }
   };
 
   const validate = () => {
@@ -220,7 +220,7 @@ function DemoCheckout() {
           <Field label="Address" htmlFor="ca" error={errors.address}><Input id="ca" autoComplete="street-address" placeholder="Street, city, postal code" value={form.address} onChange={set("address")} /></Field>
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={form.business} onChange={set("business")} />Purchasing as a business</label>
           <p className="text-[12px] text-muted">All payments are final and non-refundable. See the <Link to="/refund" className={legalLink}>Refund &amp; Cancellation Policy</Link>.</p>
-          <Button type="submit" size="lg" disabled={state === "processing"}>{state === "processing" ? <><Loader2 className="w-4 h-4 animate-spin" />Processing…</> : "Continue to Payment"}</Button>
+          <Button type="submit" size="lg" disabled={state === "processing"}>{state === "processing" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Processing…</> : "Continue to Payment"}</Button>
           <div className="flex gap-2 text-[12px]">
             <button type="button" className="underline text-muted" onClick={() => pay("fail")}>Simulate failure</button>
             <button type="button" className="underline text-muted" onClick={() => setState("cancelled")}>Cancel checkout</button>

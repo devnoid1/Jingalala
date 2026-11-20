@@ -83,7 +83,7 @@ export default function JobsPage() {
       setReload((n) => n + 1);
       toast("Resume profile saved. Review the matching suggestions and save them to apply any changes.");
     } catch (e) {
-      toast(e?.message || "Couldn't read that file.", "error");
+      toast(e?.message || "Couldn’t read that file.", "error");
     } finally {
       setImporting(false);
       if (resumeInput.current) resumeInput.current.value = "";
@@ -100,7 +100,7 @@ export default function JobsPage() {
       setProfile(saved); setProfileDraft(null); jobService.invalidateLists(); setReload((n) => n + 1);
       toast("Profile saved. Match scores updated.");
     } catch {
-      toast("Couldn't save your profile. Check the fields and try again.", "error");
+      toast("Couldn’t save your profile. Check the fields and try again.", "error");
     } finally {
       setSavingProfile(false);
     }
@@ -129,7 +129,7 @@ export default function JobsPage() {
     setLoadingMore(true);
     jobService.list(query(next))
       .then((d) => { if (generation.current === mine) setPages((p) => (p.length === next - 1 ? [...p, d.items] : p)); })
-      .catch(() => toast("Couldn't load more jobs. Scroll up and down to retry.", "error"))
+      .catch(() => toast("Couldn’t load more jobs. Scroll up and down to retry.", "error"))
       .finally(() => { if (generation.current === mine) setLoadingMore(false); });
   }, [hasMore, loadingMore, pages.length, query, toast]);
   const win = useWindow({ count: rows.length, itemSize: desktop ? ROW : CARD });
@@ -160,7 +160,7 @@ export default function JobsPage() {
       setUser({ ...s });
       toast(s.saved.includes(job.id) ? "Job saved." : "Removed from saved.");
     } catch {
-      toast("Couldn't update saved jobs. Try again.", "error");
+      toast("Couldn’t update saved jobs. Try again.", "error");
     }
   };
 
@@ -171,7 +171,7 @@ export default function JobsPage() {
       setUser({ ...s });
       toast("Marked as applied and added to Applications. No application was sent to the company.");
     } catch {
-      toast("Couldn't mark as applied. Try again.", "error");
+      toast("Couldn’t mark as applied. Try again.", "error");
     }
   };
 
@@ -280,7 +280,7 @@ export default function JobsPage() {
         ))}
       </ul>}
 
-      {error && <EmptyState title="Couldn't load jobs" text="Check your connection and try again. Your search and filters are kept." action={<Button variant="outline" onClick={() => setFilters({ ...filters })}>Try again</Button>} />}
+      {error && <EmptyState title="Couldn’t load jobs" text="Check your connection and try again. Your search and filters are kept." action={<Button variant="outline" onClick={() => setFilters({ ...filters })}>Try again</Button>} />}
       {total !== null && rows.length === 0 && (
         <EmptyState icon={Search} title="No roles match your search" text="Try removing filters or searching for a different term."
           action={<Button variant="outline" onClick={() => { setQ(""); setFilters({ ...EMPTY, matchOnly: false }); }}>Clear search and filters</Button>} />

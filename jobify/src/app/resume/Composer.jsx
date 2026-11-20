@@ -66,7 +66,7 @@ export default function Composer({
   return (
     <div>
       <div className={cn(
-        "relative rounded-[26px] border border-line-strong bg-white shadow-subtle transition-colors",
+        "relative rounded-[26px] border border-faint bg-white shadow-subtle transition-colors",
         "focus-within:border-ink hover:border-ink-2 focus-within:hover:border-ink",
       )}>
         {(attachment || mode === "paste") && (

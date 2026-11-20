@@ -34,10 +34,10 @@ export default function PlansPage() {
 
   const message =
     checkout === "cancelled" ? "Checkout cancelled. You have not been charged."
-    : checkout === "required" ? "You're in. Jingalala has no free plan, so choose Basic or Pro to open your workspace."
+    : checkout === "required" ? "You’re in. Jingalala has no free plan, so choose Basic or Pro to open your workspace."
     : checkout === "pending" ? `Your payment is still being confirmed. If your plan does not appear within a few minutes, email ${SUPPORT_EMAIL}.`
-    : checkout === "processing" ? `Your bank hasn't confirmed the payment yet (UPI can take a few minutes). Your plan switches on by itself as soon as it is confirmed, so please don't pay again. Reload this page in a few minutes; if nothing has changed after 30 minutes, email ${SUPPORT_EMAIL}.`
-    : checkout === "failed" ? `That payment didn't go through, so no plan was started. If your bank or UPI app shows a debit for it, email ${SUPPORT_EMAIL} with the time and amount. You can choose a plan below to try again.`
+    : checkout === "processing" ? `Your bank hasn’t confirmed the payment yet (UPI can take a few minutes). Your plan switches on by itself as soon as it is confirmed, so please don’t pay again. Reload this page in a few minutes; if nothing has changed after 30 minutes, email ${SUPPORT_EMAIL}.`
+    : checkout === "failed" ? `That payment didn’t go through, so no plan was started. If your bank or UPI app shows a debit for it, email ${SUPPORT_EMAIL} with the time and amount. You can choose a plan below to try again.`
     : email ? `Signed in as ${email}.`
     : "Choose the plan that fits your search.";
 

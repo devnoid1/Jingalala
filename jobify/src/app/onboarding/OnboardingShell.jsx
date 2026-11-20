@@ -88,7 +88,7 @@ export function Footer({ onBack, onSkip, next, wide, skipDisabled }) {
             <button type="button" onClick={onSkip} disabled={skipDisabled} className={cn(base, "bg-cream-2 text-ink hover:bg-line-soft disabled:opacity-50")}>Skip</button>
           )}
           <button type="submit" disabled={next.disabled || next.busy}
-            className={cn(base, "bg-ink text-white hover:bg-forest-2 disabled:bg-faint disabled:cursor-not-allowed", wide && "w-full h-10")}>
+            className={cn(base, "bg-brand text-white hover:bg-brand-hover active:translate-y-px disabled:bg-cream-2 disabled:text-muted disabled:cursor-not-allowed disabled:active:translate-y-0", wide && "w-full h-10")}>
             {next.busy ? "Please wait…" : next.label}<ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -102,7 +102,7 @@ export function TextCard({ value, onChange, placeholder, label, maxLength = 300,
   return (
     <textarea aria-label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} data-autofocus={autoFocus ? "" : undefined}
       value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} rows={rows}
-      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-ink placeholder:text-muted outline-none transition-colors", PAPER, error ? "border-danger-deep" : LINE)} />
+      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-ink placeholder:text-muted outline-none transition-colors", PAPER, error ? "border-danger-deep" : "border-muted")} />
   );
 }
 

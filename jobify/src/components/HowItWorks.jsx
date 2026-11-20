@@ -29,7 +29,7 @@ const STAGES = [
   },
   {
     id: "apply", name: "Apply",
-    body: "Open a role to see why it matches and what it asks for. You apply on the employer's own page. Mark the role as applied and it becomes a card on your board. Jingalala never applies for you.",
+    body: "Open a role to see why it matches and what it asks for. You apply on the employer’s own page. Mark the role as applied and it becomes a card on your board. Jingalala never applies for you.",
     demo: ["Open a job", "/demo/jobs?job=job_1"],
     img: ["job-detail", 1208, 790, "A job open in the demo workspace, with its match score, why it matches, the skills you share and a Mark as applied button."],
   },
@@ -49,7 +49,7 @@ const STAGES = [
     id: "present", name: "Present",
     body: "Build a portfolio from your own resume and projects, review the draft, and publish it when you are ready. It lives at its own public address that you can share.",
     demo: ["Open Portfolio", "/demo/portfolio"],
-    img: ["portfolio", 958, 646, "A portfolio page built in the demo workspace: the owner's name set large, with their title and a short introduction."],
+    img: ["portfolio", 958, 646, "A portfolio page built in the demo workspace: the owner’s name set large, with their title and a short introduction."],
   },
 ];
 

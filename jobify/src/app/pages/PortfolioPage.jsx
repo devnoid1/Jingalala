@@ -112,8 +112,8 @@ export default function PortfolioPage() {
         <PageHeader icon={AppWindow} title="Portfolio" />
         <div className="max-w-[830px] mx-auto p-6 text-center text-[13px] text-muted">
           {loadError
-            ? <div className="flex flex-col items-center gap-3"><p>Couldn't load your portfolio.</p><Button variant="outline" onClick={load}>Try again</Button></div>
-            : <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Loading portfolio…</span>}
+            ? <div className="flex flex-col items-center gap-3"><p>Couldn’t load your portfolio.</p><Button variant="outline" onClick={load}>Try again</Button></div>
+            : <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Loading portfolio…</span>}
         </div>
       </div>
     );
@@ -165,7 +165,7 @@ export default function PortfolioPage() {
       setSaved(true);
       toast(!isLive ? "Preview regenerated (simulated)."
         : changed ? "Filled empty fields from your profile."
-        : next.sources?.resume ? "Nothing new to add: your profile's details are already here." : "Nothing to add yet. Save your matching profile on the Jobs page first.");
+        : next.sources?.resume ? "Nothing new to add: your profile’s details are already here." : "Nothing to add yet. Save your matching profile on the Jobs page first.");
     } catch { toast(isLive ? "Regeneration failed." : "Regeneration failed (simulated).", "error"); }
     setBusy(null);
   };
@@ -192,7 +192,7 @@ export default function PortfolioPage() {
 
         {live && (
           <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 flex flex-wrap items-center gap-3">
-            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-[12px] text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn't available yet.</div>}</div>
+            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-[12px] text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn’t available yet.</div>}</div>
             <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast("Copy failed.", "error"); } }}><Copy className="w-3.5 h-3.5" />Copy</Button>
             <Button variant="outline" size="sm" onClick={() => (isLive ? window.open(url, "_blank", "noopener,noreferrer") : setPreview("visitor"))}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
             <Button variant="danger" size="sm" onClick={unpublish}><EyeOff className="w-3.5 h-3.5" />Unpublish</Button>
@@ -207,12 +207,12 @@ export default function PortfolioPage() {
               <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-[12px] text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
               <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-[12px] text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
             </ul>
-            <p className="text-[12px] text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren't available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
+            <p className="text-[12px] text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren’t available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
           </section>
           <section className={card} aria-label="Regenerate">
             <div className="flex items-center"><h2 className="text-[14px] font-semibold">Regenerate</h2>{live && <Badge tone="success" className="ml-auto">Published</Badge>}</div>
             <p className="text-[12px] text-muted mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "AI reads your resume and GitHub to build content (simulated in this build)."}</p>
-            <Button className="w-full" disabled={busy === "regen"} onClick={() => setConfirmRegen(true)}>{busy === "regen" ? <><Loader2 className="w-4 h-4 animate-spin" />Regenerating…</> : <><Sparkles className="w-4 h-4" />Regenerate</>}</Button>
+            <Button className="w-full" disabled={busy === "regen"} onClick={() => setConfirmRegen(true)}>{busy === "regen" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Regenerating…</> : <><Sparkles className="w-4 h-4" />Regenerate</>}</Button>
           </section>
         </div>
 
@@ -282,7 +282,7 @@ export default function PortfolioPage() {
           <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-success" : "text-danger-deep")}>
             {live && uname === p.username ? <span className="text-muted">Your published username</span> : unameState === "checking" ? <span className="text-muted">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
           </p>
-          <Button className="w-full mt-3 h-10" disabled={busy === "publish"} onClick={publish}>{busy === "publish" ? <><Loader2 className="w-4 h-4 animate-spin" />Publishing…</> : <><Eye className="w-4 h-4" />{live ? "Update & Publish" : "Publish"}</>}</Button>
+          <Button className="w-full mt-3 h-10" disabled={busy === "publish"} onClick={publish}>{busy === "publish" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Publishing…</> : <><Eye className="w-4 h-4" />{live ? "Update & Publish" : "Publish"}</>}</Button>
         </section>
       </div>
 

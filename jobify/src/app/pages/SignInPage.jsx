@@ -13,7 +13,7 @@ function AuthUnavailable() {
   return (
     <div role="alert" className="w-full max-w-[400px] rounded-2xl border border-line bg-white p-6 text-center shadow-sm">
       <AlertTriangle className="w-6 h-6 mx-auto text-sun-deep" aria-hidden="true" />
-      <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn't available right now</h2>
+      <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn’t available right now</h2>
       <p className="mt-2 text-[13px] text-muted">
         This deployment has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment variables and redeploy.
       </p>
@@ -66,7 +66,7 @@ function AuthPanel({ redirect }) {
       provider,
       options: { redirectTo: `${window.location.origin}${redirect}` },
     });
-    if (err) { setError(err.message || "Couldn't start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
+    if (err) { setError(err.message || "Couldn’t start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
   };
 
   return (
