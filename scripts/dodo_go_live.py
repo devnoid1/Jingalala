@@ -44,10 +44,13 @@ WEB_PROJECT_DIR = ROOT                          # linked to the jingalala (front
 PRODUCT_NAMES = {                               # the products imported from test mode (names are unique; the two older live ones differ)
     ("basic", "month"): "Jingalala Basic (Monthly)", ("basic", "year"): "Jingalala Basic (Yearly)",
     ("pro", "month"): "Jingalala Pro (Monthly)", ("pro", "year"): "Jingalala Pro (Yearly)",
+    # One month, no autopay (one-time products, 2026-11-20). Dodo stores these names title-cased.
+    ("basic", "once"): "Jingalala Basic (1 Month, One-Time)", ("pro", "once"): "Jingalala Pro (1 Month, One-Time)",
 }
 PRODUCT_VARS = {
     ("basic", "month"): "DODO_PRODUCT_BASIC_MONTHLY", ("basic", "year"): "DODO_PRODUCT_BASIC_YEARLY",
     ("pro", "month"): "DODO_PRODUCT_PRO_MONTHLY", ("pro", "year"): "DODO_PRODUCT_PRO_YEARLY",
+    ("basic", "once"): "DODO_PRODUCT_BASIC_ONCE", ("pro", "once"): "DODO_PRODUCT_PRO_ONCE",
 }
 
 

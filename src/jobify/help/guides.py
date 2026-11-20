@@ -26,9 +26,10 @@ GUIDES: tuple[Guide, ...] = (
     Guide(
         "start-first-steps", "Getting started with Jingalala",
         "After you sign in with Google, Jingalala asks two short questions: the roles you want, then your work modes "
-        "(remote, hybrid, on-site) and locations, and you accept the Terms and Privacy Policy. Then you pick a plan and pay. "
-        "Jingalala has no free plan. To look around first, open the demo workspace: it uses sample data and needs no "
-        "sign-up. Once your plan is active, start on the Jobs page.",
+        "(remote, hybrid, on-site) and locations, and you accept the Terms and Privacy Policy. A new account with a "
+        "verified Google email starts with welcome AI credits, given once per email address, so you can use the real "
+        "product right away; when they run out, you pick a plan. Jingalala has no free plan. To look around without an "
+        "account, open the demo workspace: it uses sample data. Start on the Jobs page.",
         "/app/jobs"),
     Guide(
         "jobs-filters", "Finding jobs: search, filters and sorting",

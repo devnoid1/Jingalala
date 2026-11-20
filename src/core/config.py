@@ -161,8 +161,8 @@ class Settings(BaseSettings):
 
     @property
     def signup_credits(self) -> int:
-        """Credits a brand-new account starts with. There is no free plan, so in production it is always 0 whatever
-        DEFAULT_SIGNUP_CREDITS says (a stale env value must not hand out free credits); development and tests keep the setting."""
+        """Starting balance for the LEGACY password sign-up (/api/auth/register, which is 404 in production): always 0 in
+        production. Customer accounts (Supabase) get `welcome_credits` instead, once per verified email."""
         return 0 if self.is_production else self.default_signup_credits
 
     @property
@@ -352,9 +352,13 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "job-finder-super-secret-production-key-2026-change-in-env"
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
-    # Starting balance in development and tests. There is no free plan, so production ignores this and always uses 0
-    # (see `signup_credits`): a new account must subscribe (Basic or Pro) before the app opens.
+    # Legacy password sign-up only (see `signup_credits`; never used in production).
     default_signup_credits: int = 50
+    # Free start (2026-11-20, owner's decision): a NEW account with a VERIFIED email gets this many AI credits, once per
+    # email address ever (welcome_grants keeps a one-way hash, so deleting and re-creating the account doesn't grant
+    # again). It may use the app until they are spent, as long as it has never paid; then it is asked to choose a plan.
+    # This is a one-time starting balance, not a free plan. Mirrors WELCOME_CREDITS in jobify/src/data/plans.js (tested).
+    welcome_credits: int = 280
 
     # Supabase Auth (the customer login). Tokens are verified against the project's public JWKS, so the
     # only thing needed is the project URL. Nothing here is a secret except the two optional keys below.
@@ -417,6 +421,9 @@ class Settings(BaseSettings):
     dodo_product_basic_yearly: Optional[str] = None
     dodo_product_pro_monthly: Optional[str] = None
     dodo_product_pro_yearly: Optional[str] = None
+    # One month, no autopay: ONE-TIME Dodo products at the monthly price (plan_catalog.PASS_DAYS of access, never renews).
+    dodo_product_basic_once: Optional[str] = None
+    dodo_product_pro_once: Optional[str] = None
     billing_provider: str = "dodo"  # "dodo" | "stripe" | "mock"
 
     frontend_url: str = "http://localhost:5173"

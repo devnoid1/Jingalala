@@ -7,7 +7,7 @@
  * Plans and prices live in data/plans.js; who operates the service and the policy numbers live in data/business.js.
  * There is no free plan and no refunds: do not add copy that implies either.
  */
-import { PLANS, CREDIT_COSTS } from "./plans.js";
+import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS, CREDIT_COSTS } from "./plans.js";
 import { SIGNUP_PATH } from "./routes.js";
 import { SUPPORT_EMAIL, POLICY, BRAND } from "./business.js";
 
@@ -164,7 +164,7 @@ export const SITE_CONTENT = {
       },
       {
         q: "How much does Jingalala cost?",
-        a: `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year with ${n(BASIC.credits)} credits a month. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year with ${n(PRO.credits)} credits a month. Prices are in ${POLICY.currency}, taxes are added at checkout, and payments are handled by ${POLICY.paymentPartner}. Plans renew automatically until you cancel.`,
+        a: `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year with ${n(BASIC.credits)} credits a month. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year with ${n(PRO.credits)} credits a month. Prices are in ${POLICY.currency}, taxes are added at checkout, and payments are handled by ${POLICY.paymentPartner}. Plans renew automatically until you cancel. You can also pay $${BASIC.monthly} or $${PRO.monthly} once for ${ONE_TIME_DAYS} days with no autopay. A new account starts with ${n(WELCOME_CREDITS)} AI credits to try it.`,
         link: { to: "/pricing", label: "See full pricing" },
       },
       {
@@ -173,7 +173,7 @@ export const SITE_CONTENT = {
       },
       {
         q: "Can I try Jingalala before paying?",
-        a: `Yes, in two ways. Open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) before the plan renews. Jingalala has no free plan.`,
+        a: `Yes. A new account starts with ${n(WELCOME_CREDITS)} AI credits, so you can use the real product until they run out and then choose a plan. You can also open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) before the plan renews. If you would rather not set up autopay, pay $${BASIC.monthly} (Basic) or $${PRO.monthly} (Pro) once for ${ONE_TIME_DAYS} days; it does not renew. Jingalala has no free plan.`,
         link: { to: "/demo/resume", label: "Open the demo workspace" },
       },
       {

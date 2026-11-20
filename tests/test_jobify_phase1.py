@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from src.config import settings
 from src.database import get_db
 from src.models import Application, Base, CandidateProfile, Job, User
 from src.jobify.jobs import service as jj
@@ -74,7 +75,7 @@ def test_me_and_default_subscription(client, supabase_auth):
     assert me["name"]  # full_name from provisioning, else email
     sub = client.get("/api/me/subscription", headers=_auth(supabase_auth)).json()
     assert sub["plan"] is None and sub["status"] == "none"
-    assert sub["creditsRemaining"] == 50  # default_signup_credits
+    assert sub["creditsRemaining"] == settings.welcome_credits and sub["freeStart"] is True and sub["access"] is True
 
 
 def test_subscription_maps_paid_tier(client, supabase_auth, db_session):

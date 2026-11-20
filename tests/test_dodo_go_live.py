@@ -51,7 +51,7 @@ def test_a_missing_or_duplicate_product_is_refused():
 
 
 def test_an_archived_copy_does_not_count():
-    assert len(gl.find_products(products() + [{"product_id": "pdt_arch", "name": "Jingalala Basic (Monthly)", "is_archived": True}])) == 4
+    assert len(gl.find_products(products() + [{"product_id": "pdt_arch", "name": "Jingalala Basic (Monthly)", "is_archived": True}])) == len(gl.PRODUCT_NAMES)
 
 
 # ---- talking to Vercel: secrets only on stdin ----------------------------------------------------------------
@@ -156,6 +156,9 @@ def _product_json(name):
     from src.services.plan_catalog import PLANS
     plan_id, interval = next(k for k, v in gl.PRODUCT_NAMES.items() if v == name)
     plan, monthly = PLANS[plan_id], interval == "month"
+    if interval == "once":                       # one month, no autopay: a one-time product at the monthly price
+        return {"is_recurring": False, "price": {"type": "one_time_price", "currency": "USD", "price": plan["monthly"] * 100,
+                                                 "discount": 0, "purchasing_power_parity": False, "tax_inclusive": False}}
     return {"is_recurring": True, "price": {
         "type": "recurring_price", "currency": "USD", "price": (plan["monthly"] if monthly else plan["yearly"]) * 100, "discount": 0,
         "purchasing_power_parity": False, "tax_inclusive": False, "payment_frequency_count": 1,

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthState } from "../../lib/auth.jsx";
 import { ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
-import { CURRENCIES, DISCOUNT_CODES, GST_RATE, featureText, formatMoney, getPlan, introPeriod, yearlyListPrice } from "../../data/plans.js";
+import { CURRENCIES, DISCOUNT_CODES, GST_RATE, ONE_TIME_DAYS, featureText, formatMoney, getPlan, introPeriod, yearlyListPrice } from "../../data/plans.js";
 import { env, hasApi } from "../../config/env.js";
 import { billingService } from "../../services/billingService.js";
 import { useApp } from "../AppProvider.jsx";
@@ -28,6 +28,7 @@ function LiveCheckout() {
   const { subscription, user: appUser } = useApp();
   const plan = getPlan(params.get("plan"));
   const yearly = params.get("interval") === "yearly";
+  const once = params.get("interval") === "once"; // one month, no autopay: a one-time payment, no mandate
   const [state, setState] = useState("form"); // form | redirecting
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
@@ -40,16 +41,19 @@ function LiveCheckout() {
   if (!isLoaded || welcome === "checking") return <div className="app min-h-screen flex items-center justify-center bg-cream"><Skeleton className="w-40 h-6" /></div>;
   if (welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
 
-  // One subscription per account: a second one would bill the customer twice for the same service.
-  const hasPlan = Boolean(subscription?.plan) && ["active", "past_due"].includes(subscription?.status);
-  const intro = yearly ? null : plan.intro;
+  // One subscription per account: a second one would bill the customer twice for the same service. A running one-month
+  // payment is not a subscription: its holder may buy another month (it extends) or subscribe.
+  const holdsMonth = subscription?.interval === "once";
+  const hasPlan = Boolean(subscription?.plan) && ["active", "past_due"].includes(subscription?.status) && !holdsMonth;
+  const intro = yearly || once ? null : plan.intro;
   const dueToday = intro ? intro.amount : yearly ? plan.yearly : plan.monthly;
+  const endsOn = holdsMonth && subscription?.endsAt ? new Date(subscription.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
 
   const go = async () => {
     setError("");
     setState("redirecting");
     try {
-      const { checkoutUrl } = await billingService.createCheckout({ plan: plan.id, interval: yearly ? "yearly" : "monthly", acceptedPolicy: accepted });
+      const { checkoutUrl } = await billingService.createCheckout({ plan: plan.id, interval: once ? "once" : yearly ? "yearly" : "monthly", acceptedPolicy: accepted });
       if (!checkoutUrl) throw new Error("The payment provider did not return a checkout page.");
       window.location.assign(checkoutUrl);
     } catch (e) {
@@ -62,19 +66,22 @@ function LiveCheckout() {
     <div className="app min-h-screen flex items-center justify-center bg-cream p-6 font-body">
       <div className="w-full max-w-[480px] bg-white border border-line rounded-2xl p-7">
         <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-ink-2"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
-        <h1 className="mt-6 text-[18px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
+        <h1 className="mt-6 text-[18px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({once ? `1 month, no autopay` : yearly ? "yearly" : "monthly"})</span></h1>
         <ul className="mt-3 text-[13px] text-muted list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
 
         <div className="mt-6 border-t border-line pt-4">
           <div className="flex justify-between items-baseline">
             <span className="text-[13px] text-muted">Due today</span>
-            <span className="text-[20px] font-semibold">{formatMoney(dueToday)}{intro ? <span className="text-[12px] text-muted font-normal"> intro {introPeriod(plan)}</span> : <span className="text-[12px] text-muted font-normal"> / year</span>}</span>
+            <span className="text-[20px] font-semibold">{formatMoney(dueToday)}{once ? <span className="text-[12px] text-muted font-normal"> one time</span> : intro ? <span className="text-[12px] text-muted font-normal"> intro {introPeriod(plan)}</span> : <span className="text-[12px] text-muted font-normal"> / year</span>}</span>
           </div>
           <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2" data-testid="renewal-terms">
-            {intro
-              ? <>Then {formatMoney(plan.monthly)} every month, starting after the first {intro.days} days. Renews automatically until you cancel. Cancel before the {intro.days} days end to avoid the full price.</>
-              : <>Then {formatMoney(plan.yearly)} every year. Renews automatically until you cancel.</>}
+            {once
+              ? <>One payment for {ONE_TIME_DAYS} days of Jingalala {plan.name} and {plan.credits.toLocaleString("en-US")} AI credits. No autopay or mandate is set up and nothing renews. When the {ONE_TIME_DAYS} days end, buy another month or subscribe.{endsOn && <> Your current month ends on {endsOn}; this adds {ONE_TIME_DAYS} more days.</>}</>
+              : intro
+                ? <>Then {formatMoney(plan.monthly)} every month, starting after the first {intro.days} days. Renews automatically until you cancel. Cancel before the {intro.days} days end to avoid the full price.</>
+                : <>Then {formatMoney(plan.yearly)} every year. Renews automatically until you cancel.</>}
           </p>
+          {!once && holdsMonth && <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">The subscription starts today and replaces your one-month payment; any days left on that month are not carried over.</p>}
         </div>
         <p className="mt-2 text-[12px] text-muted">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
         {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-warning-soft border border-line-strong text-warning-deep px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
@@ -85,7 +92,7 @@ function LiveCheckout() {
           <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} aria-describedby="policy-terms" />
           <span id="policy-terms">
             I have read the <Link to="/terms" target="_blank" className={legalLink}>Terms of Service</Link> and the <Link to="/refund" target="_blank" className={legalLink}>Refund &amp; Cancellation Policy</Link>.
-            I understand that <strong>all payments are final and non-refundable</strong>, and that my plan renews automatically until I cancel.
+            I understand that <strong>all payments are final and non-refundable</strong>, and that {once ? `this is a one-time payment for ${ONE_TIME_DAYS} days that does not renew` : "my plan renews automatically until I cancel"}.
           </span>
         </label>
 
@@ -187,7 +194,7 @@ function DemoCheckout() {
             <label className="sr-only" htmlFor="cur">Currency</label>
             <Select id="cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-[130px] h-9 text-[12.5px]">{Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>Pay in {c}</option>)}</Select>
           </div>
-          <div className="mt-10 flex justify-between items-baseline"><h1 className="text-[15px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({yearly ? "yearly" : "monthly"})</span></h1>
+          <div className="mt-10 flex justify-between items-baseline"><h1 className="text-[15px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({params.get("interval") === "once" ? "1 month, no autopay" : yearly ? "yearly" : "monthly"})</span></h1>
             <div><span className="text-[15px] font-semibold">{formatMoney(yearly ? plan.yearly / 12 : plan.monthly, currency)}</span><span className="text-[12px] text-muted">/mo</span></div></div>
           <ul className="mt-3 text-[13px] text-muted list-disc pl-5 space-y-1">{plan.features.slice(0, 3).map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
           <div className="mt-6 rounded-xl border border-line p-3">

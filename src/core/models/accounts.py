@@ -77,6 +77,20 @@ class PaymentEvent(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class WelcomeGrant(Base):
+    """One row per email address that has ever received the welcome credits (src/core/auth/welcome.py).
+
+    Only a one-way hash of the normalised email is kept, and there is no foreign key to `users` on purpose: deleting an
+    account must not make its email eligible for free credits again, and the hash says nothing readable about the person.
+    """
+    __tablename__ = "welcome_grants"
+
+    id = Column(Integer, primary_key=True)
+    email_hash = Column(String(64), nullable=False, unique=True)
+    credits = Column(Integer, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class UserOnboarding(Base):
     """Jobify welcome flow: what the user told us about their search (validated choices, see
     src/jobify/onboarding/service.py). `answers` is JSON; one row per user, saved step by step."""

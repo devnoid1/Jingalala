@@ -6,7 +6,7 @@ import { Button } from "../ui.jsx";
 import { useAuthState } from "../../lib/auth.jsx";
 import { hasAuthConfig, supabase } from "../../lib/supabase.js";
 import { env } from "../../config/env.js";
-import { getPlan } from "../../data/plans.js";
+import { WELCOME_CREDITS, getPlan } from "../../data/plans.js";
 
 /** Shown when sign-in can't work: this build has no Supabase keys. */
 function AuthUnavailable() {
@@ -90,7 +90,7 @@ function AuthPanel({ redirect }) {
 const NEXT_STEPS = [
   ["Create your account", `${PROVIDER_NAMES}, one click`],
   ["Answer two quick questions", "So jobs are scored for you"],
-  ["Choose a plan", "Nothing is charged before this step"],
+  [`Use your ${WELCOME_CREDITS.toLocaleString("en-US")} welcome credits`, "Then choose a plan; nothing is charged before that"],
 ];
 
 function NextSteps({ planName }) {
@@ -154,7 +154,7 @@ export default function SignInPage() {
           </h1>
           <p className="mt-1 text-[13px] text-muted">
             {mode === "signup"
-              ? `Sign up with ${PROVIDER_NAMES}. You choose a plan right after, and nothing is charged until you do.`
+              ? `Sign up with ${PROVIDER_NAMES} and start with ${WELCOME_CREDITS.toLocaleString("en-US")} AI credits. Nothing is charged until you choose a plan.`
               : `Sign in to pick up where you left off. New here? Signing in with ${PROVIDER_NAMES} creates your account.`}
           </p>
         </div>
