@@ -1,4 +1,4 @@
-import { COMPANIES, FOUNDER_COUNTRIES, FOUNDER_INDUSTRIES, UNLOCK_COST } from "../mocks/founders.js";
+import { COMPANIES, DEMO_JOB_CONTACTS, FOUNDER_COUNTRIES, FOUNDER_INDUSTRIES, UNLOCK_COST } from "../mocks/founders.js";
 import { readStore, writeStore, wait } from "../lib/storage.js";
 import { api, isLive } from "../lib/apiClient.js";
 
@@ -45,6 +45,8 @@ const mock = {
   async forJob(job) {
     await wait(120);
     const name = (job?.company || "").trim().toLowerCase();
+    const sample = DEMO_JOB_CONTACTS.find((c) => c.name.toLowerCase() === name);
+    if (sample) return { company: sample, unlocked: true, unlockCost: UNLOCK_COST };
     const company = COMPANIES.find((c) => c.name.toLowerCase() === name && c.founders.length) || null;
     const s = await this.getState();
     return { company, unlocked: !!company && s.unlocked.includes(company.id), unlockCost: UNLOCK_COST };
