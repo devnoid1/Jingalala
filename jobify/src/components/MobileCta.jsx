@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { PLANS } from "../data/plans.js";
+import { SIGNUP_PATH } from "../data/routes.js";
 import { cn } from "../lib/utils.js";
 
 const BASIC = PLANS.find((p) => p.id === "basic");
@@ -48,7 +49,7 @@ export default function MobileCta() {
         <span className="font-semibold text-ink">First week ${BASIC.intro.amount}</span>, then ${BASIC.monthly}/month.
         <br />Cancel any time.
       </p>
-      <Link to="/signup" className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-6 font-body text-[14px] font-medium text-white hover:bg-brand-hover">
+      <Link to={SIGNUP_PATH} className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-6 font-body text-[14px] font-medium text-white hover:bg-brand-hover">
         Get Started
       </Link>
     </div>

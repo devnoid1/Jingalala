@@ -20,9 +20,12 @@ const PlansPage = lazy(() => import("./app/pages/PlansPage.jsx"));
 const OnboardingPage = lazy(() => import("./app/pages/OnboardingPage.jsx"));
 const CheckoutPage = lazy(() => import("./app/pages/CheckoutPage.jsx"));
 
+/** Old /signup links (emails, bookmarks) land on the account screen in sign-up mode. Plans come after the account. */
 function SignupRedirect() {
   const { search } = useLocation();
-  return <Navigate to={`/plans${search}`} replace />;
+  const params = new URLSearchParams(search);
+  params.set("mode", "signup");
+  return <Navigate to={`/signin?${params}`} replace />;
 }
 
 /** The old chat screen is gone; keep its links (and ?checkout=success) working by landing on Resume. */

@@ -34,7 +34,7 @@ export default function PricingPage() {
 
   return (
     <main id="main-content">
-      <Pricing page />
+      <Pricing />
 
       {/* What you receive after payment */}
       <Section id="after-payment" fullWidth className="band band-quiet">

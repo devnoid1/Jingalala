@@ -94,7 +94,7 @@ export default function AboutPage() {
               demo workspace first.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <Link to="/signup" className="btn">See plans <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+              <Link to="/pricing" className="btn">See plans <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
               <Link to="/demo/resume" className="btn btn-ghost">Try the demo workspace</Link>
             </div>
           </div>

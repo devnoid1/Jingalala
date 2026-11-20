@@ -5,7 +5,7 @@ import { preloadAuth, useAuthState } from "../lib/auth.jsx";
 
 const AccountButton = lazy(() => import("./AccountButton.jsx"));   // account menu: its own chunk
 import Logo from "./PubLogo.jsx";
-import { NAV_LINKS } from "../data/routes.js";
+import { NAV_LINKS, SIGNUP_PATH } from "../data/routes.js";
 import { SITE_CONTENT } from "../data/siteContent.js";
 
 /**
@@ -96,7 +96,7 @@ export default function Navbar() {
               <Link to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth} className="nav-link">
                 {SITE_CONTENT.brand.navSignIn}
               </Link>
-              <Link to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn !min-h-[44px] !px-6 !text-[14px]">
+              <Link to={SIGNUP_PATH} onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn !min-h-[44px] !px-6 !text-[14px]">
                 {SITE_CONTENT.brand.navCta}
               </Link>
             </>)}
@@ -137,7 +137,7 @@ export default function Navbar() {
 
             <div className="pt-5 flex flex-col gap-3">
               {authReady && !signedIn && (<>
-                <Link to="/signup" onPointerEnter={preloadAuth} onFocus={preloadAuth} onClick={() => setMobileMenuOpen(false)} className="btn w-full">
+                <Link to={SIGNUP_PATH} onPointerEnter={preloadAuth} onFocus={preloadAuth} onClick={() => setMobileMenuOpen(false)} className="btn w-full">
                   {SITE_CONTENT.brand.navCta}
                 </Link>
                 <Link to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth} onClick={() => setMobileMenuOpen(false)} className="btn btn-ghost w-full">

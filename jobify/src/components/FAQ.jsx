@@ -9,7 +9,7 @@ import { SUPPORT_EMAIL } from "../data/business.js";
  * Native <details> accordion: every answer is in the HTML (crawlers, Ctrl-F, no-JS), the keyboard and screen-reader
  * behaviour is the browser's own, and `name` makes it exclusive in browsers that support it.
  */
-export default function FAQ({ n = "05" }) {
+export default function FAQ({ n = "04" }) {
   const { faq } = SITE_CONTENT;
   return (
     <Section id="faq" fullWidth className="band band-white">
