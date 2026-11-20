@@ -1,3 +1,4 @@
+src.tasks.backfill_catalog_niches
 src.tasks.catalog_refresh_done
 src.tasks.enrich_founders
 src.tasks.enrich_job_logos

@@ -3,6 +3,7 @@ GET /api/accelerators/companies
 POST /api/accelerators/mine-and-outreach
 POST /api/accelerators/sync-jobs
 GET /api/action-queue
+POST /api/admin/catalog-niches
 GET /api/admin/catalog-runs
 GET /api/admin/referrals
 GET /api/agents/companies

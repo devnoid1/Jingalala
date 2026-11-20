@@ -188,6 +188,9 @@ def test_a_broker_failure_never_breaks_the_caller(db, redis, monkeypatch):
 def test_scheduled_refresh_adds_role_driven_queries_and_marks_them_fresh(monkeypatch):
     import src.tasks as tasks
     from src.workers import catalog as catalog_worker
+    from src.config import settings as _settings
+
+    monkeypatch.setattr(_settings, "catalog_niche_queries_per_run", 0)     # niches: tests/test_job_niches.py
 
     captured = {}
 
