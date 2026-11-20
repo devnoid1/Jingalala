@@ -159,7 +159,7 @@ export default function ApplicationsPage() {
       } else toast("Sync completed (simulated).");
     } catch (e) {
       refreshConn();
-      toast(e?.code === "GMAIL_REAUTH_REQUIRED" ? "Gmail access expired. Connect again." : live ? "Sync failed. Try again later." : "Sync failed (simulated).", "error");
+      toast(e?.code === "GMAIL_REAUTH_REQUIRED" ? "Gmail access expired. Connect again." : live ? "Couldn’t check for replies just now. Try again in a minute." : "Sync failed (simulated).", "error");
     }
   };
   const disconnect = async () => {
@@ -203,7 +203,7 @@ export default function ApplicationsPage() {
       <div role="tablist" aria-label="Stages" className="md:hidden flex gap-1 overflow-x-auto px-4 pt-3">
         {STAGES.map((s) => (
           <button key={s.id} type="button" role="tab" aria-selected={mobileStage === s.id} onClick={() => setMobileStage(s.id)}
-            className={cn("h-8 px-3 rounded-full text-[12.5px] whitespace-nowrap", mobileStage === s.id ? "bg-forest text-white" : "bg-line-soft")}>{s.label} {byStage(s.id).length}</button>
+            className={cn("h-8 px-3 shrink-0 rounded-full text-[12.5px] whitespace-nowrap", mobileStage === s.id ? "bg-forest text-white" : "bg-line-soft")}>{s.label} {byStage(s.id).length}</button>
         ))}
       </div>
 

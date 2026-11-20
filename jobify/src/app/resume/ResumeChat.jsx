@@ -105,7 +105,7 @@ function AssistantText({ m, onCopy }) {
   return (
     <div>
       {m.text ? <p className="text-[15px] leading-[1.65] whitespace-pre-wrap break-words">{m.text}</p>
-        : <span role="status" className="inline-flex items-center gap-1.5 h-6" aria-label="Thinking"><i className="dot" /><i className="dot [animation-delay:150ms]" /><i className="dot [animation-delay:300ms]" /></span>}
+        : <span role="status" className="inline-flex h-6 items-center text-[13.5px] text-muted motion-safe:animate-pulse">Writing a reply…</span>}
       {m.text && !m.streaming && (
         <div className="mt-1.5 -ml-2 flex items-center gap-1 text-muted">
           <button type="button" onClick={() => onCopy(m.text)} aria-label="Copy reply" className="w-8 h-8 rounded-lg hover:bg-cream flex items-center justify-center"><Copy className="w-4 h-4" /></button>

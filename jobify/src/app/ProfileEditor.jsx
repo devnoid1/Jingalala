@@ -107,7 +107,7 @@ function ResumeSnapshot({ insights }) {
       {gaps.length > 0 && (
         <div>
           <h4 className="text-[12px] font-semibold mb-1">Ways to strengthen the evidence</h4>
-          <ul className="list-disc pl-4 text-[12px] text-[#666]">
+          <ul className="list-disc pl-4 text-[12px] text-muted">
             {gaps.slice(0, 4).map((item) => <li key={item.id}>{item.detail}</li>)}
           </ul>
         </div>

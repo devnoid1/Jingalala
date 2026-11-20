@@ -11,3 +11,6 @@ coverage/
 *.tsbuildinfo
 .vscode/*
 !.vscode/extensions.json
+
+# Hallmark design-skill working files (before/after screenshots, records, linter output)
+.hallmark/

@@ -48,7 +48,7 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
       if (!r.ok) return toast(plan ? "Not enough credits to unlock." : "Choose a plan to get credits.", "error");
       if (r.cost) spendCredits(r.cost);
       setInfo((d) => ({ ...d, unlocked: true, company: r.company || d.company }));
-      toast(isLive() ? `Unlocked ${co.name}. Contact details are now visible.` : `Unlocked ${co.name} (demo). No real contact data is provided.`);
+      toast(isLive() ? `Contact details for ${co.name} are now showing.` : `Contact details for ${co.name} shown (demo). No real contact data is provided.`);
     } catch {
       toast("Couldn't unlock right now. Try again.", "error");
     } finally {
@@ -64,7 +64,7 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
           <p className="mt-1 text-[12px] text-muted">Reach out to the people behind the company. You decide what to send.</p>
         </div>
         {!info.unlocked && (
-          <Button size="sm" variant="outline" onClick={unlock} disabled={busy}><Unlock className="w-3.5 h-3.5" />Unlock contact details · {info.unlockCost} credits</Button>
+          <Button size="sm" variant="outline" onClick={unlock} disabled={busy}><Unlock className="w-3.5 h-3.5" />Show contact details · {info.unlockCost} credits</Button>
         )}
       </div>
       <ul className="border-t border-line-soft">

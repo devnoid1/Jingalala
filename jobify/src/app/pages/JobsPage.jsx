@@ -18,7 +18,7 @@ const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUs
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
 function MatchBar({ value, none }) {
-  if (none) return <span className="text-[12.5px] text-muted" title="Add your skills and target roles to see a match">—</span>;
+  if (none) return <span className="text-[12.5px] text-muted" title="Add your skills and target roles to see a match">Not scored</span>;
   const color = value >= 85 ? "var(--color-success)" : value >= 75 ? "var(--color-warning)" : "var(--color-faint)";
   return (
     <div className="flex items-center gap-2">
@@ -55,7 +55,7 @@ export default function JobsPage() {
   const [total, setTotal] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
-  const desktop = useMediaQuery("(min-width: 1024px)");   // render one layout, not both with one hidden
+  const desktop = useMediaQuery("(min-width: 1200px)");   // render one layout, not both with one hidden. The table needs 960 px beside the 232 px sidebar; narrower screens get cards
   const [user, setUser] = useState({ saved: [], applied: [] });
   const [detail, setDetail] = useState(null);
   const [params, setParams] = useSearchParams();
@@ -202,11 +202,11 @@ export default function JobsPage() {
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
           <input aria-label="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…"
-            className="h-9 w-[180px] sm:w-[220px] rounded-lg border border-line pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
+            className="h-9 w-[180px] sm:w-[220px] rounded-lg border border-faint pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
         </div>
         <label className="sr-only" htmlFor="sort">Sort by</label>
         <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 w-[130px] text-[13px]">
-          <option value="match">Best match</option><option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title A–Z</option>
+          <option value="match">Best match</option><option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title, A to Z</option>
         </Select>
         {live && profile?.complete && <Button variant="outline" onClick={openProfile}><Sparkles className="w-3.5 h-3.5" />Profile</Button>}
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>
@@ -225,10 +225,12 @@ export default function JobsPage() {
       <div ref={win.anchorRef} aria-hidden="true" />
       {/* Desktop table: only the rows in view are in the DOM */}
       {desktop && <div className="overflow-x-auto">
-        <table className="w-full text-[13px] min-w-[1000px]">
+        <table className="w-full table-fixed text-[13px] min-w-[960px]">
+          <caption className="sr-only">Jobs, best matches first by default. Select a row to open the job.</caption>
+          <colgroup><col className="w-[28%]" /><col className="w-[14%]" /><col className="w-[14%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[9%]" /><col className="w-[6%]" /></colgroup>
           <thead>
             <tr className="text-left text-[12px] text-muted border-b border-line bg-cream">
-              {["Role", "Location", "Experience", "Skills", "Match %", "Work mode", "Action"].map((h) => <th key={h} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right">{h}</th>)}
+              {["Role", "Location", "Experience", "Skills", "Match", "Work mode", ""].map((h, i) => <th key={i} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right whitespace-nowrap">{h || <span className="sr-only">Open</span>}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -247,7 +249,7 @@ export default function JobsPage() {
                 </td>
                 <td className="px-4 text-ink-2"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="line-clamp-2">{j.location}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="truncate">{j.experience}</div><div className="text-[12px] text-muted truncate">{j.salary}</div></div></td>
-                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="flex gap-1.5 flex-nowrap overflow-hidden max-w-[230px]">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-line bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-line bg-white">+{j.skills.length - 2}</Badge>}</div></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="flex gap-1.5 flex-nowrap overflow-hidden">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-line bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-line bg-white">+{j.skills.length - 2}</Badge>}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><MatchBar value={j.match} none={noMatch} /></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge></div></div></td>
                 <td className="px-4 pr-6 text-right"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); open(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></div></div></td>
@@ -267,7 +269,7 @@ export default function JobsPage() {
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} src={j.logo} />
                 <div className="min-w-0 flex-1"><div className="font-medium text-[14px] truncate">{j.title}</div><div className="text-[12.5px] text-muted truncate">{j.company}</div></div>
-                <span className="text-[13px] font-semibold">{noMatch ? "—" : `${j.match}%`}</span>
+                <span className="text-[13px] font-semibold">{noMatch ? "Not scored" : `${j.match}%`}</span>
               </div>
               {/* One line only (the row has a fixed height for the virtual list): the location gives way first. */}
               <div className="mt-3 flex flex-nowrap items-center gap-x-2.5 text-[12px] text-muted">
@@ -278,7 +280,7 @@ export default function JobsPage() {
         ))}
       </ul>}
 
-      {error && <EmptyState title="Couldn't load jobs" text="Something went wrong." action={<Button variant="outline" onClick={() => setFilters({ ...filters })}>Retry</Button>} />}
+      {error && <EmptyState title="Couldn't load jobs" text="Check your connection and try again. Your search and filters are kept." action={<Button variant="outline" onClick={() => setFilters({ ...filters })}>Try again</Button>} />}
       {total !== null && rows.length === 0 && (
         <EmptyState icon={Search} title="No roles match your search" text="Try removing filters or searching for a different term."
           action={<Button variant="outline" onClick={() => { setQ(""); setFilters({ ...EMPTY, matchOnly: false }); }}>Clear search and filters</Button>} />
