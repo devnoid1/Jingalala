@@ -711,6 +711,46 @@ def cmd_founders_import(args):
         db.close()
 
 
+def cmd_catalog_niches(args):
+    """Search the job niches (src/job_sources/niches.py) into the Job table, free sources only. Lists them by default."""
+    import asyncio as _asyncio
+
+    from src.core.config import settings
+    from src.database import SessionLocal
+    from src.job_sources import fetch_and_store
+    from src.job_sources.niches import NICHES, all_queries
+    from src.job_sources.registry import enabled_sources
+
+    if args.category:
+        wanted = {c.lower() for c in args.category}
+        queries = [t for cat, titles in NICHES.items() if cat.lower() in wanted for t in titles]
+        if not queries:
+            print(f"error: no niche named {args.category}. Niches: {', '.join(NICHES)}")
+            sys.exit(2)
+    else:
+        queries = all_queries()
+    queries = queries[: args.limit] if args.limit else queries
+    if not args.run:
+        for cat, titles in NICHES.items():
+            print(f"{cat}: {', '.join(titles)}")
+        host = settings.database_url.split("@")[-1].split("/")[0] or "the database"     # host only, never credentials
+        print(f"\n{len(queries)} searches selected. Add --run to fetch them into {host}.")
+        return
+    skip = {n.strip().lower() for n in settings.ondemand_exclude_sources.split(",") if n.strip()}
+    sources = [s for s in enabled_sources() if s.name not in skip]          # niche searches never spend paid quotas
+    total = 0
+    with SessionLocal() as db:
+        for i, q in enumerate(queries, 1):
+            try:
+                stored, report = _asyncio.run(fetch_and_store(db, q, sources))
+            except Exception as exc:  # noqa: BLE001 - one failing search must not stop the rest
+                print(f"[{i}/{len(queries)}] {q}: failed ({type(exc).__name__}: {exc})")
+                continue
+            total += stored
+            print(f"[{i}/{len(queries)}] {q}: {len(report.records)} found, {stored} new")
+    print(f"done: {total} new jobs from {len(queries)} searches")
+
+
 def cmd_referrals(args):
     """Who shared their referral link: sign-ups and paying customers per referrer (read only)."""
     from src.database import SessionLocal
@@ -949,6 +989,7 @@ COMMANDS = {
     "founders-enrich": cmd_founders_enrich,
     "founders-dedupe": cmd_founders_dedupe,
     "referrals": cmd_referrals,
+    "catalog-niches": cmd_catalog_niches,
     "job-logos": cmd_job_logos,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
@@ -1037,6 +1078,10 @@ def main():
     # VC Intelligence subparsers
     subparsers.add_parser("vc-seed-100", help="Seed 100 global VC firms into DB across 6 regions")
     subparsers.add_parser("founders-import", help="Import all repo founder/startup datasets into the Founders tables")
+    p_niche = subparsers.add_parser("catalog-niches", help="Job niches beyond software (product, sales, support, security...): list, or --run to fetch them")
+    p_niche.add_argument("--run", action="store_true", help="Fetch and store the jobs (default: only list the niches)")
+    p_niche.add_argument("--category", action="append", metavar="NICHE", help='Only this niche, e.g. --category Sales (repeatable)')
+    p_niche.add_argument("--limit", type=int, default=0, help="At most this many searches")
     p_ref = subparsers.add_parser("referrals", help="Who shared their referral link: sign-ups and paying customers per referrer")
     p_ref.add_argument("--detail", action="store_true", help="Also list each referred account (email, plan, payments)")
     p_dedupe = subparsers.add_parser("founders-dedupe", help="Merge companies imported twice, e.g. Lenskart (dry run unless --apply)")

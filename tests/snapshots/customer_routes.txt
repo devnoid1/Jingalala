@@ -1,3 +1,4 @@
+POST /api/admin/catalog-niches
 GET /api/admin/catalog-runs
 GET /api/admin/referrals
 GET /api/applications

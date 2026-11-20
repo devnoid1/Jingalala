@@ -3,6 +3,10 @@
   refresh_job_catalog    beat entry point (CATALOG_REFRESH_HOURS_UTC, default 08:00 + 20:00 IST)
       └── chord(scrape_catalog_query(q) for q in queries) → catalog_refresh_done
   scrape_query           one query, with retries (used by the manual NEXUS pipeline in legacy_pipeline.py)
+  backfill_catalog_niches  every niche title once (src/job_sources/niches.py), queued by POST /api/admin/catalog-niches
+
+Each scheduled refresh also searches a rotating slice of the job niches (product, leadership, AI/ML, design, security,
+sales, marketing, operations, support...). Niche searches skip the pay-per-use sources, like on-demand fetches do.
 
 The refresh fills the shared Job table only. Jobify computes each user's match % at request time, so nothing here
 scores, finds contacts, or emails. Each run is a CatalogRefreshRun row (GET /api/admin/catalog-runs shows them), and
@@ -149,22 +153,52 @@ def refresh_job_catalog() -> str:
         log.info("[catalog] +%d role-driven queries from saved profiles", max(0, len(queries) - len(catalog_queries())))
     except Exception as exc:  # noqa: BLE001
         log.warning("[catalog] could not add profile-driven queries: %s", exc)
-    log.info("[catalog] refresh starting: %d queries", len(queries))
+    niche_only = _niche_slice(queries)
+    log.info("[catalog] refresh starting: %d queries + %d niche", len(queries), len(niche_only))
     run_id = None
     try:
         from src.core.database import SessionLocal
         from src.services import catalog_runs
 
         with SessionLocal() as db:
-            run_id = catalog_runs.start_run(db, queries)
+            run_id = catalog_runs.start_run(db, [*queries, *niche_only])
     except Exception as exc:  # noqa: BLE001 - scrape anyway; the run just isn't tracked
         log.warning("[catalog] could not record run start: %s", exc)
 
-    result = chord(scrape_catalog_query.s(q) for q in queries)(catalog_refresh_done.s(run_id=run_id))
+    result = chord([*(scrape_catalog_query.s(q) for q in queries),
+                    *(scrape_catalog_query.s(q, True) for q in niche_only)])(catalog_refresh_done.s(run_id=run_id))
     if run_id is not None:
         try:
             with SessionLocal() as db:
                 catalog_runs.set_task_id(db, run_id, result.id)
         except Exception:  # noqa: BLE001, S110 - the run row just keeps no task id
             pass
+    return result.id
+
+
+def _niche_slice(already: list[str]) -> list[str]:
+    """This refresh's rotating slice of job niches, minus anything already being searched (src/job_sources/niches.py)."""
+    from src.job_sources.niches import rotating_slice
+
+    taken = {q.lower() for q in already}
+    return [q for q in rotating_slice(settings.catalog_niche_queries_per_run) if q.lower() not in taken]
+
+
+@app.task(name="src.tasks.backfill_catalog_niches")
+def backfill_catalog_niches() -> str:
+    """Search every job niche once (an admin-triggered backfill), without the pay-per-use sources. Same chord and run
+    tracking as the scheduled refresh, so it shows up in GET /api/admin/catalog-runs. Scrape and store only."""
+    from src.core.database import SessionLocal
+    from src.job_sources.niches import all_queries
+    from src.services import catalog_runs
+
+    queries = all_queries()
+    run_id = None
+    try:
+        with SessionLocal() as db:
+            run_id = catalog_runs.start_run(db, queries)
+    except Exception as exc:  # noqa: BLE001 - scrape anyway; the run just isn't tracked
+        log.warning("[catalog] could not record niche backfill start: %s", exc)
+    log.info("[catalog] niche backfill starting: %d queries", len(queries))
+    result = chord(scrape_catalog_query.s(q, True) for q in queries)(catalog_refresh_done.s(run_id=run_id))
     return result.id

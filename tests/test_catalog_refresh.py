@@ -85,6 +85,7 @@ def test_catalog_queries_from_settings(monkeypatch, raw, expected):
 
 def test_refresh_dispatches_one_scrape_per_query(monkeypatch, run_db):
     monkeypatch.setattr(settings, "catalog_queries", "A,B,C")
+    monkeypatch.setattr(settings, "catalog_niche_queries_per_run", 0)     # niches: tests/test_job_niches.py
     seen = {}
 
     class _Result:
