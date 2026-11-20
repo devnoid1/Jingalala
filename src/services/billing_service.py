@@ -94,14 +94,15 @@ def apply_purchase(db: Session, user: User, target: str, kind: str, interval: st
 
 
 def claim_payment_event(db: Session, provider: str, event_key: str, event_type: str,
-                        user_id: Optional[int] = None) -> bool:
+                        user_id: Optional[int] = None, amount_usd_cents: Optional[int] = None) -> bool:
     """Record that `event_key` has been handled. False means it already was (retry or duplicate event).
 
     The row is flushed, not committed: the caller's grant commits it in the same transaction, so a
     grant and its record succeed or fail together. A concurrent duplicate loses on the unique index.
     """
     try:
-        db.add(PaymentEvent(provider=provider, event_key=event_key[:255], event_type=event_type[:100], user_id=user_id))
+        db.add(PaymentEvent(provider=provider, event_key=event_key[:255], event_type=event_type[:100], user_id=user_id,
+                            amount_usd_cents=amount_usd_cents))
         db.flush()
         return True
     except IntegrityError:
@@ -212,7 +213,7 @@ def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webho
         if not target:
             log.warning("Dodo payment %s: cannot tell which plan was bought; nothing granted", payment_id)
             return {"status": "ignored", "reason": "unknown plan", "user_id": user.id}
-        if not claim_payment_event(db, "dodo", f"payment:{payment_id}", event_type, user.id):
+        if not claim_payment_event(db, "dodo", f"payment:{payment_id}", event_type, user.id, _total_minor(data)):
             return {"status": "duplicate", "user_id": user.id}
         try:
             if sub_id and not user.dodo_subscription_id:

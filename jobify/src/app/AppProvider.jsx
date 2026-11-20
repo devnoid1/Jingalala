@@ -8,6 +8,7 @@ import { usePersisted, uid } from "../lib/storage.js";
 import { DEMO_USER, fromAuthUser } from "../services/authService.js";
 import { getPlan } from "../data/plans.js";
 import { api, isLive, setLiveMode, setTokenGetter } from "../lib/apiClient.js";
+import { referralService } from "../services/referralService.js";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -40,6 +41,8 @@ export function AppProvider({ children }) {
       .catch(() => { setSubState("error"); return null; });
   }, [isSignedIn]);
   useEffect(() => { if (live && isSignedIn) refreshSubscription(); }, [live, isSignedIn, authUser?.id, refreshSubscription]);
+  // Came in through someone's ?ref= link: tell the server once, now that we know who signed in (only a new account counts).
+  useEffect(() => { if (live && isSignedIn) referralService.claimPending(); }, [live, isSignedIn, authUser?.id]);
   // Landing straight on Jobs: request the first page the moment auth is ready, not after the screen has downloaded and mounted.
   useEffect(() => { if (live && isSignedIn && pathname.startsWith("/app/jobs")) prefetchRoute("jobs"); }, [live, isSignedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
