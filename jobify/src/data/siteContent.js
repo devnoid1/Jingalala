@@ -31,13 +31,14 @@ export const SITE_CONTENT = {
     headline: { lead: "One workspace for your", mark: "whole job search." },
     description: "Find roles, tailor resumes and track replies. Nothing is sent without you.",
     primaryCta: {
+      label: "Try the demo",
+      href: "/demo/jobs",
+    },
+    secondaryCta: {
       label: "Get Started",
       href: SIGNUP_PATH,
     },
-    secondaryCta: {
-      label: "Open the demo workspace",
-      href: "/demo/jobs",
-    },
+    demoNote: "Explore with sample data. No sign-in required.",
     // Plain facts about how the product behaves (each is enforced in code), shown instead of a logo strip.
     trustPoints: [
       "Try the full demo workspace first. No sign-up needed.",

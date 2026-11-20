@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { PLANS } from "../data/plans.js";
+import { trackEvent } from "../lib/analytics.js";
 
 /**
  * First screen: the headline, one sentence, both ways in, and the price in the same breath. The real product (a capture of
@@ -23,11 +24,14 @@ export default function Hero() {
           <p className="mt-5 max-w-[44rem] text-[17px] sm:text-[18px] leading-[1.6] text-ink-2">{hero.description}</p>
 
           <div className="mt-7 flex flex-col sm:flex-row justify-center gap-3 w-full sm:w-auto">
-            <Link to={hero.primaryCta.href} className="btn btn-lg whitespace-nowrap">
+            <Link to={hero.primaryCta.href} className="btn btn-lg whitespace-nowrap" onClick={() => void trackEvent("homepage_cta_clicked", { destination: "demo" })}>
               {hero.primaryCta.label} <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
-            <Link to={hero.secondaryCta.href} className="btn btn-lg btn-soft whitespace-nowrap">{hero.secondaryCta.label}</Link>
+            <Link to={hero.secondaryCta.href} className="btn btn-lg btn-soft whitespace-nowrap" onClick={() => void trackEvent("homepage_cta_clicked", { destination: "signup" })}>
+              {hero.secondaryCta.label}
+            </Link>
           </div>
+          <p className="mt-3 text-sm text-muted">{hero.demoNote}</p>
 
           {/* Cost and terms sit right under the buttons: nothing about price is behind the click. */}
           <p className="mt-4 max-w-[30rem] text-[13.5px] leading-relaxed text-muted">
