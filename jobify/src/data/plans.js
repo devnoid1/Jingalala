@@ -28,6 +28,8 @@ export const CREDIT_COSTS = [
   { id: "resume_review", label: "Line-by-line ATS pointers for one job", credits: 5 },
   { id: "resume_refine", label: "Ask the AI to revise a tailored resume", credits: 2 },
   { id: "founder_unlock", label: "Unlock the contact details on file for one company's founders", credits: 5 },
+  { id: "interview_prep", label: "Interview prep pack for one job: likely questions, your proof, stories and honest answers", credits: 10 },
+  { id: "interview_answer", label: "Score and feedback on one practice interview answer", credits: 2 },
 ];
 
 const TAILOR_COST = CREDIT_COSTS.find((c) => c.id === "resume_tailor").credits;

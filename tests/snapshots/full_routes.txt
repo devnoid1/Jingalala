@@ -152,6 +152,10 @@ GET /api/jobs/pending-outreach
 GET /api/jobs/{job_id:int}
 GET /api/jobs/{job_id:int}/ats
 GET /api/jobs/{job_id:int}/founders
+GET /api/jobs/{job_id:int}/interview
+POST /api/jobs/{job_id:int}/interview
+POST /api/jobs/{job_id:int}/interview/answers
+GET /api/jobs/{job_id:int}/interview/answers/{answer_id:int}
 GET /api/jobs/{job_id:int}/resume
 POST /api/jobs/{job_id:int}/resume
 GET /api/jobs/{job_id:int}/resume-review
@@ -174,6 +178,7 @@ GET /api/market-radar/opportunities
 GET /api/me
 GET /api/me/founders/state
 PUT /api/me/founders/{company_id:int}/saved
+GET /api/me/interviews
 GET /api/me/jobs/state
 POST /api/me/jobs/{job_id:int}/applied
 PUT /api/me/jobs/{job_id:int}/saved

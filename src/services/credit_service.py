@@ -31,6 +31,8 @@ CREDIT_COSTS = {
     "resume_tailor": 10,   # AI writes a resume for one job from the profile; refunded on failure
     "resume_refine": 2,    # AI edits the tailored resume on request; refunded when it declines or changes nothing
     "resume_review": 5,    # ATS pointers: line-by-line rewrites of the user's own resume for one job; refunded when none pass
+    "interview_prep": 10,  # Interview Coach prep pack for one job (likely questions, proof, stories); refunded on failure
+    "interview_answer": 2, # feedback on one practice answer; restored when the AI feedback fails
 }
 
 

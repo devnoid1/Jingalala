@@ -110,6 +110,17 @@ GUIDES: tuple[Guide, ...] = (
         "to fill in with your real figure.",
         "/app/resume"),
     Guide(
+        "interview-prep", "Preparing for an interview with the Interview Coach",
+        "Open Interview prep in the menu, or press Prepare on an application or Prepare for interview on a job. The coach "
+        "reads the posting and your resume and gives you the questions you are most likely to be asked, what each one is "
+        "testing, the line on your own resume that answers it, your strongest stories with prompts to recall the details, "
+        "honest answers for requirements you do not meet yet, and questions to ask the interviewer. Then practise: type or "
+        "dictate an answer and get a score for structure, relevance, specific details, your own actions, length and filler "
+        "words, three fixes and a stronger version of your answer. The stronger version only uses what you said and what is "
+        "on your resume; words in [brackets] are for you to fill in with real details. The prep pack and each scored answer "
+        "cost credits, and credits come back if the AI fails.",
+        "/app/interview"),
+    Guide(
         "resume-busy", "The resume tool says it is busy or I am in a queue",
         "Resume runs wait for a limited number of workers. If the queue is too long you will see a 'busy' message with a "
         "countdown, and you are not charged. Try again when the countdown ends. If you are already in line you will see your "
