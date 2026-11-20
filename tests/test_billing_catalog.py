@@ -86,7 +86,7 @@ def test_public_billing_catalog_structure(client):
     assert "plans" in data
     assert "credit_packs" in data
     assert data["supported_currencies"] == ["USD", "INR"]
-    assert data["intervals"] == ["month", "year"]
+    assert data["intervals"] == ["month", "year", "once"]      # once = one month, no autopay
 
     # Served catalog == Jobify jobify/src/data/plans.js (the frontend is the pricing spec). There is no free plan:
     # Basic and Pro are the only plans, and "free" is just the marker for an account without one.

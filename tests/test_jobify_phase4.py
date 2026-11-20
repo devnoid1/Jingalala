@@ -8,9 +8,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from src.config import settings
 from src.database import get_db
 from src.models import Base, CompanyFounder, CreditTransaction, FounderUnlock, Job, PortfolioCompany, User, VCFirm
 from src.jobify.founders import service as jf
+
+START = settings.welcome_credits      # a new verified account's starting balance (welcome credits)
 
 
 @pytest.fixture
@@ -118,10 +121,10 @@ def test_unlock_charges_once_and_reveals_emails(client, supabase_auth, db_sessio
     body = res.json()
     assert body["ok"] is True and body["cost"] == 5 and body["state"]["unlocked"] == [str(cid)]
     assert [f["email"] for f in body["company"]["founders"]] == ["founder@example.com", "sample@example.com"]
-    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == 45
+    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == START - 5
     again = client.post(f"/api/founders/{cid}/unlock", headers=h).json()
     assert again["cost"] == 0
-    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == 45
+    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == START - 5
     listed = {c["name"]: c for c in _list(client, h)["items"]}
     assert listed["Freshworks"]["founders"][0]["email"] == "founder@example.com"
     assert "email" not in listed["Zepto"]["founders"][0]      # other companies stay locked
@@ -176,7 +179,7 @@ def test_unlock_unknown_company_404_no_charge(client, supabase_auth, data):
     h = _auth(supabase_auth)
     res = client.post("/api/founders/99999/unlock", headers=h)
     assert res.status_code == 404 and res.json()["error"]["code"] == "NOT_FOUND"
-    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == 50
+    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == START
 
 
 def test_saved_toggle_explicit_and_isolation(client, supabase_auth, data):
@@ -246,7 +249,7 @@ def test_cannot_unlock_company_without_founders(client, supabase_auth, data):
     h = _auth(supabase_auth)
     res = client.post(f"/api/founders/{data['stripe'].id}/unlock", headers=h)
     assert res.status_code == 409 and res.json()["error"]["code"] == "NO_FOUNDERS"
-    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == 50
+    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == START
 
 
 def test_unlocked_emails_are_flagged_unverified(client, supabase_auth, data):
