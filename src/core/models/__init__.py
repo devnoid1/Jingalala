@@ -12,6 +12,7 @@
   chat          ChatConversation, ChatMessage
   rag           RagChunk, RagQuery
   referrals     ReferralCode, Referral
+  interview     InterviewPrep, InterviewAnswer
   legacy        OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 Importing this package imports every module, so all tables are on Base.metadata. A new table goes in the
@@ -30,6 +31,7 @@ from .portfolio import Portfolio, CandidateKnowledgeChunk, PortfolioChatLog
 from .chat import ChatConversation, ChatMessage
 from .rag import RagChunk, RagQuery
 from .referrals import ReferralCode, Referral
+from .interview import InterviewPrep, InterviewAnswer
 from .legacy import OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 __all__ = [
@@ -73,6 +75,8 @@ __all__ = [
     "RagQuery",
     "ReferralCode",
     "Referral",
+    "InterviewPrep",
+    "InterviewAnswer",
     "OutreachRecord",
     "ProcessingResult",
     "PipelineMetric",

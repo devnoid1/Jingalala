@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
-import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
+import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSquareQuote, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { plansReasonFor } from "../lib/checkoutReturn.js";
@@ -20,6 +20,7 @@ const CAREER = [
   { to: "resume", label: "Resume", icon: FileText },
   { to: "jobs", label: "Jobs", icon: Briefcase },
   { to: "applications", label: "Applications", icon: LayoutPanelTop },
+  { to: "interview", label: "Interview prep", icon: MessageSquareQuote },
   { to: "founders", label: "Founders", icon: Users },
 ];
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }, { to: "referrals", label: "Invite friends", icon: Gift }];

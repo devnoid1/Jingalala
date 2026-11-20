@@ -97,6 +97,7 @@ def to_ui(app: Application, job: Job | None = None, inbound: int = 0) -> dict[st
         "events": _loads(app.events_json, []),
         "offer": _loads(app.offer_json, None),
         "source": app.source or ("job" if app.job_id else "manual"),
+        "jobId": str(app.job_id) if app.job_id else None,     # links the card to its job (Interview prep, the posting)
     }
 
 

@@ -73,6 +73,16 @@
       "id": "founder_unlock",
       "label": "Unlock the contact details on file for one company's founders",
       "credits": 5
+    },
+    {
+      "id": "interview_prep",
+      "label": "Interview prep pack for one job: likely questions, your proof, stories and honest answers",
+      "credits": 10
+    },
+    {
+      "id": "interview_answer",
+      "label": "Score and feedback on one practice interview answer",
+      "credits": 2
     }
   ],
   "faq": [

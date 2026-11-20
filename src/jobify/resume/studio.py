@@ -56,7 +56,8 @@ MAX_ACTIVE_PER_USER = 2
 STALE_AFTER = timedelta(minutes=3)
 HISTORY_LIMIT = 10
 ACTIVE = ("queued", "running")
-COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine", "review": "resume_review"}
+COST_KEY = {"import": "resume_import", "tailor": "resume_tailor", "refine": "resume_refine", "review": "resume_review",
+            "interview": "interview_prep"}   # interview: src/jobify/interview/service.run_prep
 POINTER_STATUSES = ("open", "applied", "dismissed")
 AI_TEXT_CHARS = 50_000                     # resume text kept in an import task's payload while the AI pass runs
 
@@ -66,7 +67,8 @@ def _now() -> datetime:
 
 
 def costs() -> dict[str, int]:
-    return {kind: CREDIT_COSTS[key] for kind, key in COST_KEY.items()}
+    """What the resume page's runs cost (the interview prep run shares this queue but has its own costs: interview/service)."""
+    return {kind: CREDIT_COSTS[key] for kind, key in COST_KEY.items() if kind != "interview"}
 
 
 # ── the profile ──────────────────────────────────────────────────────────────────────────────────────────
@@ -258,7 +260,9 @@ async def run_task(db: Session, task_id: int, *, llm: llm_mod.JsonLLM | None = N
         if t.kind == "review":
             work = _run_review(db, t, llm, label)
         else:
-            runner = {"import": _run_import, "tailor": _run_tailor, "refine": _run_refine}[t.kind]
+            from src.jobify.interview.service import run_prep
+
+            runner = {"import": _run_import, "tailor": _run_tailor, "refine": _run_refine, "interview": run_prep}[t.kind]
             work = runner(db, t, llm)
         produced = await asyncio.wait_for(work, timeout=settings.resume_run_deadline_s)
         t.status, t.finished_at, t.payload = "done", _now(), None

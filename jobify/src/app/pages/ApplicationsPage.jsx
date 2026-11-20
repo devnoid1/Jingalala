@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
+import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, MessageSquareQuote, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { applicationService } from "../../services/applicationService.js";
 import { inboxService } from "../../services/inboxService.js";
 import InboxPanel from "../InboxPanel.jsx";
@@ -51,7 +52,8 @@ function AppCard({ a, onOpen, onDragStart }) {
 const blank = { company: "", position: "", stage: "applied", notes: "" };
 
 export default function ApplicationsPage() {
-  const { toast } = useApp();
+  const { toast, base, mode } = useApp();
+  const navigate = useNavigate();
   const [apps, setApps] = useState(null);
   const [q, setQ] = useState("");
   const [mobileStage, setMobileStage] = useState("applied");
@@ -245,6 +247,13 @@ export default function ApplicationsPage() {
         {detail && (
           <div className="flex flex-col gap-5 text-[13px]">
             <Field label="Status" htmlFor="dst"><Select id="dst" value={detail.stage} onChange={(e) => move(detail.id, e.target.value)}>{STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Select></Field>
+            {(detail.jobId || mode === "demo") && (
+              <div className={cn("rounded-lg border p-3 flex items-center gap-3", detail.stage === "interview" ? "border-brand bg-cream" : "border-line")}>
+                <MessageSquareQuote className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />
+                <p className="flex-1 text-[12.5px] text-ink-2">{detail.stage === "interview" ? "Your interview is coming up. Get the likely questions and practise your answers." : "Prepare for this interview before it's booked."}</p>
+                <Button size="sm" onClick={() => navigate(`${base}/interview/${detail.jobId || "demo-1"}`)}>Prepare</Button>
+              </div>
+            )}
             <section><h3 className="text-[12.5px] font-semibold mb-2">Communication timeline</h3>
               <ol className="border-l border-line pl-4 space-y-3">
                 <li><div className="font-medium">{detail.subject}</div><div className="text-[12px] text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>

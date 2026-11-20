@@ -112,7 +112,7 @@ def test_the_tailored_resume_limits_come_from_the_sites_own_feature_lines():
 
 
 def test_guides_state_no_prices_and_use_real_links():
-    known = {"/app/jobs", "/app/applications", "/app/resume", "/app/founders", "/app/portfolio", "/pricing#credits",
+    known = {"/app/jobs", "/app/applications", "/app/resume", "/app/founders", "/app/portfolio", "/app/interview", "/pricing#credits",
              "/pricing", "/plans", "/support", "/privacy", "/signin", "/refund#how-to-cancel"}
     for g in GUIDES:
         assert "$" not in g.text, g.id

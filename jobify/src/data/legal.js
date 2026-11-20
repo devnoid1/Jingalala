@@ -78,6 +78,7 @@ export const PRIVACY = {
       heading: "AI features and your resume",
       paragraphs: [
         "A quick read of an uploaded resume runs on our server and saves a structured profile to your account; we do not keep the original file or extracted text after the read. If an AI check is available, the extracted text is held in a task record while it runs, sent to the model provider, and removed when the task finishes. Tailoring also sends your structured profile and the job posting to a third-party AI model. Free-tier model providers can keep and review prompts, so do not submit anything you would not want a provider to see. We check generated resume lines against your own profile and remove claims it does not support, but you are responsible for what you send to an employer.",
+        "Interview prep: to prepare you for one job, the posting and your resume profile are sent to the model provider. Practice answers you type or dictate are stored in your account so you can see your progress, and are sent to the model provider only when you ask for feedback. Dictation uses your browser's own speech service; Jingalala does not record or store audio. Deleting your account deletes your prep packs and practice answers.",
       ],
     },
     {

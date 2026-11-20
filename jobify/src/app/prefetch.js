@@ -12,6 +12,7 @@ const chunks = {
   founders: () => import("./pages/FoundersPage.jsx"),
   portfolio: () => import("./pages/PortfolioPage.jsx"),
   referrals: () => import("./pages/ReferralsPage.jsx"),
+  interview: () => import("./pages/InterviewPage.jsx"),
 };
 
 export function prefetchRoute(name, { data = true } = {}) {
