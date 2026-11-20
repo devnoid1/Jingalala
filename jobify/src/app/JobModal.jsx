@@ -171,7 +171,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             <Section id="overview" title="Overview" hint="What the role covers">
               {loading
                 ? <div className="space-y-2" aria-busy="true" aria-label="Loading the job description"><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-9/12" /></div>
-                : job.overview ? <p className="leading-relaxed whitespace-pre-line">{job.overview}</p> : <p className="text-muted">The employer didn't share a description. Open the posting for the full text.</p>}
+                : job.overview ? <p className="leading-relaxed whitespace-pre-line">{job.overview}</p> : <p className="text-muted">The employer didn’t share a description. Open the posting for the full text.</p>}
             </Section>
             <Section id="match" title="Match" hint="How this scored against your profile">
               {loading ? <Skeleton className="h-24" /> : <MatchSection job={job} onSetupMatching={onSetupMatching} />}

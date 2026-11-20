@@ -19,7 +19,7 @@ import Dial, { scoreColor as color } from "./resume/ScoreDial.jsx";
 
 const POLL_MS = 3000;
 const POLL_MAX = 80; // ~4 min: the review stops at 90 s on the server, which fails and refunds anything stuck after 3 min
-const STALLED = "This is taking longer than it should. Reload the page in a minute to see the result. If it didn't finish, your credits come back automatically.";
+const STALLED = "This is taking longer than it should. Reload the page in a minute to see the result. If it didn’t finish, your credits come back automatically.";
 const ACTIVE = ["queued", "running"];
 const ICONS = { headline: Type, keyword_show: Tag, keyword_missing: Hash, impact: Zap, verbs: Sparkles, line: Lightbulb };
 
@@ -58,7 +58,7 @@ function ScoreCard({ score, projected }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[12px] text-muted">An estimate built from this posting's own words. Real ATS tools differ.</p>
+      <p className="mt-3 text-[12px] text-muted">An estimate built from this posting’s own words. Real ATS tools differ.</p>
     </section>
   );
 }
@@ -68,7 +68,7 @@ function KeywordsCard({ keywords }) {
   const groups = [
     ["present", "In your lines", "success", null],
     ["skills", "Only in your Skills list", "warning", "Show these in the line where you used them."],
-    ["missing", "Not in your resume", "neutral", "Add one only if you've really used it."],
+    ["missing", "Not in your resume", "neutral", "Add one only if you’ve really used it."],
   ];
   return (
     <section aria-label="Keywords" className="rounded-xl border border-line bg-white p-4">
@@ -188,7 +188,7 @@ export function AtsTeaser({ jobId, base }) {
             <Dial value={d.score.total} size={60} />
             <div className="min-w-0">
               <p className="text-[13px] font-medium">{d.score.label} ATS match</p>
-              <p className="text-[12px] text-muted">{d.keywords.length ? `${present} of ${d.keywords.length} posting keywords are in your lines.` : "Checked against this posting's wording."}</p>
+              <p className="text-[12px] text-muted">{d.keywords.length ? `${present} of ${d.keywords.length} posting keywords are in your lines.` : "Checked against this posting’s wording."}</p>
             </div>
           </div>
           {gaps.length > 0 && (
@@ -197,7 +197,7 @@ export function AtsTeaser({ jobId, base }) {
             </div>
           )}
           <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
-          <p className="mt-2 text-[12px] text-muted">Free check. Pointers improve the lines you already have; your resume's format never changes.</p>
+          <p className="mt-2 text-[12px] text-muted">Free check. Pointers improve the lines you already have; your resume’s format never changes.</p>
         </>
       )}
     </div>
@@ -255,7 +255,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
       if (ACTIVE.includes(s.status)) poll();
     } catch (e) {
       if (noteBusy(e, () => start(regenerate))) return; // refused before charging: a persistent notice with a retry
-      toast(e?.status === 402 ? (plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.") : e?.message || "Couldn't start. You weren't charged.", "error");
+      toast(e?.status === 402 ? (plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.") : e?.message || "Couldn’t start. You weren’t charged.", "error");
     } finally { setBusy(false); }
   };
 
@@ -268,7 +268,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
   };
   const copy = async (p) => {
     try { await navigator.clipboard.writeText(p.suggestion); }
-    catch { toast("Couldn't copy. Select the text and copy it instead.", "error"); return; }
+    catch { toast("Couldn’t copy. Select the text and copy it instead.", "error"); return; }
     toast("Copied. Paste it over that line in your resume.");
     mark(p, "applied");
   };
@@ -291,7 +291,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
     return (
       <div className="max-w-[768px] mx-auto rounded-2xl border border-line p-5">
         <h2 className="text-[15px] font-semibold">First, your resume</h2>
-        <p className="mt-1.5 text-[13px] text-muted">Upload your resume once. We'll score it against {job ? `${job.title} at ${company}` : "this job"} and show exactly which lines to strengthen. Your resume and its format stay as they are.</p>
+        <p className="mt-1.5 text-[13px] text-muted">Upload your resume once. We’ll score it against {job ? `${job.title} at ${company}` : "this job"} and show exactly which lines to strengthen. Your resume and its format stay as they are.</p>
         <Button className="mt-4" onClick={onEditProfile}>Add my resume</Button>
       </div>
     );
@@ -308,7 +308,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
           <section className="rounded-xl border border-line bg-white p-5">
             <h2 className="text-[15px] font-semibold">Make your resume land for {job ? job.title : "this job"}</h2>
             <p className="mt-1.5 text-[13px] text-muted leading-relaxed">
-              We read every line of your resume against this posting and rewrite the ones that matter most: stronger openings, the posting's keywords where your work really shows them, and a slot for each number only you know. Nothing gets added that your resume doesn't already say, and your format stays yours.
+              We read every line of your resume against this posting and rewrite the ones that matter most: stronger openings, the posting’s keywords where your work really shows them, and a slot for each number only you know. Nothing gets added that your resume doesn’t already say, and your format stays yours.
             </p>
             {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{state.task.error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -321,9 +321,9 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
 
         {working && (
           <p role="status" className="flex items-start gap-2.5 text-[13px] text-muted rounded-xl border border-line bg-white p-5">
-            <Loader2 className="w-4 h-4 mt-0.5 animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 mt-0.5 motion-safe:animate-spin shrink-0" />
             <span>
-              Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn't say. This usually takes under a minute.
+              Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn’t say. This usually takes under a minute.
               {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}
             </span>
           </p>
@@ -355,7 +355,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
               </button>
             )}
             {showDismissed && dismissed.map((p) => <TipCard key={p.id} p={{ ...p, text: p.suggestion || p.text }} onDone={(x) => mark(x, "open")} doneLabel="Bring back" />)}
-            <p className="text-[12px] text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what's true. Nothing is sent to {company}.</p>
+            <p className="text-[12px] text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what’s true. Nothing is sent to {company}.</p>
           </>
         )}
         <ProofCard requirements={review?.requirements} />

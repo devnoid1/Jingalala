@@ -223,7 +223,7 @@ export default function DashboardLayout() {
         )}
         {mode === "app" && plan && credits <= 0 && (
           <Notice tone="info" className="shrink-0">
-            You're out of AI credits. Your plan adds more when it renews.{" "}
+            You’re out of AI credits. Your plan adds more when it renews.{" "}
             <Link to="/pricing#credits" className="underline font-medium underline-offset-4">See what each action costs</Link>.
           </Notice>
         )}

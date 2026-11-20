@@ -25,8 +25,8 @@ import ResumeReport from "./ResumeReport.jsx";
 
 const POLL_MS = 3000;
 const POLL_MAX = 120; // ~6 min; the server fails and refunds a stuck run on its own
-const MAX_BYTES = 1_500_000; // the server's limit (resume/file_import.py MAX_BYTES)
-const ASK_COST = 5; // chat_message in the server's credit table; the server decides, the UI refetches
+const MAX_BYTES = 1_500_000; // the server’s limit (resume/file_import.py MAX_BYTES)
+const ASK_COST = 5; // chat_message in the server’s credit table; the server decides, the UI refetches
 const ACTIVE = ["queued", "running"];
 
 const extOf = (name = "") => (name.includes(".") ? name.split(".").pop().toLowerCase() : "");
@@ -35,8 +35,8 @@ const IMAGE_EXT = ["png", "jpg", "jpeg", "heic", "webp", "gif", "tiff", "bmp"];
 /** Why a file can't be read, or null. Checked in the browser so a doomed upload never starts. */
 function fileProblem(file) {
   const ext = extOf(file.name);
-  if (IMAGE_EXT.includes(ext) || file.type.startsWith("image/")) return "Photos and screenshots of a resume can't be read yet. Upload the PDF or Word file, or paste the text.";
-  if (!["pdf", "docx", "txt"].includes(ext)) return "That file type isn't supported. Upload a PDF, Word (.docx) or text file.";
+  if (IMAGE_EXT.includes(ext) || file.type.startsWith("image/")) return "Photos and screenshots of a resume can’t be read yet. Upload the PDF or Word file, or paste the text.";
+  if (!["pdf", "docx", "txt"].includes(ext)) return "That file type isn’t supported. Upload a PDF, Word (.docx) or text file.";
   if (file.size > MAX_BYTES) return "That file is larger than 1.5 MB. Export a smaller PDF, or paste the text instead.";
   if (file.size === 0) return "That file is empty.";
   return null;
@@ -87,7 +87,7 @@ function Steps({ steps, task }) {
           <li key={s.id} className="flex items-start gap-2.5 text-[13.5px]">
             <span className="w-5 h-5 mt-px shrink-0 flex items-center justify-center" aria-hidden="true">
               {s.state === "done" ? <span className="w-[18px] h-[18px] rounded-full bg-success text-white flex items-center justify-center"><Check className="w-3 h-3" strokeWidth={3} /></span>
-                : s.state === "active" ? <Loader2 className="w-[18px] h-[18px] animate-spin text-brand motion-reduce:animate-none" />
+                : s.state === "active" ? <Loader2 className="w-[18px] h-[18px] motion-safe:animate-spin text-brand motion-reduce:animate-none" />
                 : <span className="w-2 h-2 rounded-full bg-line-strong" />}
             </span>
             <span className={s.state === "pending" ? "text-muted" : "text-ink"}>
@@ -129,7 +129,7 @@ function LinkedInPreview({ m, onSave, onDiscard, saving }) {
         : m.state === "discarded" ? <p className="mt-3 text-[13.5px] text-muted">Discarded. Nothing was changed.</p>
         : (
           <div className="mt-3 flex gap-2">
-            <Button size="sm" onClick={() => onSave(m)} disabled={saving}>{saving ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Saving…</> : "Save to my resume profile"}</Button>
+            <Button size="sm" onClick={() => onSave(m)} disabled={saving}>{saving ? <><Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />Saving…</> : "Save to my resume profile"}</Button>
             <Button size="sm" variant="outline" onClick={() => onDiscard(m)} disabled={saving}>Discard</Button>
           </div>
         )}
@@ -190,7 +190,7 @@ export default function ResumeChat() {
   }, []);
 
   /* keep the newest message in view: a tall report from its top, anything else from its bottom. While a reply
-     streams, follow it only if the reader hasn't scrolled up. */
+     streams, follow it only if the reader hasn’t scrolled up. */
   const stick = useRef(true);
   const onScroll = () => {
     const box = scrollRef.current;
@@ -271,16 +271,16 @@ export default function ResumeChat() {
       insights = r2?.insights || insights;
       setProfile({ loaded: true, usable, insights, name: (r2?.profile || result.profile)?.basics?.name || "" });
       if (insights) patch(pid, { ...reportItem(insights, { notes }), type: "report", steps: undefined });
-      else patch(pid, { type: "text", text: usable ? "I read your resume and saved it to your profile." : "I couldn't find enough in that file to build a profile. Add your name and at least one role in your resume profile.", notes });
+      else patch(pid, { type: "text", text: usable ? "I read your resume and saved it to your profile." : "I couldn’t find enough in that file to build a profile. Add your name and at least one role in your resume profile.", notes });
     } catch (e) {
       if (!alive.current) return;
       if (noteBusy(e, () => readResume({ file, pasted }))) {
-        patch(pid, { type: "error", text: "The resume readers are busy right now. You weren't charged." });
+        patch(pid, { type: "error", text: "The resume readers are busy right now. You weren’t charged." });
       } else if (e?.status === 402) {
         toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
-        patch(pid, { type: "error", text: plan ? "You don't have enough AI credits for this. Nothing was read or charged." : "Choose a plan to get AI credits. Nothing was read or charged." });
+        patch(pid, { type: "error", text: plan ? "You don’t have enough AI credits for this. Nothing was read or charged." : "Choose a plan to get AI credits. Nothing was read or charged." });
       } else {
-        patch(pid, { type: "error", text: e?.message || "I couldn't read that. Try the PDF or Word file, or paste the text." });
+        patch(pid, { type: "error", text: e?.message || "I couldn’t read that. Try the PDF or Word file, or paste the text." });
       }
     } finally {
       if (alive.current) setWorking(false);
@@ -299,7 +299,7 @@ export default function ResumeChat() {
       if (!alive.current) return;
       patch(pid, { type: "linkedin", steps: undefined, profile: r.profile, warnings: r.warnings || [], state: "review" });
     } catch (e) {
-      if (alive.current) patch(pid, { type: "error", text: e?.message || "I couldn't read that file. Upload the .zip from LinkedIn's data download." });
+      if (alive.current) patch(pid, { type: "error", text: e?.message || "I couldn’t read that file. Upload the .zip from LinkedIn’s data download." });
     } finally {
       if (alive.current) setWorking(false);
     }
@@ -318,7 +318,7 @@ export default function ResumeChat() {
       setProfile({ loaded: true, usable: !!saved.usable, insights: saved.insights || null, name: saved.profile?.basics?.name || "" });
       if (saved.insights) add(reportItem(saved.insights, { notes: [] }));
     } catch (e) {
-      toast(e?.message || "Couldn't save your profile.", "error");
+      toast(e?.message || "Couldn’t save your profile.", "error");
     } finally {
       if (alive.current) setSavingLi(false);
     }
@@ -352,8 +352,8 @@ export default function ResumeChat() {
     } catch (e) {
       if (!alive.current) return;
       if (e?.name === "AbortError") patch(aid, (m) => (m.text ? { streaming: false, note: "Stopped" } : { type: "error", text: "Stopped. Nothing was written." }));
-      else if (e?.status === 402) { toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error"); patch(aid, { type: "error", text: "You don't have enough AI credits for that question." }); }
-      else patch(aid, { type: "error", text: `${e?.message || "I couldn't answer that."}${e?.refunded ? " Your credits were restored." : ""}` });
+      else if (e?.status === 402) { toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error"); patch(aid, { type: "error", text: "You don’t have enough AI credits for that question." }); }
+      else patch(aid, { type: "error", text: `${e?.message || "I couldn’t answer that."}${e?.refunded ? " Your credits were restored." : ""}` });
     } finally {
       spendCredits(ASK_COST); // live: refetches the server balance (charges and restores); demo: local count
       if (alive.current) setReplying(false);
@@ -366,7 +366,7 @@ export default function ResumeChat() {
     const t = text.trim();
     if (!t) return;
     if (mode === "paste") {
-      if (t.length < 80) { setProblem("That's too short to be a resume. Paste the whole thing: roles, dates and bullet points."); return; }
+      if (t.length < 80) { setProblem("That’s too short to be a resume. Paste the whole thing: roles, dates and bullet points."); return; }
       setText(""); setMode("ask"); readResume({ pasted: t });
       return;
     }
@@ -374,7 +374,7 @@ export default function ResumeChat() {
   };
 
   const copy = async (content) => {
-    try { await navigator.clipboard.writeText(content); toast("Copied to clipboard."); } catch { toast("Couldn't copy. Select the text and copy it instead.", "error"); }
+    try { await navigator.clipboard.writeText(content); toast("Copied to clipboard."); } catch { toast("Couldn’t copy. Select the text and copy it instead.", "error"); }
   };
 
   const openFile = () => fileRef.current?.click();
@@ -386,9 +386,9 @@ export default function ResumeChat() {
   const hero = profile.loaded && thread.length === 0;
   const busyNow = working || replying;
   const hint = staged
-    ? `The quick read is free. An AI check costs ${costs.import} credits, restored if it can't finish.${profile.usable ? " This replaces your saved resume profile." : ""} Your resume text goes to a third-party AI model, never to an employer.`
+    ? `The quick read is free. An AI check costs ${costs.import} credits, restored if it can’t finish.${profile.usable ? " This replaces your saved resume profile." : ""} Your resume text goes to a third-party AI model, never to an employer.`
     : mode === "paste" ? "Paste the full text of your resume, then send. Your text goes to a third-party AI model for the check, never to an employer."
-    : profile.usable ? `Questions cost ${ASK_COST} credits each. Replies don't read your resume yet, and AI can be wrong.`
+    : profile.usable ? `Questions cost ${ASK_COST} credits each. Replies don’t read your resume yet, and AI can be wrong.`
     : "Free quick read. The AI check sends your text to a third-party model, never to an employer.";
 
   const composer = (
@@ -444,9 +444,9 @@ export default function ResumeChat() {
           <div className="min-h-full flex flex-col justify-center px-4 pb-16 pt-4">
             <div className="text-center mb-7 max-w-[560px] mx-auto">
               <h2 className="font-display text-[clamp(1.75rem,1.3rem+1.8vw,2.5rem)] leading-[1.08] text-ink">
-                Let's <span className="marker">sharpen</span> your resume.
+                Let’s <span className="marker">sharpen</span> your resume.
               </h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-muted">Add it once. I'll score it, show what's working and what isn't, and answer your questions.</p>
+              <p className="mt-3 text-[15px] leading-relaxed text-muted">Add it once. I’ll score it, show what’s working and what isn’t, and answer your questions.</p>
             </div>
             {composer}
             <ul className="w-full max-w-[720px] mx-auto mt-5 flex flex-col" aria-label="Ways to add your resume">
@@ -464,7 +464,7 @@ export default function ResumeChat() {
                 </li>
               ))}
             </ul>
-            {profile.failed && <p role="alert" className="mt-4 text-center text-[13px] text-danger-deep">Couldn't check what's on file. You can still add a resume.</p>}
+            {profile.failed && <p role="alert" className="mt-4 text-center text-[13px] text-danger-deep">Couldn’t check what’s on file. You can still add a resume.</p>}
           </div>
         </div>
       ) : (
@@ -481,13 +481,13 @@ export default function ResumeChat() {
                       {m.type === "linkedin" && <LinkedInPreview m={m} onSave={saveLinkedIn} onDiscard={(x) => patch(x.id, { state: "discarded" })} saving={savingLi} />}
                       {m.type === "report" && (
                         <>
-                          {m.intro && <p className="text-[15px] leading-relaxed mb-4">Welcome back{profile.name ? `, ${profile.name.split(" ")[0]}` : ""}. Here's your resume on file.</p>}
-                          {!m.intro && <p className="text-[15px] leading-relaxed mb-4">{m.notes?.length ? "Here's what I found." : "Done. Here's what I found."}</p>}
+                          {m.intro && <p className="text-[15px] leading-relaxed mb-4">Welcome back{profile.name ? `, ${profile.name.split(" ")[0]}` : ""}. Here’s your resume on file.</p>}
+                          {!m.intro && <p className="text-[15px] leading-relaxed mb-4">{m.notes?.length ? "Here’s what I found." : "Done. Here’s what I found."}</p>}
                           {m.notes?.length > 0 && <ul className="mb-4 flex flex-col gap-1.5 text-[13px] text-warning-deep bg-warning-soft rounded-xl px-3.5 py-2.5 list-none">{m.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
                           <ResumeReport insights={m.insights} base={base} fromJob={fromJob} onEdit={() => setEditing(true)} />
                           {i === thread.length - 1 && (
                             <div className="mt-6 flex flex-wrap gap-2" aria-label="Things you can ask">
-                              {["How do I add numbers when I don't know the exact figure?", "What does an ATS actually look for?", "How long should my resume be?"].map((q) => (
+                              {["How do I add numbers when I don’t know the exact figure?", "What does an ATS actually look for?", "How long should my resume be?"].map((q) => (
                                 <button key={q} type="button" disabled={busyNow} onClick={() => { setText(q); setMode("ask"); taRef.current?.focus(); }}
                                   className="rounded-full border border-line-strong bg-white px-3.5 py-2 text-[13px] text-ink-2 hover:bg-cream hover:border-ink disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 text-left">{q}</button>
                               ))}

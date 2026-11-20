@@ -41,7 +41,7 @@ function rememberNotice() {
 
 export default function AnalyticsControls() {
   const { pathname } = useLocation();
-  const onPortfolio = isPortfolioPath(pathname); // a candidate's public page: no notice, no page views (lib/analytics.js also starts no client there)
+  const onPortfolio = isPortfolioPath(pathname); // a candidate’s public page: no notice, no page views (lib/analytics.js also starts no client there)
   const { isLoaded, isSignedIn, user } = useAuthState();
   const [enabled, setEnabled] = useState(isAnalyticsEnabled);
   const [readyIdentity, setReadyIdentity] = useState(null);
@@ -94,7 +94,7 @@ export default function AnalyticsControls() {
           }
         } catch (syncError) {
           console.warn("Could not sync the PostHog preference with this account.", syncError);
-          if (active) setError("We couldn't check this account's analytics preference. Your browser choice remains active.");
+          if (active) setError("We couldn’t check this account’s analytics preference. Your browser choice remains active.");
         }
       }
 
@@ -141,7 +141,7 @@ export default function AnalyticsControls() {
         });
       } catch (syncError) {
         console.warn("Could not save the PostHog preference to this account.", syncError);
-        setError("This browser's choice is active, but we couldn't sync it to your account. Please try again.");
+        setError("This browser’s choice is active, but we couldn’t sync it to your account. Please try again.");
       }
     }
 

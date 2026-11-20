@@ -18,38 +18,38 @@ const STAGES = [
   {
     id: "discover", name: "Discover",
     body: "Browse roles from public job feeds and employer career pages. Each one is scored against the profile you save, and you can filter by work mode, country, skills and salary.",
-    demo: ["Open Jobs in the demo", "/demo/jobs"],
+    demo: ["Open Jobs", "/demo/jobs"],
     img: ["jobs-filters", 1208, 790, "The job board in the demo workspace with the Filters panel open: work mode, employment type, country, skills, years of experience and minimum salary."],
   },
   {
     id: "prepare", name: "Prepare",
-    body: `Add your resume once. See how it reads against one posting, then get stronger versions of your own lines. Nothing is invented and your format stays. Line-by-line pointers cost ${cost("resume_review")} credits and a tailored resume ${cost("resume_tailor")}, shown before you spend them.`,
-    demo: ["Open Resume in the demo", "/demo/resume"],
-    img: ["resume", 1208, 790, "The resume workspace in the demo: add a resume by upload, paste or LinkedIn export."],
+    body: `Add your resume once and see how it reads against one posting: an estimate, the keywords it has and the ones it lacks. Then get stronger versions of your own lines. Nothing is invented and your format stays. Line-by-line pointers cost ${cost("resume_review")} credits and a tailored resume ${cost("resume_tailor")}, shown before you spend them.`,
+    demo: ["Open Resume", "/demo/resume"],
+    img: ["resume", 1208, 790, "The resume screen for one job in the demo workspace: an ATS match estimate with scores for keywords, role title, numbers, action verbs and ease of skimming, then the keywords from the posting that are in the resume and the ones that are not."],
   },
   {
     id: "apply", name: "Apply",
-    body: "Open a role to see why it matches and what it asks for. You apply on the employer's own page. Mark the role as applied and it becomes a card on your board. Jingalala never applies for you.",
-    demo: ["Open a job in the demo", "/demo/jobs?job=job_1"],
-    img: ["job-detail", 896, 804, "A job in the demo workspace, with the match score, why it matches, skills you share and a Mark as applied button."],
+    body: "Open a role to see why it matches and what it asks for. You apply on the employer’s own page. Mark the role as applied and it becomes a card on your board. Jingalala never applies for you.",
+    demo: ["Open a job", "/demo/jobs?job=job_1"],
+    img: ["job-detail", 1208, 790, "A job open in the demo workspace, with its match score, why it matches, the skills you share and a Mark as applied button."],
   },
   {
     id: "track", name: "Track",
     body: "Applied, Interview, Offer, Rejected and Ghosted (moved automatically after 30 days of silence). Add notes, interview dates and offer details to each card.",
-    demo: ["Open Applications in the demo", "/demo/applications"],
+    demo: ["Open Applications", "/demo/applications"],
     img: ["applications", 1208, 790, "The application board in the demo workspace: cards in Applied, Interview, Offer and Rejected columns, each with the latest email from the company."],
   },
   {
     id: "connect", name: "Connect",
     body: `You get your own Jingalala inbox address; when a company replies to it, the matching card moves forward. Founder profiles come from public sources, contact details show for ${cost("founder_unlock")} credits, and you write and send your own email.`,
-    demo: ["Open Founders in the demo", "/demo/founders"],
+    demo: ["Open Founders", "/demo/founders"],
     img: ["founders", 1208, 790, "The founders page in the demo workspace: company cards with founders listed, a Hiring tag and a Show contacts button priced in credits."],
   },
   {
     id: "present", name: "Present",
     body: "Build a portfolio from your own resume and projects, review the draft, and publish it when you are ready. It lives at its own public address that you can share.",
-    demo: ["Open Portfolio in the demo", "/demo/portfolio"],
-    img: ["portfolio", 958, 646, "A portfolio page built in the demo workspace: the owner's name set large, with their title and a short introduction."],
+    demo: ["Open Portfolio", "/demo/portfolio"],
+    img: ["portfolio", 958, 646, "A portfolio page built in the demo workspace: the owner’s name set large, with their title and a short introduction."],
   },
 ];
 
@@ -71,7 +71,7 @@ export default function HowItWorks() {
       <div className="wrap">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-14 items-end">
           <h2 className="lg:col-span-7 font-display text-section-h2 text-ink">
-            From the first search to a <span className="marker">published portfolio.</span>
+            From the first search to a published portfolio.
           </h2>
           <p className="lg:col-span-5 text-[16px] leading-relaxed text-ink-2">
             One path through the whole job search. Each step below is a real screen you can open in the demo workspace, with sample data and no sign-up.
@@ -92,26 +92,27 @@ export default function HowItWorks() {
             ))}
           </div>
 
-          {STAGES.map((s, i) => (
-            <div
-              key={s.id} id={`tour-panel-${s.id}`} role="tabpanel" aria-labelledby={`tour-tab-${s.id}`}
-              data-active={i === active} className="tour-panel mt-8 lg:mt-10 grid grid-cols-1 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] gap-6 lg:gap-12 items-start"
-            >
-              <div className="lg:pt-4">
-                <h3 className="font-display text-card-h3 text-ink">{s.name}</h3>
-                <p className="mt-3 text-[15.5px] leading-relaxed text-ink-2">{s.body}</p>
-                <Link to={s.demo[1]} className="btn btn-ghost mt-6">{s.demo[0]} <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
-              </div>
-              <div className="stage tour-stage">
-                <figure className="shot">
-                  <div className="shot-crop">
-                    <img src={`/assets/product/${s.img[0]}.webp`} width={s.img[1]} height={s.img[2]} alt={s.img[3]} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+          <div className="tour-panels mt-8 lg:mt-10">
+            {STAGES.map((s, i) => (
+              <div key={s.id} id={`tour-panel-${s.id}`} role="tabpanel" aria-labelledby={`tour-tab-${s.id}`} data-active={i === active} className="tour-panel">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-4 items-start">
+                  <h3 className="lg:col-span-3 font-display text-card-h3 text-ink">{s.name}</h3>
+                  <p className="lg:col-span-6 text-[15.5px] leading-relaxed text-ink-2">{s.body}</p>
+                  <div className="lg:col-span-3 lg:justify-self-end">
+                    <Link to={s.demo[1]} className="btn btn-ghost whitespace-nowrap">{s.demo[0]} <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
                   </div>
-                  <figcaption>Demo workspace, sample data.</figcaption>
-                </figure>
+                </div>
+                <div className="stage tour-stage mt-8">
+                  <figure className="shot w-full">
+                    <div className="shot-crop">
+                      <img src={`/assets/product/${s.img[0]}.webp`} width={s.img[1]} height={s.img[2]} alt={s.img[3]} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+                    </div>
+                    <figcaption>Demo workspace, sample data.</figcaption>
+                  </figure>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </Section>

@@ -70,13 +70,13 @@ export default function PortfolioPublicPage() {
   if (state.status === "missing") {
     return (
       <State title="No portfolio here" action={<Link className="pf-btn pf-btn-primary" to="/">Go to Jingalala</Link>}>
-        This address doesn't match a published portfolio. It may have been unpublished, or the link may have a typo.
+        This address doesn’t match a published portfolio. It may have been unpublished, or the link may have a typo.
       </State>
     );
   }
   if (state.status === "error") {
     return (
-      <State title="Couldn't load this portfolio" action={<button type="button" className="pf-btn pf-btn-primary" onClick={load}>Try again</button>}>
+      <State title="Couldn’t load this portfolio" action={<button type="button" className="pf-btn pf-btn-primary" onClick={load}>Try again</button>}>
         Something went wrong on our side. Check your connection and try again.
       </State>
     );

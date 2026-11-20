@@ -15,7 +15,7 @@ export default function FinalCTA() {
         <div className="stage !p-6 sm:!p-12 lg:!p-16">
           <div className="mx-auto max-w-[760px] flex flex-col items-center text-center">
             <h2 className="font-display text-section-h2 text-ink">
-              Ready to start <span className="marker">applying?</span>
+              Start your search in <span className="marker">one place.</span>
             </h2>
             <p className="mt-5 max-w-[30rem] text-[16px] leading-relaxed text-ink">{finalCta.description}</p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full sm:w-auto">

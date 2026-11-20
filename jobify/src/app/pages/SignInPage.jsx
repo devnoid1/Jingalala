@@ -13,7 +13,7 @@ function AuthUnavailable() {
   return (
     <div role="alert" className="w-full max-w-[400px] rounded-2xl border border-line bg-white p-6 text-center shadow-sm">
       <AlertTriangle className="w-6 h-6 mx-auto text-sun-deep" aria-hidden="true" />
-      <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn't available right now</h2>
+      <h2 className="mt-3 text-[16px] font-semibold">Sign-in isn’t available right now</h2>
       <p className="mt-2 text-[13px] text-muted">
         This deployment has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment variables and redeploy.
       </p>
@@ -40,10 +40,12 @@ const LinkedInMark = () => (
 );
 
 const ALL_PROVIDERS = [
-  { id: "google", label: "Continue with Google", Mark: GoogleMark },
-  { id: "linkedin_oidc", label: "Continue with LinkedIn", Mark: LinkedInMark },
+  { id: "google", name: "Google", label: "Continue with Google", Mark: GoogleMark },
+  { id: "linkedin_oidc", name: "LinkedIn", label: "Continue with LinkedIn", Mark: LinkedInMark },
 ];
 const PROVIDERS = ALL_PROVIDERS.filter((p) => env.authProviders.includes(p.id));
+/** "Google" or "Google or LinkedIn": the copy names only the sign-in buttons that are really shown. */
+const PROVIDER_NAMES = (PROVIDERS.length ? PROVIDERS : ALL_PROVIDERS.slice(0, 1)).map((p) => p.name).join(" or ");
 
 /** A failed OAuth round trip comes back as ?error_description=... (or in the hash). Read it once for display. */
 function returnedError() {
@@ -64,7 +66,7 @@ function AuthPanel({ redirect }) {
       provider,
       options: { redirectTo: `${window.location.origin}${redirect}` },
     });
-    if (err) { setError(err.message || "Couldn't start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
+    if (err) { setError(err.message || "Couldn’t start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
   };
 
   return (
@@ -86,7 +88,7 @@ function AuthPanel({ redirect }) {
 
 /** What happens after the account exists. Shown on sign-up so nobody is surprised by the questions or the plans step. */
 const NEXT_STEPS = [
-  ["Create your account", "Google or LinkedIn, one click"],
+  ["Create your account", `${PROVIDER_NAMES}, one click`],
   ["Answer two quick questions", "So jobs are scored for you"],
   ["Choose a plan", "Nothing is charged before this step"],
 ];
@@ -152,8 +154,8 @@ export default function SignInPage() {
           </h1>
           <p className="mt-1 text-[13px] text-muted">
             {mode === "signup"
-              ? "Sign up with Google or LinkedIn. You choose a plan right after, and nothing is charged until you do."
-              : "Sign in to pick up where you left off. New here? Signing in with Google or LinkedIn creates your account."}
+              ? `Sign up with ${PROVIDER_NAMES}. You choose a plan right after, and nothing is charged until you do.`
+              : `Sign in to pick up where you left off. New here? Signing in with ${PROVIDER_NAMES} creates your account.`}
           </p>
         </div>
 

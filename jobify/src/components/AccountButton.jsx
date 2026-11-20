@@ -35,7 +35,7 @@ export default function AccountButton() {
       await deleteAccount(typed.trim());
       await signOut();
     } catch (e) {
-      setError(e?.message || "Couldn't delete the account. Try again.");
+      setError(e?.message || "Couldn’t delete the account. Try again.");
       setBusy(false);
     }
   };
@@ -61,7 +61,7 @@ export default function AccountButton() {
             </div>
           ) : (
             <div className="mt-3 border-t border-line-soft pt-3">
-              <p className="text-[12.5px] text-ink-2">This permanently deletes your profile, applications, inbox and resumes. It can't be undone. Type <b>{user.email}</b> to confirm.</p>
+              <p className="text-[12.5px] text-ink-2">This permanently deletes your profile, applications, inbox and resumes. It can’t be undone. Type <b>{user.email}</b> to confirm.</p>
               <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type your email to confirm" autoComplete="off"
                 className="mt-2 h-9 w-full rounded-lg border border-line-strong px-2 text-[13px]" />
               {error && <p role="alert" className="mt-2 text-[12px] text-danger-deep">{error}</p>}
