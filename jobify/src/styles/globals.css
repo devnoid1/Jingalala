@@ -10,6 +10,8 @@
 /* Hallmark · waive 56 · .pf-nav (a candidate's published page) and .nav-shell (the marketing site) never render on the same page */
 /* Hallmark · waive 77 · sign-in and contact are single-purpose screens, not landing pages */
 /* Hallmark · dismissed 70 · the contact form hands the message to the visitor's own mail app and says so beside the button; it prints no success state */
+/* Hallmark · dismissed 62 · the six tour panels share one grid cell and the five inactive ones are visibility:hidden by design (a tab pattern, so the section never changes height); the hidden state is scoped under .js, so with scripting off all six panels show */
+/* Hallmark · reworded Contact form: the three inline onChange handlers became one set(field) helper with the same behaviour, the error banner became per-field messages, "Send Message" became "Open in my email app" because the form only opens the visitor's mail app; Jobs "Retry" became "Try again" */
 /* Hallmark · dropped #features, EverythingYouNeed, HoverCard, AnimatedTabs (onTabChange, handleKeyDown), the 30-days Ghosted line moved into the Track stage · the features section was folded into the six-stage tour (nav "Features" is now "How it works" and still lands on #how-it-works); the two ui components were unused */
 /*
  * Jingalala design tokens: ONE system for the whole product (marketing site, legal pages, signed-in app).

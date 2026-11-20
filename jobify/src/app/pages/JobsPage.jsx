@@ -227,7 +227,7 @@ export default function JobsPage() {
       {desktop && <div className="overflow-x-auto">
         <table className="w-full table-fixed text-[13px] min-w-[960px]">
           <caption className="sr-only">Jobs, best matches first by default. Select a row to open the job.</caption>
-          <colgroup><col className="w-[28%]" /><col className="w-[14%]" /><col className="w-[14%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[9%]" /><col className="w-[6%]" /></colgroup>
+          <colgroup><col className="w-[26%]" /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[6%]" /></colgroup>
           <thead>
             <tr className="text-left text-[12px] text-muted border-b border-line bg-cream">
               {["Role", "Location", "Experience", "Skills", "Match", "Work mode", ""].map((h, i) => <th key={i} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right whitespace-nowrap">{h || <span className="sr-only">Open</span>}</th>)}

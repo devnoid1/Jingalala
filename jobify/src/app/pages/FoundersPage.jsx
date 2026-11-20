@@ -86,7 +86,7 @@ export default function FoundersPage() {
               <div className="p-4">
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
                   <Avatar label={co.name[0]} color={co.color} fg="#fff" square size={40} src={co.logo} />
-                  <div className="min-w-0 flex-1 basis-[9rem]">
+                  <div className="min-w-0 flex-1 basis-[7rem]">
                     <div className="flex items-center gap-1.5"><h2 className="text-[14px] font-semibold break-words">{co.name}</h2>
                       <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="inline-flex items-center justify-center text-faint hover:text-ink max-md:p-4 max-md:-m-4"><ExternalLink className="w-3 h-3" /></a></div>
                     <p className="flex items-center gap-1 text-[12px] text-muted"><MapPin className="w-3 h-3" />{co.location}</p>

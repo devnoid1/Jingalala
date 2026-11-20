@@ -222,9 +222,9 @@ export const SITE_CONTENT = {
   },
 
   finalCta: {
-    heading: "Ready to start applying?",
+    heading: "Start your search in one place.",
     description:
-      "Bring your job search into one place and take the next step in your career.",
+      "Find roles, tailor your resume and track every reply. You decide where to apply.",
     buttonLabel: "Get Started",
     buttonHref: SIGNUP_PATH,
   },

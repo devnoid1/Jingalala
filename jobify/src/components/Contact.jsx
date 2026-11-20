@@ -84,7 +84,7 @@ export default function Contact({ page = false }) {
         {/* Left Column: Context & Contact Details */}
         <div className="lg:col-span-5 flex flex-col text-left">
           <Reveal>
-            <Heading className="font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : <>Get in <span className="marker">touch.</span></>}</Heading>
+            <Heading className="font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : "Get in touch."}</Heading>
             <p className="mt-5 font-body text-[16px] text-ink-2 leading-relaxed max-w-[440px]">
               {contact.description}
             </p>

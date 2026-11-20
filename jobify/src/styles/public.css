@@ -89,13 +89,14 @@
 /* The hero is one screen: the text block, then the product filling what is left and cut at the fold. Phones keep it natural. */
 .pub .hero-wrap { width: 100%; }
 @media (min-width: 640px) {
-  .pub .hero { display: flex; flex-direction: column; height: clamp(720px, calc(100svh - 72px), 960px); overflow: hidden; }
+  .pub .hero { display: flex; flex-direction: column; height: clamp(720px, calc(100svh - 72px), 1400px); overflow: hidden; }
   .pub .hero-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .pub .hero-stage { flex: 1; min-height: 240px; margin-top: 40px; padding-bottom: 0; border-radius: 32px 32px 0 0; overflow: hidden; }
   .pub .hero-stage .shot { height: 100%; grid-template-rows: minmax(0, 1fr); }
   .pub .hero-stage .shot-crop { min-height: 0; border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
 }
-@media (max-width: 639px) { .pub .hero-stage { margin-top: 40px; } }
+.pub .hero-stage::after { content: ""; position: absolute; inset: auto 0 0; height: 72px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--color-leaf)); }
+@media (max-width: 639px) { .pub .hero-stage { margin-top: 40px; } .pub .hero-stage::after { display: none; } }
 
 /* Phones: show the top-left of the capture zoomed in, so the UI stays recognisable instead of shrinking to specks. */
 @media (max-width: 639px) {
@@ -127,7 +128,9 @@
 }
 .pub .tour-tab[aria-selected="true"]::after { transform: scaleX(1); }
 html:not(.js) .pub .tour-tabs { display: none; }
-.js .pub .tour-panel:not([data-active="true"]) { display: none; }
+.js .pub .tour-panels { display: grid; }
+.js .pub .tour-panel { grid-area: 1 / 1; min-width: 0; }
+.js .pub .tour-panel:not([data-active="true"]) { visibility: hidden; }
 html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
 @media (prefers-reduced-motion: reduce) { .pub .tour-tab::after { transition: none; } }
 
@@ -163,8 +166,8 @@ html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
 
 /* Touch targets: links inside the shared plan cards reach 44px on phones. */
 @media (max-width: 639px) {
-  .pub .plan-card li a { display: inline-flex; align-items: center; min-height: 44px; }
-  .pub .plan-card li { margin-block: -4px; }
+  /* A linked feature gets a 44px target without making its row taller than the others. */
+  .pub .plan-card li a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; }
 }
 
 /* ---- long-form reading (terms, privacy, refund, delivery) -------------------------------------------------------- */

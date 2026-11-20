@@ -21,7 +21,7 @@ export default function Controls() {
       <div className="wrap">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16">
           <div className="lg:col-span-5 lg:sticky lg:top-28 self-start">
-            <h2 className="font-display text-section-h2 text-white">You stay <span className="marker on-dark">in control.</span></h2>
+            <h2 className="font-display text-section-h2 text-white">You stay in control.</h2>
             <p className="mt-5 max-w-[26rem] text-[16px] leading-relaxed text-white/80">
               What Jingalala does and does not do, stated plainly, so nothing surprises you after you pay.
             </p>
