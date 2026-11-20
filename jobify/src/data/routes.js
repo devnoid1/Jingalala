@@ -9,7 +9,7 @@
 export const SIGNUP_PATH = "/signin?mode=signup";
 
 export const NAV_LINKS = [
-  { label: "Features", href: "/#how-it-works", isAnchor: true, targetId: "how-it-works" },
+  { label: "How it works", href: "/#how-it-works", isAnchor: true, targetId: "how-it-works" },
   { label: "Pricing", href: "/pricing" },
   { label: "About", href: "/about" },
   { label: "Support", href: "/support" },

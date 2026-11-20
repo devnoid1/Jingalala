@@ -50,7 +50,7 @@ export default function FoundersPage() {
     setState({ ...r.state });
     // Live: the server returns the company again, now with founder emails.
     if (r.company) setData((d) => d && { ...d, items: d.items.map((x) => (x.id === r.company.id ? r.company : x)) });
-    toast(live ? `Unlocked ${co.name}. Contact details are now visible.` : `Unlocked ${co.name} (demo). No real contact data is provided.`);
+    toast(live ? `Contact details for ${co.name} are now showing.` : `Contact details for ${co.name} shown (demo). No real contact data is provided.`);
   };
   const toggleSaved = async (co) => {
     try { setState({ ...(await founderService.toggleSaved(co.id)) }); }
@@ -95,7 +95,7 @@ export default function FoundersPage() {
                     {co.hiring && <Badge tone="success">Hiring</Badge>}
                     <div className="flex gap-1">
                       <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 max-md:w-11 max-md:h-11 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-danger-deep text-danger-deep")} /></button>
-                      {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Unlocked</> : <><Unlock className="w-3 h-3" />Unlock · {UNLOCK_COST} credits</>}</Button>}
+                      {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Contacts shown</> : <><Unlock className="w-3 h-3" />Show contacts · {UNLOCK_COST} credits</>}</Button>}
                     </div>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+/* Hallmark · waive 48, 7a, 24b, 25, F6 · this file is the candidate's published page, a separate surface with its own light and dark theme (Prussian night / cool paper with one saffron accent, Syne + Newsreader). It deliberately does not take the Paper & Moss tokens, and its own spacing and colour values are tuned for that page; see jobify/docs/design-system/README.md section 13 */
 /*
  * The public portfolio page (components/PortfolioView.jsx), scoped under `.pf` so it never touches the app or the marketing site.
  *

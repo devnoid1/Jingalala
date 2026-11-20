@@ -18,8 +18,8 @@
   --radius-lg: 10px;
   --radius-xl: 14px;
   --radius-2xl: 18px;
-  --shadow-lg: 0 8px 24px -8px rgba(32, 36, 31, 0.16);
-  --shadow-xl: 0 16px 40px -12px rgba(32, 36, 31, 0.2);
+  --shadow-lg: 0 8px 24px -8px color-mix(in srgb, var(--color-ink) 16%, transparent);
+  --shadow-xl: 0 16px 40px -12px color-mix(in srgb, var(--color-ink) 20%, transparent);
 
   background: var(--color-cream);
   color: var(--color-ink);
@@ -40,10 +40,6 @@
 .app .meter { height: 4px; border-radius: 2px; background: var(--color-line); overflow: hidden; }
 .app .meter > i { display: block; height: 100%; background: var(--color-brand); border-radius: 2px; }
 .app .meter.low > i { background: var(--color-warning-deep); }
-
-/* "Thinking" dots in the Resume workspace */
-.app .dot { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--color-muted); animation: app-dot 1.1s ease-in-out infinite; }
-@keyframes app-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 /* The shared plan cards (components/Pricing.jsx) on /plans: same pill CTA as the public pricing page. */
 .app .plan-card { border-radius: 24px; }

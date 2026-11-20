@@ -56,7 +56,7 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
       </div>
 
       {plan.banner ? (
-        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-[11px] font-bold uppercase tracking-[0.14em] text-white">{plan.banner}</div>
+        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-[12px] font-semibold text-white">{plan.banner}</div>
       ) : (
         // Same height as the banner on the other card, so the two cards' content lines up.
         reserveBanner && <div className="hidden md:block h-[27px]" aria-hidden="true" />
@@ -73,7 +73,7 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <s className="font-mono text-[13px] text-muted" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
                 <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-ink">${plan.yearly}</span>
-                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wide text-ink">{yearlyOffPercent(plan)}% OFF</span>
+                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-body text-[12px] font-semibold text-ink">{yearlyOffPercent(plan)}% OFF</span>
                 <span className="font-body text-[13px] text-muted">/year</span>
               </div>
               <p className="mt-2 font-body text-[12.5px] leading-relaxed text-muted">
@@ -101,7 +101,7 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
           <Link
             to={href}
             className={cn(
-              "w-full h-[44px] rounded-[10px] flex items-center justify-center font-body text-[14.5px] font-medium transition-all duration-150 active:scale-[0.98]",
+              "w-full h-[44px] rounded-[10px] flex items-center justify-center font-body text-[14.5px] font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]",
               primary ? "bg-brand text-white hover:bg-brand-hover shadow-sm" : "bg-white text-ink border border-line hover:bg-cream-2"
             )}
           >
@@ -135,12 +135,11 @@ export default function Pricing() {
     <Section id="pricing" fullWidth className="band">
       <div className="wrap">
         <div className="mx-auto max-w-[760px] flex flex-col items-center text-center">
-          <p className="kicker"><b>Pricing</b></p>
-          <h1 className="mt-6 font-display text-section-h2 text-ink">
-            One plan for your <span className="marker">whole job search.</span>
+          <h1 className="font-display text-section-h2 text-ink">
+            Two plans, one <span className="marker">difference.</span>
           </h1>
           <p className="mt-5 max-w-[540px] text-[16px] leading-relaxed text-ink-2">
-            Two plans, one difference: how many AI credits you get each month. There is no free plan.{" "}
+            Everything in Jingalala is in both plans. Pro gives you three times the AI credits each month. There is no free plan.{" "}
             <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
           </p>
         </div>

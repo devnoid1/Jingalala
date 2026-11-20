@@ -24,9 +24,9 @@ identity (a job-search workspace, its logo, its words, its structure); no Granol
 |---|---|---|
 | Floating navigation capsule | White pill, 12 px from the top, one green call to action | `components/Navbar.jsx`, `.nav-shell` `.nav-pill` |
 | Hero | Oversized headline, centred, product underneath | `components/Hero.jsx` |
-| Window on a lime stage | Product capture inside a window frame on a coloured panel | `.stage` `.window` (hero, how it works, final call to action) |
-| How it works | Numbered cards, then the product | `components/HowItWorks.jsx` |
-| Feature grids | Soft white cards, icon tile, short title | `components/EverythingYouNeed.jsx` |
+| Product on a lime stage | Real capture on a coloured panel (no drawn window chrome since the 2026-11-20 Hallmark pass) | `.stage` `.shot` (hero, tour, final call to action) |
+| How it works | One path (Discover, Prepare, Apply, Track, Connect, Present): a tab strip, the stage's words and a real capture | `components/HowItWorks.jsx`, `.tour-*` |
+| Feature grids | Folded into the tour above (EverythingYouNeed was removed) | `components/HowItWorks.jsx` |
 | Dark band | One deep band for the trust statements | `components/Controls.jsx` (`.band-dark`, forest green) |
 | Pricing | Centred header, two plan cards, check lists | `components/Pricing.jsx`, `.plan-card` |
 | FAQ | Hairline accordion, round plus control | `components/FAQ.jsx` (native `<details>`) |
@@ -214,11 +214,10 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **On a dark band** | `.btn-on-dark`, `.btn-line-on-dark` | Lime fill with ink text; white outline |
 | **Text link** | `.link` | Ink with a hairline underline that turns moss on hover |
 | **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` | White capsule, 60 px high; current page is a `brand-100` pill; mobile menu is an overlay sheet |
-| **Kicker** | `.kicker` | Pill label above a heading (`brand-100` fill, `brand-deep` text) |
-| **Chip** | `.chip`, `.tag-chip` | Hero eyebrow with a lime lead tag; small `leaf-soft` tag |
+| **Chip** | `.tag-chip` | Small `leaf-soft` tag |
 | **Highlighter** | `.marker` | Lime bar behind the lower part of a phrase; one per heading at most |
-| **Window** | `.window`, `.window-bar` | Rounded white frame with three decorative dots; holds a real capture |
-| **Stage** | `.stage` (`-quiet`, `-forest`) | The coloured panel a window sits on |
+| **Shot** | `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow; on phones it shows the top-left zoomed in |
+| **Stage** | `.stage` (`-quiet`, `-forest`) | The coloured panel a shot sits on |
 | **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 24 px radius, 1 px hairline; hover lifts 2 px |
 | **Icon tile** | `.icon-tile` | 44 px rounded square, `pale` fill, green glyph |
 | **Step numeral** | `.step-n` | 36 px moss disc, white numeral (real text) |
@@ -261,9 +260,8 @@ video. Everything is off under reduced motion and content is visible without Jav
 ## 9. Responsive behaviour
 
 - **Navigation:** the capsule stays on every size; below `md` the links move into an overlay sheet opened by a 44 px button.
-- **Hero:** centred and stacked at every width; the product window is full width on a lime stage (cropped tighter on phones so rows stay legible).
-- **How it works:** four cards in a row at `lg`, two at `sm`, one on phones, then the board window.
-- **Features:** a 7/5 pair of large cards then three small ones at `lg`; single column below.
+- **Hero:** centred and stacked at every width; exactly one screen from 640 px up (`.hero` has a definite height, `clamp(720px, 100svh - 72px, 960px)`), with the job-board capture on a lime stage running off the fold; natural height on phones, where the capture is zoomed so rows stay legible.
+- **How it works (the tour):** a six-tab strip (scrolls sideways on phones), then a 19 rem text column beside a stage at `lg`, stacked below; every capture sits in the same frame shape (1208 : 790), so switching tabs never moves the page.
 - **Pricing:** two plan cards from `md`, stacked below; the banner spacer is hidden when stacked.
 - **Footer:** four link columns, two across on phones; the wordmark scales with the viewport (`20.5vw`, capped at 280 px).
 - **Legal pages:** a sticky "On this page" list at `lg`, a single column below.
@@ -274,9 +272,10 @@ video. Everything is off under reduced motion and content is visible without Jav
 ## 10. Imagery and brand assets
 
 - **Product first.** Marketing visuals are unedited captures of the `/demo` workspace (sample data, labelled as such) in
-  `public/assets/product/{jobs,applications,founders}.webp`, 1440 x 900. **Re-shoot them whenever the app UI changes**:
-  run the app, open `/demo/jobs`, `/demo/applications` and `/demo/founders` at 1440 x 900 with the Help launcher hidden, and save as
-  webp (quality about 0.84). The `.crop-*` classes in `public.css` position each capture; check them after a re-shoot.
+  `public/assets/product/{jobs,jobs-filters,resume,job-detail,applications,founders,portfolio}.webp`: the content pane of the app at a 1440 x 900 window
+  (no sidebar, the demo banner kept), about 1208 x 790. **Re-shoot them whenever the app UI changes**: open `/demo/jobs` (also with Filters open),
+  `/demo/resume`, `/demo/jobs?job=job_1` (the job card only), `/demo/applications`, `/demo/founders` and `/demo/portfolio` (Preview draft) with the Help
+  launcher hidden, clip to the pane and save as webp (quality about 0.88). Width and height are set in `HowItWorks.jsx` and `Hero.jsx`.
 - **Photography:** Pexels only (free for commercial use), self-hosted in `public/assets/images/` with credits in `src/data/images.js`;
   never hotlinked, never Pinterest. The redesigned pages currently use product captures only.
 - **Generated brand assets** (not stock): `public/favicon.svg`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` (full-bleed moss

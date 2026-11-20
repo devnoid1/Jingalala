@@ -9,15 +9,14 @@ import { SUPPORT_EMAIL } from "../data/business.js";
  * Native <details> accordion: every answer is in the HTML (crawlers, Ctrl-F, no-JS), the keyboard and screen-reader
  * behaviour is the browser's own, and `name` makes it exclusive in browsers that support it.
  */
-export default function FAQ({ n = "04" }) {
+export default function FAQ() {
   const { faq } = SITE_CONTENT;
   return (
     <Section id="faq" fullWidth className="band band-white">
       <div className="wrap">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
           <div className="lg:col-span-4 lg:sticky lg:top-28">
-            <p className="kicker">{n ? <><b>{n}</b> / Questions</> : <b>Questions</b>}</p>
-            <h2 className="mt-6 font-display text-section-h2 text-ink">{faq.heading}</h2>
+            <h2 className="font-display text-section-h2 text-ink">{faq.heading}</h2>
             <p className="mt-5 text-[15.5px] leading-relaxed text-ink-2">{faq.description}</p>
             <p className="mt-6 text-[14px] leading-relaxed text-muted">
               Still unsure? Use the <Link to="/contact" className="link">contact page</Link> or email{" "}

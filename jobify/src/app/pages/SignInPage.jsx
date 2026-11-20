@@ -96,10 +96,10 @@ function NextSteps({ planName }) {
     <ol aria-label="What happens next" className="w-full max-w-[380px] space-y-2.5 px-1">
       {NEXT_STEPS.map(([title, hint], i) => (
         <li key={title} className="flex items-start gap-3">
-          <span className={`mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[11px] ${i === 0 ? "bg-brand text-white" : "border border-line-strong bg-white text-ink-2"}`} aria-hidden="true">{i + 1}</span>
-          <p className="text-[13px] leading-snug text-ink-2">
-            <span className="font-medium text-ink">{i === 2 && planName ? `Confirm your ${planName} plan` : title}</span>
-            <span className="text-muted"> · {hint}</span>
+          <span className={`mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-medium tnum ${i === 0 ? "bg-brand text-white" : "border border-line-strong bg-white text-ink-2"}`} aria-hidden="true">{i + 1}</span>
+          <p className="text-[13px] leading-snug">
+            <span className="block font-medium text-ink">{i === 2 && planName ? `Confirm your ${planName} plan` : title}</span>
+            <span className="block text-muted">{hint}</span>
           </p>
         </li>
       ))}
@@ -134,8 +134,7 @@ export default function SignInPage() {
       <aside className="on-dark hidden lg:flex flex-col justify-between p-10 bg-forest text-white">
         <Logo variant="nav" onDark />
         <div className="max-w-[460px]">
-          <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-white/60">Your job-search workspace</p>
-          <h2 className="mt-4 font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
+          <h2 className="font-display text-[40px] leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
           <ul className="mt-8 border-t border-white/20 text-[14.5px] text-white/85">
             {["Jobs scored against your profile", "A resume improved for each posting", "An application board that follows your replies", "You press Send. Nothing goes out on its own"].map((t) => (
               <li key={t} className="py-3 border-b border-white/15">{t}</li>

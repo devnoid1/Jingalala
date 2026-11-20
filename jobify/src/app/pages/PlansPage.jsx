@@ -61,7 +61,7 @@ export default function PlansPage() {
               ["AI credits left", Number(credits).toLocaleString("en-US")],
             ].map(([k, v]) => (
               <div key={k}>
-                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{k}</p>
+                <p className="text-[12px] font-medium text-muted">{k}</p>
                 <p className="mt-0.5 text-[14px] font-medium text-ink capitalize tnum">{v}</p>
               </div>
             ))}

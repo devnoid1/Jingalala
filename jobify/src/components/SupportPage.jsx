@@ -27,7 +27,6 @@ export default function SupportPage() {
   return (
     <main id="main-content">
       <PageHeader
-        eyebrow="Customer support"
         title={<>How can we <span className="marker">help?</span></>}
         intro={`Write to us and a person will reply ${POLICY.supportResponse}. Most billing, account and data requests are sorted out in one message.`}
       />
@@ -62,11 +61,11 @@ export default function SupportPage() {
 
       <Section fullWidth className="band band-quiet">
         <div className="wrap">
-          <p className="kicker"><b>Common requests</b></p>
+          <h2 className="font-display text-title-h2 text-ink">Common requests</h2>
           <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4">
             {TOPICS.map(([title, body, link]) => (
               <li key={title} className="card p-6 sm:p-7">
-                <h2 className="font-display text-[22px] leading-tight text-ink">{title}</h2>
+                <h3 className="font-display text-[22px] leading-tight text-ink">{title}</h3>
                 <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed">{body}</p>
                 {link && <Link to={link[0]} className="link mt-2 inline-flex items-center min-h-[44px] text-[14px]">{link[1]}</Link>}
               </li>
@@ -77,7 +76,7 @@ export default function SupportPage() {
 
       <Section fullWidth className="band band-white">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
-          <h2 className="lg:col-span-4 font-display text-card-h3 text-ink">If it is not resolved</h2>
+          <h2 className="lg:col-span-4 font-display text-title-h2 text-ink">If it is not resolved</h2>
           <div className="lg:col-span-8 max-w-[680px]">
             <p className="font-body text-[15.5px] text-ink-2 leading-[1.7]">
               If a request has not been resolved to your satisfaction, write to us again with the word "Escalation" in the subject.
@@ -94,7 +93,7 @@ export default function SupportPage() {
         </div>
       </Section>
 
-      <FAQ n={null} />
+      <FAQ />
     </main>
   );
 }

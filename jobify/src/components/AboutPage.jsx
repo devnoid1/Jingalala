@@ -38,14 +38,13 @@ export default function AboutPage() {
   return (
     <main id="main-content">
       <PageHeader
-        eyebrow="About us"
         title={<>A <span className="marker">calmer way</span> to run a job search.</>}
         intro="Jingalala is a job-search workspace. It brings finding roles, tailoring resumes, tracking applications and reading replies into one place, so you spend your time applying instead of juggling spreadsheets and tabs."
       />
 
       <Section fullWidth className="band !pt-8">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
-          <h2 className="lg:col-span-4 font-display text-card-h3 text-ink lg:sticky lg:top-28 self-start">What Jingalala does</h2>
+          <h2 className="lg:col-span-4 font-display text-title-h2 text-ink lg:sticky lg:top-28 self-start">What Jingalala does</h2>
           <ol className="lg:col-span-8 rows card px-6 sm:px-9">
             {WHAT_IT_DOES.map(([title, body], i) => (
               <li key={title} className="grid grid-cols-[48px_1fr] gap-x-3 py-7">
@@ -63,7 +62,7 @@ export default function AboutPage() {
       <Section fullWidth className="band band-quiet">
         <div className="wrap grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-14">
           <div>
-            <h2 className="font-display text-card-h3 text-ink">What we do</h2>
+            <h2 className="font-display text-title-h2 text-ink">What we do</h2>
             <ul className="mt-5 rows card px-6 text-[15px] text-ink-2">
               {DOES.map((t) => (
                 <li key={t} className="flex gap-3 py-4"><span className="tick mt-0.5"><Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" /></span><span>{t}</span></li>
@@ -71,7 +70,7 @@ export default function AboutPage() {
             </ul>
           </div>
           <div>
-            <h2 className="font-display text-card-h3 text-ink">What we never do</h2>
+            <h2 className="font-display text-title-h2 text-ink">What we never do</h2>
             <ul className="mt-5 rows card px-6 text-[15px] text-ink-2">
               {DOES_NOT.map((t) => (
                 <li key={t} className="flex gap-3 py-4"><span className="mt-0.5 inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger-deep"><X className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" /></span><span>{t}</span></li>
@@ -84,7 +83,7 @@ export default function AboutPage() {
       <Section fullWidth className="band">
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-7">
-            <h2 className="font-display text-card-h3 text-ink">How Jingalala earns money</h2>
+            <h2 className="font-display text-title-h2 text-ink">How Jingalala earns money</h2>
             <p className="mt-4 font-body text-[15.5px] text-ink-2 leading-[1.7]">
               Jingalala is a paid service with no free plan. Basic costs ${BASIC.monthly} per month or ${BASIC.yearly} per year and adds{" "}
               {BASIC.credits.toLocaleString("en-US")} credits a month; Pro costs ${PRO.monthly} per month or ${PRO.yearly} per year and adds{" "}
@@ -99,7 +98,7 @@ export default function AboutPage() {
             </div>
           </div>
           <div className="lg:col-span-5">
-            <h2 className="font-display text-card-h3 text-ink">Who operates Jingalala</h2>
+            <h2 className="font-display text-title-h2 text-ink">Who operates Jingalala</h2>
             <p className="mt-4 font-body text-[15px] text-ink-2 leading-relaxed">
               Jingalala is an independent product. Here is who to contact and where the business is registered.
             </p>

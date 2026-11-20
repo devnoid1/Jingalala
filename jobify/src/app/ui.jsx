@@ -41,7 +41,7 @@ export function Avatar({ label, color = "var(--color-line)", fg = "var(--color-i
   return (
     <span
       aria-hidden="true"
-      style={{ width: size, height: size, background: showImage ? "#fff" : color, color: fg, fontSize: size * 0.38 }}
+      style={{ width: size, height: size, background: showImage ? "var(--color-paper)" : color, color: fg, fontSize: size * 0.38 }}
       className={cn("shrink-0 inline-flex items-center justify-center font-semibold", square ? "rounded-lg" : "rounded-full",
         showImage && "overflow-hidden border border-line", className)}
     >
@@ -74,7 +74,7 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
 }
 
 export const inputCls =
-  "w-full h-10 rounded-lg border border-line-strong bg-white px-3 text-[13.5px] text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink aria-[invalid=true]:border-danger-deep";
+  "w-full h-10 rounded-lg border border-faint bg-white px-3 text-[13.5px] text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink aria-[invalid=true]:border-danger-deep";
 
 export const Input = React.forwardRef(({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} {...p} />);
 export const Textarea = ({ className, ...p }) => <textarea className={cn(inputCls, "h-auto py-2 min-h-[88px] resize-y", className)} {...p} />;

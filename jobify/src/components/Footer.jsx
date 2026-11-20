@@ -34,7 +34,7 @@ export default function Footer() {
             <PubLogo variant="footer" />
             <p className="mt-5 max-w-[320px] text-[14.5px] leading-relaxed text-muted">{footer.description}</p>
           </div>
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-10">
+          <div className="lg:col-span-8 grid grid-cols-1 min-[440px]:grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-8">
             {footer.linkGroups.map((group) => (
               <nav key={group.title} aria-label={group.title}>
                 <h2 className="font-display text-[17px] font-semibold text-ink">{group.title.charAt(0) + group.title.slice(1).toLowerCase()}</h2>

@@ -41,7 +41,7 @@ export function ProgressBar({ sections, current, fraction, overall }) {
           return (
             <div key={s.id} className={cn("min-w-0", last ? "w-[84px] shrink-0" : "flex-1")}>
               <div className="h-[3px] rounded-full bg-line overflow-hidden">
-                <div className="h-full bg-ink transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+                <div className="h-full w-full origin-left bg-ink transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${pct / 100})` }} />
               </div>
               <div className={cn("mt-1.5 flex items-center gap-1 text-[12px] leading-none truncate", last && "justify-end", i === current ? "text-ink font-medium" : "text-muted")}>
                 {i < current && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}

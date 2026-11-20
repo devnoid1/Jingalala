@@ -121,10 +121,10 @@ function RewriteCard({ p, onCopy, onDismiss }) {
         <span className="text-[12px] font-medium text-ink-2 mr-1">{p.title}</span>
         {p.issues?.map((i) => <Badge key={i} tone="neutral" className="text-[11px]">{i}</Badge>)}
       </div>
-      <p className="mt-3 text-[11px] uppercase tracking-wide text-muted">Your line</p>
+      <p className="mt-3 text-[12px] font-medium text-muted">Your line</p>
       <p className="text-[13px] text-muted leading-relaxed">{p.original}</p>
       <div className="mt-2.5 rounded-lg bg-success-soft border border-line p-3">
-        <p className="text-[11px] uppercase tracking-wide text-success">Stronger</p>
+        <p className="text-[12px] font-medium text-success-deep">Stronger version</p>
         <p className="mt-0.5 text-[14px] text-ink leading-relaxed"><Highlighted text={p.suggestion} keywords={p.keywords} /></p>
       </div>
       {p.why && <p className="mt-2 text-[12px] text-muted">{p.why}</p>}
@@ -331,7 +331,7 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
 
         {!review && !working && preview?.tips?.length > 0 && (
           <>
-            <h3 className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted">Free pointers</h3>
+            <h3 className="mt-2 text-[13px] font-semibold text-muted">Free pointers</h3>
             {preview.tips.map((p) => <TipCard key={p.id} p={p} />)}
           </>
         )}
