@@ -82,6 +82,14 @@ function Coach({ jobId }) {
   const [busy, setBusy] = useState(false);
   const [stalled, setStalled] = useState(false);
   const [active, setActive] = useState(null);
+  const practiceRef = useRef(null);
+  // On phones and tablets the practice box sits below the question list: bring it into view when a question is picked.
+  const pick = (id) => {
+    setActive(id);
+    if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => practiceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  };
   const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
   const alive = useRef(true);
   const pollId = useRef(0);
@@ -162,13 +170,15 @@ function Coach({ jobId }) {
               <h2 className="text-[13px] font-semibold flex items-center gap-1.5"><Target className="w-4 h-4" />Likely questions <span className="text-muted font-normal">({pack.questions.length})</span></h2>
               {pack.questions.map((q) => (
                 <QuestionCard key={q.id} q={q} active={q.id === active} best={Math.max(0, ...(state.attempts?.[q.id] || []).map((a) => a.score))}
-                  tries={(state.attempts?.[q.id] || []).length} onSelect={() => setActive(q.id)} />
+                  tries={(state.attempts?.[q.id] || []).length} onSelect={() => pick(q.id)} />
               ))}
               {pack.demo && <p className="text-[12px] text-muted">Sample prep pack in the demo workspace. Your own uses your resume and the real posting.</p>}
             </section>
             <div className="flex flex-col gap-5 min-w-0">
-              {question && <Practice key={question.id} jobId={jobId} q={question} costs={costs} attempts={state.attempts?.[question.id] || []} onScored={onScored} mode={mode} />}
-              <Extras jobId={jobId} pack={pack} onPick={setActive} />
+              <div ref={practiceRef} className="scroll-mt-4">
+                {question && <Practice key={question.id} jobId={jobId} q={question} costs={costs} attempts={state.attempts?.[question.id] || []} onScored={onScored} mode={mode} />}
+              </div>
+              <Extras jobId={jobId} pack={pack} onPick={pick} />
             </div>
           </div>
         )}
