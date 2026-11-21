@@ -147,6 +147,7 @@ class Settings(BaseSettings):
     enable_api_docs: Optional[bool] = None       # default: on outside production, off in production
     allowed_hosts: str = ""                      # comma-separated Host allow-list; empty = any
     max_request_bytes: int = 2_000_000           # body cap; inbound email gets max_inbound_email_bytes
+    network_enabled: bool = False
     max_inbound_email_bytes: int = 25_000_000
     legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Supabase Auth is the login)
     legacy_routes_enabled: bool = False          # production: non-product (legacy main.py) routes for non-admins

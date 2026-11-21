@@ -1,0 +1,70 @@
+"""Private Network directory and its source observations."""
+
+from sqlalchemy import Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, func
+
+from .base import Base
+
+
+class NetworkPerson(Base):
+    __tablename__ = "network_people"
+    __table_args__ = (UniqueConstraint("user_id", "id", name="uq_network_people_owner_id"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String(255), nullable=False)
+    company = Column(String(255))
+    title = Column(String(255))
+
+
+class NetworkSource(Base):
+    __tablename__ = "network_sources"
+    __table_args__ = (UniqueConstraint("user_id", "id", name="uq_network_sources_owner_id"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    provider = Column(String(32), nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class NetworkEvidence(Base):
+    __tablename__ = "network_evidence"
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id", "person_id"], ["network_people.user_id", "network_people.id"],
+                             name="fk_network_evidence_person", ondelete="CASCADE"),
+        ForeignKeyConstraint(["user_id", "source_id"], ["network_sources.user_id", "network_sources.id"],
+                             name="fk_network_evidence_source", ondelete="CASCADE"),
+        UniqueConstraint("user_id", "id", name="uq_network_evidence_owner_id"),
+        UniqueConstraint("user_id", "source_id", "source_key", name="uq_network_evidence_source_key"),
+        Index("ix_network_evidence_owner_person", "user_id", "person_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    person_id = Column(Integer, nullable=False)
+    source_id = Column(Integer, nullable=False)
+    source_key = Column(String(128), nullable=False)
+    kind = Column(String(32), nullable=False)
+    name = Column(String(255), nullable=False)
+    company = Column(String(255))
+    title = Column(String(255))
+    profile_url = Column(String(512))
+    observed_at = Column(DateTime)
+    imported_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class NetworkIdentity(Base):
+    """An evidence-backed key claim. Multiple observations may support the same key."""
+
+    __tablename__ = "network_identities"
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id", "evidence_id"], ["network_evidence.user_id", "network_evidence.id"],
+                             name="fk_network_identity_evidence", ondelete="CASCADE"),
+        UniqueConstraint("user_id", "evidence_id", "kind", "value", name="uq_network_identity_claim"),
+        Index("ix_network_identity_key", "user_id", "kind", "value"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    evidence_id = Column(Integer, nullable=False)
+    kind = Column(String(32), nullable=False)
+    value = Column(String(512), nullable=False)

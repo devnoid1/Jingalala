@@ -33,13 +33,18 @@ def _owned_conditions(uid: int) -> dict[Any, Any]:
         if table is users or table.name in KEEP_ANONYMISED:
             continue
         parts = []
-        for fk in table.foreign_keys:
-            parent = fk.column.table
+        for fk in table.foreign_key_constraints:
+            parent = fk.referred_table
+            match = [column.column == column.parent for column in fk.elements]
             if parent is users:
-                parts.append(fk.parent == uid)
+                owned_parent = users.c.id == uid
             elif parent in cond:
-                pk = list(parent.primary_key.columns)[0]
-                parts.append(fk.parent.in_(select(pk).where(cond[parent])))
+                owned_parent = cond[parent]
+            else:
+                continue
+            # Match the entire referenced key. Comparing one column of a composite FK
+            # against a parent's primary key can select rows belonging to another user.
+            parts.append(select(1).select_from(parent).where(owned_parent, *match).correlate(table).exists())
         if parts:
             cond[table] = or_(*parts)
     return cond
@@ -48,13 +53,18 @@ def _owned_conditions(uid: int) -> dict[Any, Any]:
 def purge_user(db: Session, user: User) -> int:
     """Delete the user's data and the user. Returns the number of tables cleared. Commits."""
     uid = user.id
+    # Directory writers lock this same row. Take the lock before deleting any
+    # dependent rows so a concurrent write cannot race the purge.
+    owner = db.execute(select(User.id, User.clerk_user_id).where(User.id == uid).with_for_update()).one_or_none()
+    if owner is None:
+        return 0
     cond = _owned_conditions(uid)
     for table in reversed(Base.metadata.sorted_tables):       # children before parents
         if table in cond:
             db.execute(table.delete().where(cond[table]))
     payments = Base.metadata.tables["payment_events"]
     db.execute(payments.update().where(payments.c.user_id == uid).values(user_id=None))
-    identifiers = [f"user_{uid}", *([user.clerk_user_id] if user.clerk_user_id else [])]   # profiles of old Clerk users are keyed by that id
+    identifiers = [f"user_{uid}", *([owner.clerk_user_id] if owner.clerk_user_id else [])]
     for profile in db.query(CandidateProfile).filter(CandidateProfile.user_identifier.in_(identifiers)).all():
         db.delete(profile)                                     # ORM delete: its experiences/projects cascade
     db.execute(User.__table__.delete().where(User.id == uid))

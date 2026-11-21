@@ -182,6 +182,12 @@ GET /api/me/interviews
 GET /api/me/jobs/state
 POST /api/me/jobs/{job_id:int}/applied
 PUT /api/me/jobs/{job_id:int}/saved
+DELETE /api/me/network
+GET /api/me/network/contacts
+DELETE /api/me/network/contacts/{person_id:int}
+GET /api/me/network/contacts/{person_id:int}
+GET /api/me/network/sources
+DELETE /api/me/network/sources/{source_id:int}
 GET /api/me/onboarding
 PUT /api/me/onboarding
 GET /api/me/profile
