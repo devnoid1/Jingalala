@@ -2,13 +2,13 @@
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import UTC, datetime
 from threading import Barrier
 from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text as sql_text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -315,8 +315,14 @@ async def test_directory_is_scoped_and_not_cacheable(app, seeded, supabase_auth)
         assert response.json()["total"] == 2
         assert response.json()["items"][0]["id"] == 810002
         detail = await api.get(f"{PREFIX}/contacts/810002?pageSize=1", headers=headers)
+        assert detail.headers["Cache-Control"] == "no-store"
         assert detail.json()["evidence"]["total"] == 2
-        assert detail.json()["evidence"]["items"][0]["sourceId"] == 810005
+        latest = detail.json()["evidence"]["items"][0]
+        assert (latest["sourceId"], latest["sourceProvider"]) == (810005, "linkedin")
+        assert latest["observedAt"] == "2026-11-02T00:00:00Z"
+        assert latest["importedAt"].endswith("Z")
+        second_page = (await api.get(f"{PREFIX}/contacts/810002?page=2&pageSize=1", headers=headers)).json()
+        assert second_page["evidence"]["items"][0]["sourceProvider"] == "csv"
         sources = await api.get(f"{PREFIX}/sources", headers=headers)
         assert {source["id"] for source in sources.json()["items"]} == {810005, 810006}
         assert (await api.get(f"{PREFIX}/contacts/810004", headers=headers)).status_code == 404
@@ -336,6 +342,7 @@ async def test_source_deletion_rebuilds_projection_and_clears_supported_key(app,
         assert detail["company"] == "Earlier Employer"
         assert detail["title"] == "Engineer"
         assert detail["evidence"]["total"] == 1
+        assert detail["evidence"]["items"][0]["sourceProvider"] == "csv"
         assert (await api.get(f"{PREFIX}/contacts/810003", headers=headers)).status_code == 404
         assert db.get(NetworkIdentity, 810012) is None
         assert db.get(NetworkIdentity, 810013) is not None
@@ -566,7 +573,7 @@ async def test_commit_deduplicates_within_file_and_never_merges_without_identity
         "file_sha256": "0" * 64,
         "mapping": {"name": 0, "company": 1, "linkedin": 2},
         "delimiter": ",",
-        "row_count": 4,
+        "row_count": 6,
     }
     async with client(app) as api:
         url = f"{PREFIX}/imports"
@@ -575,30 +582,82 @@ async def test_commit_deduplicates_within_file_and_never_merges_without_identity
 
         batch = {"rows": [
             {"name": "Same Person", "company": "Co A", "linkedin": "https://www.linkedin.com/in/same-person"},
-            {"name": "Same Person Update", "company": "Co B", "linkedin": "https://www.linkedin.com/in/same-person"},
+            {"name": "Same Person Update", "company": "Co B", "linkedin": "https://www.linkedin.com/in/same%2Dperson"},
             {"name": "No Identity John", "company": "Co C", "linkedin": ""},
             {"name": "No Identity John", "company": "Co C", "linkedin": ""},
         ]}
-        await api.put(f"{session}/batches/0", headers=alice, json=batch)
+        batch["rows"].append(
+            {"name": "Existing Contact", "company": "Co D", "linkedin": "https://www.linkedin.com/in/sample-alice"},
+        )
+        assert (await api.put(f"{session}/batches/0", headers=alice, json=batch)).status_code == 200
+        assert (await api.put(f"{session}/batches/1", headers=alice, json={"rows": [
+            {"name": "Duplicate Existing", "company": "Co E", "linkedin": "https://www.linkedin.com/in/sample%2Dalice"},
+        ]})).status_code == 200
 
         preview = (await api.post(f"{session}/preview", headers=alice)).json()
-        assert preview["totalRows"] == 4
-        assert preview["validRows"] == 4
+        assert preview["totalRows"] == 6
+        assert preview["validRows"] == 6
         assert preview["invalidRows"] == 0
         assert preview["newContacts"] == 3  # 1 for same-person + 2 distinct for no-identity rows
-        assert preview["duplicatesInFile"] == 1
-        assert preview["existingMatches"] == 0
+        assert preview["duplicatesInFile"] == 2
+        assert preview["existingMatches"] == 1
 
         res = await api.post(f"{session}/commit", headers=alice, json={"previewVersion": preview["previewVersion"]})
         assert res.status_code == 200
         data = res.json()
         assert data["created"] == 3
-        assert data["skipped"] == 1
-        assert data["matched"] == 0
+        assert data["skipped"] == 2
+        assert data["matched"] == 1
         assert data["invalid"] == 0
-        assert data["total"] == 4
+        assert data["total"] == 6
+        assert data["issues"] == [
+            {"row": 2, "reason": "duplicate_in_file"},
+            {"row": 6, "reason": "duplicate_in_file"},
+        ]
 
-        # Check evidence kind is "connection" for linkedin provider
-        evs = db.query(NetworkEvidence).filter_by(user_id=810001, source_id=data["sourceId"]).all()
-        assert len(evs) == 4
-        assert all(e.kind == "connection" for e in evs)
+        evidence = db.query(NetworkEvidence).filter_by(user_id=810001, source_id=data["sourceId"]).all()
+        assert {row.source_key for row in evidence} == {"1", "3", "4", "5"}
+        assert all(row.kind == "connection" for row in evidence)
+        evidence_ids = [row.id for row in evidence]
+        claims = db.query(NetworkIdentity).filter(NetworkIdentity.evidence_id.in_(evidence_ids)).all()
+        assert sorted(claim.value for claim in claims) == [
+            "https://www.linkedin.com/in/same-person",
+            "https://www.linkedin.com/in/sample-alice",
+        ]
+
+
+@pytest.mark.asyncio
+async def test_import_reports_conflicted_and_invalid_rows_without_contact_data(app, db, seeded, supabase_auth):
+    profile = "https://www.linkedin.com/in/%73ample-alice"
+    saved_alias = "https://www.linkedin.com/in/sample%2Dalice"
+    db.add(NetworkIdentity(user_id=810001, evidence_id=810010, kind="linkedin_url", value=saved_alias))
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    manifest = {"provider": "csv", "file_sha256": "1" * 64, "mapping": {"name": 0, "linkedin": 1},
+                "delimiter": ",", "row_count": 3}
+    async with client(app) as api:
+        url = f"{PREFIX}/imports"
+        sid = (await api.post(url, headers=headers, json=manifest)).json()["id"]
+        session = f"{url}/{sid}"
+        assert (await api.put(f"{session}/batches/0", headers=headers, json={"rows": [
+            {"name": "Private conflict example", "linkedin": profile},
+            {"name": "", "linkedin": ""},
+            {"name": "Unrelated new contact", "linkedin": ""},
+        ]})).status_code == 200
+        preview = (await api.post(f"{session}/preview", headers=headers)).json()
+        assert (preview["conflictingRows"], preview["invalidRows"], preview["newContacts"]) == (1, 1, 1)
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(sql_text("SET LOCAL TIME ZONE 'Asia/Kolkata'"))
+        before_commit = datetime.now(UTC)
+        response = await api.post(f"{session}/commit", headers=headers,
+                                  json={"previewVersion": preview["previewVersion"]})
+        assert response.status_code == 200
+        result = response.json()
+        assert (result["created"], result["matched"], result["skipped"], result["invalid"], result["total"]) == (1, 0, 1, 1, 3)
+        assert result["importedAt"].endswith("Z")
+        imported_at = datetime.fromisoformat(result["importedAt"])
+        assert before_commit <= imported_at <= datetime.now(UTC)
+        assert result["issues"] == [{"row": 1, "reason": "identity_conflict"}, {"row": 2, "reason": "missing_name"}]
+        assert "Private conflict example" not in response.text and profile not in response.text
+        evidence = db.query(NetworkEvidence).filter_by(source_id=result["sourceId"]).one()
+        assert evidence.imported_at == imported_at.replace(tzinfo=None)

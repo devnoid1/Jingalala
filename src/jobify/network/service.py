@@ -15,9 +15,9 @@ def _person_payload(person: NetworkPerson) -> dict:
     return {"id": person.id, "name": person.name, "company": person.company, "title": person.title}
 
 
-def _evidence_payload(row: NetworkEvidence) -> dict:
+def _evidence_payload(row: NetworkEvidence, provider: str) -> dict:
     return {
-        "id": row.id, "sourceId": row.source_id, "kind": row.kind,
+        "id": row.id, "sourceId": row.source_id, "sourceProvider": provider, "kind": row.kind,
         "name": row.name, "company": row.company, "title": row.title, "profileUrl": row.profile_url,
         "observedAt": iso_utc(row.observed_at), "importedAt": iso_utc(row.imported_at),
     }
@@ -44,8 +44,15 @@ def list_people(db: Session, user: User, page: int, page_size: int) -> dict:
 
 def person_detail(db: Session, user: User, person_id: int, page: int, page_size: int) -> dict:
     person = _require_record(db, NetworkPerson, user, person_id)
-    evidence = _evidence(db, user).filter(NetworkEvidence.person_id == person_id)
-    return {**_person_payload(person), "evidence": paginate(evidence, page, page_size, _evidence_payload)}
+    evidence = (
+        _evidence(db, user)
+        .filter(NetworkEvidence.person_id == person_id)
+        .join(NetworkSource, (NetworkSource.id == NetworkEvidence.source_id)
+              & (NetworkSource.user_id == NetworkEvidence.user_id))
+        .add_columns(NetworkSource.provider)
+    )
+    page_data = paginate(evidence, page, page_size, lambda item: _evidence_payload(*item))
+    return {**_person_payload(person), "evidence": page_data}
 
 
 def list_sources(db: Session, user: User, page: int, page_size: int) -> dict:

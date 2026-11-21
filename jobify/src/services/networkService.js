@@ -29,8 +29,11 @@ export const networkService = {
   async cancelImport(sessionId) {
     return api(`/me/network/imports/${sessionId}`, { method: "DELETE" });
   },
-  async listContacts(query = {}) {
-    return api("/me/network/contacts", { query });
+  async listContacts(query = {}, signal) {
+    return api("/me/network/contacts", { query, signal });
+  },
+  async getContact(personId, query = {}, signal) {
+    return api(`/me/network/contacts/${personId}`, { query, signal });
   },
   async deleteContact(personId) {
     return api(`/me/network/contacts/${personId}`, { method: "DELETE" });

@@ -167,23 +167,30 @@ def check_batches_complete(db: Session, session: NetworkImportSession) -> list[N
     return batches
 
 
+def _decode_unreserved(escape: re.Match[str]) -> str:
+    character = chr(int(escape[1], 16))
+    if character.isascii() and (character.isalnum() or character in "-._~"):
+        return character
+    return escape[0].lower()
+
+
 def normalize_linkedin_url(value: str | None) -> str | None:
-    if not value or not isinstance(value, str):
-        return None
-    cleaned = value.strip()
+    cleaned = value.strip() if isinstance(value, str) else ""
     if not cleaned:
         return None
-    if not cleaned.startswith(("http://", "https://")):
+    if not cleaned.lower().startswith(("http://", "https://")):
         cleaned = "https://" + cleaned.lstrip("/")
     try:
         parsed = urlparse(cleaned)
         netloc = parsed.netloc.lower()
         if not (netloc == "linkedin.com" or netloc.endswith(".linkedin.com")):
             return None
-        match = re.match(r"^/in/([A-Za-z0-9_\-%]+)/?$", parsed.path)
+        match = re.fullmatch(r"/in/((?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+)/?", parsed.path)
         if not match:
             return None
-        slug = match.group(1).lower()
+        slug = re.sub(r"%([0-9A-Fa-f]{2})", _decode_unreserved, match[1]).lower()
+        if slug in {".", ".."}:
+            return None
         return f"https://www.linkedin.com/in/{slug}"
     except Exception:
         return None
@@ -223,30 +230,49 @@ def _extract_name(row: dict) -> str:
     return ""
 
 
-def load_existing_identities(db: Session, user_id: int) -> dict[tuple[str, str], int]:
+def load_existing_identities(db: Session, user_id: int) -> dict[tuple[str, str], int | None]:
     rows = (
         db.query(NetworkIdentity.kind, NetworkIdentity.value, NetworkEvidence.person_id)
         .join(NetworkEvidence, NetworkIdentity.evidence_id == NetworkEvidence.id)
         .filter(NetworkIdentity.user_id == user_id)
         .all()
     )
-    mapping: dict[tuple[str, str], int] = {}
+    mapping: dict[tuple[str, str], int | None] = {}
     for kind, value, person_id in rows:
-        key = (kind, value)
-        if key in mapping and mapping[key] != person_id:
-            raise HTTPException(409, "Conflicting contact identities need review")
-        mapping[key] = person_id
+        normalized = normalize_linkedin_url(value) if kind == "linkedin_url" else None
+        key = (kind, normalized or value)
+        mapping[key] = person_id if key not in mapping or mapping[key] == person_id else None
     return mapping
 
 
-def _contact_fields(row: dict) -> tuple[str, str | None, str | None, str | None] | None:
+def _contact_fields(row: dict) -> tuple[tuple[str, str | None, str | None, str | None] | None, str | None]:
     name = _extract_name(row)
     company = (row.get("company") or "").strip() or None
     title = (row.get("title") or "").strip() or None
     url = normalize_linkedin_url(row.get("linkedin"))
-    if not name or any(len(value or "") > 255 for value in (name, company, title)) or len(url or "") > 512:
-        return None
-    return name, company, title, url
+    if not name:
+        return None, "missing_name"
+    if any(len(value or "") > 255 for value in (name, company, title)) or len(url or "") > 512:
+        return None, "field_too_long"
+    return (name, company, title, url), None
+
+
+def _identity_target(
+    profile_url: str | None,
+    existing_identities: dict[tuple[str, str], int | None],
+    seen_profiles: set[str],
+) -> tuple[int | None, Literal["identity_conflict", "duplicate_in_file"] | None]:
+    """Resolve a profile once per file. An ambiguous saved profile always stays a conflict."""
+    if profile_url is None:
+        return None, None
+    key = ("linkedin_url", profile_url)
+    target = existing_identities.get(key)
+    if target is None and key in existing_identities:
+        return None, "identity_conflict"
+    if profile_url in seen_profiles:
+        return None, "duplicate_in_file"
+    seen_profiles.add(profile_url)
+    return target, None
 
 
 def compute_preview(db: Session, user: User, session_id: str) -> dict:
@@ -260,35 +286,34 @@ def compute_preview(db: Session, user: User, session_id: str) -> dict:
     new_contacts = 0
     existing_matches = 0
     duplicates_in_file = 0
-    file_identities: set[tuple[str, str]] = set()
-    matches: list[tuple[str, int]] = []
+    conflicts = 0
+    seen_profiles: set[str] = set()
+    matches: list[tuple[str | None, int | None]] = []
 
     for batch in batches:
         for row in batch.rows:
-            fields = _contact_fields(row)
+            fields, _ = _contact_fields(row)
             if fields is None:
                 invalid_rows += 1
                 continue
 
             valid_rows += 1
             li_url = fields[3]
-            identity_key = ("linkedin_url", li_url) if li_url else None
-
-            if identity_key:
-                if identity_key in existing_identities:
-                    existing_matches += 1
-                    matches.append((li_url, existing_identities[identity_key]))
-                elif identity_key in file_identities:
-                    duplicates_in_file += 1
-                else:
-                    new_contacts += 1
-                    file_identities.add(identity_key)
+            target, reason = _identity_target(li_url, existing_identities, seen_profiles)
+            if reason == "identity_conflict":
+                conflicts += 1
+                matches.append((li_url, None))
+            elif reason == "duplicate_in_file":
+                duplicates_in_file += 1
+            elif target is not None:
+                existing_matches += 1
+                matches.append((li_url, target))
             else:
                 new_contacts += 1
 
     generation = generation_for(db, user)
     version_input = [session.id, generation, [batch.digest for batch in batches], matches,
-                     valid_rows, new_contacts, duplicates_in_file]
+                     valid_rows, new_contacts, duplicates_in_file, conflicts]
     version = hashlib.sha256(json.dumps(version_input, separators=(",", ":")).encode()).hexdigest()
 
     return {
@@ -299,6 +324,7 @@ def compute_preview(db: Session, user: User, session_id: str) -> dict:
         "newContacts": new_contacts,
         "existingMatches": existing_matches,
         "duplicatesInFile": duplicates_in_file,
+        "conflictingRows": conflicts,
         "previewVersion": version,
     }
 
@@ -315,22 +341,24 @@ def _apply_row(
     source: NetworkSource,
     global_index: int,
     row: dict,
-    existing_identities: dict[tuple[str, str], int],
-    session_identities: dict[tuple[str, str], int],
-) -> Literal["created", "matched", "skipped", "invalid"]:
-    fields = _contact_fields(row)
+    existing_identities: dict[tuple[str, str], int | None],
+    seen_profiles: set[str],
+) -> tuple[Literal["created", "matched", "skipped", "invalid"], str | None]:
+    fields, reason = _contact_fields(row)
     if fields is None:
-        return "invalid"
+        return "invalid", reason
 
     name, company, title, li_url = fields
-    identity_key = ("linkedin_url", li_url) if li_url else None
+    person_id, identity_issue = _identity_target(li_url, existing_identities, seen_profiles)
+    if identity_issue:
+        return "skipped", identity_issue
+
     observed_at = parse_observed_at(row.get("connectedOn"))
     if observed_at is not None:
         observed_at = observed_at.replace(tzinfo=None)
 
-    outcome: Literal["created", "matched", "skipped", "invalid"] = "created"
-    if identity_key and identity_key in existing_identities:
-        person_id = existing_identities[identity_key]
+    outcome: Literal["created", "matched"] = "created"
+    if person_id is not None:
         outcome = "matched"
         person = db.get(NetworkPerson, person_id)
         if person:
@@ -338,16 +366,11 @@ def _apply_row(
                 person.company = company
             if not person.title and title and (person.company or "").strip().casefold() == (company or "").casefold():
                 person.title = title
-    elif identity_key and identity_key in session_identities:
-        person_id = session_identities[identity_key]
-        outcome = "skipped"
     else:
         person = NetworkPerson(user_id=user.id, name=name, company=company, title=title)
         db.add(person)
         db.flush()
         person_id = person.id
-        if identity_key:
-            session_identities[identity_key] = person_id
 
     kind = "connection" if source.provider == "linkedin" else "imported"
     evidence = NetworkEvidence(
@@ -361,18 +384,19 @@ def _apply_row(
         title=title,
         profile_url=li_url,
         observed_at=observed_at,
+        imported_at=source.created_at,
     )
     db.add(evidence)
     db.flush()
 
-    if identity_key:
+    if li_url:
         db.add(NetworkIdentity(
             user_id=user.id,
             evidence_id=evidence.id,
-            kind=identity_key[0],
-            value=identity_key[1],
+            kind="linkedin_url",
+            value=li_url,
         ))
-    return outcome
+    return outcome, None
 
 
 def commit_import(db: Session, user: User, session_id: str, preview_version: str) -> dict:
@@ -390,31 +414,40 @@ def commit_import(db: Session, user: User, session_id: str, preview_version: str
     if preview["previewVersion"] != preview_version:
         raise HTTPException(409, "Preview version has expired or changed")
 
-    source = NetworkSource(user_id=user.id, provider=session.manifest["provider"])
+    source = NetworkSource(
+        user_id=user.id,
+        provider=session.manifest["provider"],
+        created_at=datetime.now(UTC).replace(tzinfo=None),
+    )
     db.add(source)
     db.flush()
 
     existing_identities = load_existing_identities(db, user.id)
-    session_identities: dict[tuple[str, str], int] = {}
+    seen_profiles: set[str] = set()
     counts = {"created": 0, "matched": 0, "skipped": 0, "invalid": 0}
+    issues = []
     global_row_index = 0
 
     for batch in batches:
         for row in batch.rows:
             global_row_index += 1
-            outcome = _apply_row(db, user, source, global_row_index, row, existing_identities, session_identities)
+            outcome, reason = _apply_row(db, user, source, global_row_index, row, existing_identities, seen_profiles)
             counts[outcome] += 1
+            if reason:
+                issues.append({"row": global_row_index, "reason": reason})
 
     db.query(NetworkImportBatch).filter_by(session_id=session.id).delete(synchronize_session=False)
     db.delete(session)
     result = {
         "ok": True,
         "sourceId": source.id,
+        "importedAt": iso_utc(source.created_at),
         "created": counts["created"],
         "matched": counts["matched"],
         "skipped": counts["skipped"],
         "invalid": counts["invalid"],
         "total": session.manifest["row_count"],
+        "issues": issues,
     }
     db.add(NetworkImportReceipt(session_id=session_id, user_id=user.id, source_id=source.id,
                                 preview_version=preview_version, result=result))

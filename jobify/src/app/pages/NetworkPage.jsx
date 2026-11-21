@@ -5,14 +5,36 @@ import { computeFileSha256, extractMappedBatches } from "../../lib/networkImport
 import { networkService } from "../../services/networkService.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
+import NetworkContacts from "./NetworkContacts.jsx";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
 
 const READ_TIMEOUT_MS = 30_000;
 const DELIMITER_NAMES = { ",": "Comma", ";": "Semicolon", "\t": "Tab", "|": "Pipe" };
 const READ_ERROR = "The file could not be read in this browser. Try an extracted CSV.";
 const DETAIL_FIELDS = CONTACT_FIELDS.filter(({ key }) => !["name", "firstName", "lastName"].includes(key));
+const REPORT_REASONS = new Map([
+  ["duplicate_in_file", "Duplicate profile in file"],
+  ["identity_conflict", "Profile matches multiple saved contacts"],
+  ["missing_name", "Missing name"],
+  ["field_too_long", "Field exceeds the allowed length"],
+]);
 
-function MappingPreview({ preview, file, onClear }) {
+function downloadImportReport(issues) {
+  const lines = ["Contact row,Reason"];
+  for (const { row, reason } of issues) {
+    if (Number.isSafeInteger(row) && row > 0 && REPORT_REASONS.has(reason)) {
+      lines.push(`${row},${REPORT_REASONS.get(reason)}`);
+    }
+  }
+  const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "network-import-report.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function MappingPreview({ preview, file, onClear, onImported }) {
   const [mapping, setMapping] = useState(() => suggestContactMapping(preview.columns, preview.mapProfileUrl));
   const [uploadState, setUploadState] = useState(null);
   const upload = useRef(null);
@@ -135,6 +157,7 @@ function MappingPreview({ preview, file, onClear }) {
     setUploadState((prev) => ({ ...prev, status: "committing" }));
     try {
       const result = await networkService.commitImport(sessionId, serverPreview.previewVersion);
+      onImported();
       setUploadState({
         status: "committed",
         result,
@@ -233,7 +256,7 @@ function MappingPreview({ preview, file, onClear }) {
             <div className="mt-4 rounded-xl border border-line bg-cream-2 p-4">
               <h3 className="font-display text-[16px]">Import review</h3>
               <p className="mt-1 text-xs text-muted">
-                Server verified {uploadState.serverPreview.totalRows.toLocaleString()} contacts ready for import.
+                Reviewed {uploadState.serverPreview.totalRows.toLocaleString()} contact rows.
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="rounded-lg border border-line bg-white p-2.5">
@@ -261,10 +284,15 @@ function MappingPreview({ preview, file, onClear }) {
                   </div>
                 </div>
               </div>
+              {uploadState.serverPreview.conflictingRows > 0 && (
+                <p className="mt-3 text-sm text-muted">
+                  {uploadState.serverPreview.conflictingRows.toLocaleString()} rows match multiple saved contacts and will be skipped.
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <Button onClick={commitImport}>
                   <Check aria-hidden="true" className="size-4" />
-                  Confirm and import {uploadState.serverPreview.validRows.toLocaleString()} contacts
+                  Confirm import
                 </Button>
                 <Button variant="ghost" onClick={cancelUpload}>
                   Cancel staged import
@@ -280,9 +308,22 @@ function MappingPreview({ preview, file, onClear }) {
           {uploadState?.status === "committed" && (
             <div className="mt-4 rounded-xl border border-line bg-cream-2 p-4">
               <Notice className="mb-3 rounded-lg" tone="success">
-                Import complete! Added {uploadState.result.created.toLocaleString()} new contacts to your private network
-                {uploadState.result.matched > 0 && ` (${uploadState.result.matched.toLocaleString()} matched existing contacts)`}.
+                Import complete. {uploadState.result.created.toLocaleString()} created, {uploadState.result.matched.toLocaleString()} matched,
+                {" "}{uploadState.result.skipped.toLocaleString()} skipped, {uploadState.result.invalid.toLocaleString()} invalid.
               </Notice>
+              {uploadState.result.importedAt && (
+                <p className="mb-3 text-sm text-muted">
+                  Imported <time dateTime={uploadState.result.importedAt}>{new Date(uploadState.result.importedAt).toLocaleString()}</time>
+                </p>
+              )}
+              {uploadState.result.issues?.length > 0 && (
+                <>
+                  <p className="mb-3 text-sm text-muted">Report row numbers start at the first contact after the header.</p>
+                  <Button className="mr-2" variant="outline" onClick={() => downloadImportReport(uploadState.result.issues)}>
+                    Download import report
+                  </Button>
+                </>
+              )}
               <Button variant="outline" onClick={() => { setUploadState(null); onClear?.(); }}>
                 Import another file
               </Button>
@@ -341,6 +382,7 @@ function MappingPreview({ preview, file, onClear }) {
 }
 
 function LocalImportPreview() {
+  const [directoryRevision, setDirectoryRevision] = useState(0);
   const input = useRef(null);
   const picker = useRef(null);
   const [delimiter, setDelimiter] = useState("");
@@ -433,9 +475,11 @@ function LocalImportPreview() {
         <MappingPreview
           preview={result.preview}
           file={file}
+          onImported={() => setDirectoryRevision((value) => value + 1)}
           onClear={() => { setFile(null); setRead(null); picker.current?.focus(); }}
         />
       )}
+      {isLive() && <NetworkContacts revision={directoryRevision} />}
     </div>
   );
 }
