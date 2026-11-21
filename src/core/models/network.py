@@ -1,8 +1,16 @@
 """Private Network directory and its source observations."""
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, func
+from unicodedata import normalize
+
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.orm import validates
 
 from .base import Base
+
+
+def fold_contact_search(value: str | None) -> str:
+    """Normalize canonically equivalent Unicode and fold case independently of database collation."""
+    return normalize("NFC", normalize("NFC", (value or "").strip()).casefold())
 
 
 class NetworkImportSession(Base):
@@ -34,6 +42,14 @@ class NetworkPerson(Base):
     name = Column(String(255), nullable=False)
     company = Column(String(255))
     title = Column(String(255))
+    search_name = Column(Text, nullable=False, server_default="")
+    search_company = Column(Text, nullable=False, server_default="")
+    search_title = Column(Text, nullable=False, server_default="")
+
+    @validates("name", "company", "title")
+    def _sync_search_text(self, field: str, value: str | None) -> str | None:
+        setattr(self, f"search_{field}", fold_contact_search(value))
+        return value
 
 
 class NetworkSource(Base):

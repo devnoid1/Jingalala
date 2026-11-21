@@ -7,17 +7,17 @@ const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn exp
 const SOURCE_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function useContactPage(page, revision, personId = null) {
+function useContactPage(page, revision, personId = null, search = "", company = "") {
   const [state, setState] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([page, revision, personId, attempt]);
+  const key = JSON.stringify([page, revision, personId, attempt, search, company]);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const query = { page, pageSize: PAGE_SIZE };
     const request = personId === null
-      ? networkService.listContacts(query, signal)
+      ? networkService.listContacts(query, signal, search, company)
       : networkService.getContact(personId, query, signal);
     request.then((data) => {
       if (!signal.aborted) setState({ key, data });
@@ -25,7 +25,7 @@ function useContactPage(page, revision, personId = null) {
       if (!signal.aborted) setState({ key, error: true });
     });
     return () => controller.abort();
-  }, [key, page, personId]);
+  }, [key, page, personId, search, company]);
 
   return { result: state?.key === key ? state : null, retry: () => setAttempt((value) => value + 1) };
 }
@@ -79,15 +79,45 @@ function ContactSources({ personId, revision }) {
 export default function NetworkContacts({ revision }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
-  const { result, retry } = useContactPage(page, revision);
+  const [filters, setFilters] = useState({ search: "", company: "" });
+  const { result, retry } = useContactPage(page, revision, null, filters.search, filters.company);
+  function apply(search, company) {
+    setFilters({ search: search.trim(), company: company.trim() });
+    setPage(1);
+    setExpanded(null);
+  }
   const data = result?.data;
+  let status = "";
+  if (!result) {
+    status = "Loading saved contacts…";
+  } else if (data?.total === 0) {
+    status = filters.search || filters.company
+      ? "No saved contacts match these filters." : "Imported contacts will appear here.";
+  } else if (data) {
+    status = data.total.toLocaleString() + (data.total === 1 ? " contact found." : " contacts found.");
+  }
 
   return (
     <section aria-labelledby="network-contacts-title" className="rounded-xl border border-line bg-white p-4 md:p-5">
       <h2 id="network-contacts-title" className="font-display text-[20px]">Saved contacts</h2>
-      {!result && <Notice className="mt-3">Loading saved contacts…</Notice>}
+      <form role="search" aria-label="Search saved contacts" className="mt-3 flex flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          apply(values.get("search"), values.get("company"));
+        }}
+        onReset={() => apply("", "")}>
+        <label className="grid gap-1 text-sm">Name, company or title
+          <input name="search" type="search" maxLength={120} className="rounded-lg border border-line px-3 py-2" />
+        </label>
+        <label className="grid gap-1 text-sm">Exact company name
+          <input name="company" maxLength={255} className="rounded-lg border border-line px-3 py-2" />
+        </label>
+        <Button type="submit">Search</Button>
+        <Button type="reset" variant="ghost">Clear</Button>
+      </form>
+      <p role="status" className="mt-2 text-sm text-muted">{status}</p>
       {result?.error && <Notice className="mt-3" tone="danger">Couldn’t load saved contacts. <Button variant="outline" onClick={retry}>Retry</Button></Notice>}
-      {data?.total === 0 && <p className="mt-2 text-sm text-muted">Imported contacts will appear here.</p>}
       {data?.items.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
           {data.items.map((contact) => {

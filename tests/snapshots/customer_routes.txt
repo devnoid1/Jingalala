@@ -69,6 +69,7 @@ POST /api/me/jobs/{job_id:int}/applied
 PUT /api/me/jobs/{job_id:int}/saved
 DELETE /api/me/network
 GET /api/me/network/contacts
+POST /api/me/network/contacts/search
 DELETE /api/me/network/contacts/{person_id:int}
 GET /api/me/network/contacts/{person_id:int}
 GET /api/me/network/imports

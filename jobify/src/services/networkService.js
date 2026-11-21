@@ -29,7 +29,10 @@ export const networkService = {
   async cancelImport(sessionId) {
     return api(`/me/network/imports/${sessionId}`, { method: "DELETE" });
   },
-  async listContacts(query = {}, signal) {
+  async listContacts(query = {}, signal, search = "", company = "") {
+    if (search || company) {
+      return api("/me/network/contacts/search", { method: "POST", body: { search, company }, query, signal });
+    }
     return api("/me/network/contacts", { query, signal });
   },
   async getContact(personId, query = {}, signal) {

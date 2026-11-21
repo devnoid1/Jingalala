@@ -3,12 +3,12 @@
 from collections import defaultdict
 
 from fastapi import HTTPException
-from sqlalchemy import false, func, update
+from sqlalchemy import false, func, or_, update
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, paginate, scoped
 from src.core.models import NetworkEvidence, NetworkPerson, NetworkSource, User
-from src.core.models.network import NetworkImportSession
+from src.core.models.network import NetworkImportSession, fold_contact_search
 
 
 def _person_payload(person: NetworkPerson) -> dict:
@@ -37,8 +37,14 @@ def _require_record(db: Session, model, user: User, record_id: int):
     return row
 
 
-def list_people(db: Session, user: User, page: int, page_size: int) -> dict:
+def list_people(db: Session, user: User, page: int, page_size: int, search: str = "", company: str = "") -> dict:
     rows = scoped(db.query(NetworkPerson), NetworkPerson, user).order_by(NetworkPerson.name, NetworkPerson.id)
+    fields = (NetworkPerson.search_name, NetworkPerson.search_company, NetworkPerson.search_title)
+    for word in fold_contact_search(search).split():
+        rows = rows.filter(or_(*(field.contains(word, autoescape=True) for field in fields)))
+    company_filter = fold_contact_search(company)
+    if company_filter:
+        rows = rows.filter(NetworkPerson.search_company == company_filter)
     return paginate(rows, page, page_size, _person_payload)
 
 

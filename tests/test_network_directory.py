@@ -20,6 +20,7 @@ from src.core.config import settings
 from src.core.database import engine as app_engine
 from src.core.database import get_db, set_sqlite_pragma
 from src.core.models import Base, NetworkEvidence, NetworkIdentity, NetworkPerson, NetworkSource, User
+from src.jobify.network import service as network_service
 from src.jobify.network.service import delete_source
 from src.core.models.network import NetworkImportBatch, NetworkImportSession
 from src.jobify.network.expire_imports import purge_expired
@@ -303,6 +304,62 @@ async def test_flag_and_authentication(app, monkeypatch, supabase_auth):
         monkeypatch.setattr(settings, "network_enabled", False)
         headers = supabase_auth.headers("alice", "alice@example.test")
         assert (await api.get(f"{PREFIX}/contacts", headers=headers)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_contact_search_combines_filters_and_scopes_results(app, seeded, supabase_auth):
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    url = f"{PREFIX}/contacts/search?pageSize=1"
+    async with client(app) as api:
+        result = await api.post(url, headers=headers, json={"search": "CURRENT   employer", "company": " newest EMPLOYER "})
+        assert result.status_code == 200
+        assert result.headers["Cache-Control"] == "no-store"
+        assert result.json()["total"] == 1
+        assert result.json()["items"][0]["id"] == 810002
+        for filters in ({"search": "Bob"}, {"search": "%"}, {"company": "Newest"}, {"search": "_"}):
+            assert (await api.post(url, headers=headers, json=filters)).json()["total"] == 0
+        assert (await api.post(url, headers=headers, json={"search": "a" * 121})).status_code == 422
+        assert (await api.post(url, headers=headers, json={"company": "Example\x00Labs"})).status_code == 422
+        beyond_last = await api.post(f"{url}&page=9223372036854775807", headers=headers, json={"search": "Current"})
+        assert beyond_last.status_code == 200
+        assert beyond_last.json()["items"] == [] and beyond_last.json()["total"] == 1
+        assert (await api.post(url, json={"search": "Current"})).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_contact_search_folds_unicode_in_all_fields(app, db, seeded, supabase_auth):
+    person = db.get(NetworkPerson, 810002)
+    person.name = "\u00c1lvaro Silva"
+    person.company = "Caf\u00e9 Stra\u00dfe"
+    person.title = "Ing\u00e9nieur"
+    db.commit()
+
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        url = f"{PREFIX}/contacts/search"
+        response = await api.post(
+            url, headers=headers, json={"search": "\u00e1LVARO ING\u00c9NIEUR", "company": "CAFE\u0301 STRASSE"},
+        )
+        assert response.status_code == 200
+        assert [item["id"] for item in response.json()["items"]] == [810002]
+        company_word = await api.post(url, headers=headers, json={"search": "cafe\u0301"})
+        assert company_word.status_code == 200 and company_word.json()["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_contact_search_database_errors_omit_private_filters(app, seeded, supabase_auth, monkeypatch, caplog):
+    def failing_query(db, user, page, page_size, search, company):
+        db.execute(sql_text("SELECT :term FROM network_search_missing_table"), {"term": search})
+
+    monkeypatch.setattr(network_service, "list_people", failing_query)
+    marker = "synthetic-private-search"
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        response = await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"search": marker})
+    assert response.status_code == 500
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "Saved contact search failed" in caplog.text
+    assert marker not in caplog.text and marker not in response.text
 
 
 @pytest.mark.asyncio

@@ -1,12 +1,18 @@
 """Feature-gated endpoints for private Network reads and deletion."""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.config import settings
 from src.core.models import User
 from src.jobify.network import import_sessions, service
+
+log = logging.getLogger(__name__)
 
 
 def _require_network(response: Response) -> None:
@@ -63,6 +69,34 @@ def cancel_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_S
 def contacts(page: int = Query(1, ge=1), page_size: int = Query(20, alias="pageSize", ge=1, le=100),
              user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     return service.list_people(db, user, page, page_size)
+
+
+class ContactSearch(BaseModel):
+    search: str = Field(default="", max_length=120)
+    company: str = Field(default="", max_length=255)
+
+    @field_validator("search", "company")
+    @classmethod
+    def validate_search_text(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Search text contains an unsupported character")
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("Search text contains an unsupported character") from None
+        return value
+
+
+@router.post("/contacts/search")
+def search_contacts(filters: ContactSearch, page: int = Query(1, ge=1),
+                    page_size: int = Query(20, alias="pageSize", ge=1, le=100),
+                    user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    try:
+        return service.list_people(db, user, page, page_size, filters.search, filters.company)
+    except SQLAlchemyError as error:
+        # Driver errors can contain the rendered SQL, including private search terms.
+        log.error("Saved contact search failed (%s)", type(error).__name__)
+        raise HTTPException(500, "Could not search saved contacts", headers={"Cache-Control": "no-store"}) from None
 
 
 @router.get("/contacts/{person_id:int}")
