@@ -186,6 +186,9 @@ DELETE /api/me/network
 GET /api/me/network/contacts
 DELETE /api/me/network/contacts/{person_id:int}
 GET /api/me/network/contacts/{person_id:int}
+POST /api/me/network/imports
+DELETE /api/me/network/imports/{session_id}
+GET /api/me/network/imports/{session_id}
 GET /api/me/network/sources
 DELETE /api/me/network/sources/{source_id:int}
 GET /api/me/onboarding

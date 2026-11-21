@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, paginate, scoped
 from src.core.models import NetworkEvidence, NetworkPerson, NetworkSource, User
+from src.core.models.network import NetworkImportSession
 
 
 def _person_payload(person: NetworkPerson) -> dict:
@@ -64,12 +65,14 @@ def lock_directory(db: Session, user: User) -> None:
 def delete_person(db: Session, user: User, person_id: int) -> None:
     lock_directory(db, user)
     db.delete(_require_record(db, NetworkPerson, user, person_id))
+    invalidate_import(db, user)
     db.commit()
 
 
 def delete_source(db: Session, user: User, source_id: int) -> None:
     lock_directory(db, user)
     source = _require_record(db, NetworkSource, user, source_id)
+    invalidate_import(db, user)
     affected = (
         scoped(db.query(NetworkEvidence.person_id), NetworkEvidence, user)
         .filter(NetworkEvidence.source_id == source_id).distinct()
@@ -100,6 +103,11 @@ def delete_source(db: Session, user: User, source_id: int) -> None:
 
 def delete_directory(db: Session, user: User) -> None:
     lock_directory(db, user)
+    invalidate_import(db, user)
     scoped(db.query(NetworkPerson), NetworkPerson, user).delete(synchronize_session=False)
     scoped(db.query(NetworkSource), NetworkSource, user).delete(synchronize_session=False)
     db.commit()
+
+
+def invalidate_import(db: Session, user: User) -> None:
+    scoped(db.query(NetworkImportSession), NetworkImportSession, user).delete(synchronize_session=False)

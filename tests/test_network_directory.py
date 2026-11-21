@@ -18,6 +18,7 @@ from src.core.database import engine as app_engine
 from src.core.database import get_db, set_sqlite_pragma
 from src.core.models import Base, NetworkEvidence, NetworkIdentity, NetworkPerson, NetworkSource, User
 from src.jobify.network.service import delete_source
+from src.core.models.network import NetworkImportSession
 
 PREFIX = "/api/me/network"
 
@@ -92,6 +93,39 @@ def app(db, monkeypatch, supabase_auth):
 
 def client(app):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver")
+
+
+@pytest.mark.asyncio
+async def test_private_import_session_lifecycle(app, db, seeded, supabase_auth):
+    url = f"{PREFIX}/imports"
+    alice = supabase_auth.headers("alice", "alice@example.test")
+    bob = supabase_auth.headers("bob", "bob@example.test")
+    manifest = {"provider": "csv", "file_sha256": "a" * 64, "mapping": {"name": 0}, "delimiter": ",", "row_count": 10}
+    async with client(app) as api:
+        async def start():
+            response = await api.post(url, headers=alice, json=manifest)
+            assert response.status_code == 200
+            return response.json()["id"]
+
+        assert (await api.post(url, json=manifest)).status_code == 401
+        assert (await api.post(url, headers=alice, json={**manifest, "mapping": {"title": 0}})).status_code == 422
+        first = await start()
+        assert await start() == first
+        session = f"{url}/{first}"
+        assert (await api.get(session, headers=alice)).json()["manifest"] == manifest
+        assert (await api.get(session, headers=bob)).status_code == 404
+        assert (await api.delete(session, headers=bob)).status_code == 404
+        assert (await api.post(url, headers=alice, json={**manifest, "delimiter": ";"})).status_code == 409
+        assert (await api.delete(session, headers=alice)).status_code == 204
+        assert (await api.get(session, headers=alice)).status_code == 404
+        second = await start()
+        db.get(NetworkImportSession, second).expires_at = datetime(2020, 1, 1)
+        db.commit()
+        assert (await api.get(f"{url}/{second}", headers=alice)).status_code == 404
+        third = await start()
+        assert third not in (first, second)
+        assert (await api.delete(PREFIX, headers=alice)).status_code == 204
+        assert (await api.get(f"{url}/{third}", headers=alice)).status_code == 404
 
 
 def test_app_sqlite_engine_enforces_foreign_keys():

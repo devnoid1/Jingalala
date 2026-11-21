@@ -1,8 +1,17 @@
 """Private Network directory and its source observations."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, func
 
 from .base import Base
+
+
+class NetworkImportSession(Base):
+    __tablename__ = "network_import_sessions"
+
+    id = Column(String(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    manifest = Column(JSON, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
 
 
 class NetworkPerson(Base):

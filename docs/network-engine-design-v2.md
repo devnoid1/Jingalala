@@ -77,6 +77,7 @@ All routes below use `/api/me/network`, existing current-user authentication, st
 | API | Contract |
 |---|---|
 | `POST /imports`, `GET /imports/{id}` | Create and inspect scoped session, upload progress or terminal status. |
+| Session manifest | The first implementation allows one active session per owner with a one-hour expiry. Bind the file SHA-256, provider, delimiter, mapped column indices and row count. Retrying the same manifest returns the active session. Cancel before changing the manifest. Directory deletions invalidate the owner's session. |
 | `PUT /imports/{id}/batches/{index}` | Idempotently stage one bounded batch. Reject a different valid payload for the same index. |
 | `POST /imports/{id}/preview`, `POST /imports/{id}/commit`, `DELETE /imports/{id}` | Final authoritative preview, confirmed enqueue/commit, and safe cancellation or cleanup. A confirmation carries the applicable preview/version. |
 | `GET /contacts`, `GET /contacts/{id}`, `GET /companies`, `GET /sources` | Scoped, paginated search. Explain identity/company matches and provide freshness and truthful source status. |

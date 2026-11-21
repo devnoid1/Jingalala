@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.config import settings
 from src.core.models import User
-from src.jobify.network import service
+from src.jobify.network import import_sessions, service
 
 
 def _require_network(response: Response) -> None:
@@ -16,6 +16,22 @@ def _require_network(response: Response) -> None:
 
 
 router = APIRouter(prefix="/api/me/network", tags=["Jobify"], dependencies=[Depends(_require_network)])
+
+
+@router.post("/imports")
+def create_import(manifest: import_sessions.ImportManifest, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return import_sessions.start(db, user, manifest)
+
+
+@router.get("/imports/{session_id}")
+def inspect_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return import_sessions.describe(import_sessions.require_session(db, user, session_id))
+
+
+@router.delete("/imports/{session_id}", status_code=204, response_class=Response)
+def cancel_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_SESSION) -> None:
+    db.delete(import_sessions.require_session(db, user, session_id))
+    db.commit()
 
 
 @router.get("/contacts")
