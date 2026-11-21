@@ -421,3 +421,184 @@ def test_source_deletion_keeps_title_tied_to_selected_employer(db, seeded, match
     person = db.get(NetworkPerson, 810002)
     assert person.company == "Another Employer"
     assert person.title == matching_title
+
+
+@pytest.mark.asyncio
+async def test_authoritative_preview_and_incomplete_batches(app, db, seeded, supabase_auth):
+    alice = supabase_auth.headers("alice", "alice@example.test")
+    bob = supabase_auth.headers("bob", "bob@example.test")
+    manifest = {
+        "provider": "csv",
+        "file_sha256": "e" * 64,
+        "mapping": {"name": 0, "title": 1, "linkedin": 2},
+        "delimiter": ",",
+        "row_count": 3,
+    }
+    async with client(app) as api:
+        url = f"{PREFIX}/imports"
+        sid = (await api.post(url, headers=alice, json=manifest)).json()["id"]
+        session = f"{url}/{sid}"
+
+        # Bob cannot access Alice's session preview or commit
+        assert (await api.post(f"{session}/preview", headers=bob)).status_code == 404
+        confirmation = {"previewVersion": "0" * 64}
+        assert (await api.post(f"{session}/commit", headers=bob, json=confirmation)).status_code == 404
+
+        # Cannot preview or commit before all batches are uploaded
+        assert (await api.post(f"{session}/preview", headers=alice)).status_code == 409
+        assert (await api.post(f"{session}/commit", headers=alice, json=confirmation)).status_code == 409
+
+        # Upload batch 0 with 2 rows and batch 1 with 1 row
+        b0 = {"rows": [
+            {"name": "Charlie Bucket", "title": "Inventor", "linkedin": "https://www.linkedin.com/in/charlie-bucket"},
+            {"name": "Current Name", "title": "Lead", "linkedin": "https://www.linkedin.com/in/sample-alice"},
+        ]}
+        b1 = {"rows": [
+            {"name": "N" * 256, "title": "Oversized Name", "linkedin": ""},
+        ]}
+        assert (await api.put(f"{session}/batches/0", headers=alice, json=b0)).status_code == 200
+        assert (await api.put(f"{session}/batches/1", headers=alice, json=b1)).status_code == 200
+
+        # Authoritative preview
+        response = await api.post(f"{session}/preview", headers=alice)
+        assert response.status_code == 200
+        preview = response.json()
+        assert preview["totalRows"] == 3
+        assert preview["validRows"] == 2
+        assert preview["invalidRows"] == 1
+        assert preview["newContacts"] == 1
+        assert preview["existingMatches"] == 1
+        assert preview["duplicatesInFile"] == 0
+        assert preview["previewVersion"]
+        assert len(preview["previewVersion"]) == 64
+
+        # Verify DB is not modified by preview
+        assert db.query(NetworkPerson).filter_by(user_id=810001).count() == 2
+
+
+@pytest.mark.asyncio
+async def test_atomic_commit_resolves_identities_and_cleans_staging(app, db, seeded, supabase_auth):
+    alice = supabase_auth.headers("alice", "alice@example.test")
+    manifest = {
+        "provider": "csv",
+        "file_sha256": "f" * 64,
+        "mapping": {"name": 0, "title": 1, "linkedin": 2, "company": 3},
+        "delimiter": ",",
+        "row_count": 3,
+    }
+    async with client(app) as api:
+        url = f"{PREFIX}/imports"
+        sid = (await api.post(url, headers=alice, json=manifest)).json()["id"]
+        session = f"{url}/{sid}"
+
+        b0 = {"rows": [
+            {"name": "Charlie Bucket", "title": "Inventor", "company": "", "linkedin": "https://www.linkedin.com/in/charlie-bucket"},
+            {"name": "Current Name", "title": "Lead", "company": "Different Employer", "linkedin": "https://www.linkedin.com/in/sample-alice"},
+        ]}
+        b1 = {"rows": [
+            {"name": "", "title": "Missing Name", "company": "", "linkedin": ""},
+        ]}
+        await api.put(f"{session}/batches/0", headers=alice, json=b0)
+        await api.put(f"{session}/batches/1", headers=alice, json=b1)
+
+        preview = (await api.post(f"{session}/preview", headers=alice)).json()
+        valid_version = preview["previewVersion"]
+        assert (await api.post(f"{session}/commit", headers=alice)).status_code == 422
+
+        # Wrong preview version returns 409
+        bad = await api.post(f"{session}/commit", headers=alice, json={"previewVersion": "0" * 64})
+        assert bad.status_code == 409
+
+        # Successful commit
+        res = await api.post(f"{session}/commit", headers=alice, json={"previewVersion": valid_version})
+        assert res.status_code == 200
+        commit_data = res.json()
+        assert commit_data["ok"] is True
+        assert commit_data["created"] == 1
+        assert commit_data["matched"] == 1
+        assert commit_data["skipped"] == 0
+        assert commit_data["invalid"] == 1
+        assert commit_data["total"] == 3
+        assert commit_data["created"] + commit_data["matched"] + commit_data["skipped"] + commit_data["invalid"] == commit_data["total"]
+
+        # A fresh ORM read gets the same receipt and another owner cannot replay it.
+        db.expire_all()
+        repeat = await api.post(f"{session}/commit", headers=alice, json={"previewVersion": valid_version})
+        assert repeat.status_code == 200
+        assert repeat.json() == commit_data
+        bob = supabase_auth.headers("bob", "bob@example.test")
+        assert (await api.post(f"{session}/commit", headers=bob, json={"previewVersion": valid_version})).status_code == 404
+
+        # Session and staged batches are deleted
+        assert db.get(NetworkImportSession, sid) is None
+        assert db.query(NetworkImportBatch).filter_by(session_id=sid).count() == 0
+
+        # Alice's contacts increased from 2 to 3
+        people = db.query(NetworkPerson).filter_by(user_id=810001).all()
+        assert len(people) == 3
+        charlie = next((p for p in people if p.name == "Charlie Bucket"), None)
+        assert charlie is not None
+        assert charlie.title == "Inventor"
+        matched = db.get(NetworkPerson, 810002)
+        assert (matched.company, matched.title) == ("Newest Employer", None)
+
+        # Evidence was created and linked to the source
+        evidences = db.query(NetworkEvidence).filter_by(user_id=810001, source_id=commit_data["sourceId"]).all()
+        assert len(evidences) == 2  # 2 valid rows
+        charlie_ev = next(e for e in evidences if e.person_id == charlie.id)
+        assert charlie_ev.kind == "imported"
+        assert charlie_ev.profile_url == "https://www.linkedin.com/in/charlie-bucket"
+
+        # Identity was inserted for Charlie
+        identity = db.query(NetworkIdentity).filter_by(user_id=810001, evidence_id=charlie_ev.id).one()
+        assert identity.kind == "linkedin_url"
+        assert identity.value == "https://www.linkedin.com/in/charlie-bucket"
+        assert (await api.delete(f"{PREFIX}/sources/{commit_data['sourceId']}", headers=alice)).status_code == 204
+        retry = await api.post(f"{session}/commit", headers=alice, json={"previewVersion": valid_version})
+        assert retry.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_commit_deduplicates_within_file_and_never_merges_without_identity(app, db, seeded, supabase_auth):
+    alice = supabase_auth.headers("alice", "alice@example.test")
+    manifest = {
+        "provider": "linkedin",
+        "file_sha256": "0" * 64,
+        "mapping": {"name": 0, "company": 1, "linkedin": 2},
+        "delimiter": ",",
+        "row_count": 4,
+    }
+    async with client(app) as api:
+        url = f"{PREFIX}/imports"
+        sid = (await api.post(url, headers=alice, json=manifest)).json()["id"]
+        session = f"{url}/{sid}"
+
+        batch = {"rows": [
+            {"name": "Same Person", "company": "Co A", "linkedin": "https://www.linkedin.com/in/same-person"},
+            {"name": "Same Person Update", "company": "Co B", "linkedin": "https://www.linkedin.com/in/same-person"},
+            {"name": "No Identity John", "company": "Co C", "linkedin": ""},
+            {"name": "No Identity John", "company": "Co C", "linkedin": ""},
+        ]}
+        await api.put(f"{session}/batches/0", headers=alice, json=batch)
+
+        preview = (await api.post(f"{session}/preview", headers=alice)).json()
+        assert preview["totalRows"] == 4
+        assert preview["validRows"] == 4
+        assert preview["invalidRows"] == 0
+        assert preview["newContacts"] == 3  # 1 for same-person + 2 distinct for no-identity rows
+        assert preview["duplicatesInFile"] == 1
+        assert preview["existingMatches"] == 0
+
+        res = await api.post(f"{session}/commit", headers=alice, json={"previewVersion": preview["previewVersion"]})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["created"] == 3
+        assert data["skipped"] == 1
+        assert data["matched"] == 0
+        assert data["invalid"] == 0
+        assert data["total"] == 4
+
+        # Check evidence kind is "connection" for linkedin provider
+        evs = db.query(NetworkEvidence).filter_by(user_id=810001, source_id=data["sourceId"]).all()
+        assert len(evs) == 4
+        assert all(e.kind == "connection" for e in evs)

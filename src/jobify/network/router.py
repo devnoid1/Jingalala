@@ -42,6 +42,17 @@ def upload_batch(session_id: str, index: int, batch: import_sessions.ImportBatch
     return import_sessions.stage_batch(db, user, session_id, index, batch)
 
 
+@router.post("/imports/{session_id}/preview")
+def preview_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return import_sessions.compute_preview(db, user, session_id)
+
+
+@router.post("/imports/{session_id}/commit")
+def commit_import(session_id: str, payload: import_sessions.CommitRequest,
+                  user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return import_sessions.commit_import(db, user, session_id, payload.preview_version)
+
+
 @router.delete("/imports/{session_id}", status_code=204, response_class=Response)
 def cancel_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_SESSION) -> None:
     db.delete(import_sessions.require_session(db, user, session_id))

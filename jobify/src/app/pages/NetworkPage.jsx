@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FileSpreadsheet, Network, ShieldCheck, Upload } from "lucide-react";
+import { Check, FileSpreadsheet, Network, ShieldCheck, Upload } from "lucide-react";
 import { CONTACT_FIELDS, mapContactPreview, suggestContactMapping } from "../../lib/networkContactMapping.js";
 import { computeFileSha256, extractMappedBatches } from "../../lib/networkImportPreview.js";
 import { networkService } from "../../services/networkService.js";
+import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
 
@@ -11,18 +12,25 @@ const DELIMITER_NAMES = { ",": "Comma", ";": "Semicolon", "\t": "Tab", "|": "Pip
 const READ_ERROR = "The file could not be read in this browser. Try an extracted CSV.";
 const DETAIL_FIELDS = CONTACT_FIELDS.filter(({ key }) => !["name", "firstName", "lastName"].includes(key));
 
-function MappingPreview({ preview, file }) {
+function MappingPreview({ preview, file, onClear }) {
   const [mapping, setMapping] = useState(() => suggestContactMapping(preview.columns, preview.mapProfileUrl));
   const [uploadState, setUploadState] = useState(null);
+  const upload = useRef(null);
+  useEffect(() => () => upload.current?.abort(), []);
   const contacts = preview.sample.map((row) => mapContactPreview(row, mapping));
   const withName = contacts.filter((contact) => contact.name).length;
   const nameMapped = ["name", "firstName", "lastName"].some((field) => mapping[field] >= 0);
+  const canUpload = isLive();
+  const mappingLocked = Boolean(uploadState && uploadState.status !== "error");
 
   const startUpload = async () => {
-    if (!nameMapped || !file) return;
+    if (!canUpload || !nameMapped || !file) return;
+    if (upload.current) return;
+    const operation = new AbortController();
+    upload.current = operation;
+    const { signal } = operation;
     setUploadState({ status: "uploading", uploadedRows: 0, totalRows: preview.rowCount, currentBatch: 0, totalBatches: 1 });
     try {
-      const state = await networkService.getImportState();
       const fileSha256 = await computeFileSha256(file);
       const activeMapping = Object.fromEntries(
         Object.entries(mapping).filter(([, idx]) => Number(idx) >= 0)
@@ -33,14 +41,21 @@ function MappingPreview({ preview, file }) {
         delimiter: preview.delimiter,
         mapping: activeMapping,
         row_count: preview.rowCount,
-        generation: state.generation,
       };
+      const { batches } = await extractMappedBatches(file, mapping, preview.delimiter);
+      signal.throwIfAborted();
+      const state = await networkService.getImportState();
+      signal.throwIfAborted();
 
       let session;
-      try {
-        session = await networkService.createImport(manifest);
-      } catch (err) {
-        if (err.status === 409) {
+      if (state.activeSessionId) {
+        const active = await networkService.inspectImport(state.activeSessionId);
+        const { mapping: savedMapping, ...savedFile } = active.manifest;
+        const { mapping: selectedMapping, ...selectedFile } = manifest;
+        const matches = Object.entries(selectedFile).every(([key, value]) => savedFile[key] === value)
+          && Object.keys(savedMapping).length === Object.keys(selectedMapping).length
+          && Object.entries(selectedMapping).every(([key, value]) => savedMapping[key] === value);
+        if (!matches) {
           setUploadState({
             status: "error",
             error: "An import session is already active for a different file or mapping.",
@@ -49,10 +64,11 @@ function MappingPreview({ preview, file }) {
           });
           return;
         }
-        throw err;
+        session = active;
+      } else {
+        session = await networkService.createImport({ ...manifest, generation: state.generation });
       }
 
-      const { batches } = await extractMappedBatches(file, mapping, preview.delimiter);
       const totalBatches = batches.length;
       const received = new Set(session.receivedBatchIndexes || []);
       let uploadedRows = session.receivedRows || 0;
@@ -68,7 +84,8 @@ function MappingPreview({ preview, file }) {
 
       for (let i = 0; i < totalBatches; i++) {
         if (received.has(i)) continue;
-        const progress = await networkService.uploadBatch(session.id, i, batches[i]);
+        signal.throwIfAborted();
+        const progress = await networkService.uploadBatch(session.id, i, batches[i], signal);
         uploadedRows = progress.receivedRows;
         setUploadState({
           status: "uploading",
@@ -81,18 +98,53 @@ function MappingPreview({ preview, file }) {
       }
 
       setUploadState({
-        status: "staged",
+        status: "reviewing",
         sessionId: session.id,
         uploadedRows: preview.rowCount,
         totalRows: preview.rowCount,
         currentBatch: totalBatches,
         totalBatches,
       });
-    } catch (err) {
+
+      signal.throwIfAborted();
+      const serverPreview = await networkService.previewImport(session.id);
       setUploadState({
-        status: "error",
-        error: err.message || "Failed to stage contacts. Try again.",
+        status: "staged",
+        sessionId: session.id,
+        uploadedRows: preview.rowCount,
+        totalRows: preview.rowCount,
+        currentBatch: totalBatches,
+        totalBatches,
+        serverPreview,
       });
+    } catch (err) {
+      if (signal.aborted) return;
+      setUploadState((previous) => ({
+        status: "error",
+        sessionId: previous?.sessionId,
+        error: err.message || "Failed to stage contacts. Try again.",
+      }));
+    } finally {
+      upload.current = null;
+    }
+  };
+
+  const commitImport = async () => {
+    if (!uploadState?.sessionId || !uploadState?.serverPreview) return;
+    const { sessionId, serverPreview } = uploadState;
+    setUploadState((prev) => ({ ...prev, status: "committing" }));
+    try {
+      const result = await networkService.commitImport(sessionId, serverPreview.previewVersion);
+      setUploadState({
+        status: "committed",
+        result,
+      });
+    } catch (err) {
+      setUploadState((prev) => ({
+        ...prev,
+        status: "commitFailed",
+        error: err.message || "Failed to commit contacts import. Try again.",
+      }));
     }
   };
 
@@ -125,7 +177,7 @@ function MappingPreview({ preview, file }) {
         <div className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2">
           {CONTACT_FIELDS.map(({ key, label }) => (
             <Field key={key} label={label} htmlFor={`network-column-${key}`} className="min-w-0">
-              <Select id={`network-column-${key}`} className="w-full min-w-0 max-md:min-h-11"
+              <Select id={`network-column-${key}`} className="w-full min-w-0 max-md:min-h-11" disabled={mappingLocked}
                 value={mapping[key]} onChange={(event) => setMapping({ ...mapping, [key]: Number(event.target.value) })}>
                 <option value={-1}>Not mapped</option>
                 {preview.columns.map((column, index) => (
@@ -138,18 +190,31 @@ function MappingPreview({ preview, file }) {
             </Field>
           ))}
         </div>
-        <div className="mt-5 border-t border-line pt-4">
+        {canUpload && <div className="mt-5 border-t border-line pt-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Button disabled={!nameMapped || uploadState?.status === "uploading"} onClick={startUpload}>
+            <Button
+              disabled={!nameMapped || ["uploading", "reviewing", "staged", "committing", "commitFailed", "committed"].includes(uploadState?.status)}
+              onClick={startUpload}
+            >
               <Upload aria-hidden="true" className="size-4" />
               {uploadState?.status === "uploading"
                 ? `Staging batches (${uploadState.currentBatch}/${uploadState.totalBatches})…`
+                : uploadState?.status === "reviewing"
+                ? "Validating import…"
+                : uploadState?.status === "committing"
+                ? "Importing contacts…"
+                : uploadState?.status === "committed"
+                ? "Contacts imported"
                 : uploadState?.status === "staged"
                 ? "Contacts staged"
                 : "Stage contacts for review"}
             </Button>
-            {uploadState?.sessionId && (
-              <Button variant="ghost" onClick={cancelUpload} disabled={uploadState?.status === "uploading"}>
+            {uploadState?.sessionId && uploadState?.status !== "committed" && (
+              <Button
+                variant="ghost"
+                onClick={cancelUpload}
+                disabled={["uploading", "reviewing", "committing"].includes(uploadState?.status)}
+              >
                 Cancel staged import
               </Button>
             )}
@@ -159,15 +224,75 @@ function MappingPreview({ preview, file }) {
               Staging batch {uploadState.currentBatch} of {uploadState.totalBatches} ({uploadState.uploadedRows.toLocaleString()} of {uploadState.totalRows.toLocaleString()} contacts uploaded)…
             </Notice>
           )}
-          {uploadState?.status === "staged" && (
-            <Notice className="mt-3 rounded-lg" tone="success">
-              All {uploadState.totalRows.toLocaleString()} contacts successfully staged for review (Session: {uploadState.sessionId.slice(0, 8)}…).
+          {uploadState?.status === "reviewing" && (
+            <Notice className="mt-3 rounded-lg" tone="neutral">
+              Validating staged contacts and generating server preview…
             </Notice>
           )}
-          {uploadState?.status === "error" && (
+          {uploadState?.status === "staged" && uploadState?.serverPreview && (
+            <div className="mt-4 rounded-xl border border-line bg-cream-2 p-4">
+              <h3 className="font-display text-[16px]">Import review</h3>
+              <p className="mt-1 text-xs text-muted">
+                Server verified {uploadState.serverPreview.totalRows.toLocaleString()} contacts ready for import.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-lg border border-line bg-white p-2.5">
+                  <div className="text-[11px] text-muted">New contacts</div>
+                  <div className="font-display text-lg font-semibold text-ink">
+                    {uploadState.serverPreview.newContacts.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-line bg-white p-2.5">
+                  <div className="text-[11px] text-muted">Existing matches</div>
+                  <div className="font-display text-lg font-semibold text-ink">
+                    {uploadState.serverPreview.existingMatches.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-line bg-white p-2.5">
+                  <div className="text-[11px] text-muted">In-file duplicates</div>
+                  <div className="font-display text-lg font-semibold text-ink">
+                    {uploadState.serverPreview.duplicatesInFile.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-line bg-white p-2.5">
+                  <div className="text-[11px] text-muted">Invalid rows</div>
+                  <div className="font-display text-lg font-semibold text-ink">
+                    {uploadState.serverPreview.invalidRows.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Button onClick={commitImport}>
+                  <Check aria-hidden="true" className="size-4" />
+                  Confirm and import {uploadState.serverPreview.validRows.toLocaleString()} contacts
+                </Button>
+                <Button variant="ghost" onClick={cancelUpload}>
+                  Cancel staged import
+                </Button>
+              </div>
+            </div>
+          )}
+          {uploadState?.status === "committing" && (
+            <Notice className="mt-3 rounded-lg" tone="neutral">
+              Committing contacts atomically to your private network…
+            </Notice>
+          )}
+          {uploadState?.status === "committed" && (
+            <div className="mt-4 rounded-xl border border-line bg-cream-2 p-4">
+              <Notice className="mb-3 rounded-lg" tone="success">
+                Import complete! Added {uploadState.result.created.toLocaleString()} new contacts to your private network
+                {uploadState.result.matched > 0 && ` (${uploadState.result.matched.toLocaleString()} matched existing contacts)`}.
+              </Notice>
+              <Button variant="outline" onClick={() => { setUploadState(null); onClear?.(); }}>
+                Import another file
+              </Button>
+            </div>
+          )}
+          {["error", "commitFailed"].includes(uploadState?.status) && (
             <Notice className="mt-3 rounded-lg" tone="danger">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>{uploadState.error}</span>
+                {uploadState.status === "commitFailed" && <Button onClick={commitImport}>Retry confirmation</Button>}
                 {uploadState.canCancelExisting && (
                   <Button variant="secondary" onClick={cancelExistingAndRetry}>
                     Cancel previous session & retry
@@ -176,7 +301,7 @@ function MappingPreview({ preview, file }) {
               </div>
             </Notice>
           )}
-        </div>
+        </div>}
       </section>
 
       <section aria-labelledby="network-preview-title" className="min-w-0 overflow-hidden rounded-xl border border-line bg-white">
@@ -304,7 +429,13 @@ function LocalImportPreview() {
       </section>
       {busy && <Notice className="rounded-lg">Reading the contact file…</Notice>}
       {result?.error && <Notice className="rounded-lg" tone="danger">{result.error}</Notice>}
-      {result?.preview && <MappingPreview preview={result.preview} file={file} />}
+      {result?.preview && (
+        <MappingPreview
+          preview={result.preview}
+          file={file}
+          onClear={() => { setFile(null); setRead(null); picker.current?.focus(); }}
+        />
+      )}
     </div>
   );
 }

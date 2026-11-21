@@ -46,6 +46,20 @@ class NetworkSource(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 
 
+class NetworkImportReceipt(Base):
+    __tablename__ = "network_import_receipts"
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id", "source_id"], ["network_sources.user_id", "network_sources.id"],
+                             name="fk_network_import_receipt_source", ondelete="CASCADE"),
+    )
+
+    session_id = Column(String(32), primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    source_id = Column(Integer, nullable=False)
+    preview_version = Column(String(64), nullable=False)
+    result = Column(JSON, nullable=False)
+
+
 class NetworkEvidence(Base):
     __tablename__ = "network_evidence"
     __table_args__ = (

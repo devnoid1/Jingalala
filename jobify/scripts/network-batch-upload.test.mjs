@@ -71,3 +71,12 @@ test("extractMappedBatches rejects mapping without any name field", async () => 
   const mapping = { company: 0, title: 1 };
   await assert.rejects(extractMappedBatches(file, mapping), /Map at least one name field/);
 });
+
+test("keeps each serialized request under 1 MiB with multibyte contact data", async () => {
+  const value = "\u{1F642}".repeat(1000);
+  const file = csv("Name\n" + Array(320).fill(value).join("\n"));
+  const { batches } = await extractMappedBatches(file, { name: 0 }, ",");
+  assert.ok(batches.length > 1);
+  assert.equal(batches.flat().length, 320);
+  for (const rows of batches) assert.ok(Buffer.byteLength(JSON.stringify({ rows })) <= 1024 ** 2);
+});

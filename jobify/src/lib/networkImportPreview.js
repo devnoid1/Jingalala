@@ -190,6 +190,10 @@ export async function extractMappedBatches(file, mapping, delimiter = "", rowsPe
 
   const batches = [];
   let currentBatch = [];
+  const encoder = new TextEncoder();
+  const envelopeBytes = encoder.encode('{"rows":[]}').length;
+  let batchBytes = envelopeBytes;
+  let totalBytes = 0;
   let headerSkipped = false;
   let rowCount = 0;
   let failure = null;
@@ -213,10 +217,18 @@ export async function extractMappedBatches(file, mapping, delimiter = "", rowsPe
         const val = row[colIdx];
         mappedRow[field] = typeof val === "string" ? val.trim().slice(0, 4096) : "";
       }
-      currentBatch.push(mappedRow);
-      if (currentBatch.length >= rowsPerBatch) {
+      const rowBytes = encoder.encode(JSON.stringify(mappedRow)).length;
+      if (currentBatch.length && (currentBatch.length >= rowsPerBatch || batchBytes + 1 + rowBytes > MIB)) {
         batches.push(currentBatch);
         currentBatch = [];
+        batchBytes = envelopeBytes;
+      }
+      batchBytes += rowBytes + Number(currentBatch.length > 0);
+      currentBatch.push(mappedRow);
+      totalBytes += rowBytes + 1;
+      if (batchBytes > MIB || totalBytes > 32 * MIB || batches.length >= 512) {
+        failure = "The mapped contacts exceed the upload limits. Split the CSV and try again.";
+        parser.abort();
       }
     },
   });
