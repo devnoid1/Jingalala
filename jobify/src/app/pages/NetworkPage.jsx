@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FileSpreadsheet, Network, ShieldCheck } from "lucide-react";
+import { FileSpreadsheet, Network, ShieldCheck, Upload } from "lucide-react";
 import { CONTACT_FIELDS, mapContactPreview, suggestContactMapping } from "../../lib/networkContactMapping.js";
+import { computeFileSha256, extractMappedBatches } from "../../lib/networkImportPreview.js";
+import { networkService } from "../../services/networkService.js";
 import { useApp } from "../AppProvider.jsx";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
 
@@ -9,11 +11,111 @@ const DELIMITER_NAMES = { ",": "Comma", ";": "Semicolon", "\t": "Tab", "|": "Pip
 const READ_ERROR = "The file could not be read in this browser. Try an extracted CSV.";
 const DETAIL_FIELDS = CONTACT_FIELDS.filter(({ key }) => !["name", "firstName", "lastName"].includes(key));
 
-function MappingPreview({ preview }) {
+function MappingPreview({ preview, file }) {
   const [mapping, setMapping] = useState(() => suggestContactMapping(preview.columns, preview.mapProfileUrl));
+  const [uploadState, setUploadState] = useState(null);
   const contacts = preview.sample.map((row) => mapContactPreview(row, mapping));
   const withName = contacts.filter((contact) => contact.name).length;
   const nameMapped = ["name", "firstName", "lastName"].some((field) => mapping[field] >= 0);
+
+  const startUpload = async () => {
+    if (!nameMapped || !file) return;
+    setUploadState({ status: "uploading", uploadedRows: 0, totalRows: preview.rowCount, currentBatch: 0, totalBatches: 1 });
+    try {
+      const state = await networkService.getImportState();
+      const fileSha256 = await computeFileSha256(file);
+      const activeMapping = Object.fromEntries(
+        Object.entries(mapping).filter(([, idx]) => Number(idx) >= 0)
+      );
+      const manifest = {
+        provider: preview.format,
+        file_sha256: fileSha256,
+        delimiter: preview.delimiter,
+        mapping: activeMapping,
+        row_count: preview.rowCount,
+        generation: state.generation,
+      };
+
+      let session;
+      try {
+        session = await networkService.createImport(manifest);
+      } catch (err) {
+        if (err.status === 409) {
+          setUploadState({
+            status: "error",
+            error: "An import session is already active for a different file or mapping.",
+            canCancelExisting: Boolean(state.activeSessionId),
+            existingSessionId: state.activeSessionId,
+          });
+          return;
+        }
+        throw err;
+      }
+
+      const { batches } = await extractMappedBatches(file, mapping, preview.delimiter);
+      const totalBatches = batches.length;
+      const received = new Set(session.receivedBatchIndexes || []);
+      let uploadedRows = session.receivedRows || 0;
+
+      setUploadState({
+        status: "uploading",
+        sessionId: session.id,
+        uploadedRows,
+        totalRows: preview.rowCount,
+        currentBatch: received.size,
+        totalBatches,
+      });
+
+      for (let i = 0; i < totalBatches; i++) {
+        if (received.has(i)) continue;
+        const progress = await networkService.uploadBatch(session.id, i, batches[i]);
+        uploadedRows = progress.receivedRows;
+        setUploadState({
+          status: "uploading",
+          sessionId: session.id,
+          uploadedRows,
+          totalRows: preview.rowCount,
+          currentBatch: i + 1,
+          totalBatches,
+        });
+      }
+
+      setUploadState({
+        status: "staged",
+        sessionId: session.id,
+        uploadedRows: preview.rowCount,
+        totalRows: preview.rowCount,
+        currentBatch: totalBatches,
+        totalBatches,
+      });
+    } catch (err) {
+      setUploadState({
+        status: "error",
+        error: err.message || "Failed to stage contacts. Try again.",
+      });
+    }
+  };
+
+  const cancelUpload = async () => {
+    if (!uploadState?.sessionId) return;
+    try {
+      await networkService.cancelImport(uploadState.sessionId);
+      setUploadState(null);
+    } catch (err) {
+      setUploadState((prev) => ({ ...prev, error: err.message || "Failed to cancel import" }));
+    }
+  };
+
+  const cancelExistingAndRetry = async () => {
+    if (!uploadState?.existingSessionId) return;
+    try {
+      await networkService.cancelImport(uploadState.existingSessionId);
+      setUploadState(null);
+      startUpload();
+    } catch (err) {
+      setUploadState((prev) => ({ ...prev, error: err.message || "Failed to cancel existing session" }));
+    }
+  };
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -35,6 +137,45 @@ function MappingPreview({ preview }) {
               </Select>
             </Field>
           ))}
+        </div>
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button disabled={!nameMapped || uploadState?.status === "uploading"} onClick={startUpload}>
+              <Upload aria-hidden="true" className="size-4" />
+              {uploadState?.status === "uploading"
+                ? `Staging batches (${uploadState.currentBatch}/${uploadState.totalBatches})…`
+                : uploadState?.status === "staged"
+                ? "Contacts staged"
+                : "Stage contacts for review"}
+            </Button>
+            {uploadState?.sessionId && (
+              <Button variant="ghost" onClick={cancelUpload} disabled={uploadState?.status === "uploading"}>
+                Cancel staged import
+              </Button>
+            )}
+          </div>
+          {uploadState?.status === "uploading" && (
+            <Notice className="mt-3 rounded-lg" tone="neutral">
+              Staging batch {uploadState.currentBatch} of {uploadState.totalBatches} ({uploadState.uploadedRows.toLocaleString()} of {uploadState.totalRows.toLocaleString()} contacts uploaded)…
+            </Notice>
+          )}
+          {uploadState?.status === "staged" && (
+            <Notice className="mt-3 rounded-lg" tone="success">
+              All {uploadState.totalRows.toLocaleString()} contacts successfully staged for review (Session: {uploadState.sessionId.slice(0, 8)}…).
+            </Notice>
+          )}
+          {uploadState?.status === "error" && (
+            <Notice className="mt-3 rounded-lg" tone="danger">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{uploadState.error}</span>
+                {uploadState.canCancelExisting && (
+                  <Button variant="secondary" onClick={cancelExistingAndRetry}>
+                    Cancel previous session & retry
+                  </Button>
+                )}
+              </div>
+            </Notice>
+          )}
         </div>
       </section>
 
@@ -163,7 +304,7 @@ function LocalImportPreview() {
       </section>
       {busy && <Notice className="rounded-lg">Reading the contact file…</Notice>}
       {result?.error && <Notice className="rounded-lg" tone="danger">{result.error}</Notice>}
-      {result?.preview && <MappingPreview preview={result.preview} />}
+      {result?.preview && <MappingPreview preview={result.preview} file={file} />}
     </div>
   );
 }

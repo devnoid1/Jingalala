@@ -154,8 +154,7 @@ export function previewErrorMessage(error) {
   return error instanceof PreviewError ? error.message : "This file could not be read. Choose a CSV or LinkedIn ZIP and try again.";
 }
 
-export async function readNetworkImportPreview(file, delimiter = "") {
-  if (!["", ",", ";", "\t", "|"].includes(delimiter)) throw new PreviewError("Choose a supported delimiter.");
+export async function extractCsvText(file) {
   const fromZip = /\.zip$/i.test(file.name);
   if (!fromZip && !/\.csv$/i.test(file.name)) throw new PreviewError("Choose a .csv file or a LinkedIn .zip export.");
   const csv = fromZip ? await extractConnections(file) : file;
@@ -167,5 +166,71 @@ export async function readNetworkImportPreview(file, delimiter = "") {
     throw new PreviewError("The CSV encoding is unsupported. Save it as UTF-8 and try again.");
   }
   if (text.includes("\0")) throw new PreviewError("This file contains binary data. Choose a UTF-8 CSV.");
+  return { text, fromZip };
+}
+
+export async function computeFileSha256(file) {
+  const buffer = await file.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function extractMappedBatches(file, mapping, delimiter = "", rowsPerBatch = 1000) {
+  const { text, fromZip } = await extractCsvText(file);
+  const linkedin = fromZip || /^\s*notes:/i.test(text);
+  const separator = delimiter || (linkedin ? "," : "");
+  const start = linkedin ? linkedInHeaderStart(text, separator) : 0;
+
+  const activeFields = Object.entries(mapping).filter(([, idx]) => Number(idx) >= 0);
+  if (!activeFields.some(([field]) => ["name", "firstName", "lastName"].includes(field))) {
+    throw new PreviewError("Map at least one name field before uploading.");
+  }
+
+  const batches = [];
+  let currentBatch = [];
+  let headerSkipped = false;
+  let rowCount = 0;
+  let failure = null;
+
+  Papa.parse(text.slice(start), {
+    delimiter: separator,
+    skipEmptyLines: "greedy",
+    step({ data: row, errors }, parser) {
+      if (errors.some(({ code }) => code !== "UndetectableDelimiter")) {
+        failure = "This CSV contains a malformed row.";
+        parser.abort();
+        return;
+      }
+      if (!headerSkipped) {
+        headerSkipped = true;
+        return;
+      }
+      rowCount += 1;
+      const mappedRow = {};
+      for (const [field, colIdx] of activeFields) {
+        const val = row[colIdx];
+        mappedRow[field] = typeof val === "string" ? val.trim().slice(0, 4096) : "";
+      }
+      currentBatch.push(mappedRow);
+      if (currentBatch.length >= rowsPerBatch) {
+        batches.push(currentBatch);
+        currentBatch = [];
+      }
+    },
+  });
+
+  if (failure) throw new PreviewError(failure);
+  if (currentBatch.length > 0) {
+    batches.push(currentBatch);
+  }
+  return { batches, rowCount };
+}
+
+export async function readNetworkImportPreview(file, delimiter = "") {
+  if (!["", ",", ";", "\t", "|"].includes(delimiter)) throw new PreviewError("Choose a supported delimiter.");
+  const { text, fromZip } = await extractCsvText(file);
   return parseCsv(text, fromZip, delimiter);
 }
+
