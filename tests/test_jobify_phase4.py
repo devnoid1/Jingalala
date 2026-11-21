@@ -290,14 +290,14 @@ def test_job_founders_hide_emails_until_unlock(client, supabase_auth, db_session
     h = _auth(supabase_auth)
     jid = _job(db_session, "Freshworks, Inc.")           # legal suffix and punctuation still match
     body = client.get(f"/api/jobs/{jid}/founders", headers=h).json()
-    assert body["unlocked"] is False and body["unlockCost"] == 5
+    assert body["unlocked"] is False and body["hasEmail"] is True and body["unlockCost"] == 5
     assert body["company"]["name"] == "Freshworks" and len(body["company"]["founders"]) == 2
     assert "@example.com" not in json.dumps(body) and '"email"' not in json.dumps(body)
 
     cid = body["company"]["id"]
     assert client.post(f"/api/founders/{cid}/unlock", headers=h).status_code == 200
     after = client.get(f"/api/jobs/{jid}/founders", headers=h).json()
-    assert after["unlocked"] is True
+    assert after["unlocked"] is True and after["hasEmail"] is True
     assert {f["email"] for f in after["company"]["founders"]} == {"founder@example.com", "sample@example.com"}
 
 
@@ -308,6 +308,20 @@ def test_job_founders_unlock_is_per_user(client, supabase_auth, db_session, data
     client.post(f"/api/founders/{cid}/unlock", headers=a)
     other = client.get(f"/api/jobs/{jid}/founders", headers=b).json()
     assert other["unlocked"] is False and "@example.com" not in json.dumps(other)
+
+
+def test_job_founder_without_email_cannot_cost_credits(client, supabase_auth, db_session, data):
+    h = _auth(supabase_auth)
+    cid = data["ramp"].id
+    db_session.add(CompanyFounder(company_id=cid, full_name="Ramp Founder Two", email="   "))
+    jid = _job(db_session, "Ramp")
+    body = client.get(f"/api/jobs/{jid}/founders", headers=h).json()
+    assert body["company"]["name"] == "Ramp" and body["unlocked"] is False and body["hasEmail"] is False
+
+    res = client.post(f"/api/founders/{cid}/unlock", headers=h)
+
+    assert res.status_code == 409 and res.json()["error"]["code"] == "NO_FOUNDER_EMAIL"
+    assert client.get("/api/me/subscription", headers=h).json()["creditsRemaining"] == START
 
 
 def test_job_founders_none_when_not_on_file(client, supabase_auth, db_session, data):

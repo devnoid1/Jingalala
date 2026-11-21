@@ -39,7 +39,7 @@ function rememberNotice() {
   }
 }
 
-export default function AnalyticsControls() {
+export default function AnalyticsControls({ inlineNoticeOnMobile = false }) {
   const { pathname } = useLocation();
   const onPortfolio = isPortfolioPath(pathname); // a candidate’s public page: no notice, no page views (lib/analytics.js also starts no client there)
   const { isLoaded, isSignedIn, user } = useAuthState();
@@ -152,7 +152,9 @@ export default function AnalyticsControls() {
   return (
     <>
       {noticeOpen && (
-        <aside className="fixed bottom-4 left-4 z-[80] max-w-[min(94vw,560px)] rounded-xl border border-line bg-white p-4 shadow-xl text-ink"
+        <aside className={`fixed bottom-4 left-4 z-[80] max-w-[min(94vw,560px)] rounded-xl border border-line bg-white p-4 shadow-xl text-ink ${
+          inlineNoticeOnMobile ? "max-md:relative max-md:inset-auto max-md:z-[60] max-md:mx-4 max-md:mb-3 max-md:max-h-[45dvh] max-md:shrink-0 max-md:overflow-y-auto" : ""
+        }`}
           aria-label="Analytics notice">
           <p className="text-[13px] leading-relaxed">
             We use PostHog to measure page views and product usage.             We do not send your resume, messages, email address,

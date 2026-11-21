@@ -140,7 +140,7 @@ def test_wrong_scope_is_rejected(client, supabase_auth, db_session, google):
 def test_send_sets_reply_to_jobify_first_then_gmail_and_is_plain_text(client, supabase_auth, db_session, google):
     _connect(client, supabase_auth)
     app = _card(db_session, "user_a")
-    res = _send(client, supabase_auth, applicationId=app.id)
+    res = _send(client, supabase_auth, applicationId=app.id, expectedSender="QA.User@gmail.com")
     assert res.status_code == 201
     msg = google.sent[0]
     inbox = ib.get_or_create_inbox(db_session, db_session.query(User).one()).email_address
@@ -151,6 +151,18 @@ def test_send_sets_reply_to_jobify_first_then_gmail_and_is_plain_text(client, su
     assert db_session.query(OutreachSend).one().application_id == app.id
     out = db_session.query(InboundRecruiterMessage).filter_by(direction="out").one()
     assert out.application_id == app.id and out.message_id == msg["Message-ID"]
+
+
+def test_send_rejects_a_sender_changed_after_review(client, supabase_auth, db_session, google):
+    _connect(client, supabase_auth)
+    reviewed = client.get("/api/gmail/send", headers=_auth(supabase_auth)).json()["email"]
+    google.email = "other.account@gmail.com"
+    _connect(client, supabase_auth)
+
+    res = _send(client, supabase_auth, expectedSender=reviewed)
+
+    assert res.status_code == 409 and res.json()["error"]["code"] == "GMAIL_SENDER_CHANGED"
+    assert not google.sent and db_session.query(OutreachSend).count() == 0
 
 
 def test_confirm_is_required(client, supabase_auth, db_session, google):

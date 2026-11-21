@@ -95,6 +95,7 @@ class SendBody(BaseModel):
     subject: str = Field(max_length=300)
     body: str = Field(max_length=gsend.MAX_BODY)
     applicationId: int | None = None
+    expectedSender: str | None = Field(default=None, max_length=254)
     confirm: bool = False  # must be true: only an explicit user click sends
 
 
@@ -121,6 +122,7 @@ def send_email(payload: SendBody, user: User = CURRENT_USER, db: Session = DB_SE
     try:
         result = gsend.send_outreach(db, user, to=payload.to, subject=payload.subject, body=payload.body,
                                      application_id=payload.applicationId, confirm=payload.confirm,
+                                     expected_sender=payload.expectedSender,
                                      client=gsend.get_client())
     except gs.GmailError as exc:
         _raise(exc)

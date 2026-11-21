@@ -154,16 +154,22 @@ def sent_last_day(db: Session, user: User, now: datetime) -> int:
 
 
 def send_outreach(db: Session, user: User, *, to: str, subject: str, body: str, application_id: int | None,
-                  confirm: bool, client: SendClient, now: datetime | None = None) -> dict[str, Any]:
+                  confirm: bool, client: SendClient, expected_sender: str | None = None,
+                  now: datetime | None = None) -> dict[str, Any]:
     if confirm is not True:
         raise GmailError("CONFIRM_REQUIRED", "Review the email and confirm to send it", 400)
     acct = send_account_for(db, user)
     if acct is None or not acct.oauth_refresh_token_enc or acct.status != "connected":
         raise GmailError("GMAIL_SEND_NOT_CONNECTED", "Connect Gmail for sending first", 409)
+    # Creating a reply inbox can commit and expire ORM state. Send with the credentials checked here.
+    gmail_address = acct.email_address
+    refresh_token_enc = acct.oauth_refresh_token_enc
+    if expected_sender is not None and expected_sender.strip().lower() != gmail_address.lower():
+        raise GmailError("GMAIL_SENDER_CHANGED", "The Gmail account changed. Review the sender before sending.", 409)
     to = _clean_header(to, "Recipient", 254).lower()
     if not _ADDRESS.match(to):
         raise GmailError("INVALID_EMAIL", "Recipient email address is invalid", 422)
-    if to == acct.email_address.lower() or to.endswith("@" + (settings.inbox_domain or "-").lower()):
+    if to == gmail_address.lower() or to.endswith("@" + (settings.inbox_domain or "-").lower()):
         raise GmailError("INVALID_EMAIL", "Choose a recipient other than yourself", 422)
     subject = _clean_header(subject, "Subject", MAX_SUBJECT)
     body = (body or "").strip()
@@ -177,10 +183,10 @@ def send_outreach(db: Session, user: User, *, to: str, subject: str, body: str, 
     if sent_last_day(db, user, now) >= settings.gmail_send_daily_limit:
         raise GmailError("SEND_LIMIT_REACHED", "Daily send limit reached. Try again tomorrow.", 429)
 
-    replies = reply_to_addresses(db, user, application_id, acct.email_address)
-    message_id = make_msgid(domain=acct.email_address.split("@", 1)[1])
+    replies = reply_to_addresses(db, user, application_id, gmail_address)
+    message_id = make_msgid(domain=gmail_address.split("@", 1)[1])
     msg = EmailMessage()
-    msg["From"] = formataddr((_display_name(user), acct.email_address))
+    msg["From"] = formataddr((_display_name(user), gmail_address))
     msg["To"] = to
     msg["Subject"] = subject
     msg["Reply-To"] = ", ".join(replies)
@@ -189,11 +195,13 @@ def send_outreach(db: Session, user: User, *, to: str, subject: str, body: str, 
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
 
     try:
-        access = client.refresh(gs.decrypt_token(acct.oauth_refresh_token_enc))
+        access = client.refresh(gs.decrypt_token(refresh_token_enc))
         sent = client.send_message(access, raw)
     except GmailError as exc:
         if exc.code == "GMAIL_REAUTH_REQUIRED":
-            acct.status, acct.last_error = "needs_reconnect", exc.message
+            (db.query(GmailSendAccount)
+             .filter(GmailSendAccount.user_id == user.id, GmailSendAccount.oauth_refresh_token_enc == refresh_token_enc)
+             .update({"status": "needs_reconnect", "last_error": exc.message}, synchronize_session=False))
             db.commit()
         raise
 
@@ -205,7 +213,7 @@ def send_outreach(db: Session, user: User, *, to: str, subject: str, body: str, 
     mb = db.query(MailboxAccount).filter(MailboxAccount.user_id == user.id, MailboxAccount.provider == ib.PROVIDER).first()
     if mb is not None:  # show it in the Jingalala thread so replies join it
         db.add(InboundRecruiterMessage(
-            mailbox_id=mb.id, application_id=application_id, sender_email=acct.email_address,
+            mailbox_id=mb.id, application_id=application_id, sender_email=gmail_address,
             sender_name=_display_name(user) or None, recipient_email=to, subject=subject[:500],
             snippet=re.sub(r"\s+", " ", body)[:200], body_text=body, classified_intent="OUTBOUND", auto_advanced=False,
             message_id=message_id[:255], thread_id=row.gmail_thread_id or message_id[:255], direction="out",

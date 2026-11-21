@@ -54,3 +54,17 @@ export const COMPANIES = ROWS.split("\n").map((row, i) => {
 export const FOUNDER_COUNTRIES = [...new Set(COMPANIES.map((c) => c.country))].sort();
 export const FOUNDER_INDUSTRIES = [...new Set(COMPANIES.map((c) => c.industry))].sort();
 export const UNLOCK_COST = 5;
+
+// Already unlocked sample contacts for trying the job outreach flow without an account.
+export const DEMO_JOB_CONTACTS = [
+  {
+    id: "demo_kavach", name: "Kavach Security",
+    founders: [{ id: "demo_kavach_founder", name: "Anika Rao", role: "Founder", initials: "AR",
+      email: "anika@kavach-security.example", emailVerified: true }],
+  },
+  {
+    id: "demo_kestrel", name: "Kestrel AI",
+    founders: [{ id: "demo_kestrel_founder", name: "Ravi Shah", role: "Founder", initials: "RS",
+      email: "ravi@kestrel-ai.example", emailVerified: false }],
+  },
+];

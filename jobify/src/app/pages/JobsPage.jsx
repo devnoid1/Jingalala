@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, SlidersHorizontal, Briefcase, MapPin, Sparkles, Upload } from "lucide-react";
+import { Search, SlidersHorizontal, Briefcase, ListChecks, Mail, MapPin, Sparkles, Upload } from "lucide-react";
 import { jobService } from "../../services/jobService.js";
 import { applicationService } from "../../services/applicationService.js";
 import { profileService } from "../../services/profileService.js";
@@ -11,10 +11,12 @@ import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Se
 import { cn } from "../../lib/utils.js";
 import { useMediaQuery, useWindow } from "../../hooks/useWindow.js";
 import JobModal from "../JobModal.jsx";
+import JobOutreach from "../JobOutreach.jsx";
 import { useSearchParams } from "react-router-dom";
 
 const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
 const CARD = 124; // px: a mobile card plus its gap
+const MAX_OUTREACH_JOBS = 10;
 const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
@@ -44,8 +46,17 @@ const mergeList = (current, suggested) => {
 };
 const toDraft = (p) => ({ skills: p.skills.join(", "), targetRoles: p.targetRoles.join(", "), locations: p.locations.join(", "), years: p.yearsOfExperience ?? "" });
 
+function JobCheckbox({ job, checked, disabled, onChange }) {
+  return (
+    <label className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={(event) => event.stopPropagation()}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={() => onChange(job)}
+        aria-label={`Select ${job.title} at ${job.company}`} className="h-4 w-4 accent-brand" />
+    </label>
+  );
+}
+
 export default function JobsPage() {
-  const { toast, mode, base } = useApp();
+  const { toast, mode, base, user: account } = useApp();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filters, setFilters] = useState(EMPTY);
@@ -59,7 +70,19 @@ export default function JobsPage() {
   const desktop = useMediaQuery("(min-width: 1200px)");   // render one layout, not both with one hidden. The table needs 960 px beside the 232 px sidebar; narrower screens get cards
   const [user, setUser] = useState({ saved: [], applied: [] });
   const [detail, setDetail] = useState(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedJobs, setSelectedJobs] = useState([]);
+  const [outreachOpen, setOutreachOpen] = useState(false);
   const [params, setParams] = useSearchParams();
+  const toggleSelection = (job) => setSelectedJobs((jobs) => {
+    if (jobs.some(({ id }) => id === job.id)) return jobs.filter(({ id }) => id !== job.id);
+    return jobs.length < MAX_OUTREACH_JOBS ? [...jobs, job] : jobs;
+  });
+  const jobCheckbox = (job) => {
+    const checked = selectedJobs.some(({ id }) => id === job.id);
+    return <JobCheckbox job={job} checked={checked} disabled={!checked && selectedJobs.length >= MAX_OUTREACH_JOBS} onChange={toggleSelection} />;
+  };
+  const columnCount = selecting ? 8 : 7;
   // Matching profile (live only; demo data already carries match values).
   const live = isLive();
   const [profile, setProfile] = useState(null);
@@ -238,6 +261,9 @@ export default function JobsPage() {
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>
           <SlidersHorizontal className="w-3.5 h-3.5" />Filters{activeCount > 0 && <span className="ml-1 text-[12px] bg-forest text-white rounded-full px-1.5">{activeCount}</span>}
         </Button>
+        <Button variant="outline" aria-pressed={selecting} onClick={() => setSelecting((value) => !value)}>
+          <ListChecks className="h-4 w-4" aria-hidden="true" />{selecting ? "Exit selection" : "Select jobs"}
+        </Button>
       </PageHeader>
 
       {live && profile && !profile.complete && (
@@ -253,19 +279,21 @@ export default function JobsPage() {
       {desktop && <div className="overflow-x-auto">
         <table className="w-full table-fixed text-[13px] min-w-[960px]">
           <caption className="sr-only">Jobs, best matches first by default. Select a row to open the job.</caption>
-          <colgroup><col className="w-[26%]" /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[6%]" /></colgroup>
+          <colgroup>{selecting && <col className="w-12" />}<col className={selecting ? "w-[21%]" : "w-[26%]"} /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[6%]" /></colgroup>
           <thead>
             <tr className="text-left text-[12px] text-muted border-b border-line bg-cream">
+              {selecting && <th scope="col"><span className="sr-only">Select job</span></th>}
               {["Role", "Location", "Experience", "Skills", "Match", "Work mode", ""].map((h, i) => <th key={i} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right whitespace-nowrap">{h || <span className="sr-only">Open</span>}</th>)}
             </tr>
           </thead>
           <tbody>
-            {loading && Array.from({ length: 8 }, (_, i) => <tr key={i}><td colSpan={7} className="px-6 py-3"><Skeleton className="h-8" /></td></tr>)}
-            {win.padTop > 0 && <tr aria-hidden="true" style={{ height: win.padTop }}><td colSpan={7} className="p-0" /></tr>}
+            {loading && Array.from({ length: 8 }, (_, i) => <tr key={i}><td colSpan={columnCount} className="px-6 py-3"><Skeleton className="h-8" /></td></tr>)}
+            {win.padTop > 0 && <tr aria-hidden="true" style={{ height: win.padTop }}><td colSpan={columnCount} className="p-0" /></tr>}
             {rows.slice(win.start, win.end).map((j) => (
               <tr key={j.id} style={{ height: ROW }} className="border-b border-line-soft hover:bg-cream cursor-pointer"
                 onClick={() => open(j)} onMouseEnter={() => warm(j.id)} onFocus={() => warm(j.id)}>
-                <td className="px-4 pl-6">
+                {selecting && <td>{jobCheckbox(j)}</td>}
+                <td className={cn("px-4", !selecting && "pl-6")}>
                   <div className="h-[59px] overflow-hidden flex flex-col justify-center">
                     <div className="flex items-center gap-3">
                       <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={32} src={j.logo} />
@@ -281,7 +309,7 @@ export default function JobsPage() {
                 <td className="px-4 pr-6 text-right"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); open(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></div></div></td>
               </tr>
             ))}
-            {win.padBottom > 0 && <tr aria-hidden="true" style={{ height: win.padBottom }}><td colSpan={7} className="p-0" /></tr>}
+            {win.padBottom > 0 && <tr aria-hidden="true" style={{ height: win.padBottom }}><td colSpan={columnCount} className="p-0" /></tr>}
           </tbody>
         </table>
       </div>}
@@ -290,8 +318,9 @@ export default function JobsPage() {
       {!desktop && <ul className="px-4" style={{ paddingTop: 16 + win.padTop, paddingBottom: 16 + win.padBottom }}>
         {loading && Array.from({ length: 5 }, (_, i) => <li key={i} className="mb-3"><Skeleton className="h-28" /></li>)}
         {rows.slice(win.start, win.end).map((j) => (
-          <li key={j.id} style={{ height: CARD }}>
-            <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
+          <li key={j.id} style={{ height: CARD }} className={selecting ? "flex items-start" : undefined}>
+            {selecting && jobCheckbox(j)}
+            <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full min-w-0 h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} src={j.logo} />
                 <div className="min-w-0 flex-1"><div className="font-medium text-[14px] truncate">{j.title}</div><div className="text-[12.5px] text-muted truncate">{j.company}</div></div>
@@ -312,10 +341,20 @@ export default function JobsPage() {
           action={<Button variant="outline" onClick={() => { setQ(""); setFilters({ ...EMPTY, matchOnly: false }); }}>Clear search and filters</Button>} />
       )}
 
-      <div className="flex items-center justify-between px-4 md:px-6 min-h-[56px] border-t border-line text-[12.5px] text-muted sticky bottom-0 bg-white">
+      {selecting ? (
+        <div className="sticky bottom-0 z-50 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-white px-4 py-2 md:px-6">
+          <p className="text-xs text-muted" aria-live="polite">{selectedJobs.length} of {MAX_OUTREACH_JOBS} jobs selected</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" disabled={!selectedJobs.length} onClick={() => setSelectedJobs([])}>Clear</Button>
+            <Button disabled={!selectedJobs.length} onClick={() => setOutreachOpen(true)}>
+              <Mail className="h-4 w-4" aria-hidden="true" />Draft founder emails
+            </Button>
+          </div>
+        </div>
+      ) : <div className="flex items-center justify-between px-4 md:px-6 min-h-[56px] border-t border-line text-[12.5px] text-muted sticky bottom-0 bg-white">
         <span aria-live="polite">{total !== null ? (total ? `Showing ${rows.length.toLocaleString()} of ${total.toLocaleString()} roles${live ? "" : " (demo data)"}${loadingMore ? " · loading more…" : ""}` : "0 roles") : "Loading…"}</span>
         {win.start > 0 && <Button variant="ghost" size="sm" onClick={win.scrollToTop}>Back to top</Button>}
-      </div>
+      </div>}
 
       <Dialog open={!!profileDraft} onClose={() => setProfileDraft(null)} title="Matching profile" side width={420}
         footer={<>
@@ -377,6 +416,8 @@ export default function JobsPage() {
         </div>
       </Dialog>
 
+      <JobOutreach key={`${mode}:${account?.id || ""}`} open={outreachOpen} onClose={() => setOutreachOpen(false)}
+        onOpenJob={open} jobs={selectedJobs} simulate={!live} />
       {detail && (
         <JobModal job={detail} loading={detail.description === undefined} saved={user.saved.includes(detail.id)} applied={user.applied.includes(detail.id)}
           onClose={close} onSave={() => saveToggle(detail)} onApply={() => apply(detail)} onCopyLink={() => copyLink(detail)}
