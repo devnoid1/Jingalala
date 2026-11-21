@@ -11,5 +11,8 @@
       "ClaudeInChromeDomain(careers.te.com)",
       "ClaudeInChromeDomain(www.adzuna.in)"
     ]
+  },
+  "enabledPlugins": {
+    "unslop@heydamir": true
   }
 }
