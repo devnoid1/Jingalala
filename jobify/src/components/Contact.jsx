@@ -6,14 +6,14 @@ import Reveal from "./ui/Reveal.jsx";
 import { IDENTITY, POLICY, SUPPORT_EMAIL, formatAddress, grievanceEmail, operatorName, phoneHref } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
-const iconBox = "icon-tile !w-10 !h-10 !rounded-xl";
+const iconBox = "icon-tile !w-10 !h-10";
 
 function Row({ icon: Icon, label, children }) {
   return (
     <div className="flex items-start gap-3">
       <div className={iconBox}><Icon className="w-4 h-4" /></div>
       <div>
-        <div className="text-[12.5px] font-medium text-muted">{label}</div>
+        <div className="text-small font-medium text-muted">{label}</div>
         <div className="mt-0.5 font-medium text-ink">{children}</div>
       </div>
     </div>
@@ -72,11 +72,11 @@ export default function Contact({ page = false }) {
   };
 
   const set = (k) => (e) => { setFormData({ ...formData, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
-  const err = (k) => errors[k] && <p id={`contact-${k}-error`} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-deep"><AlertCircle className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />{errors[k]}</p>;
+  const err = (k) => errors[k] && <p id={`contact-${k}-error`} className="mt-1.5 flex items-start gap-1.5 text-small text-danger-deep"><AlertCircle className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />{errors[k]}</p>;
   const a11y = (k) => ({ "aria-invalid": errors[k] ? "true" : undefined, "aria-describedby": errors[k] ? `contact-${k}-error` : undefined, "aria-required": k !== "subject" ? "true" : undefined });
 
   const field =
-    "w-full h-12 px-4 rounded-xl border border-muted bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors";
+    "w-full h-12 px-4 rounded-lg border border-muted bg-white text-body text-ink placeholder:text-muted focus:border-brand outline-none transition-colors";
 
   return (
     <Section id="contact" fullWidth className={cn("band", page ? "!pt-10 md:!pt-16" : "band-quiet")}>
@@ -85,11 +85,11 @@ export default function Contact({ page = false }) {
         <div className="lg:col-span-5 flex flex-col text-left">
           <Reveal>
             <Heading className="font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : "Get in touch."}</Heading>
-            <p className="mt-5 font-body text-[16px] text-ink-2 leading-relaxed max-w-[440px]">
+            <p className="mt-5 font-body text-body-lg text-ink-2 leading-relaxed max-w-[440px]">
               {contact.description}
             </p>
 
-            <div className="mt-8 space-y-4 text-[14px] font-body">
+            <div className="mt-8 space-y-4 text-ui font-body">
               <Row icon={Mail} label="Support email">
                 <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center min-h-[44px] hover:underline">{SUPPORT_EMAIL}</a>
               </Row>
@@ -119,7 +119,7 @@ export default function Contact({ page = false }) {
               )}
             </div>
 
-            <p className="mt-8 text-[13px] text-muted font-body leading-relaxed max-w-[420px]">
+            <p className="mt-8 text-small text-muted font-body leading-relaxed max-w-[420px]">
               For a billing problem or a cancellation, include the email you paid with and your receipt. All payments are final and non-refundable; see our{" "}
               <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>{" "}
               and <Link to="/support" className="link">Customer Support</Link> page.
@@ -131,7 +131,7 @@ export default function Contact({ page = false }) {
         <div className="lg:col-span-7 card-quiet p-6 sm:p-9 text-left">
           <form onSubmit={handleSubmit} noValidate className="space-y-4 font-body">
             <div>
-              <label htmlFor="contact-name" className="block text-[13px] font-medium text-ink mb-1.5">
+              <label htmlFor="contact-name" className="block text-small font-medium text-ink mb-1.5">
                 Full name <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
               <input id="contact-name" type="text" autoComplete="name" value={formData.name} {...a11y("name")}
@@ -140,7 +140,7 @@ export default function Contact({ page = false }) {
             </div>
 
             <div>
-              <label htmlFor="contact-email" className="block text-[13px] font-medium text-ink mb-1.5">
+              <label htmlFor="contact-email" className="block text-small font-medium text-ink mb-1.5">
                 Email address <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
               <input id="contact-email" type="email" autoComplete="email" value={formData.email} {...a11y("email")}
@@ -149,25 +149,25 @@ export default function Contact({ page = false }) {
             </div>
 
             <div>
-              <label htmlFor="contact-subject" className="block text-[13px] font-medium text-ink mb-1.5">Subject</label>
+              <label htmlFor="contact-subject" className="block text-small font-medium text-ink mb-1.5">Subject</label>
               <input id="contact-subject" type="text" value={formData.subject}
                 onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, cancellation or account" className={field} />
             </div>
 
             <div>
-              <label htmlFor="contact-message" className="block text-[13px] font-medium text-ink mb-1.5">
+              <label htmlFor="contact-message" className="block text-small font-medium text-ink mb-1.5">
                 Message <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
               <textarea id="contact-message" rows={4} value={formData.message} {...a11y("message")}
                 onChange={set("message")} placeholder="How can we help?"
-                className="w-full p-4 rounded-xl border border-muted bg-white text-[15px] text-ink placeholder:text-muted focus:border-brand outline-none transition-colors resize-y" />
+                className="w-full p-4 rounded-lg border border-muted bg-white text-body text-ink placeholder:text-muted focus:border-brand outline-none transition-colors resize-y" />
               {err("message")}
             </div>
 
             {status.message && (
               <div role="status" aria-live="polite"
                 className={cn(
-                  "p-3 rounded-lg text-[13px] font-medium flex items-start gap-2",
+                  "p-3 rounded-lg text-small font-medium flex items-start gap-2",
                   status.type === "success" && "bg-success-soft text-success-deep",
                   status.type === "error" && "bg-danger-soft text-danger-deep",
                   status.type === "loading" && "bg-cream-2 text-muted"
@@ -183,7 +183,7 @@ export default function Contact({ page = false }) {
               <span>{isSubmitting ? "Opening your email app…" : "Open in my email app"}</span>
               <Send className="w-4 h-4" />
             </button>
-            <p className="text-[12px] text-muted text-center">Nothing is sent from this page. Your email app opens with the message filled in, and you press Send there.</p>
+            <p className="text-caption text-muted text-center">Nothing is sent from this page. Your email app opens with the message filled in, and you press Send there.</p>
           </form>
         </div>
       </div>

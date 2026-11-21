@@ -58,19 +58,19 @@ export default function InboxPanel({ open, onClose, sending, onChanged }) {
         </div>
       ) : current ? <Button variant="ghost" onClick={() => setCurrent(null)}><ArrowLeft className="w-3.5 h-3.5" />Back</Button> : null}>
       {current ? (
-        <article className="flex flex-col gap-3 text-[13.5px]">
-          <div className="text-[12.5px] text-muted">
+        <article className="flex flex-col gap-3 text-ui">
+          <div className="text-small text-muted">
             <div><span className="font-medium text-ink">{current.from.name || current.from.email}</span>{current.from.name && ` <${current.from.email}>`}</div>
             <div>To {current.to} · {fmt(current.receivedAt)}</div>
           </div>
           {current.senderVerified === false && (
-            <div className="flex items-start gap-2 rounded-lg bg-warning-soft text-warning-deep px-3 py-2 text-[12.5px]">
+            <div className="flex items-start gap-2 rounded-lg bg-warning-soft text-warning-deep px-3 py-2 text-small">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />The sender couldn’t be verified, so this email didn’t move any card. Be careful with links.
             </div>
           )}
           {current.movedTo && <Badge tone="success">Moved card to {STAGE_LABEL[current.movedTo] || current.movedTo}</Badge>}
           <pre className="whitespace-pre-wrap font-sans leading-relaxed">{current.body}</pre>
-          {current.direction === "in" && !sending && <p className="text-[12px] text-muted">Replying from Jingalala isn’t available yet. Reply from your own email for now.</p>}
+          {current.direction === "in" && !sending && <p className="text-caption text-muted">Replying from Jingalala isn’t available yet. Reply from your own email for now.</p>}
         </article>
       ) : items === null ? (
         <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}</div>
@@ -83,13 +83,13 @@ export default function InboxPanel({ open, onClose, sending, onChanged }) {
               <button type="button" onClick={() => openMessage(m)} className="w-full text-left py-3 px-1 hover:bg-cream-2 rounded-lg">
                 <div className="flex items-center gap-2">
                   {m.direction === "in" && !m.read && <span className="w-2 h-2 rounded-full bg-info-deep" aria-label="Unread" />}
-                  <span className={cn("text-[13px] truncate", m.direction === "in" && !m.read && "font-semibold")}>
+                  <span className={cn("text-small truncate", m.direction === "in" && !m.read && "font-semibold")}>
                     {m.direction === "out" ? `To ${m.to}` : m.from.name || m.from.email}
                   </span>
-                  <span className="ml-auto text-[12px] text-muted shrink-0">{fmt(m.receivedAt)}</span>
+                  <span className="ml-auto text-caption text-muted shrink-0">{fmt(m.receivedAt)}</span>
                 </div>
-                <div className={cn("text-[13px] truncate", m.direction === "in" && !m.read ? "text-ink" : "text-ink-2")}>{m.subject}</div>
-                <div className="text-[12px] text-muted truncate">{m.snippet}</div>
+                <div className={cn("text-small truncate", m.direction === "in" && !m.read ? "text-ink" : "text-ink-2")}>{m.subject}</div>
+                <div className="text-caption text-muted truncate">{m.snippet}</div>
                 <div className="flex gap-1.5 mt-1">
                   {m.movedTo && <Badge tone="success">→ {STAGE_LABEL[m.movedTo] || m.movedTo}</Badge>}
                   {m.senderVerified === false && <Badge tone="warning">Unverified sender</Badge>}

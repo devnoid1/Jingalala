@@ -146,20 +146,20 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
                 </Button>
               )}
           </div>
-          <span className="text-[12px] text-muted flex items-center gap-1.5 justify-end"><ShieldCheck className="w-3.5 h-3.5" />{simulate ? "Demo messages stay here." : "Nothing is sent unless you press Send."}</span>
+          <span className="text-caption text-muted flex items-center gap-1.5 justify-end"><ShieldCheck className="w-3.5 h-3.5" />{simulate ? "Demo messages stay here." : "Nothing is sent unless you press Send."}</span>
         </div>
       )}>
       {conn === null ? <p role="status" className="text-sm text-muted">Loading email options…</p> : (
-        <div className="flex flex-col gap-3 text-[13.5px]">
-          <p className="text-[12.5px] text-muted">
+        <div className="flex flex-col gap-3 text-ui">
+          <p className="text-small text-muted">
             {simulate ? "This draft uses sample data. The send step is a simulation." : connected
               ? `From ${conn.email}. Send from my Gmail sets this Gmail and your Jingalala inbox, when available, as reply addresses. Limit ${conn.dailyLimit} emails per day.`
               : "Emails go out from your own mailbox, so they look like they come from you. Use Open in Gmail or Copy, or connect Gmail so Jingalala can send for you (send-only; it can’t read your mail)."}
             {conn.status === "needs_reconnect" && " Your Gmail access expired, so connect it again to send from Jingalala."}
           </p>
-          {checkingConnection && <p role="status" className="text-[12px] text-muted">Checking your Gmail connection…</p>}
+          {checkingConnection && <p role="status" className="text-caption text-muted">Checking your Gmail connection…</p>}
           {connected && !simulate && (
-            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+            <div className="flex flex-wrap items-center gap-2 text-small">
               {confirmingDisconnect ? (
                 <>
                   <span className="text-muted">Stop Jingalala sending from {conn.email}? This revokes its access at Google.</span>
@@ -171,14 +171,14 @@ export default function ComposeEmail({ open, onClose, application, onSent, initi
               )}
             </div>
           )}
-          {!connected && !simulate && <p className="text-[12px] text-muted">{reviewingDraft && conn.available !== false && "After connecting Gmail, return to this tab to send your draft. "}Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
+          {!connected && !simulate && <p className="text-caption text-muted">{reviewingDraft && conn.available !== false && "After connecting Gmail, return to this tab to send your draft. "}Open in Gmail uses the Google account your browser is signed in to first. If you use several, pick the right one in Gmail or use Copy.</p>}
           <Field label="To" htmlFor={`${fieldId}-to`} hint={recipientNote}><Input id={`${fieldId}-to`} type="email" value={form.to} onChange={set("to")} readOnly={reviewingDraft || busy} placeholder="founder@company.com" autoComplete="off" /></Field>
           <Field label="Subject" htmlFor={`${fieldId}-subject`}><Input id={`${fieldId}-subject`} value={form.subject} onChange={set("subject")} readOnly={busy} maxLength={300} /></Field>
           <Field label="Message" htmlFor={`${fieldId}-body`} hint="Plain text. Write it yourself or edit your draft: only claim what’s true.">
             <Textarea id={`${fieldId}-body`} value={form.body} onChange={set("body")} readOnly={busy} className="min-h-[220px]" maxLength={10000} />
           </Field>
           {(!connected || reviewingDraft) && !simulate && inbox?.address && (
-            <label className="flex items-start gap-2 text-[12.5px] cursor-pointer">
+            <label className="flex items-start gap-2 text-small cursor-pointer">
               <input type="checkbox" className="mt-0.5" checked={track} onChange={(e) => setTrack(e.target.checked)} />
               <span>When you choose Open in Gmail, CC <b className="font-medium break-all">{trackedAddress(inbox.address, application?.id)}</b> so a Reply all reaches your Jingalala inbox.</span>
             </label>

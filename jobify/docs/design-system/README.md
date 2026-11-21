@@ -149,18 +149,35 @@ surface with its own typefaces loaded from Google Fonts, so the CSP still lists 
 
 ### Type scale
 
-| Class | Size (fluid) | Use |
+Display headings are fluid classes; everything else is ONE ten-step scale defined as `--text-*` tokens in `globals.css` (`@theme`).
+Use the token class, never `text-[13.5px]`: a half-pixel or one-off size is a bug. The tokens set the size only (no line height), so a
+paragraph keeps the line height it inherits or sets with `leading-*`. `lib/utils.js` (`cn`) tells `tailwind-merge` that these are font
+sizes; without that it would read `text-small` as a colour and drop it next to `text-muted`.
+
+| Class | Size | Use |
 |---|---|---|
-| `font-display text-hero-h1` | 40 to 72 px | Home hero only |
-| `font-display text-section-h2` | 32 to 56 px | Section and page titles |
-| `font-display text-card-h3` | 21 to 26 px | Card and sub-section titles |
-| `text-[17px]` / `[16px]` | 17 / 16 px | Lead paragraphs |
-| `text-[15px]` / `[14.5px]` | 15 / 14.5 px | Body copy in cards and lists |
-| `text-[13px]` to `[14px]` | 13 to 14 px | Captions, hints, legal footers, nav |
+| `font-display text-hero-h1` | 40 to 72 px (fluid) | Home hero only |
+| `font-display text-section-h2` | 32 to 56 px (fluid) | Section and page titles |
+| `font-display text-card-h3` | 21 to 26 px (fluid) | Card and sub-section titles on the site |
+| `text-display` | 40 px | Prices, one-line statements |
+| `text-figure` | 28 px | Page titles in the app, plan names |
+| `text-heading` | 24 px | Headings inside a page, big figures |
+| `text-title` | 20 px | Card and dialog titles |
+| `text-lead` | 18 px | Lead paragraphs, small display titles |
+| `text-body-lg` | 16 px | Longer reading text, large buttons |
+| `text-body` | 15 px | Running copy in cards and lists |
+| `text-ui` | 14 px | Default interface text: nav, inputs, buttons, table cells |
+| `text-small` | 13 px | Secondary text, compact controls, captions |
+| `text-caption` | 12 px | Counts, badges, field labels, meta |
+
+Nothing in the interface is smaller than 12 px. Tailwind's own `text-xs` (12) and `text-sm` (14) are on the scale and may stay. Not on
+the scale on purpose: the printable résumé (`ResumeDocument.jsx`) and the published portfolio (`portfolio.css`), which are separate surfaces.
+
+Numbers: one format everywhere, `fmtNumber()` in `src/lib/format.js` (en-US grouping, "1,500 AI credits"); never a raw number next to a unit and never `toLocaleString()` without a locale.
 
 Rules: display text is `font-weight: 600` with `-0.03em` to `-0.04em` tracking and balanced wrapping (set once in `.font-display`, so a
 stray `font-bold` cannot override it); body line height is 1.6 to 1.75; paragraphs stay under `--measure` (66 ch; legal text 700 px).
-The display face is not used below 17 px. On the public pages labels are sentence-case Poppins 500 (no small caps, no monospace); the product sidebar keeps its small uppercase section labels.
+The display face is not used below 18 px (`text-lead`). On the public pages labels are sentence-case Poppins 500 (no small caps, no monospace); the product sidebar keeps its small uppercase section labels.
 
 ---
 
@@ -192,10 +209,13 @@ re-crop), not just scaled. Tested widths: 320, 360, 375, 390, 393, 414, 430, 768
 
 | Thing | Value |
 |---|---|
-| Buttons, chips, nav, inputs' action buttons | Pill (`border-radius: 9999px`) |
-| Radius scale | `md` 8 / `lg` 12 / `xl` 16 / `2xl` 24 / `3xl` 32 px (marketing); the product layer uses 6 / 10 / 14 / 18 |
-| Cards | 24 px; stage panel 32 px (24 px on phones); window 24 px (18 on phones); plan card 28 px |
-| Inputs | 12 px radius, 1 px `line-strong` border, `brand` border on focus |
+| Radius scale (one for the site and the app) | `md` 8 / `lg` 10 / `xl` 16 / `2xl` 20 / `3xl` 32 px, tokens in `globals.css` |
+| Buttons, inputs, selects, tabs, segmented controls | `lg`, 10 px (the `.btn` classes and `ui.jsx` `Button`, `Input`, `Select` agree) |
+| Cards (`.card`, plan cards, app panels) | `xl`, 16 px |
+| Dialogs, sheets, the product frame | `2xl`, 20 px |
+| Marketing stage panel | `3xl`, 32 px (`2xl` on phones); the capture inside it is `2xl` |
+| Pills (`rounded-full` / 9999 px) | Only status badges, tags, chips, filter chips, progress bars, switches, dots, number discs and avatars, plus the two floating capsules: the top navigation and the mobile call-to-action bar (a recognisable part of the site's identity; the buttons inside them still use `lg`) |
+| Inputs | 10 px radius, 1 px `line-strong` border (`faint` in the app), `brand` border on focus |
 | Borders | 1 px hairlines in `line`; strong outlines `line-strong`; the featured plan card uses `brand` |
 | Elevation | `--shadow-subtle` (cards on hover, nav), `--shadow-lift` (windows, menus). No blur filters, no glass |
 
@@ -208,28 +228,29 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 
 | Component | Class / file | Definition |
 |---|---|---|
-| **Primary button** | `.btn` | Moss pill, white 500 text, 48 px tall (`.btn-lg` 56 px). Hover `brand-hover`, active moves 1 px |
+| **Primary button** | `.btn` | Moss, 10 px radius, white 500 text, 48 px tall (`.btn-lg` 52 px). Hover `brand-hover`, active moves 1 px |
 | **Soft button** | `.btn .btn-soft` | `brand-100` fill, `brand-deep` text |
 | **Outline button** | `.btn .btn-ghost` | Transparent, `line-strong` border; hover white with an ink border |
 | **On a dark band** | `.btn-on-dark`, `.btn-line-on-dark` | Lime fill with ink text; white outline |
 | **Text link** | `.link` | Ink with a hairline underline that turns moss on hover |
-| **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` | White capsule, 60 px high; current page is a `brand-100` pill; mobile menu is an overlay sheet |
+| **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` | White capsule, 60 px high; links and the current page (`brand-100`) use the 10 px control radius; mobile menu is a 20 px overlay sheet |
 | **Chip** | `.tag-chip` | Small `leaf-soft` tag |
 | **Highlighter** | `.marker` | Lime bar behind the lower part of a phrase; one per heading at most |
 | **Shot** | `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow; on phones it shows the top-left zoomed in |
 | **Stage** | `.stage` (`-quiet`, `-forest`) | The coloured panel a shot sits on |
-| **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 24 px radius, 1 px hairline; hover lifts 2 px |
-| **Icon tile** | `.icon-tile` | 44 px rounded square, `pale` fill, green glyph |
+| **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 16 px radius, 1 px hairline; hover lifts 2 px |
+| **Icon tile** | `.icon-tile` | 44 px square, 10 px radius, `pale` fill, green glyph |
 | **Step numeral** | `.step-n` | 36 px moss disc, white numeral (real text) |
 | **Check disc** | `.tick` | 24 px `pale` disc with a green check; lists of things that are true |
 | **Rows** | `.rows` | Hairline-separated list items inside a card |
-| **Plan card** | `.plan-card` (`components/Pricing.jsx`, shared with `/plans`) | 28 px radius, billing switch, featured card has a moss outline; CTA is a pill |
+| **Plan card** | `.plan-card` (`components/Pricing.jsx`, shared with `/plans`) | 16 px radius, billing switch, featured card has a moss outline; CTA uses the 10 px control radius |
 | **FAQ** | `components/FAQ.jsx` | Native `<details name="faq">`; 64 px rows; a round plus control that rotates |
-| **Form field** | `Contact.jsx` | 48 px inputs, 12 px radius, visible label above, errors in a `danger` notice with an icon |
+| **Form field** | `Contact.jsx` | 48 px inputs, 10 px radius, visible label above, errors in a `danger` notice with an icon |
 | **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, legal row, decorative wordmark (`aria-hidden`) |
-| **Mobile CTA** | `MobileCta.jsx` | Pill bar with price and a green button; appears after the first screen, steps aside near the footer |
-| **Logo** | `PubLogo.jsx` (public), `Logo.jsx` (app) | Moss tile with a white J and a lime tick, Bricolage wordmark; lime tile on dark |
-| **Product shell** | `src/app/DashboardLayout.jsx`, `ui.jsx` | Sidebar, `Button`, `Badge`, `Notice`, credit `.meter`, `.nav-active` bar |
+| **Mobile CTA** | `MobileCta.jsx` | Capsule bar with price and a green 10 px button; appears after the first screen, steps aside near the footer |
+| **Logo** | `components/Logo.jsx` (the one logo: site, sign-in, sidebar, footer) | The mark from `public/favicon.svg`: moss tile, white J, lime tick; Bricolage wordmark with no trailing dot; lime tile on dark. Variants `nav` (30 px tile) and `footer` (36 px) |
+| **Letter avatar** | `ui.jsx` `Avatar` | Six quiet tints from the palette (letter contrast 8.6 to 12.2 : 1) chosen by a stable hash of the company name, with an inset hairline; a real logo replaces it. No rainbow |
+| **Product shell** | `src/app/DashboardLayout.jsx`, `ui.jsx` | Sidebar, `Button`, `Badge`, `Notice`, credit `.meter`, `.nav-active` bar. Each screen sets its tab title from its sidebar label ("Jobs · Jingalala") |
 
 States: every control defines default, hover, focus-visible, active and disabled, and (where it saves data) a loading state. Disabled controls drop to
 60% opacity with a not-allowed cursor; loading buttons keep their size and change their label ("Opening...", "Deleting...").
@@ -316,7 +337,7 @@ says "all payments are final and non-refundable" next to every purchase button.
 4. Run `npm run check` (types, tests, build, pre-render, compliance) and look at the page at 390 px and 1440 px.
 
 Raw hex is allowed only in: the generated brand images (section 10), the Google and LinkedIn sign-in marks (`SignInPage.jsx`, third-party
-brand colours), the categorical company-initial palettes in `ApplicationsPage.jsx` and `src/mocks/` (data, not interface), the published candidate portfolio (`portfolio.css`, `portfolioView.js`: its own palette and typefaces), and the printable
+brand colours), `src/mocks/` (fixture data; the interface no longer reads colours from it, letter avatars use palette tints), the published candidate portfolio (`portfolio.css`, `portfolioView.js`: its own palette and typefaces), and the printable
 résumé (`ResumeDocument.jsx`, which must stay print-safe and neutral).
 
 ### File map

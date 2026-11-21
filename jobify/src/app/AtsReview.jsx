@@ -43,22 +43,22 @@ function ScoreCard({ score, projected }) {
         <Dial value={score.total} caption={projected ? "Now" : "ATS match"} faded={!!projected} />
         {projected && (<><ArrowRight className="w-4 h-4 shrink-0 text-faint" aria-hidden="true" /><Dial value={projected.total} caption="With these pointers" /></>)}
         <div className="min-w-0">
-          <p className="text-[14px] font-semibold">{(projected || score).label} match</p>
-          <p className="text-[12px] text-muted leading-snug">
+          <p className="text-ui font-semibold">{(projected || score).label} match</p>
+          <p className="text-caption text-muted leading-snug">
             {projected ? `Up ${Math.max(0, projected.total - score.total)} points once you use the pointers and fill in the [brackets].` : "How your resume reads against this posting."}
           </p>
         </div>
       </div>
       <ul className="mt-4 space-y-2">
         {score.parts.map((p) => (
-          <li key={p.id} className="grid grid-cols-[118px_1fr_34px] items-center gap-2 text-[12px]">
+          <li key={p.id} className="grid grid-cols-[118px_1fr_34px] items-center gap-2 text-caption">
             <span className="text-muted">{p.label}</span>
             <span className="h-1.5 rounded-full bg-line-soft overflow-hidden" role="presentation"><span className="block h-full rounded-full" style={{ width: `${p.value}%`, background: color(p.value) }} /></span>
             <span className="text-right tabular-nums">{p.value}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[12px] text-muted">An estimate built from this posting’s own words. Real ATS tools differ.</p>
+      <p className="mt-3 text-caption text-muted">An estimate built from this posting’s own words. Real ATS tools differ.</p>
     </section>
   );
 }
@@ -72,21 +72,21 @@ function KeywordsCard({ keywords }) {
   ];
   return (
     <section aria-label="Keywords" className="rounded-xl border border-line bg-white p-4">
-      <h3 className="text-[13px] font-semibold">Keywords from the posting</h3>
+      <h3 className="text-small font-semibold">Keywords from the posting</h3>
       {groups.map(([status, label, tone, hint]) => {
         const items = keywords.filter((k) => k.status === status);
         if (!items.length) return null;
         return (
           <div key={status} className="mt-3">
-            <p className="text-[12px] text-muted mb-1.5">{label} · {items.length}</p>
+            <p className="text-caption text-muted mb-1.5">{label} · {items.length}</p>
             <div className="flex flex-wrap gap-1.5">
               {items.map((k) => (
                 <span key={k.term} title={k.evidence ? `“${k.evidence}”` : k.weight >= 3 ? "A core requirement" : undefined}>
-                  <Badge tone={tone} className={cn("text-[12px]", k.weight >= 3 && "ring-1 ring-inset ring-black/10")}>{k.term}</Badge>
+                  <Badge tone={tone} className={cn("text-caption", k.weight >= 3 && "ring-1 ring-inset ring-black/10")}>{k.term}</Badge>
                 </span>
               ))}
             </div>
-            {hint && <p className="mt-1.5 text-[12px] text-muted">{hint}</p>}
+            {hint && <p className="mt-1.5 text-caption text-muted">{hint}</p>}
           </div>
         );
       })}
@@ -98,10 +98,10 @@ function ProofCard({ requirements }) {
   if (!requirements?.length) return null;
   return (
     <section aria-label="Where you meet the posting" className="rounded-xl border border-line bg-white p-4">
-      <h3 className="text-[13px] font-semibold">Your proof for each requirement</h3>
+      <h3 className="text-small font-semibold">Your proof for each requirement</h3>
       <ul className="mt-2.5 space-y-2.5">
         {requirements.map((r) => (
-          <li key={r.requirement} className="text-[12px]">
+          <li key={r.requirement} className="text-caption">
             <p className="font-medium text-ink-2">{r.requirement}</p>
             {r.quote
               ? <p className="mt-0.5 text-muted flex gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" aria-hidden="true" /><span><span className="italic">“{r.quote}”</span> <span className="text-faint">· {r.where}</span></span></p>
@@ -118,18 +118,18 @@ function RewriteCard({ p, onCopy, onDismiss }) {
   return (
     <article className={cn("rounded-xl border bg-white p-4", applied ? "border-brand-200" : "border-line")}>
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[12px] font-medium text-ink-2 mr-1">{p.title}</span>
-        {p.issues?.map((i) => <Badge key={i} tone="neutral" className="text-[11px]">{i}</Badge>)}
+        <span className="text-caption font-medium text-ink-2 mr-1">{p.title}</span>
+        {p.issues?.map((i) => <Badge key={i} tone="neutral" className="text-caption">{i}</Badge>)}
       </div>
-      <p className="mt-3 text-[12px] font-medium text-muted">Your line</p>
-      <p className="text-[13px] text-muted leading-relaxed">{p.original}</p>
+      <p className="mt-3 text-caption font-medium text-muted">Your line</p>
+      <p className="text-small text-muted leading-relaxed">{p.original}</p>
       <div className="mt-2.5 rounded-lg bg-success-soft border border-line p-3">
-        <p className="text-[12px] font-medium text-success-deep">Stronger version</p>
-        <p className="mt-0.5 text-[14px] text-ink leading-relaxed"><Highlighted text={p.suggestion} keywords={p.keywords} /></p>
+        <p className="text-caption font-medium text-success-deep">Stronger version</p>
+        <p className="mt-0.5 text-ui text-ink leading-relaxed"><Highlighted text={p.suggestion} keywords={p.keywords} /></p>
       </div>
-      {p.why && <p className="mt-2 text-[12px] text-muted">{p.why}</p>}
-      {p.speaksTo && <p className="mt-1 text-[12px] text-muted">Answers: “{p.speaksTo}”</p>}
-      {p.placeholders?.length > 0 && <p className="mt-1 text-[12px] text-warning-deep">Put your real number in {p.placeholders.join(", ")}, or delete it. Never guess.</p>}
+      {p.why && <p className="mt-2 text-caption text-muted">{p.why}</p>}
+      {p.speaksTo && <p className="mt-1 text-caption text-muted">Answers: “{p.speaksTo}”</p>}
+      {p.placeholders?.length > 0 && <p className="mt-1 text-caption text-warning-deep">Put your real number in {p.placeholders.join(", ")}, or delete it. Never guess.</p>}
       <div className="mt-3 flex items-center gap-2">
         <Button size="sm" variant={applied ? "outline" : "primary"} onClick={() => onCopy(p)}>{applied ? <><Check className="w-3.5 h-3.5" />Copied</> : <><Copy className="w-3.5 h-3.5" />Copy line</>}</Button>
         {!applied && <Button size="sm" variant="ghost" onClick={() => onDismiss(p)}>Not for me</Button>}
@@ -145,9 +145,9 @@ function TipCard({ p, onDone, onDismiss, doneLabel = "Mark done" }) {
     <article className={cn("rounded-xl border bg-white p-4 flex gap-3", done ? "border-brand-200" : "border-line")}>
       <span className="w-8 h-8 shrink-0 rounded-lg bg-cream-2 flex items-center justify-center"><Icon className="w-4 h-4 text-ink-2" aria-hidden="true" /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold">{p.title}</p>
-        {p.original && <p className="mt-1 text-[12.5px] text-muted italic">“{p.original}”</p>}
-        <p className="mt-1 text-[12.5px] text-ink-2 leading-relaxed">{p.text}</p>
+        <p className="text-small font-semibold">{p.title}</p>
+        {p.original && <p className="mt-1 text-small text-muted italic">“{p.original}”</p>}
+        <p className="mt-1 text-small text-ink-2 leading-relaxed">{p.text}</p>
         {(onDone || onDismiss) && (
           <div className="mt-2 flex gap-2">
             {onDone && <Button size="sm" variant="outline" onClick={() => onDone(p)} disabled={done}>{done ? <><Check className="w-3.5 h-3.5" />Done</> : doneLabel}</Button>}
@@ -174,12 +174,12 @@ export function AtsTeaser({ jobId, base }) {
   const present = (d?.keywords || []).filter((k) => k.status === "present").length;
   return (
     <div className="rounded-xl border border-line p-4">
-      <h4 className="text-[13px] font-semibold flex items-center gap-1.5"><FileSearch className="w-3.5 h-3.5" aria-hidden="true" />Your resume for this job</h4>
+      <h4 className="text-small font-semibold flex items-center gap-1.5"><FileSearch className="w-3.5 h-3.5" aria-hidden="true" />Your resume for this job</h4>
       {!d && !failed && <div className="mt-3 flex gap-3 items-center" aria-busy="true"><Skeleton className="w-[60px] h-[60px] !rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/2" /></div></div>}
       {(failed || (d && !d.usable)) && (
         <>
-          <p className="mt-1.5 text-[12.5px] text-muted">{failed ? "Open your resume check to see how it scores against this posting." : "Upload your resume to see how it scores against this posting, and get pointers to raise it. Your resume and its format stay yours."}</p>
-          <Link to={failed ? go : `${base}/resume`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover">{failed ? "Check my resume" : "Add my resume"}</Link>
+          <p className="mt-1.5 text-small text-muted">{failed ? "Open your resume check to see how it scores against this posting." : "Upload your resume to see how it scores against this posting, and get pointers to raise it. Your resume and its format stay yours."}</p>
+          <Link to={failed ? go : `${base}/resume`} className="inline-flex mt-3 h-8 px-3 items-center rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover">{failed ? "Check my resume" : "Add my resume"}</Link>
         </>
       )}
       {d?.usable && (
@@ -187,17 +187,17 @@ export function AtsTeaser({ jobId, base }) {
           <div className="mt-3 flex items-center gap-4">
             <Dial value={d.score.total} size={60} />
             <div className="min-w-0">
-              <p className="text-[13px] font-medium">{d.score.label} ATS match</p>
-              <p className="text-[12px] text-muted">{d.keywords.length ? `${present} of ${d.keywords.length} posting keywords are in your lines.` : "Checked against this posting’s wording."}</p>
+              <p className="text-small font-medium">{d.score.label} ATS match</p>
+              <p className="text-caption text-muted">{d.keywords.length ? `${present} of ${d.keywords.length} posting keywords are in your lines.` : "Checked against this posting’s wording."}</p>
             </div>
           </div>
           {gaps.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {gaps.map((k) => <Badge key={k.term} tone={k.status === "skills" ? "warning" : "neutral"} className="text-[12px]">{k.term}{k.status === "skills" ? " · in Skills only" : ""}</Badge>)}
+              {gaps.map((k) => <Badge key={k.term} tone={k.status === "skills" ? "warning" : "neutral"} className="text-caption">{k.term}{k.status === "skills" ? " · in Skills only" : ""}</Badge>)}
             </div>
           )}
-          <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
-          <p className="mt-2 text-[12px] text-muted">Free check. Pointers improve the lines you already have; your resume’s format never changes.</p>
+          <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
+          <p className="mt-2 text-caption text-muted">Free check. Pointers improve the lines you already have; your resume’s format never changes.</p>
         </>
       )}
     </div>
@@ -290,8 +290,8 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
   if (!usable || (preview?.usable === false && !preview.failed && !review)) {
     return (
       <div className="max-w-[768px] mx-auto rounded-2xl border border-line p-5">
-        <h2 className="text-[15px] font-semibold">First, your resume</h2>
-        <p className="mt-1.5 text-[13px] text-muted">Upload your resume once. We’ll score it against {job ? `${job.title} at ${company}` : "this job"} and show exactly which lines to strengthen. Your resume and its format stay as they are.</p>
+        <h2 className="text-body font-semibold">First, your resume</h2>
+        <p className="mt-1.5 text-small text-muted">Upload your resume once. We’ll score it against {job ? `${job.title} at ${company}` : "this job"} and show exactly which lines to strengthen. Your resume and its format stay as they are.</p>
         <Button className="mt-4" onClick={onEditProfile}>Add my resume</Button>
       </div>
     );
@@ -303,35 +303,35 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
         {score && <ScoreCard score={score} projected={review?.projected} />}
         <KeywordsCard keywords={keywords} />
         <BusyNotice busy={busyNotice} onClear={clearBusy} />
-        {stalled && <p role="alert" className="text-[12.5px] text-warning-deep rounded-xl border border-line bg-white p-4">{STALLED}</p>}
+        {stalled && <p role="alert" className="text-small text-warning-deep rounded-xl border border-line bg-white p-4">{STALLED}</p>}
         {!review && !working && (
           <section className="rounded-xl border border-line bg-white p-5">
-            <h2 className="text-[15px] font-semibold">Make your resume land for {job ? job.title : "this job"}</h2>
-            <p className="mt-1.5 text-[13px] text-muted leading-relaxed">
+            <h2 className="text-body font-semibold">Make your resume land for {job ? job.title : "this job"}</h2>
+            <p className="mt-1.5 text-small text-muted leading-relaxed">
               We read every line of your resume against this posting and rewrite the ones that matter most: stronger openings, the posting’s keywords where your work really shows them, and a slot for each number only you know. Nothing gets added that your resume doesn’t already say, and your format stays yours.
             </p>
-            {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{state.task.error}</p>}
+            {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-small text-danger-deep">{state.task.error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button onClick={() => start(false)}><Sparkles className="w-3.5 h-3.5" />Get my pointers · {costs.review} credits</Button>
-              <span className="text-[12px] text-muted">Credits are restored if no line can be improved.</span>
+              <span className="text-caption text-muted">Credits are restored if no line can be improved.</span>
             </div>
-            <p className="mt-3 text-[12px] text-muted">Your resume lines and this posting are sent to an AI model to write the suggestions. Nothing is sent to {company}.</p>
+            <p className="mt-3 text-caption text-muted">Your resume lines and this posting are sent to an AI model to write the suggestions. Nothing is sent to {company}.</p>
           </section>
         )}
 
         {working && (
-          <p role="status" className="flex items-start gap-2.5 text-[13px] text-muted rounded-xl border border-line bg-white p-5">
+          <p role="status" className="flex items-start gap-2.5 text-small text-muted rounded-xl border border-line bg-white p-5">
             <Loader2 className="w-4 h-4 mt-0.5 motion-safe:animate-spin shrink-0" />
             <span>
               Reading your lines against the posting and rewriting the ones that matter. Every suggestion is checked so it adds nothing your resume doesn’t say. This usually takes under a minute.
-              {queueText(state?.task) && <span className="block mt-1 text-[12px]">{queueText(state?.task)}</span>}
+              {queueText(state?.task) && <span className="block mt-1 text-caption">{queueText(state?.task)}</span>}
             </span>
           </p>
         )}
 
         {!review && !working && preview?.tips?.length > 0 && (
           <>
-            <h3 className="mt-2 text-[13px] font-semibold text-muted">Free pointers</h3>
+            <h3 className="mt-2 text-small font-semibold text-muted">Free pointers</h3>
             {preview.tips.map((p) => <TipCard key={p.id} p={p} />)}
           </>
         )}
@@ -339,23 +339,23 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
         {review && (
           <>
             <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="text-[15px] font-semibold flex-1 min-w-[200px]">
+              <h2 className="text-body font-semibold flex-1 min-w-[200px]">
                 {rewrites.length ? `${rewrites.length} ${rewrites.length === 1 ? "line" : "lines"} to strengthen` : "Pointers for this job"}
-                <span className="block text-[12px] font-normal text-muted">Copy a line, paste it over the same line in your resume, and fill in any [brackets].</span>
+                <span className="block text-caption font-normal text-muted">Copy a line, paste it over the same line in your resume, and fill in any [brackets].</span>
               </h2>
               <Button size="sm" variant="outline" disabled={working} onClick={() => start(true)}><RefreshCw className="w-3.5 h-3.5" />Run again · {costs.review}</Button>
             </div>
-            {state?.task?.reply && state.task.refunded && <p role="status" className="text-[12.5px] text-muted">{state.task.reply}</p>}
+            {state?.task?.reply && state.task.refunded && <p role="status" className="text-small text-muted">{state.task.reply}</p>}
             {visible.map((p) => (p.kind === "rewrite"
               ? <RewriteCard key={p.id} p={p} onCopy={copy} onDismiss={(x) => mark(x, "dismissed")} />
               : <TipCard key={p.id} p={p} onDone={(x) => mark(x, "applied")} onDismiss={(x) => mark(x, "dismissed")} />))}
             {dismissed.length > 0 && (
-              <button type="button" className="self-start text-[12px] text-muted underline underline-offset-2" onClick={() => setShowDismissed(!showDismissed)}>
+              <button type="button" className="self-start text-caption text-muted underline underline-offset-2" onClick={() => setShowDismissed(!showDismissed)}>
                 {showDismissed ? "Hide" : "Show"} {dismissed.length} dismissed
               </button>
             )}
             {showDismissed && dismissed.map((p) => <TipCard key={p.id} p={{ ...p, text: p.suggestion || p.text }} onDone={(x) => mark(x, "open")} doneLabel="Bring back" />)}
-            <p className="text-[12px] text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what’s true. Nothing is sent to {company}.</p>
+            <p className="text-caption text-muted">Suggestions only use what your resume already says. Interviewers ask about every keyword, so keep only what’s true. Nothing is sent to {company}.</p>
           </>
         )}
         <ProofCard requirements={review?.requirements} />

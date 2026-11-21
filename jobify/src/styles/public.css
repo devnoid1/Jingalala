@@ -1,7 +1,7 @@
 /*
  * Public-site layer ("Paper & Moss"). Loaded only by PublicRoutes.jsx and scoped to `.pub`, the wrapper of every public
  * page (PublicLayout). It holds STRUCTURE and COMPONENT shapes for the marketing and policy pages: containers, bands,
- * the floating pill navigation, pill buttons, window-framed product shots, cards, plan cards, reading layout.
+ * the floating navigation capsule, buttons (10 px radius, same as the app), window-framed product shots, cards, plan cards, reading layout.
  *
  * Colour is NOT defined here. There is one palette for the whole product (the @theme tokens in globals.css), so a
  * button on the pricing page and a button inside the app are the same green. Never put a hex in this file.
@@ -35,13 +35,13 @@
 /* ---- controls ----------------------------------------------------------------------------------------------------- */
 .pub .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px;
-  border-radius: 9999px; border: 1px solid var(--color-brand); background: var(--color-brand); color: var(--color-paper);
-  font-family: var(--font-sans); font-size: 15px; font-weight: 500; line-height: 1; letter-spacing: 0.005em; text-decoration: none; text-align: center;
+  border-radius: var(--radius-lg); border: 1px solid var(--color-brand); background: var(--color-brand); color: var(--color-paper);
+  font-family: var(--font-sans); font-size: var(--text-body); font-weight: 500; line-height: 1; letter-spacing: 0.005em; text-decoration: none; text-align: center;
   transition: background-color .16s, border-color .16s, color .16s, transform .16s, box-shadow .16s;
 }
 .pub .btn:hover { background: var(--color-brand-hover); border-color: var(--color-brand-hover); }
 .pub .btn:active { transform: translateY(1px); }
-.pub .btn-lg { min-height: 52px; padding: 0 28px; font-size: 16px; }
+.pub .btn-lg { min-height: 52px; padding: 0 28px; font-size: var(--text-body-lg); }
 .pub .btn-soft { background: var(--color-brand-100); border-color: var(--color-brand-100); color: var(--color-brand-deep); }
 .pub .btn-soft:hover { background: var(--color-brand-200); border-color: var(--color-brand-200); color: var(--color-brand-deep); }
 .pub .btn-ghost { background: transparent; color: var(--color-ink); border-color: var(--color-line-strong); }
@@ -64,44 +64,44 @@
   background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 9999px; box-shadow: var(--shadow-subtle);
   transition: border-color .2s, box-shadow .2s;
 }
-.pub .nav-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 9999px; font-size: 14px; font-weight: 400; color: var(--color-ink-2); transition: background-color .15s, color .15s; }
+.pub .nav-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--radius-lg); font-size: var(--text-ui); font-weight: 400; color: var(--color-ink-2); transition: background-color .15s, color .15s; }
 .pub .nav-link:hover { background: var(--color-cream-2); color: var(--color-ink); }
 .pub .nav-link[aria-current="page"] { background: var(--color-brand-100); color: var(--color-brand-deep); font-weight: 500; }
 /* Mobile menu: a sheet that overlays the page under the pill (absolute inside the sticky shell, so it never pushes content). */
 .pub .nav-sheet {
   pointer-events: auto; position: absolute; left: 12px; right: 12px; top: calc(100% - 2px); max-width: var(--container); margin-inline: auto;
-  padding: 8px 20px 20px; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 28px; box-shadow: var(--shadow-lift);
+  padding: 8px 20px 20px; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lift);
   max-height: calc(100dvh - 96px); overflow-y: auto;
 }
 
 /* ---- product shots and stages ------------------------------------------------------------------------------------ */
 /* A real capture of the demo workspace on a coloured stage. No drawn window chrome: the capture itself carries the
    "Demo workspace: sample data only" banner, so it is labelled without decoration. */
-.pub .stage { --pad: clamp(14px, 3.2vw, 40px); position: relative; border-radius: 32px; background: var(--color-leaf); padding: var(--pad); }
+.pub .stage { --pad: clamp(14px, 3.2vw, 40px); position: relative; border-radius: var(--radius-3xl); background: var(--color-leaf); padding: var(--pad); }
 .pub .stage-quiet { background: var(--color-cream-2); }
 .pub .stage-forest { background: var(--color-forest-2); }
 
 .pub .shot { margin: 0; display: grid; justify-items: center; gap: 12px; max-width: 100%; }
-.pub .shot-crop { overflow: hidden; max-width: 100%; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 18px; box-shadow: var(--shadow-lift); }
+.pub .shot-crop { overflow: hidden; max-width: 100%; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lift); }
 .pub .shot-crop img { display: block; width: 100%; height: auto; }
-.pub .shot figcaption { font-size: 13px; line-height: 1.4; color: var(--color-ink); text-align: center; }
+.pub .shot figcaption { font-size: var(--text-small); line-height: 1.4; color: var(--color-ink); text-align: center; }
 
 /* The hero is one screen: the text block, then the product filling what is left and cut at the fold. Phones keep it natural. */
 .pub .hero-wrap { width: 100%; }
 @media (min-width: 640px) {
   .pub .hero { display: flex; flex-direction: column; height: clamp(720px, calc(100svh - 72px), 1400px); overflow: hidden; }
   .pub .hero-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .pub .hero-stage { flex: 1; min-height: 240px; margin-top: 40px; padding-bottom: 0; border-radius: 32px 32px 0 0; overflow: hidden; }
+  .pub .hero-stage { flex: 1; min-height: 240px; margin-top: 40px; padding-bottom: 0; border-radius: var(--radius-3xl) var(--radius-3xl) 0 0; overflow: hidden; }
   .pub .hero-stage .shot { height: 100%; grid-template-rows: minmax(0, 1fr); }
-  .pub .hero-stage .shot-crop { min-height: 0; border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
+  .pub .hero-stage .shot-crop { min-height: 0; border-bottom: 0; border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; box-shadow: none; }
 }
 .pub .hero-stage::after { content: ""; position: absolute; inset: auto 0 0; height: 72px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--color-leaf)); }
 @media (max-width: 639px) { .pub .hero-stage { margin-top: 40px; } .pub .hero-stage::after { display: none; } }
 
 /* Phones: show the top-left of the capture zoomed in, so the UI stays recognisable instead of shrinking to specks. */
 @media (max-width: 639px) {
-  .pub .stage { border-radius: 24px; }
-  .pub .shot-crop { position: relative; width: 100%; aspect-ratio: 4 / 3.2; border-radius: 14px; }
+  .pub .stage { border-radius: var(--radius-2xl); }
+  .pub .shot-crop { position: relative; width: 100%; aspect-ratio: 4 / 3.2; border-radius: var(--radius-xl); }
   .pub .shot-crop img { position: absolute; left: 0; top: 0; width: 190%; max-width: none; }
 }
 
@@ -117,10 +117,10 @@
 .pub .tour-tabs::-webkit-scrollbar { display: none; }
 .pub .tour-tab {
   position: relative; flex: none; display: inline-flex; align-items: baseline; gap: 12px; min-height: 56px; padding: 0 20px;
-  background: none; border: 0; cursor: pointer; font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
+  background: none; border: 0; cursor: pointer; font-family: var(--font-display); font-size: var(--text-title); font-weight: 600; letter-spacing: -0.02em;
   color: var(--color-muted); transition: color .15s;
 }
-.pub .tour-tab > span { font-family: var(--font-sans); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.pub .tour-tab > span { font-family: var(--font-sans); font-size: var(--text-small); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .pub .tour-tab:hover, .pub .tour-tab[aria-selected="true"] { color: var(--color-ink); }
 .pub .tour-tab::after {
   content: ""; position: absolute; left: 20px; right: 20px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--color-brand);
@@ -135,18 +135,18 @@ html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
 @media (prefers-reduced-motion: reduce) { .pub .tour-tab::after { transition: none; } }
 
 /* ---- cards -------------------------------------------------------------------------------------------------------- */
-.pub .card { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 24px; }
-.pub .card-quiet { background: var(--color-cream-2); border: 1px solid var(--color-line-soft); border-radius: 24px; }
+.pub .card { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-xl); }
+.pub .card-quiet { background: var(--color-cream-2); border: 1px solid var(--color-line-soft); border-radius: var(--radius-xl); }
 .pub .card-hover { transition: transform .2s ease, box-shadow .2s ease, border-color .2s; }
 .pub .card-hover:hover { transform: translateY(-2px); box-shadow: var(--shadow-subtle); border-color: var(--color-line-strong); }
 @media (prefers-reduced-motion: reduce) { .pub .card-hover:hover { transform: none; } }
 
 /* Small rounded tile that holds an icon. */
-.pub .icon-tile { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: var(--color-pale); color: var(--color-brand-deep); flex: none; }
+.pub .icon-tile { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-lg); background: var(--color-pale); color: var(--color-brand-deep); flex: none; }
 .pub .on-dark .icon-tile { background: color-mix(in srgb, var(--color-paper) 10%, transparent); color: var(--color-leaf); }
 
 /* Numbered step: a green disc with a white numeral (the numeral is real text, so it reads in order). */
-.pub .step-n { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9999px; background: var(--color-brand); color: var(--color-paper); font-family: var(--font-sans); font-size: 14px; font-weight: 600; flex: none; }
+.pub .step-n { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9999px; background: var(--color-brand); color: var(--color-paper); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; flex: none; }
 .pub .on-dark .step-n { background: var(--color-leaf); color: var(--color-ink); }
 
 /* Check disc (lists of things that are true / included). */
@@ -158,11 +158,11 @@ html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
 
 /* ---- plan cards (components/Pricing.jsx is shared with the signed-in /plans page, so only CSS restyles them) ------- */
 .pub .plan-grid { max-width: none; }
-.pub .plan-card { border-radius: 28px; border-color: var(--color-line); background: var(--color-paper); box-shadow: none; }
+.pub .plan-card { border-radius: var(--radius-xl); border-color: var(--color-line); background: var(--color-paper); box-shadow: none; }
 .pub .plan-card:last-child { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand), var(--shadow-lift); }
 .pub .plan-card [role="switch"] { outline-offset: 2px; }
 .pub .plan-card s { color: var(--color-muted); }
-.pub .plan-card a[href^="/checkout"] { border-radius: 9999px; min-height: 48px; font-weight: 500; }
+.pub .plan-card a[href^="/checkout"] { border-radius: var(--radius-lg); min-height: 48px; font-weight: 500; }
 
 /* Touch targets: links inside the shared plan cards reach 44px on phones. */
 @media (max-width: 639px) {

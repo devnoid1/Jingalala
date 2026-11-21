@@ -33,26 +33,26 @@ export default function SupportPage() {
       <div className="wrap pb-16 md:pb-24 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <a href={`mailto:${SUPPORT_EMAIL}`} className={`${card} ${hover}`}>
           <span className="icon-tile"><Mail className="w-5 h-5" aria-hidden="true" /></span>
-          <div className="mt-5 font-display text-[20px] text-ink">Email</div>
-          <div className="mt-1 font-body text-[14px] text-muted break-all">{SUPPORT_EMAIL}</div>
+          <div className="mt-5 font-display text-title text-ink">Email</div>
+          <div className="mt-1 font-body text-ui text-muted break-all">{SUPPORT_EMAIL}</div>
         </a>
         {IDENTITY.phone ? (
           <a href={phoneHref()} className={`${card} ${hover}`}>
             <span className="icon-tile"><Phone className="w-5 h-5" aria-hidden="true" /></span>
-            <div className="mt-5 font-display text-[20px] text-ink">Phone</div>
-            <div className="mt-1 font-body text-[14px] text-muted">{IDENTITY.phone}</div>
+            <div className="mt-5 font-display text-title text-ink">Phone</div>
+            <div className="mt-1 font-body text-ui text-muted">{IDENTITY.phone}</div>
           </a>
         ) : (
           <Link to="/contact" className={`${card} ${hover}`}>
             <span className="icon-tile"><Mail className="w-5 h-5" aria-hidden="true" /></span>
-            <div className="mt-5 font-display text-[20px] text-ink">Contact form</div>
-            <div className="mt-1 font-body text-[14px] text-muted">Send us a message</div>
+            <div className="mt-5 font-display text-title text-ink">Contact form</div>
+            <div className="mt-1 font-body text-ui text-muted">Send us a message</div>
           </Link>
         )}
         <div className={card}>
           <span className="icon-tile"><Clock className="w-5 h-5" aria-hidden="true" /></span>
-          <div className="mt-5 font-display text-[20px] text-ink">Response time</div>
-          <div className="mt-1 font-body text-[14px] text-muted">
+          <div className="mt-5 font-display text-title text-ink">Response time</div>
+          <div className="mt-1 font-body text-ui text-muted">
             {POLICY.supportResponse.replace(/^./, (c) => c.toUpperCase())}
             {IDENTITY.supportHours && <span className="block">{IDENTITY.supportHours}</span>}
           </div>
@@ -65,9 +65,9 @@ export default function SupportPage() {
           <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4">
             {TOPICS.map(([title, body, link]) => (
               <li key={title} className="card p-6 sm:p-7">
-                <h3 className="font-display text-[22px] leading-tight text-ink">{title}</h3>
-                <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed">{body}</p>
-                {link && <Link to={link[0]} className="link mt-2 inline-flex items-center min-h-[44px] text-[14px]">{link[1]}</Link>}
+                <h3 className="font-display text-title leading-tight text-ink">{title}</h3>
+                <p className="mt-2 font-body text-body text-ink-2 leading-relaxed">{body}</p>
+                {link && <Link to={link[0]} className="link mt-2 inline-flex items-center min-h-[44px] text-ui">{link[1]}</Link>}
               </li>
             ))}
           </ul>
@@ -78,14 +78,14 @@ export default function SupportPage() {
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
           <h2 className="lg:col-span-4 font-display text-title-h2 text-ink">If it is not resolved</h2>
           <div className="lg:col-span-8 max-w-[680px]">
-            <p className="font-body text-[15.5px] text-ink-2 leading-[1.7]">
+            <p className="font-body text-body-lg text-ink-2 leading-[1.7]">
               If a request has not been resolved to your satisfaction, write to us again with the word "Escalation" in the subject.
               {IDENTITY.grievanceOfficer.name
                 ? ` It goes to our grievance officer, ${IDENTITY.grievanceOfficer.name} (${grievanceEmail()}).`
                 : ` It goes to ${grievanceEmail()}.`}{" "}
               We acknowledge complaints within {POLICY.grievanceAckHours} hours and aim to resolve them within {POLICY.grievanceResolveDays} days.
             </p>
-            <p className="mt-4 font-body text-[14.5px] text-muted leading-relaxed">
+            <p className="mt-4 font-body text-body text-muted leading-relaxed">
               Not sure yet? <Link to="/demo/resume" className="link">Open the demo workspace</Link> (sample data, no sign-up) before you pay.
               All payments are final and non-refundable; see the <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>.
             </p>

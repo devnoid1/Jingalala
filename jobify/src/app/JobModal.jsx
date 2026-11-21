@@ -18,15 +18,15 @@ const tone = (v) => (v >= 80 ? "var(--color-success)" : v >= 60 ? "var(--color-w
 function Section({ id, title, hint, children }) {
   return (
     <section id={`job-sec-${id}`} data-sec={id} aria-labelledby={`job-sec-${id}-h`} className="px-6 py-5 border-b border-line-soft last:border-b-0">
-      <h3 id={`job-sec-${id}-h`} className="text-[13px] font-semibold text-ink">{title}</h3>
-      {hint && <p className="text-[12px] text-muted mt-0.5">{hint}</p>}
-      <div className="mt-3 text-[13px] text-ink-2">{children}</div>
+      <h3 id={`job-sec-${id}-h`} className="text-small font-semibold text-ink">{title}</h3>
+      {hint && <p className="text-caption text-muted mt-0.5">{hint}</p>}
+      <div className="mt-3 text-small text-ink-2">{children}</div>
     </section>
   );
 }
 
 const List = ({ items }) => <ul className="space-y-3">{items.map((t, i) => <li key={i} className="leading-relaxed">{t}</li>)}</ul>;
-const Chips = ({ items }) => <div className="flex flex-wrap gap-2">{items.map((s) => <span key={s} className="h-8 px-3 inline-flex items-center rounded-full bg-cream-2 text-[12.5px]">{s}</span>)}</div>;
+const Chips = ({ items }) => <div className="flex flex-wrap gap-2">{items.map((s) => <span key={s} className="h-8 px-3 inline-flex items-center rounded-full bg-cream-2 text-small">{s}</span>)}</div>;
 
 function MatchSection({ job, onSetupMatching }) {
   const d = job.matchDetail;
@@ -41,28 +41,28 @@ function MatchSection({ job, onSetupMatching }) {
   }
   return (
     <div className="space-y-5">
-      <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-medium bg-success-soft text-success-deep">
+      <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-caption font-medium bg-success-soft text-success-deep">
         <Sparkles className="w-3 h-3" aria-hidden="true" />{d.score}% · {d.label}
       </span>
       {d.reasons.length > 0 && (
         <div>
-          <h4 className="text-[13px] font-semibold mb-2">Why this matches</h4>
+          <h4 className="text-small font-semibold mb-2">Why this matches</h4>
           <ul className="space-y-1.5">{d.reasons.map((r) => <li key={r} className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />{r}</li>)}</ul>
         </div>
       )}
-      {d.sharedSkills.length > 0 && <div><h4 className="text-[13px] font-semibold mb-2">Skills you share</h4><Chips items={d.sharedSkills} /></div>}
+      {d.sharedSkills.length > 0 && <div><h4 className="text-small font-semibold mb-2">Skills you share</h4><Chips items={d.sharedSkills} /></div>}
       <div>
-        <h4 className="text-[13px] font-semibold mb-2">Fit signals</h4>
+        <h4 className="text-small font-semibold mb-2">Fit signals</h4>
         <ul className="space-y-2.5">
           {d.signals.map((s) => (
             <li key={s.key} className="grid grid-cols-[110px_1fr_44px] items-center gap-3">
               <span className="text-muted">{s.label}<span> · {s.weight}%</span></span>
               <span className="h-1.5 rounded-full bg-line-soft overflow-hidden" role="presentation"><span className="block h-full rounded-full" style={{ width: `${s.value}%`, background: tone(s.value) }} /></span>
-              <span className="text-right tabular-nums text-[12.5px]">{s.value}%</span>
+              <span className="text-right tabular-nums text-small">{s.value}%</span>
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[12px] text-muted">Each signal is scored from your profile; the weights are what combine into the match.</p>
+        <p className="mt-2 text-caption text-muted">Each signal is scored from your profile; the weights are what combine into the match.</p>
       </div>
     </div>
   );
@@ -135,19 +135,19 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
         className="relative bg-white shadow-xl flex flex-col w-full h-full sm:h-[min(804px,calc(100vh-48px))] sm:max-w-[896px] sm:rounded-2xl overflow-hidden">
         <header className="flex flex-col sm:flex-row sm:items-start gap-4 px-6 pt-6 pb-5 border-b border-line-soft shrink-0">
           <div className="flex items-start gap-4 min-w-0 sm:flex-1">
-            <Avatar label={(job.company || "?")[0]} color={job.companyColor} fg="#fff" square size={72} src={job.logo} className="!rounded-xl" />
+            <Avatar label={(job.company || "?")[0]} seed={job.company} square size={72} src={job.logo} className="!rounded-xl" />
             <div className="min-w-0 flex-1">
-              <h2 className="text-[16px] font-semibold leading-snug">{job.title}</h2>
-              <p className="mt-1 text-[12.5px] text-muted leading-relaxed">{[job.company, job.location, job.experience !== "Not specified" && job.experience, job.salary !== "Not disclosed" && job.salary].filter(Boolean).join(" · ")}</p>
+              <h2 className="text-body-lg font-semibold leading-snug">{job.title}</h2>
+              <p className="mt-1 text-small text-muted leading-relaxed">{[job.company, job.location, job.experience !== "Not specified" && job.experience, job.salary !== "Not disclosed" && job.salary].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
             <Button variant="outline" size="sm" onClick={onCopyLink}><Link2 className="w-3.5 h-3.5" />Copy job link</Button>
-            <Link to={`${base}/interview/${demo ? "demo-1" : job.id}`} className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-[12.5px] font-medium hover:bg-cream-2">Prepare for interview</Link>
+            <Link to={`${base}/interview/${demo ? "demo-1" : job.id}`} className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">Prepare for interview</Link>
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (
               <a href={posting} target="_blank" rel="noopener noreferrer" data-autofocus
-                className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover">
+                className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover">
                 <ExternalLink className="w-3.5 h-3.5" />View posting<span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
@@ -163,8 +163,8 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
           <nav aria-label="Job sections" className="shrink-0 sm:w-[168px] sm:border-r border-b sm:border-b-0 border-line-soft p-3 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto">
             {sections.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
-                className={cn("h-9 px-3 rounded-lg text-[13px] flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-cream-2 font-medium text-ink" : "text-muted hover:bg-cream-2")}>
-                {s.label}{s.n != null && <span className="text-[11px] text-muted">{s.n}</span>}
+                className={cn("h-9 px-3 rounded-lg text-small flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-cream-2 font-medium text-ink" : "text-muted hover:bg-cream-2")}>
+                {s.label}{s.n != null && <span className="text-caption text-muted">{s.n}</span>}
               </button>
             ))}
           </nav>
@@ -191,7 +191,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
               <div className="space-y-3">
                 <AtsTeaser jobId={job.id} base={base} />
                 <FounderContacts job={job} posting={posting} applied={applied} onApply={onApply} />
-                <p className="text-[12px] text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
+                <p className="text-caption text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>
               </div>
             </Section>
           </div>

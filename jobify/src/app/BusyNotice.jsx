@@ -45,14 +45,14 @@ export function BusyNotice({ busy, onClear, className = "" }) {
   const retry = () => { const again = busy.retry; onClear?.(); again?.(); };
   return (
     <div className={`rounded-xl border border-line bg-warning-soft text-warning-deep p-4 max-w-xl ${className}`}>
-      <p role="status" className="flex items-start gap-2 text-[13px] leading-relaxed">
+      <p role="status" className="flex items-start gap-2 text-small leading-relaxed">
         <Clock className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
         <span>{busy.message}</span>
       </p>
       <div className="mt-3 flex items-center gap-3">
         <Button size="sm" variant="outline" onClick={retry} disabled={left > 0}>Try again</Button>
-        <span className="text-[12px]" aria-hidden="true">{left > 0 ? `Available in ${clock(left)}` : "You can try again now"}</span>
-        <button type="button" onClick={onClear} className="ml-auto text-[12px] underline underline-offset-2 hover:no-underline">Dismiss</button>
+        <span className="text-caption" aria-hidden="true">{left > 0 ? `Available in ${clock(left)}` : "You can try again now"}</span>
+        <button type="button" onClick={onClear} className="ml-auto text-caption underline underline-offset-2 hover:no-underline">Dismiss</button>
       </div>
     </div>
   );

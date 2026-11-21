@@ -33,8 +33,8 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
   if (!co) {
     return (
       <div className="rounded-xl border border-line bg-white p-4">
-        <h4 className="text-[13px] font-semibold">Founders at {job.company}</h4>
-        <p className="mt-1 text-[12px] text-muted">
+        <h4 className="text-small font-semibold">Founders at {job.company}</h4>
+        <p className="mt-1 text-caption text-muted">
           {info.failed ? "Couldn’t check right now. Try again in a moment." : "We don’t have founders on file for this company yet."}
         </p>
       </div>
@@ -61,8 +61,8 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
     <div className="rounded-xl border border-line bg-white">
       <div className="flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-[200px] flex-1">
-          <h4 className="text-[13px] font-semibold">Founders at {co.name}</h4>
-          <p className="mt-1 text-[12px] text-muted">{info.hasEmail === false ? "No founder email on file." : "Reach out to the people behind the company. You decide what to send."}</p>
+          <h4 className="text-small font-semibold">Founders at {co.name}</h4>
+          <p className="mt-1 text-caption text-muted">{info.hasEmail === false ? "No founder email on file." : "Reach out to the people behind the company. You decide what to send."}</p>
         </div>
         {!info.unlocked && info.hasEmail !== false && (
           <Button size="sm" variant="outline" onClick={unlock} disabled={busy}><Unlock className="w-3.5 h-3.5" />Show contact details · {info.unlockCost} credits</Button>
@@ -73,18 +73,18 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
           <li key={f.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-cream-2 last:border-0">
             <Avatar label={f.initials} size={32} />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-medium">{f.name}</div>
-              <div className="text-[12px] text-muted">{f.role}</div>
+              <div className="text-small font-medium">{f.name}</div>
+              <div className="text-caption text-muted">{f.role}</div>
               {info.unlocked && (f.email ? (
-                <span className="text-[12px] flex items-center gap-1.5 flex-wrap">
+                <span className="text-caption flex items-center gap-1.5 flex-wrap">
                   <span className="text-info-deep inline-flex items-center gap-1 break-all"><Mail className="w-3 h-3" />
                     {isLive() ? <a href={`mailto:${f.email}`} className="hover:underline">{f.email}</a> : f.email}
                   </span>
-                  {f.emailVerified === false && <span title="This address follows the company’s usual pattern but hasn’t been confirmed. It may bounce."><Badge tone="warning" className="text-[11px]">Unverified</Badge></span>}
+                  {f.emailVerified === false && <span title="This address follows the company’s usual pattern but hasn’t been confirmed. It may bounce."><Badge tone="warning" className="text-caption">Unverified</Badge></span>}
                   <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: `${job.title} at ${job.company}`, body: "" } })}
                     className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
                 </span>
-              ) : <div className="text-[12px] text-muted flex items-center gap-1"><Mail className="w-3 h-3" />{isLive() ? "No email on file" : "No email in demo data"}</div>)}
+              ) : <div className="text-caption text-muted flex items-center gap-1"><Mail className="w-3 h-3" />{isLive() ? "No email on file" : "No email in demo data"}</div>)}
             </div>
             {f.linkedin && <a href={f.linkedin} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on LinkedIn`} className="w-7 h-7 max-md:w-11 max-md:h-11 rounded-md bg-info-soft text-info-deep flex items-center justify-center"><Linkedin className="w-3.5 h-3.5" /></a>}
           </li>
@@ -92,10 +92,10 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
       </ul>
       {info.unlocked && (
         <div className="flex flex-wrap items-center gap-2 border-t border-line-soft px-4 py-3">
-          <span className="mr-auto text-[12px] text-muted">Email a founder, then apply.</span>
+          <span className="mr-auto text-caption text-muted">Email a founder, then apply.</span>
           {posting && (
             <a href={posting} target="_blank" rel="noopener noreferrer"
-              className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-[12.5px] font-medium hover:bg-brand-hover">
+              className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover">
               <ExternalLink className="w-3.5 h-3.5" />Go to the application<span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}

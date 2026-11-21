@@ -43,7 +43,7 @@ export function ProgressBar({ sections, current, fraction, overall }) {
               <div className="h-[3px] rounded-full bg-line overflow-hidden">
                 <div className="h-full w-full origin-left bg-ink transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${pct / 100})` }} />
               </div>
-              <div className={cn("mt-1.5 flex items-center gap-1 text-[12px] leading-none truncate", last && "justify-end", i === current ? "text-ink font-medium" : "text-muted")}>
+              <div className={cn("mt-1.5 flex items-center gap-1 text-caption leading-none truncate", last && "justify-end", i === current ? "text-ink font-medium" : "text-muted")}>
                 {i < current && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
                 <span className="truncate">{s.label}</span>
                 {i < current && <span className="sr-only"> (done)</span>}
@@ -61,14 +61,14 @@ export function Question({ title, hint, headingRef, children }) {
   return (
     <div>
       <Mascot />
-      <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-[20px] leading-[1.4] font-medium text-ink outline-none">{title}</h1>
-      {hint && <p className="mt-2 text-[14px] leading-[1.55] text-muted">{hint}</p>}
+      <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-title leading-[1.4] font-medium text-ink outline-none">{title}</h1>
+      {hint && <p className="mt-2 text-ui leading-[1.55] text-muted">{hint}</p>}
       {children}
     </div>
   );
 }
 
-const base = "h-9 rounded-md px-4 text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const base = "h-9 rounded-md px-4 text-ui font-medium inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /**
  * Bottom action bar. `onBack` hides Back when absent; `onSkip` adds a Skip; `next` = { label, disabled, busy }.
@@ -102,7 +102,7 @@ export function TextCard({ value, onChange, placeholder, label, maxLength = 300,
   return (
     <textarea aria-label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} data-autofocus={autoFocus ? "" : undefined}
       value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} rows={rows}
-      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-[14px] leading-[1.5] text-ink placeholder:text-muted outline-none transition-colors", PAPER, error ? "border-danger-deep" : "border-muted")} />
+      className={cn("mt-5 w-full resize-none rounded-lg border p-3.5 text-ui leading-[1.5] text-ink placeholder:text-muted outline-none transition-colors", PAPER, error ? "border-danger-deep" : "border-muted")} />
   );
 }
 
@@ -111,7 +111,7 @@ export function SuggestionChips({ items, onPick, isActive }) {
     <div className="mt-3 flex flex-wrap gap-2">
       {items.map((x) => (
         <button key={x} type="button" onClick={() => onPick(x)} aria-pressed={isActive ? isActive(x) : undefined}
-          className={cn("h-7 rounded-full border px-3 text-[12px] text-ink-2 transition-colors hover:bg-white hover:border-line-strong", LINE, isActive?.(x) ? "bg-white border-ink text-ink" : "")}>
+          className={cn("h-7 rounded-full border px-3 text-caption text-ink-2 transition-colors hover:bg-white hover:border-line-strong", LINE, isActive?.(x) ? "bg-white border-ink text-ink" : "")}>
           {x}
         </button>
       ))}
@@ -124,18 +124,18 @@ export function PhoneField({ iso, national, onChange, error, onBlur, errorId }) 
   const c = COUNTRIES.find((x) => x[0] === iso) || COUNTRIES[0];
   return (
     <div className={cn("mt-5 flex h-11 rounded-lg border transition-colors focus-within:outline-2 focus-within:outline-ink focus-within:outline-offset-[3px]", PAPER, error ? "border-danger-deep" : LINE)}>
-      <label className={cn("relative flex items-center gap-1 pl-3 pr-2 border-r cursor-pointer text-[13px] text-ink-2", LINE)}>
+      <label className={cn("relative flex items-center gap-1 pl-3 pr-2 border-r cursor-pointer text-small text-ink-2", LINE)}>
         <span aria-hidden="true" className="font-medium">{c[0]}</span>
         <ChevronsUpDown className="w-3 h-3 text-muted" aria-hidden="true" />
         <select aria-label="Country code" value={c[0]} onChange={(e) => onChange({ iso: e.target.value, national })} className="absolute inset-0 w-full opacity-0 cursor-pointer focus-visible:outline-none!">
           {COUNTRIES.map(([i, name, dial]) => <option key={i} value={i}>{name} (+{dial})</option>)}
         </select>
       </label>
-      <span aria-hidden="true" className="flex items-center pl-3 text-[14px] text-ink-2">+{c[2]}</span>
+      <span aria-hidden="true" className="flex items-center pl-3 text-ui text-ink-2">+{c[2]}</span>
       <input type="tel" inputMode="tel" autoComplete="tel-national" data-autofocus="" aria-label="WhatsApp number" aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
         value={national} maxLength={16} placeholder="98765 43210"
         onChange={(e) => onChange({ iso: c[0], national: e.target.value.replace(/[^\d\s-]/g, "") })} onBlur={onBlur}
-        className="min-w-0 flex-1 bg-transparent px-2 text-[14px] text-ink placeholder:text-muted outline-none focus-visible:outline-none!" />
+        className="min-w-0 flex-1 bg-transparent px-2 text-ui text-ink placeholder:text-muted outline-none focus-visible:outline-none!" />
     </div>
   );
 }

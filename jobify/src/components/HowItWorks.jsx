@@ -73,7 +73,7 @@ export default function HowItWorks() {
           <h2 className="lg:col-span-7 font-display text-section-h2 text-ink">
             From the first search to a published portfolio.
           </h2>
-          <p className="lg:col-span-5 text-[16px] leading-relaxed text-ink-2">
+          <p className="lg:col-span-5 text-body-lg leading-relaxed text-ink-2">
             One path through the whole job search. Each step below is a real screen you can open in the demo workspace, with sample data and no sign-up.
           </p>
         </div>
@@ -97,7 +97,7 @@ export default function HowItWorks() {
               <div key={s.id} id={`tour-panel-${s.id}`} role="tabpanel" aria-labelledby={`tour-tab-${s.id}`} data-active={i === active} className="tour-panel">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-4 items-start">
                   <h3 className="lg:col-span-3 font-display text-card-h3 text-ink">{s.name}</h3>
-                  <p className="lg:col-span-6 text-[15.5px] leading-relaxed text-ink-2">{s.body}</p>
+                  <p className="lg:col-span-6 text-body-lg leading-relaxed text-ink-2">{s.body}</p>
                   <div className="lg:col-span-3 lg:justify-self-end">
                     <Link to={s.demo[1]} className="btn btn-ghost whitespace-nowrap">{s.demo[0]} <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
                   </div>
