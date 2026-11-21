@@ -40,9 +40,9 @@ const live = {
     }
   },
   disconnect: () => api("/gmail/send/connection", { method: "DELETE" }),
-  send: ({ to, subject, body, applicationId }) => api("/gmail/send", {
+  send: ({ to, subject, body, applicationId, expectedSender }) => api("/gmail/send", {
     method: "POST", timeout: 30000,
-    body: { to, subject, body, confirm: true, applicationId: applicationId ? Number(applicationId) || null : null },
+    body: { to, subject, body, expectedSender, confirm: true, applicationId: applicationId ? Number(applicationId) || null : null },
   }),
 };
 

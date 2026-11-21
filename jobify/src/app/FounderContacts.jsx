@@ -49,8 +49,9 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
       if (r.cost) spendCredits(r.cost);
       setInfo((d) => ({ ...d, unlocked: true, company: r.company || d.company }));
       toast(isLive() ? `Contact details for ${co.name} are now showing.` : `Contact details for ${co.name} shown (demo). No real contact data is provided.`);
-    } catch {
-      toast("Couldn’t unlock right now. Try again.", "error");
+    } catch (error) {
+      if (error?.code === "NO_FOUNDER_EMAIL") setInfo((current) => ({ ...current, hasEmail: false }));
+      toast(error?.code === "NO_FOUNDER_EMAIL" ? "No founder email on file." : "Couldn’t unlock right now. Try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -61,9 +62,9 @@ export default function FounderContacts({ job, posting, applied, onApply }) {
       <div className="flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-[200px] flex-1">
           <h4 className="text-[13px] font-semibold">Founders at {co.name}</h4>
-          <p className="mt-1 text-[12px] text-muted">Reach out to the people behind the company. You decide what to send.</p>
+          <p className="mt-1 text-[12px] text-muted">{info.hasEmail === false ? "No founder email on file." : "Reach out to the people behind the company. You decide what to send."}</p>
         </div>
-        {!info.unlocked && (
+        {!info.unlocked && info.hasEmail !== false && (
           <Button size="sm" variant="outline" onClick={unlock} disabled={busy}><Unlock className="w-3.5 h-3.5" />Show contact details · {info.unlockCost} credits</Button>
         )}
       </div>

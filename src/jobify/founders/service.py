@@ -397,26 +397,35 @@ def _match_company_ids(db: Session, job: Job) -> list[int]:
     return [int(c["id"]) for c in hits]
 
 
+def _founder_email_counts(db: Session, company_ids: list[int]) -> dict[int, int]:
+    email_count = func.count(func.nullif(func.trim(CompanyFounder.email), ""))
+    rows = (db.query(CompanyFounder.company_id, email_count)
+            .filter(CompanyFounder.company_id.in_(company_ids))
+            .group_by(CompanyFounder.company_id))
+    return dict(rows.all())
+
+
 def for_job(db: Session, user: User, job: Job) -> dict[str, Any]:
     """The founders of a job's employer, from the same dataset as the Founders page, for this user.
 
-    {company: <company_ui or None>, unlocked: bool, unlockCost: int}. `company` is None when the employer is not in
-    the dataset or has no founders on file (nothing is guessed). Emails are present only when this user has unlocked
-    the company: the same rule and the same charge as the Founders page, via POST /api/founders/{id}/unlock."""
-    out: dict[str, Any] = {"company": None, "unlocked": False, "unlockCost": unlock_cost()}
+    `company` is None when the employer has no founders on file. `hasEmail` indicates whether the matched company
+    has an email on file, even before unlock. The addresses themselves require the caller's own company unlock."""
+    out: dict[str, Any] = {"company": None, "hasEmail": False, "unlocked": False, "unlockCost": unlock_cost()}
     candidates = _match_company_ids(db, job)
     if not candidates:
         return out
-    with_founders = [r[0] for r in db.query(CompanyFounder.company_id).filter(CompanyFounder.company_id.in_(candidates)).distinct()]
-    if not with_founders:
+    email_counts = _founder_email_counts(db, candidates)
+    if not email_counts:
         return out
-    companies = load_companies(db, user, ids=with_founders)
+    companies = load_companies(db, user, ids=list(email_counts))
     if not companies:
         return out
     best = max(companies, key=lambda c: len(c["founders"]))
+    company_id = int(best["id"])
     out["company"] = best
+    out["hasEmail"] = email_counts[company_id] > 0
     out["unlocked"] = db.query(FounderUnlock.id).filter(
-        FounderUnlock.user_id == user.id, FounderUnlock.company_id == int(best["id"])).first() is not None
+        FounderUnlock.user_id == user.id, FounderUnlock.company_id == company_id).first() is not None
     return out
 
 
@@ -424,8 +433,11 @@ def unlock(db: Session, user: User, company_id: int) -> dict[str, Any]:
     """Charge once and record the unlock. Returns {cost, already}. Raises HTTP 402 via credit_service."""
     if db.query(FounderUnlock.id).filter(FounderUnlock.user_id == user.id, FounderUnlock.company_id == company_id).first():
         return {"cost": 0, "already": True}
-    if not db.query(CompanyFounder.id).filter(CompanyFounder.company_id == company_id).first():
+    email_counts = _founder_email_counts(db, [company_id])
+    if company_id not in email_counts:
         raise HTTPException(409, {"code": "NO_FOUNDERS", "message": "No founders on file for this company yet"})
+    if not email_counts[company_id]:
+        raise HTTPException(409, {"code": "NO_FOUNDER_EMAIL", "message": "No founder email on file for this company"})
     cost = unlock_cost()
     deduct_credits(db, user.id, cost, UNLOCK_ACTION, reference_id=f"company:{company_id}",
                    notes="Unlocked founder contacts")  # commits; 402 if not enough credits

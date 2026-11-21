@@ -56,11 +56,12 @@ export default function JobOutreach({ open, onClose, onOpenJob, jobs, simulate }
               {jobs.map((job) => {
                 const result = contacts.get(job.id);
                 const info = result?.value;
-                const founders = info?.unlocked ? (info.company?.founders || []).filter((founder) => founder.email) : [];
+                const founders = info?.unlocked ? (info.company?.founders || []).filter((founder) => founder.email?.trim()) : [];
                 const founder = founders.find((person) => person.id === recipientIds[job.id])
                   || founders.find((person) => person.emailVerified === true)
                   || founders[0];
-                const locked = info?.company && !info.unlocked;
+                const locked = info?.hasEmail === true && !info.unlocked;
+                const emailAvailabilityUnknown = info?.company && !info.unlocked && info.hasEmail === undefined;
 
                 return (
                   <li key={job.id} className="space-y-3 p-4">
@@ -86,11 +87,13 @@ export default function JobOutreach({ open, onClose, onOpenJob, jobs, simulate }
                       </>
                     ) : locked ? (
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm text-muted">Contact details are locked.</span>
+                        <span className="text-sm text-muted">Founder email is locked.</span>
                         <Button variant="outline" onClick={() => { onClose(); onOpenJob(job); }}>Open job to unlock</Button>
                       </div>
                     ) : result?.status === "rejected" ? (
                       <p className="text-sm text-danger-deep">Couldn’t check contacts for this job.</p>
+                    ) : emailAvailabilityUnknown ? (
+                      <p className="text-sm text-muted">Couldn’t confirm whether a founder email is available.</p>
                     ) : <p className="text-sm text-muted">{info?.company ? "No founder email on file." : "No founders on file for this company."}</p>)}
                   </li>
                 );
