@@ -14,6 +14,17 @@ class NetworkImportSession(Base):
     expires_at = Column(DateTime, nullable=False)
 
 
+class NetworkImportBatch(Base):
+    __tablename__ = "network_import_batches"
+
+    session_id = Column(String(32), ForeignKey("network_import_sessions.id", ondelete="CASCADE"), primary_key=True)
+    batch_index = Column(Integer, primary_key=True)
+    digest = Column(String(64), nullable=False)
+    row_count = Column(Integer, nullable=False)
+    byte_count = Column(Integer, nullable=False)
+    rows = Column(JSON, nullable=False)
+
+
 class NetworkPerson(Base):
     __tablename__ = "network_people"
     __table_args__ = (UniqueConstraint("user_id", "id", name="uq_network_people_owner_id"),)

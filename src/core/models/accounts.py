@@ -14,6 +14,7 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True)
+    network_import_generation = Column(Integer, nullable=False, server_default="0")
     clerk_user_id = Column(String(255), unique=True, nullable=True, index=True)
     auth_user_id = Column(String(64), unique=True, nullable=True, index=True)  # Supabase Auth user id (the token's `sub`)
     email = Column(String(255), unique=True, nullable=False, index=True)

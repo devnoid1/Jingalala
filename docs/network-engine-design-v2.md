@@ -47,6 +47,8 @@ Retain the app’s **2 MB per-request limit** and support a larger total import 
 4. **Preview against the directory before commit.** Stage only mapped data under a short expiry. Validate expected batch count, contiguous indexes, row totals and source consistency before producing a server-authoritative summary. Detect duplicates across all batches, conflicts with the current directory and invalid rows. Confirm once against that reviewed result. A changed mapping, expired session or materially changed identity decision requires a new preview.
 5. **Commit atomically.** Small imports may commit synchronously. Queue large imports on the existing worker with idempotent scheduling and a recovery path for failed dispatch. A per-user transaction lock serializes identity changes. The directory sees all committed results at once. Bind commits to a valid session and current directory generation so retries, worker races, and deletions cannot recreate removed contacts. Repeating confirmation returns the original result. Keep created, matched/duplicate, skipped and invalid counts that sum to rows seen. Clean up staged records on commit, cancel, expiry and account deletion. Export validation reports with row numbers and fixed reasons only.
 
+Expired sessions are rejected on access. Run `python -m src.jobify.network.expire_imports` periodically to purge idle expired sessions and their batches. Cancellation and directory deletion cascade immediately.
+
 The target is **30,000 contacts in one import**, measured with realistic synthetic name lengths, optional fields, multibyte characters and many quoted records. Test mid-upload disconnect, same-batch replay, changes on reselect, concurrent confirm, worker retry and deletion during processing. Start with explicit per-session total byte and row budgets, tune them using staging memory and database measurements, and publish only the tested capacity. A single oversized row must fail clearly.
 
 ## People, companies and evidence
@@ -76,9 +78,9 @@ All routes below use `/api/me/network`, existing current-user authentication, st
 
 | API | Contract |
 |---|---|
-| `POST /imports`, `GET /imports/{id}` | Create and inspect scoped session, upload progress or terminal status. |
-| Session manifest | The first implementation allows one active session per owner with a one-hour expiry. Bind the file SHA-256, provider, delimiter, mapped column indices and row count. Retrying the same manifest returns the active session. Cancel before changing the manifest. Directory deletions invalidate the owner's session. |
-| `PUT /imports/{id}/batches/{index}` | Idempotently stage one bounded batch. Reject a different valid payload for the same index. |
+| `GET /imports`, `POST /imports`, `GET /imports/{id}` | Read the owner's next generation and active session ID, create a session, or inspect its upload progress. |
+| Session manifest | One session per owner expires after one hour. On an explicit new import, read the current generation and include it in the create request. Keep that generation on every retry. The first successful create consumes it atomically. The same generation and manifest can resume only the active session. After cancellation, expiry or directory invalidation, a stale create returns 409. Older clients that omit the generation use zero. |
+| `PUT /imports/{id}/batches/{index}` | Send a JSON object with a rows array. Each row contains exactly the mapped fields as strings. Local limits are 1 MiB per request, 1,000 rows per batch, 512 batches and 32 MiB of canonical mapped JSON per session. Zero-based indexes may arrive out of order. Identical retries succeed, conflicting retries return 409. Create, inspect and upload return receivedBatchIndexes, receivedRows and receivedBytes. |
 | `POST /imports/{id}/preview`, `POST /imports/{id}/commit`, `DELETE /imports/{id}` | Final authoritative preview, confirmed enqueue/commit, and safe cancellation or cleanup. A confirmation carries the applicable preview/version. |
 | `GET /contacts`, `GET /contacts/{id}`, `GET /companies`, `GET /sources` | Scoped, paginated search. Explain identity/company matches and provide freshness and truthful source status. |
 | `DELETE /contacts/{id}`, `DELETE /sources/{id}`, `DELETE /` | Drop scoped data, recompute surviving projections, invalidate stale work, and clear caches. |

@@ -1021,7 +1021,8 @@ from src.api.health import router as health_router
 app.include_router(health_router)  # /healthz liveness, /readyz readiness
 app.add_middleware(SecurityHeadersMiddleware, hsts=_is_production)
 app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes,
-                   overrides={"/api/inbound/email": settings.max_inbound_email_bytes})
+                   overrides={"/api/inbound/email": settings.max_inbound_email_bytes,
+                              "/api/me/network/imports/": min(settings.max_request_bytes, 1024**2)})
 if settings.allowed_hosts_list:
     from starlette.middleware.trustedhost import TrustedHostMiddleware
 

@@ -18,6 +18,14 @@ def _require_network(response: Response) -> None:
 router = APIRouter(prefix="/api/me/network", tags=["Jobify"], dependencies=[Depends(_require_network)])
 
 
+@router.get("/imports")
+def import_state(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    active = import_sessions.active_session(db, user)
+    result = {"generation": import_sessions.generation_for(db, user), "activeSessionId": active.id if active else None}
+    db.commit()
+    return result
+
+
 @router.post("/imports")
 def create_import(manifest: import_sessions.ImportManifest, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     return import_sessions.start(db, user, manifest)
@@ -25,7 +33,13 @@ def create_import(manifest: import_sessions.ImportManifest, user: User = CURRENT
 
 @router.get("/imports/{session_id}")
 def inspect_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
-    return import_sessions.describe(import_sessions.require_session(db, user, session_id))
+    return import_sessions.describe(db, import_sessions.require_session(db, user, session_id))
+
+
+@router.put("/imports/{session_id}/batches/{index:int}")
+def upload_batch(session_id: str, index: int, batch: import_sessions.ImportBatch,
+                 user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return import_sessions.stage_batch(db, user, session_id, index, batch)
 
 
 @router.delete("/imports/{session_id}", status_code=204, response_class=Response)

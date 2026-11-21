@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import false, func, update
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, paginate, scoped
@@ -57,6 +57,10 @@ def list_sources(db: Session, user: User, page: int, page_size: int) -> dict:
 
 def lock_directory(db: Session, user: User) -> None:
     """Serialize directory writes per user. Import commits must take the same lock."""
+    if db.get_bind().dialect.name == "sqlite":
+        # SQLite ignores FOR UPDATE. Reserve its writer lock before reading progress
+        # so two uploads cannot both pass the same quota or replay check.
+        db.execute(update(User.__table__).where(false()).values(id=User.id))
     owner = db.query(User.id).filter(User.id == user.id).with_for_update().scalar()
     if owner is None:
         raise HTTPException(status_code=404, detail="Network owner not found")

@@ -123,6 +123,7 @@ def init_db():
         if "users" in tables:
             existing_users = {c["name"] for c in inspector.get_columns("users")}
             user_additions = {
+                "network_import_generation": "INTEGER NOT NULL DEFAULT 0",
                 "stripe_subscription_id": "VARCHAR(255)",
                 "subscription_status": "VARCHAR(50)",
                 "current_period_end": "DATETIME",
@@ -131,6 +132,11 @@ def init_db():
                 for name, ddl in user_additions.items():
                     if name not in existing_users:
                         conn.execute(_text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+                if "network_import_generation" not in existing_users and "network_import_sessions" in tables:
+                    conn.execute(_text(
+                        "UPDATE users SET network_import_generation = 1 "
+                        "WHERE id IN (SELECT user_id FROM network_import_sessions)"
+                    ))
 
         if "contacts" in tables:
             existing_contacts = {c["name"] for c in inspector.get_columns("contacts")}
