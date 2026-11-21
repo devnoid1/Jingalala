@@ -22,10 +22,10 @@ export default function Controls() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16">
           <div className="lg:col-span-5 lg:sticky lg:top-28 self-start">
             <h2 className="font-display text-section-h2 text-white">You stay in control.</h2>
-            <p className="mt-5 max-w-[26rem] text-[16px] leading-relaxed text-white/80">
+            <p className="mt-5 max-w-[26rem] text-body-lg leading-relaxed text-white/80">
               What Jingalala does and does not do, stated plainly, so nothing surprises you after you pay.
             </p>
-            <p className="mt-6 text-[14px] text-white/80">
+            <p className="mt-6 text-ui text-white/80">
               Read the <Link to="/privacy" className="link">Privacy Policy</Link> and the <Link to="/terms" className="link">Terms of Service</Link>.
             </p>
           </div>
@@ -33,8 +33,8 @@ export default function Controls() {
           <dl className="lg:col-span-7 border-t border-white/20">
             {CONTROLS.map(([k, v]) => (
               <div key={k} className="grid grid-cols-1 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] gap-x-8 gap-y-2 py-6 border-b border-white/20">
-                <dt className="font-display text-[21px] leading-tight text-white">{k}</dt>
-                <dd className="text-[15px] leading-relaxed text-white/80">{v}</dd>
+                <dt className="font-display text-title leading-tight text-white">{k}</dt>
+                <dd className="text-body leading-relaxed text-white/80">{v}</dd>
               </div>
             ))}
           </dl>

@@ -41,13 +41,13 @@ export default function PricingPage() {
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 lg:sticky lg:top-28 self-start">
             <h2 className="font-display text-title-h2 text-ink">What you get after you pay</h2>
-            <p className="mt-4 font-body text-[17px] text-ink">Here is exactly what a plan delivers.</p>
-            <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
+            <p className="mt-4 font-body text-lead text-ink">Here is exactly what a plan delivers.</p>
+            <p className="mt-3 font-body text-body text-ink-2 leading-relaxed">
               Jingalala is a digital service. There is no free plan, but a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try the real product. You can also look before you sign up: the{" "}
               <Link to="/demo/resume" className="link">demo workspace</Link> shows the product with sample data and needs no sign-up.
               After you pay, this is what you receive.
             </p>
-            <p className="mt-4 font-body text-[13.5px] text-muted">
+            <p className="mt-4 font-body text-ui text-muted">
               Nothing arrived? See the <Link to="/delivery" className="link">Delivery Policy</Link>.
             </p>
           </div>
@@ -56,8 +56,8 @@ export default function PricingPage() {
               <li key={title} className="grid grid-cols-[48px_1fr] gap-x-3 py-7">
                 <span className="step-n">{String(i + 1).padStart(2, "0")}</span>
                 <div>
-                  <h3 className="font-display text-[21px] leading-tight text-ink">{title}</h3>
-                  <p className="mt-2 font-body text-[14.5px] text-ink-2 leading-relaxed max-w-[640px]">{body}</p>
+                  <h3 className="font-display text-title leading-tight text-ink">{title}</h3>
+                  <p className="mt-2 font-body text-body text-ink-2 leading-relaxed max-w-[640px]">{body}</p>
                 </div>
               </li>
             ))}
@@ -70,17 +70,17 @@ export default function PricingPage() {
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 self-start">
             <h2 className="font-display text-title-h2 text-ink">How credits work</h2>
-            <p className="mt-4 font-body text-[17px] text-ink">Credits pay for AI actions. Everything else is included.</p>
-            <p className="mt-3 font-body text-[15px] text-ink-2 leading-relaxed">
+            <p className="mt-4 font-body text-lead text-ink">Credits pay for AI actions. Everything else is included.</p>
+            <p className="mt-3 font-body text-body text-ink-2 leading-relaxed">
               Browsing jobs, the application board and your inbox do not use credits. The cost of an action is always shown before you spend it, and credits come back automatically if a task fails.
               Basic adds {n(BASIC.credits)} credits a month and Pro adds {n(PRO.credits)}.
             </p>
           </div>
           <div className="lg:col-span-8">
-            <table className="w-full text-left text-[15px] card overflow-hidden border-separate border-spacing-0">
+            <table className="w-full text-left text-body card overflow-hidden border-separate border-spacing-0">
               <caption className="sr-only">Credit cost of each action</caption>
               <thead>
-                <tr className="text-[13px] text-muted bg-cream-2">
+                <tr className="text-small text-muted bg-cream-2">
                   <th scope="col" className="py-3.5 pl-6 pr-4 font-medium">Action</th>
                   <th scope="col" className="py-3.5 pr-6 font-medium text-right whitespace-nowrap">Credits</th>
                 </tr>
@@ -89,7 +89,7 @@ export default function PricingPage() {
                 {CREDIT_COSTS.map((c) => (
                   <tr key={c.id} className="border-t border-line">
                     <td className="py-4 pl-6 pr-4 text-ink border-t border-line">{c.label}</td>
-                    <td className="py-4 pr-6 text-right tnum text-[15px] font-medium text-ink whitespace-nowrap border-t border-line">{c.credits}</td>
+                    <td className="py-4 pr-6 text-right tnum text-body font-medium text-ink whitespace-nowrap border-t border-line">{c.credits}</td>
                   </tr>
                 ))}
               </tbody>
@@ -103,10 +103,10 @@ export default function PricingPage() {
         <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
           <div className="lg:col-span-4 self-start">
             <h2 className="font-display text-title-h2 text-ink">Billing, renewal and cancellation</h2>
-            <p className="mt-4 font-body text-[17px] text-ink">Clear terms, no surprises.</p>
+            <p className="mt-4 font-body text-lead text-ink">Clear terms, no surprises.</p>
           </div>
           <div className="lg:col-span-8">
-            <ul className="rows card px-6 sm:px-9 text-[15px] text-ink-2 leading-relaxed">
+            <ul className="rows card px-6 sm:px-9 text-body text-ink-2 leading-relaxed">
               {[
                 `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year. A yearly plan is two months free. Prices are in ${POLICY.currency}; taxes are added at checkout where they apply.`,
                 `Intro week: on a monthly plan you pay $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days, then the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month. Cancel before the ${BASIC.intro.days} days end to avoid the full price.`,

@@ -9,7 +9,7 @@ export default function PageHeader({ title, intro, children }) {
     <header className="wrap pt-10 md:pt-16 pb-10 md:pb-14">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end">
         <h1 className="lg:col-span-8 font-display text-[clamp(2.4rem,1.5rem+3.6vw,4.4rem)] leading-[1] tracking-[-0.04em] text-ink">{title}</h1>
-        {intro && <p className="lg:col-span-4 text-[16px] leading-relaxed text-ink-2">{intro}</p>}
+        {intro && <p className="lg:col-span-4 text-body-lg leading-relaxed text-ink-2">{intro}</p>}
       </div>
       {children}
     </header>

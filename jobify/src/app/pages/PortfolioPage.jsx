@@ -39,12 +39,12 @@ function ListEditor({ kind, items, onChange }) {
   };
   return (
     <div>
-      <div className="flex justify-between items-center mb-3"><h3 className="text-[14px] font-semibold capitalize">{kind}</h3><Button size="sm" onClick={() => { setErr(""); setEdit({ title: "", subtitle: "", description: "" }); }}><Plus className="w-3.5 h-3.5" />{addLabel}</Button></div>
-      {items.length === 0 && <p className="text-[13px] text-muted py-6 text-center border border-dashed border-line rounded-lg">Nothing here yet.</p>}
+      <div className="flex justify-between items-center mb-3"><h3 className="text-ui font-semibold capitalize">{kind}</h3><Button size="sm" onClick={() => { setErr(""); setEdit({ title: "", subtitle: "", description: "" }); }}><Plus className="w-3.5 h-3.5" />{addLabel}</Button></div>
+      {items.length === 0 && <p className="text-small text-muted py-6 text-center border border-dashed border-line rounded-lg">Nothing here yet.</p>}
       <ul className="flex flex-col gap-2">
         {items.map((it, i) => (
           <li key={it.id} className="flex items-start gap-2 rounded-lg border border-line p-3">
-            <div className="flex-1 min-w-0"><div className="text-[13.5px] font-medium">{it.title}</div>{it.subtitle && <div className="text-[12px] text-muted break-all">{it.subtitle}</div>}{it.description && <p className="text-[12.5px] text-ink-2 mt-1">{it.description}</p>}</div>
+            <div className="flex-1 min-w-0"><div className="text-ui font-medium">{it.title}</div>{it.subtitle && <div className="text-caption text-muted break-all">{it.subtitle}</div>}{it.description && <p className="text-small text-ink-2 mt-1">{it.description}</p>}</div>
             <div className="flex gap-0.5 shrink-0">
               <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="w-7 h-7 rounded hover:bg-cream-2 disabled:opacity-30 flex items-center justify-center"><ArrowUp className="w-3.5 h-3.5" /></button>
               <button type="button" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)} className="w-7 h-7 rounded hover:bg-cream-2 disabled:opacity-30 flex items-center justify-center"><ArrowDown className="w-3.5 h-3.5" /></button>
@@ -110,7 +110,7 @@ export default function PortfolioPage() {
     return (
       <div className="min-h-full">
         <PageHeader icon={AppWindow} title="Portfolio" />
-        <div className="max-w-[830px] mx-auto p-6 text-center text-[13px] text-muted">
+        <div className="max-w-[830px] mx-auto p-6 text-center text-small text-muted">
           {loadError
             ? <div className="flex flex-col items-center gap-3"><p>Couldn’t load your portfolio.</p><Button variant="outline" onClick={load}>Try again</Button></div>
             : <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Loading portfolio…</span>}
@@ -186,13 +186,13 @@ export default function PortfolioPage() {
       <div className="max-w-[830px] mx-auto p-4 md:p-6 flex flex-col gap-5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[["Status", live ? "Live" : "Draft", live ? "var(--color-success)" : "var(--color-warning)"], ["Projects", p.projects.length, "var(--color-info-deep)"], ["Experiences", p.experience.length, "var(--color-lilac-deep)"], ["Custom", p.custom.length, "var(--color-brand-400)"]].map(([k, v, c]) => (
-            <div key={k} className="rounded-xl border border-line bg-white p-4"><div className="flex items-center gap-1.5 text-[12px] text-muted"><span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />{k}</div><div className="text-[20px] font-semibold mt-1.5">{v}</div></div>
+            <div key={k} className="rounded-xl border border-line bg-white p-4"><div className="flex items-center gap-1.5 text-caption text-muted"><span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />{k}</div><div className="text-title font-semibold mt-1.5">{v}</div></div>
           ))}
         </div>
 
         {live && (
           <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 flex flex-wrap items-center gap-3">
-            <div className="mr-auto"><div className="text-[13.5px] font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-[12px] font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-[12px] text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn’t available yet.</div>}</div>
+            <div className="mr-auto"><div className="text-ui font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-caption font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-caption text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn’t available yet.</div>}</div>
             <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast("Copy failed.", "error"); } }}><Copy className="w-3.5 h-3.5" />Copy</Button>
             <Button variant="outline" size="sm" onClick={() => (isLive ? window.open(url, "_blank", "noopener,noreferrer") : setPreview("visitor"))}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
             <Button variant="danger" size="sm" onClick={unpublish}><EyeOff className="w-3.5 h-3.5" />Unpublish</Button>
@@ -201,17 +201,17 @@ export default function PortfolioPage() {
 
         <div className="grid md:grid-cols-2 gap-4">
           <section className={card} aria-label="Source freshness">
-            <h2 className="text-[14px] font-semibold">Source freshness</h2><p className="text-[12px] text-muted mb-3">What the current portfolio is grounded in.</p>
-            <ul className="flex flex-col gap-2 text-[12.5px]">
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-[12px] text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-[12px] text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-[12px] text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
+            <h2 className="text-ui font-semibold">Source freshness</h2><p className="text-caption text-muted mb-3">What the current portfolio is grounded in.</p>
+            <ul className="flex flex-col gap-2 text-small">
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-caption text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-caption text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-caption text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
             </ul>
-            <p className="text-[12px] text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren’t available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
+            <p className="text-caption text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren’t available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
           </section>
           <section className={card} aria-label="Regenerate">
-            <div className="flex items-center"><h2 className="text-[14px] font-semibold">Regenerate</h2>{live && <Badge tone="success" className="ml-auto">Published</Badge>}</div>
-            <p className="text-[12px] text-muted mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "AI reads your resume and GitHub to build content (simulated in this build)."}</p>
+            <div className="flex items-center"><h2 className="text-ui font-semibold">Regenerate</h2>{live && <Badge tone="success" className="ml-auto">Published</Badge>}</div>
+            <p className="text-caption text-muted mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "AI reads your resume and GitHub to build content (simulated in this build)."}</p>
             <Button className="w-full" disabled={busy === "regen"} onClick={() => setConfirmRegen(true)}>{busy === "regen" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Regenerating…</> : <><Sparkles className="w-4 h-4" />Regenerate</>}</Button>
           </section>
         </div>
@@ -219,14 +219,14 @@ export default function PortfolioPage() {
         <div role="tablist" aria-label="Portfolio sections" className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1">
           {TABS.map(({ id: tid, label, icon: Icon }) => (
             <button key={tid} type="button" role="tab" aria-selected={tab === tid} onClick={() => setTab(tid)}
-              className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] whitespace-nowrap", tab === tid ? "bg-line-soft font-medium" : "text-muted hover:bg-cream-2")}><Icon className="w-3.5 h-3.5" />{label}</button>
+              className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-small whitespace-nowrap", tab === tid ? "bg-line-soft font-medium" : "text-muted hover:bg-cream-2")}><Icon className="w-3.5 h-3.5" />{label}</button>
           ))}
         </div>
 
         <div role="tabpanel" className={card}>
           {tab === "identity" && (
             <div className="flex flex-col gap-4">
-              <h3 className="text-[14px] font-semibold">Personal info</h3>
+              <h3 className="text-ui font-semibold">Personal info</h3>
               <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="Full name" htmlFor="fn"><Input id="fn" value={p.identity.fullName} onChange={id("fullName")} /></Field>
                 <Field label="First name" htmlFor="fi"><Input id="fi" value={p.identity.firstName} onChange={id("firstName")} /></Field>
@@ -241,7 +241,7 @@ export default function PortfolioPage() {
                   <Input id="sk" value={skill} onChange={(e) => setSkill(e.target.value)} placeholder="Add a skill" /><Button type="submit" variant="outline">Add</Button>
                 </form>
               </Field>
-              <h3 className="text-[14px] font-semibold pt-2">Contact</h3>
+              <h3 className="text-ui font-semibold pt-2">Contact</h3>
               <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="Email" htmlFor="em" error={errors.email}><Input id="em" type="email" value={p.contact.email} onChange={con("email")} onBlur={validateContact} /></Field>
                 <Field label="Website" htmlFor="wb" error={errors.website}><Input id="wb" value={p.contact.website} onChange={con("website")} onBlur={validateContact} /></Field>
@@ -254,13 +254,13 @@ export default function PortfolioPage() {
           {tab === "socials" && (
             <div className="grid sm:grid-cols-2 gap-4">
               {[["github", "GitHub URL"], ["linkedin", "LinkedIn URL"], ["x", "X URL"]].map(([k, l]) => <Field key={k} label={l} htmlFor={`s-${k}`} error={errors[k]}><Input id={`s-${k}`} placeholder="https://" value={p.socials[k]} onChange={soc(k)} onBlur={validateContact} /></Field>)}
-              <p className="sm:col-span-2 text-[12px] text-muted">Links are saved only. GitHub OAuth and repo analysis are not connected.</p>
+              <p className="sm:col-span-2 text-caption text-muted">Links are saved only. GitHub OAuth and repo analysis are not connected.</p>
             </div>
           )}
           {tab === "custom" && (
             <div>
-              <div className="flex justify-between items-center mb-3"><h3 className="text-[14px] font-semibold">Custom sections</h3><Button size="sm" onClick={() => update((c) => ({ ...c, custom: [...c.custom, { id: uid("cs"), title: "New section", body: "" }] }))}><Plus className="w-3.5 h-3.5" />Add section</Button></div>
-              {p.custom.length === 0 && <p className="text-[13px] text-muted py-6 text-center border border-dashed border-line rounded-lg">No custom sections.</p>}
+              <div className="flex justify-between items-center mb-3"><h3 className="text-ui font-semibold">Custom sections</h3><Button size="sm" onClick={() => update((c) => ({ ...c, custom: [...c.custom, { id: uid("cs"), title: "New section", body: "" }] }))}><Plus className="w-3.5 h-3.5" />Add section</Button></div>
+              {p.custom.length === 0 && <p className="text-small text-muted py-6 text-center border border-dashed border-line rounded-lg">No custom sections.</p>}
               <div className="flex flex-col gap-3">{p.custom.map((c) => (
                 <div key={c.id} className="rounded-lg border border-line p-3 flex flex-col gap-2">
                   <div className="flex gap-2"><Input aria-label="Section title" value={c.title} onChange={(e) => update((x) => ({ ...x, custom: x.custom.map((y) => (y.id === c.id ? { ...y, title: e.target.value } : y)) }))} />
@@ -272,14 +272,14 @@ export default function PortfolioPage() {
         </div>
 
         <section className={card} aria-label="Publish">
-          <h2 className="text-[14px] font-semibold flex items-center gap-1.5"><Eye className="w-4 h-4" />Publish</h2>
-          <p className="text-[12px] text-muted mb-3">{isLive ? "Publishing claims your username and snapshots this draft for your public page. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
+          <h2 className="text-ui font-semibold flex items-center gap-1.5"><Eye className="w-4 h-4" />Publish</h2>
+          <p className="text-caption text-muted mb-3">{isLive ? "Publishing claims your username and snapshots this draft for your public page. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-[12px] text-muted break-all">{isLive ? portfolioService.publicUrl("") : "https://"}</span>
+            <span className="font-mono text-caption text-muted break-all">{isLive ? portfolioService.publicUrl("") : "https://"}</span>
             <Input aria-label="Username" className="w-[180px]" value={uname} onChange={(e) => setUname(e.target.value.toLowerCase())} placeholder="username" />
-            {!isLive && <span className="font-mono text-[12px] text-muted">.{baseHost}</span>}
+            {!isLive && <span className="font-mono text-caption text-muted">.{baseHost}</span>}
           </div>
-          <p role="status" className={cn("text-[12px] mt-1.5", unameState?.available ? "text-success" : "text-danger-deep")}>
+          <p role="status" className={cn("text-caption mt-1.5", unameState?.available ? "text-success" : "text-danger-deep")}>
             {live && uname === p.username ? <span className="text-muted">Your published username</span> : unameState === "checking" ? <span className="text-muted">Checking…</span> : unameState ? (unameState.available ? "Username is available" : unameState.reason) : ""}
           </p>
           <Button className="w-full mt-3 h-10" disabled={busy === "publish"} onClick={publish}>{busy === "publish" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Publishing…</> : <><Eye className="w-4 h-4" />{live ? "Update & Publish" : "Publish"}</>}</Button>

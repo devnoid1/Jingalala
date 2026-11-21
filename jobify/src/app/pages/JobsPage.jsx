@@ -9,6 +9,7 @@ import { JOB_FILTER_OPTIONS as OPT } from "../../mocks/jobs.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
+import { fmtNumber } from "../../lib/format.js";
 import { useMediaQuery, useWindow } from "../../hooks/useWindow.js";
 import JobModal from "../JobModal.jsx";
 import JobOutreach from "../JobOutreach.jsx";
@@ -21,19 +22,19 @@ const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUs
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
 function MatchBar({ value, none }) {
-  if (none) return <span className="text-[12.5px] text-muted" title="Add your skills and target roles to see a match">Not scored</span>;
+  if (none) return <span className="text-small text-muted" title="Add your skills and target roles to see a match">Not scored</span>;
   const color = value >= 85 ? "var(--color-success)" : value >= 75 ? "var(--color-warning)" : "var(--color-faint)";
   return (
     <div className="flex items-center gap-2">
       <div className="w-[140px] h-1.5 rounded-full bg-line-soft overflow-hidden" role="presentation"><div style={{ width: `${value}%`, background: color }} className="h-full rounded-full" /></div>
-      <span className="text-[12.5px] font-medium tabular-nums w-9">{value}%</span>
+      <span className="text-small font-medium tabular-nums w-9">{value}%</span>
     </div>
   );
 }
 
 const Chip = ({ active, onClick, children }) => (
   <button type="button" aria-pressed={active} onClick={onClick}
-    className={cn("h-8 px-3 rounded-full border text-[12.5px]", active ? "bg-brand text-white border-ink" : "bg-white border-line hover:bg-cream-2")}>{children}</button>
+    className={cn("h-8 px-3 rounded-full border text-small", active ? "bg-brand text-white border-ink" : "bg-white border-line hover:bg-cream-2")}>{children}</button>
 );
 
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
@@ -244,22 +245,22 @@ export default function JobsPage() {
 
   return (
     <div className="min-h-full bg-white">
-      <PageHeader icon={Briefcase} title="Jobs" sub={total !== null ? <span className="text-[12.5px] text-muted">{total.toLocaleString()} roles</span> : null}>
+      <PageHeader icon={Briefcase} title="Jobs" sub={total !== null ? <span className="text-small text-muted">{fmtNumber(total)} roles</span> : null}>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
           <input aria-label="Search jobs" value={q} onChange={(e) => {
             if (e.target.value.trim()) trackDemoInteraction("search_jobs");
             setQ(e.target.value);
           }} placeholder="Search…"
-            className="h-9 w-[180px] sm:w-[220px] rounded-lg border border-faint pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
+            className="h-9 w-[180px] sm:w-[220px] rounded-lg border border-faint pl-8 pr-3 text-small focus:outline-none focus:border-ink" />
         </div>
         <label className="sr-only" htmlFor="sort">Sort by</label>
-        <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 w-[130px] text-[13px]">
+        <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 w-[130px] text-small">
           <option value="match">Best match</option><option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title, A to Z</option>
         </Select>
         {live && profile?.complete && <Button variant="outline" onClick={openProfile}><Sparkles className="w-3.5 h-3.5" />Profile</Button>}
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>
-          <SlidersHorizontal className="w-3.5 h-3.5" />Filters{activeCount > 0 && <span className="ml-1 text-[12px] bg-forest text-white rounded-full px-1.5">{activeCount}</span>}
+          <SlidersHorizontal className="w-3.5 h-3.5" />Filters{activeCount > 0 && <span className="ml-1 text-caption bg-forest text-white rounded-full px-1.5">{activeCount}</span>}
         </Button>
         <Button variant="outline" aria-pressed={selecting} onClick={() => setSelecting((value) => !value)}>
           <ListChecks className="h-4 w-4" aria-hidden="true" />{selecting ? "Exit selection" : "Select jobs"}
@@ -267,7 +268,7 @@ export default function JobsPage() {
       </PageHeader>
 
       {live && profile && !profile.complete && (
-        <div className="mx-4 sm:mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-cream px-4 py-3 text-[13px]">
+        <div className="mx-4 sm:mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-cream px-4 py-3 text-small">
           <Sparkles className="w-4 h-4 text-sun-deep" aria-hidden="true" />
           <span className="flex-1 min-w-[200px]">Add your skills and target roles to see how well each job matches you.</span>
           <Button size="sm" onClick={openProfile}>Set up matching</Button>
@@ -277,11 +278,11 @@ export default function JobsPage() {
       <div ref={win.anchorRef} aria-hidden="true" />
       {/* Desktop table: only the rows in view are in the DOM */}
       {desktop && <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-[13px] min-w-[960px]">
+        <table className="w-full table-fixed text-small min-w-[960px]">
           <caption className="sr-only">Jobs, best matches first by default. Select a row to open the job.</caption>
           <colgroup>{selecting && <col className="w-12" />}<col className={selecting ? "w-[21%]" : "w-[26%]"} /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[6%]" /></colgroup>
           <thead>
-            <tr className="text-left text-[12px] text-muted border-b border-line bg-cream">
+            <tr className="text-left text-caption text-muted border-b border-line bg-cream">
               {selecting && <th scope="col"><span className="sr-only">Select job</span></th>}
               {["Role", "Location", "Experience", "Skills", "Match", "Work mode", ""].map((h, i) => <th key={i} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right whitespace-nowrap">{h || <span className="sr-only">Open</span>}</th>)}
             </tr>
@@ -296,13 +297,13 @@ export default function JobsPage() {
                 <td className={cn("px-4", !selecting && "pl-6")}>
                   <div className="h-[59px] overflow-hidden flex flex-col justify-center">
                     <div className="flex items-center gap-3">
-                      <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={32} src={j.logo} />
-                      <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-[12px] text-muted truncate">{j.company}</div></div>
+                      <Avatar label={j.company[0]} seed={j.company} square size={32} src={j.logo} />
+                      <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-caption text-muted truncate">{j.company}</div></div>
                     </div>
                   </div>
                 </td>
                 <td className="px-4 text-ink-2"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="line-clamp-2">{j.location}</div></div></td>
-                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="truncate">{j.experience}</div><div className="text-[12px] text-muted truncate">{j.salary}</div></div></td>
+                <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="truncate">{j.experience}</div><div className="text-caption text-muted truncate">{j.salary}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="flex gap-1.5 flex-nowrap overflow-hidden">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-line bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-line bg-white">+{j.skills.length - 2}</Badge>}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><MatchBar value={j.match} none={noMatch} /></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge></div></div></td>
@@ -322,12 +323,12 @@ export default function JobsPage() {
             {selecting && jobCheckbox(j)}
             <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full min-w-0 h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
               <div className="flex items-start gap-3">
-                <Avatar label={j.company[0]} color={j.companyColor} fg="#fff" square size={36} src={j.logo} />
-                <div className="min-w-0 flex-1"><div className="font-medium text-[14px] truncate">{j.title}</div><div className="text-[12.5px] text-muted truncate">{j.company}</div></div>
-                <span className="text-[13px] font-semibold">{noMatch ? "Not scored" : `${j.match}%`}</span>
+                <Avatar label={j.company[0]} seed={j.company} square size={36} src={j.logo} />
+                <div className="min-w-0 flex-1"><div className="font-medium text-ui truncate">{j.title}</div><div className="text-small text-muted truncate">{j.company}</div></div>
+                <span className="text-small font-semibold">{noMatch ? "Not scored" : `${j.match}%`}</span>
               </div>
               {/* One line only (the row has a fixed height for the virtual list): the location gives way first. */}
-              <div className="mt-3 flex flex-nowrap items-center gap-x-2.5 text-[12px] text-muted">
+              <div className="mt-3 flex flex-nowrap items-center gap-x-2.5 text-caption text-muted">
                 <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="w-3 h-3 shrink-0" /><span className="truncate">{j.location}</span></span><span className="shrink-0 whitespace-nowrap">{j.experience}</span><span className="shrink-0 whitespace-nowrap">{j.salary}</span><Badge tone={modeTone[j.workMode]} className="shrink-0">{j.workMode}</Badge>
               </div>
             </button>
@@ -351,8 +352,8 @@ export default function JobsPage() {
             </Button>
           </div>
         </div>
-      ) : <div className="flex items-center justify-between px-4 md:px-6 min-h-[56px] border-t border-line text-[12.5px] text-muted sticky bottom-0 bg-white">
-        <span aria-live="polite">{total !== null ? (total ? `Showing ${rows.length.toLocaleString()} of ${total.toLocaleString()} roles${live ? "" : " (demo data)"}${loadingMore ? " · loading more…" : ""}` : "0 roles") : "Loading…"}</span>
+      ) : <div className="flex items-center justify-between px-4 md:px-6 min-h-[56px] border-t border-line text-small text-muted sticky bottom-0 bg-white">
+        <span aria-live="polite">{total !== null ? (total ? `Showing ${fmtNumber(rows.length)} of ${fmtNumber(total)} roles${live ? "" : " (demo data)"}${loadingMore ? " · loading more…" : ""}` : "0 roles") : "Loading…"}</span>
         {win.start > 0 && <Button variant="ghost" size="sm" onClick={win.scrollToTop}>Back to top</Button>}
       </div>}
 
@@ -363,14 +364,14 @@ export default function JobsPage() {
         </>}>
         {profileDraft && (
           <div className="flex flex-col gap-5">
-            <p className="text-[13px] text-muted">Used only to estimate Match % on jobs. Separate items with commas.</p>
+            <p className="text-small text-muted">Used only to estimate Match % on jobs. Separate items with commas.</p>
             <div className="rounded-xl border border-dashed border-line-strong p-3">
               <input ref={resumeInput} type="file" accept=".pdf,.docx,.txt" className="sr-only" aria-label="Resume file" onChange={(e) => importResume(e.target.files?.[0])} />
               <Button variant="outline" size="sm" onClick={() => resumeInput.current?.click()} disabled={importing}>
                 <Upload className="w-3.5 h-3.5" />{importing ? "Reading your resume…" : "Import from resume"}
               </Button>
-              <p className="mt-2 text-[12px] text-muted">PDF, DOCX or TXT, up to 1.5 MB. We save the structured resume profile and matching details, but not the original file or extracted text.</p>
-              {importNotes.length > 0 && <ul className="mt-2 text-[12px] text-muted list-disc pl-4 space-y-0.5">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
+              <p className="mt-2 text-caption text-muted">PDF, DOCX or TXT, up to 1.5 MB. We save the structured resume profile and matching details, but not the original file or extracted text.</p>
+              {importNotes.length > 0 && <ul className="mt-2 text-caption text-muted list-disc pl-4 space-y-0.5">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
             </div>
             <Field label="Skills" htmlFor="pf-skills" hint="e.g. Python, FastAPI, PostgreSQL">
               <Input id="pf-skills" value={profileDraft.skills} onChange={(e) => setProfileDraft({ ...profileDraft, skills: e.target.value })} />
@@ -398,7 +399,7 @@ export default function JobsPage() {
           }}>Apply filters</Button>
         </>}>
         <div className="flex flex-col gap-5">
-          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={draft.matchOnly} onChange={(e) => setDraft({ ...draft, matchOnly: e.target.checked })} />Strong matches only (80%+)</label>
+          <label className="flex items-center gap-2 text-small"><input type="checkbox" checked={draft.matchOnly} onChange={(e) => setDraft({ ...draft, matchOnly: e.target.checked })} />Strong matches only (80%+)</label>
           <Field label="Work mode"><div className="flex flex-wrap gap-2">{OPT.workModes.map((m) => <Chip key={m} active={draft.workModes.includes(m)} onClick={() => setDraft({ ...draft, workModes: toggle(draft.workModes, m) })}>{m}</Chip>)}</div></Field>
           <Field label="Employment type"><div className="flex flex-wrap gap-2">{OPT.types.map((m) => <Chip key={m} active={draft.types.includes(m)} onClick={() => setDraft({ ...draft, types: toggle(draft.types, m) })}>{m}</Chip>)}</div></Field>
           <Field label="Country"><div className="flex flex-wrap gap-2">{OPT.countries.map((m) => <Chip key={m} active={draft.countries.includes(m)} onClick={() => setDraft({ ...draft, countries: toggle(draft.countries, m) })}>{m}</Chip>)}</div></Field>

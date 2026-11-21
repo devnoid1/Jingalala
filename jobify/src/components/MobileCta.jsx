@@ -45,11 +45,11 @@ export default function MobileCta() {
         show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0"
       )}
     >
-      <p className="font-body text-[12px] leading-snug text-ink-2">
+      <p className="font-body text-caption leading-snug text-ink-2">
         <span className="font-semibold text-ink">First week ${BASIC.intro.amount}</span>, then ${BASIC.monthly}/month.
         <br />Cancel any time.
       </p>
-      <Link to={SIGNUP_PATH} className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-6 font-body text-[14px] font-medium text-white hover:bg-brand-hover">
+      <Link to={SIGNUP_PATH} className="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand px-6 font-body text-ui font-medium text-white hover:bg-brand-hover">
         Get Started
       </Link>
     </div>

@@ -13,7 +13,7 @@ export default function NotFound() {
       <h1 className="font-display text-[clamp(2.6rem,1.4rem+5vw,5.4rem)] leading-[0.98] tracking-[-0.045em] text-ink max-w-[820px]">
         This page is <span className="marker">not here.</span>
       </h1>
-      <p className="mt-6 max-w-[520px] font-body text-[16px] text-ink-2 leading-relaxed">
+      <p className="mt-6 max-w-[520px] font-body text-body-lg text-ink-2 leading-relaxed">
         The requested page could not be located. It may have been moved, renamed, or is temporarily unavailable.
       </p>
       <Link to="/" className="btn mt-9">

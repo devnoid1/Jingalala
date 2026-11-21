@@ -4,7 +4,7 @@ import { Menu, X } from "lucide-react";
 import { preloadAuth, useAuthState } from "../lib/auth.jsx";
 
 const AccountButton = lazy(() => import("./AccountButton.jsx"));   // account menu: its own chunk
-import Logo from "./PubLogo.jsx";
+import Logo from "./Logo.jsx";
 import { NAV_LINKS, SIGNUP_PATH } from "../data/routes.js";
 import { SITE_CONTENT } from "../data/siteContent.js";
 
@@ -63,7 +63,7 @@ export default function Navbar() {
     <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-5 focus:py-3 focus:bg-forest focus:text-white focus:rounded-full"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-5 focus:py-3 focus:bg-forest focus:text-white focus:rounded-lg"
       >
         Skip to content
       </a>
@@ -96,7 +96,7 @@ export default function Navbar() {
               <Link to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth} className="nav-link">
                 {SITE_CONTENT.brand.navSignIn}
               </Link>
-              <Link to={SIGNUP_PATH} onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn !min-h-[44px] !px-6 !text-[14px]">
+              <Link to={SIGNUP_PATH} onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn !min-h-[44px] !px-6 !text-ui">
                 {SITE_CONTENT.brand.navCta}
               </Link>
             </>)}
@@ -113,7 +113,7 @@ export default function Navbar() {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-menu"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            className="lg:hidden w-11 h-11 flex items-center justify-center rounded-full text-ink hover:bg-cream-2 transition-colors"
+            className="lg:hidden w-11 h-11 flex items-center justify-center rounded-lg text-ink hover:bg-cream-2 transition-colors"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -124,11 +124,11 @@ export default function Navbar() {
             <nav aria-label="Mobile" className="flex flex-col">
               {NAV_LINKS.map((link) =>
                 link.isAnchor ? (
-                  <a key={link.label} href={link.href} onClick={(e) => handleLinkClick(e, link)} className="flex items-center min-h-[56px] font-display text-[24px] text-ink border-b border-line-soft">
+                  <a key={link.label} href={link.href} onClick={(e) => handleLinkClick(e, link)} className="flex items-center min-h-[56px] font-display text-heading text-ink border-b border-line-soft">
                     {link.label}
                   </a>
                 ) : (
-                  <Link key={link.label} to={link.href} onClick={() => setMobileMenuOpen(false)} className="flex items-center min-h-[56px] font-display text-[24px] text-ink border-b border-line-soft">
+                  <Link key={link.label} to={link.href} onClick={() => setMobileMenuOpen(false)} className="flex items-center min-h-[56px] font-display text-heading text-ink border-b border-line-soft">
                     {link.label}
                   </Link>
                 )

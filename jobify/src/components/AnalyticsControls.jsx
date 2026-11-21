@@ -156,18 +156,18 @@ export default function AnalyticsControls({ inlineNoticeOnMobile = false }) {
           inlineNoticeOnMobile ? "max-md:relative max-md:inset-auto max-md:z-[60] max-md:mx-4 max-md:mb-3 max-md:max-h-[45dvh] max-md:shrink-0 max-md:overflow-y-auto" : ""
         }`}
           aria-label="Analytics notice">
-          <p className="text-[13px] leading-relaxed">
+          <p className="text-small leading-relaxed">
             We use PostHog to measure page views and product usage.             We do not send your resume, messages, email address,
             or AI prompts and responses. You can turn analytics off at any time in{" "}
             <Link to="/privacy" onClick={dismissNotice} className="underline underline-offset-2">the Privacy Policy</Link>.
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
             <button type="button" onClick={() => { dismissNotice(); setSettingsOpen(true); void changePreference(false); }}
-              className="min-h-9 rounded-lg border border-line px-3 text-[12.5px] font-medium hover:bg-cream-2">
+              className="min-h-9 rounded-lg border border-line px-3 text-small font-medium hover:bg-cream-2">
               Turn analytics off
             </button>
             <button type="button" onClick={dismissNotice}
-              className="min-h-9 rounded-lg bg-brand px-3 text-[12.5px] font-medium text-white hover:bg-brand-deep">
+              className="min-h-9 rounded-lg bg-brand px-3 text-small font-medium text-white hover:bg-brand-deep">
               Got it
             </button>
           </div>
@@ -180,21 +180,21 @@ export default function AnalyticsControls({ inlineNoticeOnMobile = false }) {
         }}>
           <section role="dialog" aria-modal="true" aria-labelledby="analytics-settings-title"
             className="w-full max-w-[440px] rounded-2xl border border-line bg-white p-6 shadow-2xl text-ink">
-            <h2 id="analytics-settings-title" className="text-[18px] font-semibold">Analytics settings</h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
+            <h2 id="analytics-settings-title" className="text-lead font-semibold">Analytics settings</h2>
+            <p className="mt-2 text-small leading-relaxed text-ink-2">
               {enabled
                 ? "PostHog measures page views, feature events, and API route performance. It does not receive resume or message contents, email addresses, or AI prompts and responses."
                 : "Analytics is off in this browser. You can turn it back on at any time."}
             </p>
-            <p className="mt-2 text-[12px] text-muted">
+            <p className="mt-2 text-caption text-muted">
               {isSignedIn ? "Your choice is saved to this browser and your account." : "Your choice is saved to this browser."}
             </p>
-            {error && <p role="alert" className="mt-3 text-[12px] text-danger-deep">{error}</p>}
+            {error && <p role="alert" className="mt-3 text-caption text-danger-deep">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setSettingsOpen(false)}
-                className="min-h-9 rounded-lg border border-line px-3 text-[12.5px] hover:bg-cream-2">Close</button>
+                className="min-h-9 rounded-lg border border-line px-3 text-small hover:bg-cream-2">Close</button>
               <button type="button" disabled={saving} onClick={() => void changePreference(!enabled)}
-                className="min-h-9 rounded-lg bg-brand px-3 text-[12.5px] font-medium text-white disabled:opacity-50">
+                className="min-h-9 rounded-lg bg-brand px-3 text-small font-medium text-white disabled:opacity-50">
                 {saving ? "Saving…" : enabled ? "Turn analytics off" : "Turn analytics on"}
               </button>
             </div>
