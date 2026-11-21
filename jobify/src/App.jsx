@@ -52,8 +52,14 @@ const workspace = (
 );
 
 function AppContent() {
+  const { pathname } = useLocation();
+  const jobsPage = /^\/(app|demo)\/jobs\/?$/i.test(pathname);
+  // Leave room below the mobile job board for the analytics notice and its controls.
+  const layout = jobsPage
+    ? "contents max-md:flex max-md:h-dvh max-md:flex-col max-md:[&>.app]:min-h-0 max-md:[&>.app]:flex-1"
+    : "contents";
   return (
-    <>
+    <div className={layout}>
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
         <Routes>
           {/* Marketing + policy pages: src/PublicRoutes.jsx (also pre-rendered to static HTML at build time) */}
@@ -79,8 +85,8 @@ function AppContent() {
           <Route element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
         </Routes>
       </Suspense>
-      <AnalyticsControls />
-    </>
+      <AnalyticsControls inlineNoticeOnMobile={jobsPage} />
+    </div>
   );
 }
 
