@@ -1,6 +1,8 @@
 """Tenant-scoped directory reads and deletion that preserves surviving evidence."""
 
+import json
 from collections import defaultdict
+from hashlib import sha256
 
 from fastapi import HTTPException
 from sqlalchemy import false, func, or_, update
@@ -12,6 +14,7 @@ from src.core.models import (
     Job,
     NetworkEvidence,
     NetworkPerson,
+    NetworkPreference,
     NetworkSource,
     NetworkTag,
     User,
@@ -161,10 +164,13 @@ def employer_counts(db: Session, user: User, companies: set[str | None]) -> dict
 
 
 def directory_version(db: Session, user: User) -> str:
-    """Changes whenever contacts or private aliases are added or removed, so cached rankings that use them expire."""
-    people = scoped(db.query(func.count(NetworkPerson.id), func.max(NetworkPerson.id)), NetworkPerson, user).one()
-    aliases = db.query(func.count(NetworkCompanyAlias.id), func.max(NetworkCompanyAlias.id)).filter(NetworkCompanyAlias.user_id == user.id).one()
-    return f"{people[0]}:{people[1]}:{aliases[0]}:{aliases[1]}"
+    """Fingerprint the counts and alias pairs used to rank employers, including in-place employer edits."""
+    company = NetworkPerson.search_company
+    counts = scoped(db.query(company, func.count()), NetworkPerson, user).group_by(company).order_by(company)
+    aliases = db.query(NetworkCompanyAlias.first_key, NetworkCompanyAlias.second_key).filter_by(user_id=user.id)
+    pairs = aliases.order_by(NetworkCompanyAlias.first_key, NetworkCompanyAlias.second_key)
+    payload = [[tuple(row) for row in query] for query in (counts, pairs)]
+    return sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
 def known_at_jobs(db: Session, user: User, job_ids: list[int]) -> dict[int, int]:
@@ -228,7 +234,8 @@ def person_detail(db: Session, user: User, person_id: int, page: int, page_size:
                  .join(NetworkEvidence, (NetworkEvidence.source_id == NetworkSource.id) & (NetworkEvidence.user_id == NetworkSource.user_id))
                  .filter(NetworkEvidence.person_id == person_id).distinct()}
     return {**_person_payload(person, tags_for(db, user, [person_id]).get(person_id)), "note": person.note or "",
-            "addedByYou": providers == {"manual"}, "evidence": page_data}
+            "addedByYou": providers == {"manual"}, "referralHistory": referrals.history_for_person(db, user, person_id),
+            "evidence": page_data}
 
 
 def referral_context(db: Session, user: User, job_id: int | None, application_id: int | None) -> dict:
@@ -330,6 +337,7 @@ def delete_source(db: Session, user: User, source_id: int) -> None:
 
 def delete_directory(db: Session, user: User) -> None:
     lock_directory(db, user)
+    db.query(NetworkPreference).filter_by(user_id=user.id).delete(synchronize_session=False)
     db.query(NetworkCompanyAlias).filter_by(user_id=user.id).delete(synchronize_session=False)
     invalidate_import(db, user)
     scoped(db.query(NetworkPerson), NetworkPerson, user).delete(synchronize_session=False)

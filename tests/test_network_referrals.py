@@ -281,3 +281,26 @@ async def test_with_the_server_switch_off_every_referral_route_is_a_404_even_for
         for call in calls:
             assert (await call).status_code == 404
         assert db.query(ApplicationReferralEvent).count() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_contact_shows_the_standing_referral_steps_recorded_with_them(app, db, board, supabase_auth):  # noqa: F811
+    alice, bob, mine, other, theirs = board
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    bob_h = supabase_auth.headers("bob", "bob@example.test")
+    async with client(app) as api:
+        detail = lambda pid, h=headers: api.get(f"/api/me/network/contacts/{pid}", headers=h)  # noqa: E731
+        assert (await detail(810002)).json()["referralHistory"] == []
+        asked = (await api.post(url(mine), headers=headers, json={"kind": "requested", "idempotencyKey": key(), "personId": 810002})).json()
+        step = next(e for e in asked["events"] if e["kind"] == "requested")
+        await api.post(url(other), headers=headers, json={"kind": "replied", "idempotencyKey": key(), "personId": 810002})
+        await api.post(url(other), headers=headers, json={"kind": "referred", "idempotencyKey": key()})       # no contact: not listed
+        history = (await detail(810002)).json()["referralHistory"]
+        assert [(h["kind"], h["company"]) for h in history] == [("replied", "Beta"), ("requested", "Acme Robotics")]
+        assert set(history[0]) == {"applicationId", "company", "position", "kind", "occurredAt"}          # nothing else leaks
+        # a corrected step is replaced by its correction; an undone one disappears
+        await api.post(url(mine), headers=headers, json={"kind": "retracted", "corrects": step["id"], "idempotencyKey": key()})
+        assert [h["kind"] for h in (await detail(810002)).json()["referralHistory"]] == ["replied"]
+        # other people's contacts and applications never appear
+        assert (await detail(810004, bob_h)).json()["referralHistory"] == []
+        assert (await detail(810002, bob_h)).status_code == 404

@@ -12,7 +12,7 @@ from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
 from src.core.config import settings
-from src.core.models import NetworkSource, User
+from src.core.models import NetworkPreference, NetworkSource, User
 from src.core.models.network import NetworkCompanyAlias, NetworkImportSession
 from src.jobify.network.service import delete_directory
 
@@ -25,7 +25,7 @@ def inactive_owners(db: Session, now: datetime | None = None, limit: int = BATCH
         return []
     cutoff = (now or datetime.utcnow()) - timedelta(days=settings.network_inactive_days)
     holds = (exists().where(NetworkSource.user_id == User.id) | exists().where(NetworkCompanyAlias.user_id == User.id)
-             | exists().where(NetworkImportSession.user_id == User.id))
+             | exists().where(NetworkImportSession.user_id == User.id) | exists().where(NetworkPreference.user_id == User.id))
     return (db.query(User).filter(User.last_active_at.isnot(None), User.last_active_at < cutoff, holds)
             .order_by(User.id).limit(limit).all())
 

@@ -34,6 +34,15 @@ export function tagProblem(tags) {
   return "";
 }
 
+const HISTORY_VERB = { requested: "You asked", replied: "They replied", referred: "They referred you" };
+
+/** One line of "referral history": what happened, for which application. Plain words, no claim beyond what was recorded. */
+export function historyLine(item) {
+  const what = HISTORY_VERB[item?.kind] || "Step recorded";
+  const role = [item?.position, item?.company].filter(Boolean).join(" at ");
+  return role ? `${what} · ${role}` : what;
+}
+
 /** "Inferred from the title: Engineering · Manager or lead", or "" when the title shows neither. */
 export function inferredText(inferred) {
   return inferred?.label ? `Inferred from the title: ${inferred.label}` : "";

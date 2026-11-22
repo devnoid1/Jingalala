@@ -45,6 +45,11 @@ async def test_alerts_are_off_until_turned_on_and_list_recent_jobs_where_you_kno
         assert bob_view["enabled"] is False                                     # one user's setting is theirs alone
         assert (await api.put(URL, headers=headers, json={"enabled": "yes"})).status_code == 422
         assert (await api.put(URL, headers=headers, json={"enabled": False})).json()["items"] == []
+        db.query(NetworkPreference).filter_by(user_id=alice.id).update({"alerts_seen_at": datetime.utcnow() - timedelta(days=2)})
+        db.commit()
+        assert (await api.put(URL, headers=headers, json={"enabled": True})).json()["newCount"] == 0
+        assert (await api.delete(PREFIX, headers=headers)).status_code == 204
+        assert (await api.get(URL, headers=headers)).json()["enabled"] is False
 
 
 def test_the_alerts_module_sends_nothing_and_has_no_schedule():

@@ -158,7 +158,7 @@ function PrivateAliases({ onChanged }) {
   );
 }
 
-export default function NetworkContacts({ revision, referral = null }) {
+export default function NetworkContacts({ revision, referral = null, onChanged }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
   const [draftFor, setDraftFor] = useState(null);
@@ -178,10 +178,11 @@ export default function NetworkContacts({ revision, referral = null }) {
     networkService.listTags(controller.signal).then((data) => { if (!controller.signal.aborted) setTagList(data.items || []); }).catch(() => {});
     return () => controller.abort();
   }, [revision, localRevision, tagRevision]);
-  const changed = () => { setEdits({}); setLocalRevision((value) => value + 1); };
+  const changed = () => { setEdits({}); setLocalRevision((value) => value + 1); onChanged(); };
   const edited = (saved) => {
     setEdits((current) => ({ ...current, [saved.id]: saved }));
     setTagRevision((value) => value + 1);
+    onChanged();
   };
   // A job or application was opened from Jobs/Applications: start with its employer (and its aliases) in the company
   // filter. The form is uncontrolled, so its fields are set directly; "Clear" still resets them to empty.
@@ -272,7 +273,7 @@ export default function NetworkContacts({ revision, referral = null }) {
       <Button variant="ghost" aria-expanded={manageAliases} onClick={() => setManageAliases(!manageAliases)}>
         Manage private aliases
       </Button>
-      {manageAliases && <PrivateAliases onChanged={() => { setPage(1); retry(); }} />}
+      {manageAliases && <PrivateAliases onChanged={() => { setPage(1); changed(); }} />}
       <p role="status" className="mt-2 text-sm text-muted">{status}</p>
       {result?.error && <Notice className="mt-3" tone="danger">Couldn’t load saved contacts. <Button variant="outline" onClick={retry}>Retry</Button></Notice>}
       {data?.items.length > 0 && (
