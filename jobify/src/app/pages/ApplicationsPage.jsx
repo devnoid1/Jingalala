@@ -9,7 +9,8 @@ import { STAGES } from "../../mocks/applications.js";
 import { uid } from "../../lib/storage.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
-import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input, MenuItem, MoreMenu, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { MenuItem, MoreMenu } from "../MoreMenu.jsx";
 import { cn } from "../../lib/utils.js";
 
 const fmt = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });

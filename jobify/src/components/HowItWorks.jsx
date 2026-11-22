@@ -26,19 +26,19 @@ const STAGES = [
     id: "prepare", name: "Prepare",
     body: `Add your resume once and see how it reads against one posting: an estimate, the keywords it has and the ones it lacks. Then get stronger versions of your own lines. Nothing is invented and your format stays. Line-by-line pointers cost ${cost("resume_review")} credits and a tailored resume ${cost("resume_tailor")}, shown before you spend them.`,
     demo: ["Open Resume", "/demo/resume"],
-    img: ["resume", [1208, 790], [720, 1200], "The resume screen for one job in the demo workspace: an ATS match estimate with scores for keywords, role title, numbers, action verbs and ease of skimming, then the keywords from the posting that are in the resume and the ones that are not."],
+    img: ["resume", [1208, 790], [720, 1280], "The resume screen for one job in the demo workspace: an ATS match estimate with scores for keywords, role title, numbers, action verbs and ease of skimming, then the keywords from the posting that are in the resume and the ones that are not."],
   },
   {
     id: "apply", name: "Apply",
     body: "Open a role to see why it matches and what it asks for. You apply on the employer’s own page. Mark the role as applied and it becomes a card on your board. Jingalala never applies for you.",
     demo: ["Open a job", "/demo/jobs?job=job_1"],
-    img: ["job-detail", [1208, 790], [720, 1200], "A job open in the demo workspace, with its match score, why it matches, the skills you share and how each fit signal was scored."],
+    img: ["job-detail", [1208, 790], [720, 1280], "A job open in the demo workspace, with its match score, why it matches, the skills you share and how each fit signal was scored."],
   },
   {
     id: "track", name: "Track",
     body: "Applied, Interview, Offer, Rejected and Ghosted (moved automatically after 30 days of silence). Add notes, interview dates and offer details to each card.",
     demo: ["Open Applications", "/demo/applications"],
-    img: ["applications", [1208, 790], [720, 1200], "The application board in the demo workspace: cards in Applied, Interview, Offer and Rejected stages, each with the latest email from the company."],
+    img: ["applications", [1208, 790], [720, 1280], "The application board in the demo workspace: cards in Applied, Interview, Offer and Rejected stages, each with the latest email from the company."],
   },
   {
     id: "connect", name: "Connect",
