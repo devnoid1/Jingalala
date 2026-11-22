@@ -5,6 +5,7 @@ import {
   IMPORT_NOTE, WHAT_WE_STORE, deleteAllMessage, deleteSourceMessage, sourceSummary,
 } from "../../lib/networkData.js";
 import { Badge, Button, ConfirmDialog, Notice } from "../ui.jsx";
+import NetworkDownload from "./NetworkDownload.jsx";
 
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const importedOn = (iso) => (iso ? IMPORT_DATE.format(new Date(iso)) : "");
@@ -64,7 +65,7 @@ export default function NetworkData({ live, revision = 0, onChanged = () => {} }
       if (target.type === "all") await networkService.deleteDirectory();
       else await networkService.deleteSource(target.source.id);
       setConfirm(null);
-      setDone(target.type === "all" ? "All Network data was deleted." : "The import was deleted.");
+      setDone(target.type === "all" ? "All Network data was deleted." : "The contact source was deleted.");
       onChanged();
       setRefresh((value) => value + 1);
       setFocusTick((value) => value + 1);
@@ -81,7 +82,7 @@ export default function NetworkData({ live, revision = 0, onChanged = () => {} }
   return (
     <section aria-labelledby="network-data-title" className="rounded-xl border border-line bg-white p-4 md:p-5">
       <h2 id="network-data-title" ref={heading} tabIndex={-1} className="font-display text-[20px] outline-none">
-        Your imported data
+        Your Network data
       </h2>
       <p className="mt-1 flex items-center gap-2 text-sm text-muted">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-brand" />
@@ -97,7 +98,7 @@ export default function NetworkData({ live, revision = 0, onChanged = () => {} }
 
       {live && !data && !error && <Notice className="mt-3 rounded-lg">Loading your imports…</Notice>}
       {live && data?.total === 0 && (
-        <p className="mt-3 text-sm text-muted">Nothing imported yet, so there is nothing stored.</p>
+        <p className="mt-3 text-sm text-muted">No contact sources yet.</p>
       )}
       {sources.length > 0 && (
         <>
@@ -106,37 +107,41 @@ export default function NetworkData({ live, revision = 0, onChanged = () => {} }
               <li key={source.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0 flex-1 basis-72">
                   <p className="text-sm font-medium">
-                    {sourceSummary(source)} <Badge>One-time import</Badge>
+                    {sourceSummary(source)} {source.provider !== "manual" && <Badge>One-time import</Badge>}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted">Imported {importedOn(source.createdAt)}. {IMPORT_NOTE}</p>
+                  <p className="mt-0.5 text-xs text-muted">{source.provider === "manual"
+                    ? "Contacts you entered by hand." : `Imported ${importedOn(source.createdAt)}. ${IMPORT_NOTE}`}</p>
                 </div>
                 <Button variant="outline" disabled={busy} onClick={() => setConfirm({ type: "source", source })}
-                  aria-label={`Delete the ${sourceSummary(source)} imported ${importedOn(source.createdAt)}`}>
-                  <Trash2 aria-hidden="true" className="size-4" />Delete import
+                  aria-label={`Delete ${sourceSummary(source)}${source.provider === "manual" ? "" : ` imported ${importedOn(source.createdAt)}`}`}>
+                  <Trash2 aria-hidden="true" className="size-4" />{source.provider === "manual" ? "Delete manual entries" : "Delete import"}
                 </Button>
               </li>
             ))}
           </ul>
           {data.total > sources.length && (
-            <p className="mt-2 text-xs text-muted">Showing the {sources.length} most recent of {data.total} imports.</p>
+            <p className="mt-2 text-xs text-muted">Showing the {sources.length} most recent of {data.total} contact sources.</p>
           )}
-          <div className="mt-3">
-            <Button variant="danger" disabled={busy} onClick={() => setConfirm({ type: "all" })}>
-              <Trash2 aria-hidden="true" className="size-4" />Delete all Network data
-            </Button>
-          </div>
         </>
+      )}
+      {live && data && <NetworkDownload />}
+      {live && data && (
+        <div className="mt-3">
+          <Button variant="danger" disabled={busy} onClick={() => setConfirm({ type: "all" })}>
+            <Trash2 aria-hidden="true" className="size-4" />Delete all Network data
+          </Button>
+        </div>
       )}
 
       <WhatWeStore />
 
       <ConfirmDialog
         open={Boolean(confirm)}
-        title={confirm?.type === "all" ? "Delete all Network data?" : "Delete this import?"}
+        title={confirm?.type === "all" ? "Delete all Network data?" : "Delete this contact source?"}
         message={confirm?.type === "all"
           ? deleteAllMessage(data?.total ?? 0)
           : confirm ? deleteSourceMessage(confirm.source, importedOn(confirm.source.createdAt)) : ""}
-        confirmLabel={confirm?.type === "all" ? "Delete everything" : "Delete import"}
+        confirmLabel={confirm?.type === "all" ? "Delete everything" : "Delete source"}
         onConfirm={remove}
         onClose={() => { if (!busy) setConfirm(null); }}
       />

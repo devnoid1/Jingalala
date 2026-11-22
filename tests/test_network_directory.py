@@ -508,7 +508,7 @@ async def test_alias_save_database_errors_omit_private_names(app, seeded, supaba
 
 @pytest.mark.asyncio
 async def test_contact_search_database_errors_omit_private_filters(app, seeded, supabase_auth, monkeypatch, caplog):
-    def failing_query(db, user, page, page_size, search, company, source, include_aliases, *filters):
+    def failing_query(db, user, page, page_size, search, company, source, include_aliases, *filters, **options):
         db.execute(sql_text("SELECT :term FROM network_search_missing_table"), {"term": search})
 
     monkeypatch.setattr(network_service, "list_people", failing_query)

@@ -16,9 +16,12 @@ from src.core.network_titles import FUNCTIONS, LEVELS
 from src.jobify.network import (
     alerts,
     colleagues,
+    duplicates,
+    export,
     import_sessions,
     manual,
     packet,
+    progress,
     referrals,
     service,
 )
@@ -78,8 +81,9 @@ def cancel_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_S
 
 @router.get("/contacts")
 def contacts(page: int = Query(1, ge=1), page_size: int = Query(20, alias="pageSize", ge=1, le=100),
+             sort: Literal["name", "recent", "company"] = "name",
              user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
-    return service.list_people(db, user, page, page_size)
+    return service.list_people(db, user, page, page_size, sort=sort)
 
 
 def validate_text(value: str) -> str:
@@ -126,6 +130,7 @@ class ContactSearch(BaseModel):
     tag: str = Field(default="", max_length=manual.MAX_TAG_CHARS)
     function: Literal[FUNCTIONS] | None = None     # type: ignore[valid-type]
     level: Literal[LEVELS] | None = None           # type: ignore[valid-type]
+    sort: Literal["name", "recent", "company"] = "name"
     validate_filters = field_validator("search", "company", "tag")(validate_text)
 
 
@@ -156,7 +161,8 @@ def search_contacts(filters: ContactSearch, page: int = Query(1, ge=1),
                     user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     try:
         result = service.list_people(db, user, page, page_size, filters.search, filters.company, filters.source,
-                                     filters.include_aliases, manual.tag_key(filters.tag), filters.function, filters.level)
+                                     filters.include_aliases, manual.tag_key(filters.tag), filters.function, filters.level,
+                                     sort=filters.sort)
         # Which filters were used, never what was typed: no names, employers, terms or result counts.
         capture("network_search", {"has_text": bool(filters.search), "has_company": bool(filters.company),
                                    "has_source": filters.source is not None, "aliases": filters.include_aliases,
@@ -191,6 +197,42 @@ def change_contact(person_id: int, body: ContactChanges, user: User = CURRENT_US
         log.error("Contact update failed (%s)", type(error).__name__)
         raise HTTPException(500, "Could not save the change", headers={"Cache-Control": "no-store"}) from None
     return service.person_detail(db, user, person_id, 1, 20)
+
+
+class BulkTag(BaseModel):
+    personIds: list[Annotated[int, Field(ge=1, le=2_147_483_647)]] = Field(min_length=1, max_length=manual.MAX_BULK)
+    add: str | None = Field(default=None, max_length=manual.MAX_TAG_CHARS)
+    remove: str | None = Field(default=None, max_length=manual.MAX_TAG_CHARS)
+    validate_tags = field_validator("add", "remove")(lambda v: validate_text(v) if v is not None else v)
+
+
+@router.post("/contacts/tags")
+def bulk_tag_contacts(body: BulkTag, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Add or remove one tag on many of the owner's contacts at once."""
+    return manual.bulk_tag(db, user, body.personIds, body.add, body.remove)
+
+
+class TagRename(BaseModel):
+    key: str = Field(min_length=1, max_length=manual.MAX_TAG_CHARS)
+    label: str = Field(min_length=1, max_length=manual.MAX_TAG_CHARS)
+    validate_fields = field_validator("key", "label")(validate_text)
+
+
+@router.post("/tags/rename")
+def rename_tag(body: TagRename, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Rename a tag on every contact; renaming to an existing tag merges them."""
+    return manual.rename_tag(db, user, body.key, body.label)
+
+
+class TagKey(BaseModel):
+    key: str = Field(min_length=1, max_length=manual.MAX_TAG_CHARS)
+    validate_key = field_validator("key")(validate_text)
+
+
+@router.post("/tags/delete")
+def delete_tag(body: TagKey, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Remove a tag from every contact. The contacts stay."""
+    return {"removed": manual.delete_tag(db, user, body.key)}
 
 
 @router.get("/tags")
@@ -284,6 +326,48 @@ def delete_directory(user: User = CURRENT_USER, db: Session = DB_SESSION) -> Non
 
 # Referral steps live on the application, so they sit under /api/applications; the same switch and no-store header apply.
 referral_router = APIRouter(prefix="/api/applications", tags=["Jobify"], dependencies=[Depends(_require_network)])
+
+
+@router.get("/duplicates")
+def possible_duplicates(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Groups of contacts with the same name and employer and no conflicting LinkedIn profile. Read-only."""
+    return duplicates.suggestions(db, user)
+
+
+@router.post("/duplicates/merge")
+def merge_duplicates(body: duplicates.MergeRequest, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Merge contacts the owner chose into one. Moves every record, tag, note and referral step; removes nothing else."""
+    try:
+        keep = duplicates.merge(db, user, body)
+    except SQLAlchemyError as error:
+        log.error("Contact merge failed (%s)", type(error).__name__)
+        raise HTTPException(500, "Could not merge the contacts", headers={"Cache-Control": "no-store"}) from None
+    capture("network_contacts_merged", {"merged": len(body.merge)})
+    return service.person_detail(db, user, keep, 1, 20)
+
+
+@router.get("/export/contacts")
+def export_contacts(after: int = Query(0, ge=0, le=MAX_ID), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """One page of the owner's contacts with notes, tags, links and sources, for "Download your data". Read-only."""
+    return export.contacts_page(db, user, after)
+
+
+@router.get("/export/referral-steps")
+def export_referral_steps(after: int = Query(0, ge=0, le=MAX_ID), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """One page of every referral step the owner recorded, history included. Read-only."""
+    return export.referral_steps_page(db, user, after)
+
+
+@router.get("/progress")
+def referral_progress(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """The owner's own referral counts, per application. Read-only; no other user's data."""
+    return progress.progress(db, user)
+
+
+@router.get("/follow-ups")
+def referral_follow_ups(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Applications whose referral request is waiting for a reply. In-app only: nothing is sent."""
+    return referrals.follow_ups(db, user)
 
 
 @referral_router.get("/{application_id:int}/referrals")

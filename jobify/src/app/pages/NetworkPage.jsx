@@ -10,6 +10,7 @@ import NetworkContacts from "./NetworkContacts.jsx";
 import NetworkData from "./NetworkData.jsx";
 import NetworkPastEmployers from "./NetworkPastEmployers.jsx";
 import NetworkAlerts from "./NetworkAlerts.jsx";
+import NetworkProgress from "./NetworkProgress.jsx";
 import { ReferralBanner, useReferralContext } from "./NetworkReferral.jsx";
 import { contextFromSearch } from "../../lib/networkReferral.js";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
@@ -469,6 +470,8 @@ function LinkedInExportGuide({ userId }) {
 function LocalImportPreview({ userId, referral, onClearReferral }) {
   const [showSample, setShowSample] = useState(false);
   const [directoryRevision, setDirectoryRevision] = useState(0);
+  const [contactRevision, setContactRevision] = useState(0);
+  const panelRevision = directoryRevision + contactRevision;
   const input = useRef(null);
   const picker = useRef(null);
   const [delimiter, setDelimiter] = useState("");
@@ -574,10 +577,12 @@ function LocalImportPreview({ userId, referral, onClearReferral }) {
           onClear={() => { setFile(null); setRead(null); picker.current?.focus(); }}
         />
       )}
-      {isLive() && <NetworkContacts revision={directoryRevision} referral={referral.status === "ready" ? referral.context : null} />}
-      {isLive() && <NetworkAlerts revision={directoryRevision} />}
-      {isLive() && <NetworkPastEmployers revision={directoryRevision} />}
-      <NetworkData live={isLive()} revision={directoryRevision} onChanged={() => setDirectoryRevision((value) => value + 1)} />
+      {isLive() && <NetworkContacts revision={directoryRevision} onChanged={() => setContactRevision((value) => value + 1)}
+        referral={referral.status === "ready" ? referral.context : null} />}
+      {isLive() && <NetworkProgress revision={panelRevision} />}
+      {isLive() && <NetworkAlerts revision={panelRevision} />}
+      {isLive() && <NetworkPastEmployers revision={panelRevision} />}
+      <NetworkData live={isLive()} revision={panelRevision} onChanged={() => setDirectoryRevision((value) => value + 1)} />
     </div>
   );
 }

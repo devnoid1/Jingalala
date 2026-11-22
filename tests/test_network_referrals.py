@@ -281,3 +281,88 @@ async def test_with_the_server_switch_off_every_referral_route_is_a_404_even_for
         for call in calls:
             assert (await call).status_code == 404
         assert db.query(ApplicationReferralEvent).count() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_contact_shows_the_standing_referral_steps_recorded_with_them(app, db, board, supabase_auth):  # noqa: F811
+    alice, bob, mine, other, theirs = board
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    bob_h = supabase_auth.headers("bob", "bob@example.test")
+    async with client(app) as api:
+        detail = lambda pid, h=headers: api.get(f"/api/me/network/contacts/{pid}", headers=h)  # noqa: E731
+        assert (await detail(810002)).json()["referralHistory"] == []
+        asked = (await api.post(url(mine), headers=headers, json={"kind": "requested", "idempotencyKey": key(), "personId": 810002})).json()
+        step = next(e for e in asked["events"] if e["kind"] == "requested")
+        await api.post(url(other), headers=headers, json={"kind": "replied", "idempotencyKey": key(), "personId": 810002})
+        await api.post(url(other), headers=headers, json={"kind": "referred", "idempotencyKey": key()})       # no contact: not listed
+        history = (await detail(810002)).json()["referralHistory"]
+        assert [(h["kind"], h["company"]) for h in history] == [("replied", "Beta"), ("requested", "Acme Robotics")]
+        assert set(history[0]) == {"applicationId", "company", "position", "kind", "occurredAt"}          # nothing else leaks
+        # a corrected step is replaced by its correction; an undone one disappears
+        await api.post(url(mine), headers=headers, json={"kind": "retracted", "corrects": step["id"], "idempotencyKey": key()})
+        assert [h["kind"] for h in (await detail(810002)).json()["referralHistory"]] == ["replied"]
+        # other people's contacts and applications never appear
+        assert (await detail(810004, bob_h)).json()["referralHistory"] == []
+        assert (await detail(810002, bob_h)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_follow_ups_collect_every_waiting_request_and_follow_the_reminder_rules(app, db, board, supabase_auth):  # noqa: F811
+    alice, bob, mine, other, theirs = board
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    url_ = "/api/me/network/follow-ups"
+    async with client(app) as api:
+        empty = await api.get(url_, headers=headers)
+        assert empty.status_code == 200 and empty.headers["Cache-Control"] == "no-store"
+        assert empty.json() == {"items": [], "total": 0, "afterDays": 7}
+        post = lambda a, h=headers, **b: api.post(url(a), headers=h, json={"idempotencyKey": key(), **b})  # noqa: E731
+        await post(mine, kind="requested", occurredAt=ago(days=9))
+        await post(other, kind="requested", occurredAt=ago(days=12))
+        await post(theirs, supabase_auth.headers("bob", "bob@example.test"), kind="requested", occurredAt=ago(days=30))
+        data = (await api.get(url_, headers=headers)).json()
+        assert [(i["company"], i["daysWaiting"]) for i in data["items"]] == [("Beta", 12), ("Acme Robotics", 9)]   # longest wait first
+        assert set(data["items"][0]) == {"applicationId", "company", "position", "daysWaiting", "requestedAt"}
+        assert "Bob" not in str(data)                                              # another user's request never appears
+        await post(mine, kind="replied")                                           # answered: leaves the list
+        request_id = next(e["id"] for e in (await api.get(url(other), headers=headers)).json()["events"] if e["kind"] == "requested")
+        await api.post(url(other, "/dismiss-reminder"), headers=headers, json={"idempotencyKey": key(), "requestId": request_id})
+        assert (await api.get(url_, headers=headers)).json()["total"] == 0          # dismissed: leaves the list too
+        await post(other, kind="requested", occurredAt=ago(days=2))
+        assert (await api.get(url_, headers=headers)).json()["total"] == 0          # a fresh request is not due yet
+        assert (await api.get(url_)).status_code == 401
+
+
+def test_follow_up_list_is_one_pass_and_sends_nothing(db, board):  # noqa: F811
+    alice, _, mine, other, _ = board
+    for application in (mine, other):
+        db.add(ApplicationReferralEvent(user_id=alice.id, application_id=application.id, kind="requested",
+                                        idempotency_key=f"fu-{application.id}-0000", occurred_at=now() - timedelta(days=10)))
+    db.commit()
+    from sqlalchemy import event
+    statements = []
+    event.listen(db.get_bind(), "before_cursor_execute", lambda *a: statements.append(a[2]))
+    assert referrals.follow_ups(db, alice)["total"] == 2
+    own = [s for s in statements if s.lstrip().upper().startswith("SELECT") and "FROM users" not in s]
+    assert len(own) <= 3                                                          # not one query per application
+
+
+@pytest.mark.asyncio
+async def test_progress_counts_the_owners_standing_steps_per_application(app, db, board, supabase_auth):  # noqa: F811
+    alice, bob, mine, other, theirs = board
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        assert (await api.get("/api/me/network/progress", headers=headers)).json() == {"asked": 0, "replied": 0, "referred": 0, "reachedInterview": 0}
+        post = lambda a, h=headers, **b: api.post(url(a), headers=h, json={"idempotencyKey": key(), **b})  # noqa: E731
+        await post(mine, kind="requested")
+        await post(mine, kind="requested")                                      # a second request on the same application counts once
+        await post(mine, kind="replied")
+        undone = (await post(other, kind="requested")).json()["events"][0]["id"]
+        await post(other, kind="retracted", corrects=undone)                    # an undone request doesn't count
+        await post(other, kind="referred")
+        await post(theirs, supabase_auth.headers("bob", "bob@example.test"), kind="requested")
+        db.query(Application).filter_by(id=mine.id).update({"kanban_stage": "interview"})
+        db.commit()
+        response = await api.get("/api/me/network/progress", headers=headers)
+        assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+        assert response.json() == {"asked": 1, "replied": 1, "referred": 1, "reachedInterview": 1}
+        assert (await api.get("/api/me/network/progress", headers=supabase_auth.headers("bob", "bob@example.test"))).json()["asked"] == 1

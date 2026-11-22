@@ -66,10 +66,20 @@ export function suggestionLead(suggestion) {
     : `An email from ${from} may be about this application. Check it in your Inbox before you record it.`;
 }
 
+/** One line of the follow-up list: which application and how long the request has waited. */
+export function followUpLine(item) {
+  const role = [item?.position, item?.company].filter(Boolean).join(" at ") || "An application";
+  const days = Math.max(0, Number(item?.daysWaiting) || 0);
+  return `${role}: asked ${days} ${days === 1 ? "day" : "days"} ago, no reply recorded`;
+}
+
 /** A sentence for a failed call, never a status code or the server's text. */
 export function failureMessage(error) {
   if (error?.status === 401) return "Your session ended. Sign in again to continue.";
   if (error?.status === 404) return "We couldn't find that application any more.";
+  if (error?.status === 409 && /limit of referral entries/i.test(String(error?.message))) {
+    return "This application has reached its limit of referral entries, so no more can be added.";
+  }
   if (error?.status === 409) return "That step was already recorded or changed. Reload to see the latest.";
   if (error?.status === 422) return "That date or step wasn't accepted. Check it and try again.";
   return "That didn't save. Check your connection and try again.";

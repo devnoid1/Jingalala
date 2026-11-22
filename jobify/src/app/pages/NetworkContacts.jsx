@@ -3,6 +3,9 @@ import { networkService } from "../../services/networkService.js";
 import { Badge, Button, Notice } from "../ui.jsx";
 import { RequestDraft } from "./NetworkReferral.jsx";
 import { AddContactForm, ContactNotes } from "./NetworkContactDetails.jsx";
+import NetworkDuplicates from "./NetworkDuplicates.jsx";
+import NetworkBulkTag from "./NetworkBulkTag.jsx";
+import NetworkTagManager from "./NetworkTagManager.jsx";
 import { FUNCTION_LABELS, LEVEL_LABELS, inferredText } from "../../lib/networkPeople.js";
 
 const PAGE_SIZE = 10;
@@ -10,7 +13,7 @@ const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn exp
 const SOURCE_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const EMPTY_FILTERS = { search: "", company: "", source: null, tag: "", function: null, level: null };
+const EMPTY_FILTERS = { search: "", company: "", source: null, tag: "", function: null, level: null, sort: "name" };
 
 function useContactPage(page, revision, personId = null, filters = EMPTY_FILTERS) {
   const [state, setState] = useState(null);
@@ -158,7 +161,7 @@ function PrivateAliases({ onChanged }) {
   );
 }
 
-export default function NetworkContacts({ revision, referral = null }) {
+export default function NetworkContacts({ revision, referral = null, onChanged = () => {} }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
   const [draftFor, setDraftFor] = useState(null);
@@ -167,6 +170,14 @@ export default function NetworkContacts({ revision, referral = null }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [manageAliases, setManageAliases] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [managingTags, setManagingTags] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const toggle = (id) => setSelected((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else if (next.size < 100) next.add(id);
+    return next;
+  });
   const [localRevision, setLocalRevision] = useState(0);
   const [tagList, setTagList] = useState([]);
   const [tagRevision, setTagRevision] = useState(0);
@@ -178,10 +189,11 @@ export default function NetworkContacts({ revision, referral = null }) {
     networkService.listTags(controller.signal).then((data) => { if (!controller.signal.aborted) setTagList(data.items || []); }).catch(() => {});
     return () => controller.abort();
   }, [revision, localRevision, tagRevision]);
-  const changed = () => { setEdits({}); setLocalRevision((value) => value + 1); };
+  const changed = () => { setEdits({}); setLocalRevision((value) => value + 1); onChanged(); };
   const edited = (saved) => {
     setEdits((current) => ({ ...current, [saved.id]: saved }));
     setTagRevision((value) => value + 1);
+    onChanged();
   };
   // A job or application was opened from Jobs/Applications: start with its employer (and its aliases) in the company
   // filter. The form is uncontrolled, so its fields are set directly; "Clear" still resets them to empty.
@@ -196,6 +208,7 @@ export default function NetworkContacts({ revision, referral = null }) {
       fields.company.value = company;
       fields.aliases.checked = Boolean(company);
       fields.source.value = "";
+      if (fields.sort) fields.sort.value = "name";
     }
     setFilters(company ? { ...EMPTY_FILTERS, company, includeAliases: true } : EMPTY_FILTERS);
     setPage(1);
@@ -204,8 +217,9 @@ export default function NetworkContacts({ revision, referral = null }) {
   }, [referralKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function apply(search, company, source, includeAliases = false, extra = {}) {
+    setSelected(new Set());
     setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases,
-      tag: extra.tag || "", function: extra.function || null, level: extra.level || null });
+      tag: extra.tag || "", function: extra.function || null, level: extra.level || null, sort: extra.sort || "name" });
     setPage(1);
     setExpanded(null);
   }
@@ -228,7 +242,7 @@ export default function NetworkContacts({ revision, referral = null }) {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
           apply(values.get("search"), values.get("company"), values.get("source"), values.has("aliases"),
-            { tag: values.get("tag"), function: values.get("function"), level: values.get("level") });
+            { tag: values.get("tag"), function: values.get("function"), level: values.get("level"), sort: values.get("sort") });
         }}
         onReset={() => apply("", "", null)}>
         <label className="grid gap-1 text-sm">Name, company or title
@@ -264,16 +278,28 @@ export default function NetworkContacts({ revision, referral = null }) {
             {Object.entries(LEVEL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label className="grid gap-1 text-sm">Sort
+          <select name="sort" defaultValue="name" className="rounded-lg border border-line px-3 py-2">
+            <option value="name">Name, A to Z</option>
+            <option value="recent">Recently added</option>
+            <option value="company">Employer</option>
+          </select>
+        </label>
         <Button type="submit">Search</Button>
         <Button type="reset" variant="ghost">Clear</Button>
       </form>
       <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add a contact"}</Button>
       {adding && <AddContactForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); setPage(1); changed(); }} />}
+      <Button variant="ghost" aria-expanded={reviewing} onClick={() => setReviewing(!reviewing)}>{reviewing ? "Close duplicates" : "Possible duplicates"}</Button>
+      <Button variant="ghost" aria-expanded={managingTags} onClick={() => setManagingTags(!managingTags)}>{managingTags ? "Close tags" : "Manage tags"}</Button>
+      {managingTags && <NetworkTagManager revision={`${revision}:${localRevision}`} onChanged={changed} />}
+      {reviewing && <NetworkDuplicates onChanged={() => { setPage(1); changed(); }} />}
       <Button variant="ghost" aria-expanded={manageAliases} onClick={() => setManageAliases(!manageAliases)}>
         Manage private aliases
       </Button>
-      {manageAliases && <PrivateAliases onChanged={() => { setPage(1); retry(); }} />}
+      {manageAliases && <PrivateAliases onChanged={() => { setPage(1); changed(); }} />}
       <p role="status" className="mt-2 text-sm text-muted">{status}</p>
+      {selected.size > 0 && <NetworkBulkTag selected={selected} onDone={changed} onClear={() => setSelected(new Set())} />}
       {result?.error && <Notice className="mt-3" tone="danger">Couldn’t load saved contacts. <Button variant="outline" onClick={retry}>Retry</Button></Notice>}
       {data?.items.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
@@ -284,7 +310,11 @@ export default function NetworkContacts({ revision, referral = null }) {
             return (
               <li key={contact.id} className="py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 break-words">
+                  <label className="flex h-11 w-11 shrink-0 items-center justify-center">
+                    <input type="checkbox" className="h-4 w-4 accent-brand" checked={selected.has(contact.id)} onChange={() => toggle(contact.id)}
+                      aria-label={`Select ${contact.name}`} disabled={!selected.has(contact.id) && selected.size >= 100} />
+                  </label>
+                  <div className="min-w-0 flex-1 break-words">
                     <h3 className="text-sm font-semibold">{contact.name}</h3>
                     {(contact.title || contact.company) && <p className="text-sm text-muted">{[contact.title, contact.company].filter(Boolean).join(" at ")}</p>}
                     {inferredText(contact.inferred) && <p className="text-xs text-muted">{inferredText(contact.inferred)}</p>}

@@ -129,6 +129,58 @@ def _step(row: ApplicationReferralEvent, people: dict, replaced: dict) -> dict:
             "replacedBy": later.id if later else None}
 
 
+MAX_HISTORY = 20
+MAX_FOLLOW_UPS = 50
+
+
+def follow_ups(db: Session, user: User, now: datetime | None = None) -> dict:
+    """Applications whose referral request has waited REMINDER_AFTER_DAYS or more with no recorded answer, longest wait
+    first. The same rule as each application's own reminder (dismissals, replies and undone requests included), gathered
+    in one place so a request is not missed just because its drawer was never opened. Nothing is scheduled or sent."""
+    now = now or _now()
+    app_ids = [aid for (aid,) in scoped(db.query(ApplicationReferralEvent.application_id), ApplicationReferralEvent, user)
+               .filter(ApplicationReferralEvent.kind == "requested").distinct().limit(500)]
+    if not app_ids:
+        return {"items": [], "total": 0, "afterDays": REMINDER_AFTER_DAYS}
+    by_app: dict[int, list[ApplicationReferralEvent]] = {}
+    for row in (scoped(db.query(ApplicationReferralEvent), ApplicationReferralEvent, user)
+                .filter(ApplicationReferralEvent.application_id.in_(app_ids))
+                .order_by(ApplicationReferralEvent.occurred_at, ApplicationReferralEvent.id)):
+        by_app.setdefault(row.application_id, []).append(row)
+    owned = {a.id: a for a in scoped(db.query(Application), Application, user).filter(Application.id.in_(app_ids))}
+    items = []
+    for app_id, rows in by_app.items():
+        application = owned.get(app_id)
+        if application is None:
+            continue
+        standing, _ = _view(rows)
+        reminder = _reminder(rows, standing, now)
+        if reminder:
+            items.append({"applicationId": app_id, "company": application.company or "", "position": application.position or "",
+                          "daysWaiting": reminder["daysWaiting"], "requestedAt": reminder["requestedAt"]})
+    items.sort(key=lambda item: (-item["daysWaiting"], item["applicationId"]))
+    return {"items": items[:MAX_FOLLOW_UPS], "total": len(items), "afterDays": REMINDER_AFTER_DAYS}
+
+
+def history_for_person(db: Session, user: User, person_id: int) -> list[dict]:
+    """The standing referral steps the user recorded with this contact, newest first, one line per step with the
+    application it was for. Owner-scoped through both the step and the application; corrected or undone steps are left
+    out (they stay on the application's own timeline). Read-only."""
+    rows = (db.query(ApplicationReferralEvent, Application)
+            .join(Application, Application.id == ApplicationReferralEvent.application_id)
+            .filter(ApplicationReferralEvent.user_id == user.id, Application.user_id == user.id,
+                    ApplicationReferralEvent.person_id == person_id, ApplicationReferralEvent.kind.in_(ACTIONS))
+            .order_by(ApplicationReferralEvent.occurred_at.desc(), ApplicationReferralEvent.id.desc()).all())
+    if not rows:
+        return []
+    replaced = {target for (target,) in scoped(db.query(ApplicationReferralEvent.target_id), ApplicationReferralEvent, user)
+                .filter(ApplicationReferralEvent.target_id.in_([event.id for event, _ in rows]),
+                        ApplicationReferralEvent.kind.notin_(META))}
+    return [{"applicationId": application.id, "company": application.company or "", "position": application.position or "",
+             "kind": event.kind, "occurredAt": event.occurred_at.isoformat()}
+            for event, application in rows if event.id not in replaced][:MAX_HISTORY]
+
+
 def timeline(db: Session, user: User, application_id: int) -> dict:
     _owned_application(db, user, application_id)
     rows = _events(db, user, application_id)
@@ -213,6 +265,11 @@ def _check_time(value: datetime | None) -> datetime | None:
 
 def record(db: Session, user: User, application_id: int, action: ReferralAction) -> tuple[dict, bool]:
     """Add one user-confirmed step. Returns (timeline, created); a repeated key returns the first result unchanged."""
+    if action.corrects is not None:
+        # Serialize corrections and undo before checking whether the target still stands.
+        from src.jobify.network.service import lock_directory
+
+        lock_directory(db, user)
     _owned_application(db, user, application_id)
     rows = _events(db, user, application_id)
     if action.messageId is not None or action.kind == "ignored":

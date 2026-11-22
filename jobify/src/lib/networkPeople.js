@@ -34,6 +34,28 @@ export function tagProblem(tags) {
   return "";
 }
 
+const HISTORY_VERB = { requested: "You asked", replied: "They replied", referred: "They referred you" };
+
+/** One line of "referral history": what happened, for which application. Plain words, no claim beyond what was recorded. */
+export function historyLine(item) {
+  const what = HISTORY_VERB[item?.kind] || "Step recorded";
+  const role = [item?.position, item?.company].filter(Boolean).join(" at ");
+  return role ? `${what} · ${role}` : what;
+}
+
+/** What a bulk tag change did, in one sentence. */
+export function bulkTagResult(kind, tag, { changed = 0, skipped = 0 } = {}) {
+  const people = (n) => (n === 1 ? "1 contact" : `${n} contacts`);
+  const done = kind === "add" ? `Added “${tag}” to ${people(changed)}.` : `Removed “${tag}” from ${people(changed)}.`;
+  return skipped ? `${done} ${people(skipped)} already had ${MAX_TAGS} tags and ${skipped === 1 ? "was" : "were"} left unchanged.` : done;
+}
+
+/** The confirmation sentence for a merge: who stays, how many move into them, and that it can't be undone. */
+export function mergeSummary(kept, count) {
+  const others = count === 1 ? "1 other contact" : `${count} other contacts`;
+  return `Merge ${others} into ${kept?.name || "this contact"}? Their sources, tags, notes and referral steps move to it, and they are removed. This can’t be undone.`;
+}
+
 /** "Inferred from the title: Engineering · Manager or lead", or "" when the title shows neither. */
 export function inferredText(inferred) {
   return inferred?.label ? `Inferred from the title: ${inferred.label}` : "";

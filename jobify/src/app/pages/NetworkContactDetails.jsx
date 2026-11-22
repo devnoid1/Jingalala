@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { networkService } from "../../services/networkService.js";
-import { MAX_NOTE_CHARS, inferredText, parseTags, tagProblem } from "../../lib/networkPeople.js";
+import { MAX_NOTE_CHARS, historyLine, inferredText, parseTags, tagProblem } from "../../lib/networkPeople.js";
 import { Button, Notice } from "../ui.jsx";
 
 /**
@@ -118,6 +118,19 @@ export function ContactNotes({ personId, onChanged }) {
         <p className="text-caption text-muted">Name, employer and title come from your import. Add your own notes and tags here.</p>
       )}
       {inferredText(detail.inferred) && <p className="text-caption text-muted">{inferredText(detail.inferred)}. This is our reading of the title, not something they told you.</p>}
+      {detail.referralHistory?.length > 0 && (
+        <div>
+          <p className="text-sm font-medium">Referral history with {detail.name}</p>
+          <ul aria-label={`Referral history with ${detail.name}`} className="mt-1 space-y-1">
+            {detail.referralHistory.map((item, index) => (
+              <li key={`${item.applicationId}-${item.kind}-${index}`} className="break-words text-caption text-muted">
+                {historyLine(item)} · <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</time>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-caption text-muted">Only what you recorded on your applications. It isn’t shared with them.</p>
+        </div>
+      )}
       <label className="grid gap-1 text-sm font-medium">Tags (separated by commas)
         <input name="tags" maxLength={500} defaultValue={detail.tags.join(", ")} placeholder="College friend, mentor" className={field} />
       </label>
