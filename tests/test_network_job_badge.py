@@ -62,3 +62,32 @@ async def test_the_badge_never_changes_a_job_or_its_match(app, db, jobs, supabas
     badge = source[source.index("def known_at_jobs"):source.index("def alias_payload")]
     for word in ("match_score", ".match", "skill", "MatchBar"):                     # résumé fit is never read or written
         assert word not in badge, word
+
+
+@pytest.mark.asyncio
+async def test_sorting_jobs_by_people_you_know_keeps_match_scores_and_follows_the_directory(app, db, jobs, supabase_auth, monkeypatch):  # noqa: F811
+    from datetime import datetime, timedelta
+
+    alice, _, rows = jobs
+    for n, job in enumerate(rows):                          # newest first in the catalog: Northwind, Nobody, IBM, spaced, Newest
+        job.fetched_at = datetime.utcnow() - timedelta(minutes=10 - n)
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        async def listing(sort):
+            response = await api.get("/api/jobs", headers=headers, params={"sort": sort, "pageSize": 50})
+            assert response.status_code == 200, response.text[:200]
+            return [(item["id"], item["match"]) for item in response.json()["items"] if item["company"] in {j.company for j in rows}]
+        by_match = await listing("match")
+        by_network = await listing("network")
+        assert sorted(by_match) == sorted(by_network)                               # same jobs, same match % each
+        known_first = {str(rows[0].id), str(rows[2].id), str(rows[4].id)}           # Newest Employer, IBM, Northwind
+        assert {job_id for job_id, _ in by_network[:3]} == known_first
+        # adding a contact at "Nobody Inc" moves it up straight away (the cached ranking follows the directory)
+        await api.post(f"{PREFIX}/contacts", headers=headers, json={"name": "New Friend One", "company": "Nobody Inc"})
+        await api.post(f"{PREFIX}/contacts", headers=headers, json={"name": "New Friend Two", "company": "Nobody Inc"})
+        assert (await listing("network"))[0][0] == str(rows[3].id)
+        from src.core.config import settings
+        monkeypatch.setattr(settings, "network_enabled", False)
+        assert (await api.get("/api/jobs", headers=headers, params={"sort": "network"})).status_code == 422
+        assert (await api.get("/api/jobs", headers=headers, params={"sort": "match"})).status_code == 200

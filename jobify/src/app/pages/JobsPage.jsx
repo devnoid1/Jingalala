@@ -262,7 +262,7 @@ export default function JobsPage() {
         </div>
         <label className="sr-only" htmlFor="sort">Sort by</label>
         <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 w-[130px] text-small">
-          <option value="match">Best match</option><option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title, A to Z</option>
+          <option value="match">Best match</option>{env.networkImportPreview && live && mode !== "demo" && <option value="network">People you know</option>}<option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title, A to Z</option>
         </Select>
         {live && profile?.complete && <Button variant="outline" onClick={openProfile}><Sparkles className="w-3.5 h-3.5" />Profile</Button>}
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>

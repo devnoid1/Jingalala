@@ -143,6 +143,30 @@ def _private_alias_names(db: Session, user: User, keys: set[str]) -> dict[str, s
 MAX_JOB_IDS = 100
 
 
+def employer_counts(db: Session, user: User, companies: set[str | None]) -> dict[str, int]:
+    """{folded employer name: saved contacts there}, with the Network company filter's exact folding and aliases."""
+    keys = {fold_contact_search(c) for c in companies if c and c.strip()}
+    keys.discard("")
+    if not keys:
+        return {}
+    private = _private_alias_names(db, user, keys)
+    names_for = {}
+    for key in keys:
+        group = BY_NAME.get(key)
+        names_for[key] = {key} | private[key] | (set(group.search_names) if group else set())
+    every = set().union(*names_for.values())
+    counts = dict(scoped(db.query(NetworkPerson.search_company, func.count(NetworkPerson.id)), NetworkPerson, user)
+                  .filter(NetworkPerson.search_company.in_(every)).group_by(NetworkPerson.search_company).all())
+    return {key: total for key, names in names_for.items() if (total := sum(counts.get(n, 0) for n in names))}
+
+
+def directory_version(db: Session, user: User) -> str:
+    """Changes whenever contacts or private aliases are added or removed, so cached rankings that use them expire."""
+    people = scoped(db.query(func.count(NetworkPerson.id), func.max(NetworkPerson.id)), NetworkPerson, user).one()
+    aliases = db.query(func.count(NetworkCompanyAlias.id), func.max(NetworkCompanyAlias.id)).filter(NetworkCompanyAlias.user_id == user.id).one()
+    return f"{people[0]}:{people[1]}:{aliases[0]}:{aliases[1]}"
+
+
 def known_at_jobs(db: Session, user: User, job_ids: list[int]) -> dict[int, int]:
     """How many saved contacts work at each job's employer: {job id: count}, only where it is more than zero.
 
@@ -153,24 +177,9 @@ def known_at_jobs(db: Session, user: User, job_ids: list[int]) -> dict[int, int]
     ids = list(dict.fromkeys(job_ids))[:MAX_JOB_IDS]
     if not ids:
         return {}
-    employers = {job_id: fold_contact_search(company) for job_id, company in db.query(Job.id, Job.company).filter(Job.id.in_(ids))}
-    keys = {key for key in employers.values() if key}
-    private = _private_alias_names(db, user, keys)
-    names_for = {}
-    for key in keys:
-        group = BY_NAME.get(key)
-        names_for[key] = {key} | private[key] | (set(group.search_names) if group else set())
-    every = set().union(*names_for.values()) if names_for else set()
-    if not every:
-        return {}
-    counts = dict(scoped(db.query(NetworkPerson.search_company, func.count(NetworkPerson.id)), NetworkPerson, user)
-                  .filter(NetworkPerson.search_company.in_(every)).group_by(NetworkPerson.search_company).all())
-    out = {}
-    for job_id, key in employers.items():
-        total = sum(counts.get(name, 0) for name in names_for.get(key, ()))
-        if total:
-            out[job_id] = total
-    return out
+    employers = dict(db.query(Job.id, Job.company).filter(Job.id.in_(ids)))
+    counts = employer_counts(db, user, set(employers.values()))
+    return {job_id: counts[key] for job_id, company in employers.items() if (key := fold_contact_search(company)) in counts}
 
 
 def alias_payload(row):
