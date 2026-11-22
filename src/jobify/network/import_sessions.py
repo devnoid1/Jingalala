@@ -31,6 +31,7 @@ ContactField = Literal["name", "firstName", "lastName", "company", "title", "ema
 MAX_BATCHES = 512
 ROWS_PER_BATCH = 1000
 MAX_SESSION_BYTES = 32 * 1024**2
+WRITE_CHUNK = 1000          # rows decided before one batched write; keeps a 30,000-row commit to about 90 statements
 
 
 class ImportManifest(BaseModel):
@@ -341,67 +342,67 @@ class CommitRequest(BaseModel):
 
 
 def _apply_row(
-    db: Session,
     user: User,
     source: NetworkSource,
     global_index: int,
     row: dict,
     existing_identities: dict[tuple[str, str], int | None],
     seen_profiles: set[str],
-) -> tuple[Literal["created", "matched", "skipped", "invalid"], str | None]:
+    people: dict[int, NetworkPerson],
+) -> tuple[Literal["created", "matched", "skipped", "invalid"], str | None, dict | None]:
+    """Decide what one row becomes, without touching the database: (outcome, issue, pending writes).
+
+    Rows depend only on contacts saved before this import (`existing_identities`, loaded once) and on profile links seen
+    earlier in the same file (`seen_profiles`), so a whole chunk can be decided first and written in a few statements.
+    `people` holds the already-saved contacts this import matches, so their missing employer or title can be filled in.
+    """
     fields, reason = _contact_fields(row)
     if fields is None:
-        return "invalid", reason
+        return "invalid", reason, None
 
     name, company, title, li_url = fields
     person_id, identity_issue = _identity_target(li_url, existing_identities, seen_profiles)
     if identity_issue:
-        return "skipped", identity_issue
+        return "skipped", identity_issue, None
 
     observed_at = parse_observed_at(row.get("connectedOn"))
     if observed_at is not None:
         observed_at = observed_at.replace(tzinfo=None)
 
-    outcome: Literal["created", "matched"] = "created"
+    person = None
     if person_id is not None:
-        outcome = "matched"
-        person = db.get(NetworkPerson, person_id)
+        outcome: Literal["created", "matched"] = "matched"
+        person = people.get(person_id)
         if person:
             if not person.company and company:
                 person.company = company
             if not person.title and title and (person.company or "").strip().casefold() == (company or "").casefold():
                 person.title = title
     else:
+        outcome = "created"
         person = NetworkPerson(user_id=user.id, name=name, company=company, title=title)
-        db.add(person)
-        db.flush()
-        person_id = person.id
 
-    kind = "connection" if source.provider == "linkedin" else "imported"
     evidence = NetworkEvidence(
-        user_id=user.id,
-        person_id=person_id,
-        source_id=source.id,
-        source_key=str(global_index),
-        kind=kind,
-        name=name,
-        company=company,
-        title=title,
-        profile_url=li_url,
-        observed_at=observed_at,
-        imported_at=source.created_at,
+        user_id=user.id, person_id=person_id, source_id=source.id, source_key=str(global_index),
+        kind="connection" if source.provider == "linkedin" else "imported",
+        name=name, company=company, title=title, profile_url=li_url, observed_at=observed_at, imported_at=source.created_at,
     )
-    db.add(evidence)
-    db.flush()
+    return outcome, None, {"person": person if outcome == "created" else None, "evidence": evidence, "profile": li_url}
 
-    if li_url:
-        db.add(NetworkIdentity(
-            user_id=user.id,
-            evidence_id=evidence.id,
-            kind="linkedin_url",
-            value=li_url,
-        ))
-    return outcome, None
+
+def _write_chunk(db: Session, user: User, pending: list[dict]) -> None:
+    """Three batched inserts for a chunk of rows (new people, their evidence, their profile links), not three per row."""
+    new_people = [item["person"] for item in pending if item["person"] is not None]
+    db.add_all(new_people)
+    db.flush()
+    for item in pending:
+        if item["person"] is not None:
+            item["evidence"].person_id = item["person"].id
+    db.add_all([item["evidence"] for item in pending])
+    db.flush()
+    db.add_all([NetworkIdentity(user_id=user.id, evidence_id=item["evidence"].id, kind="linkedin_url", value=item["profile"])
+                for item in pending if item["profile"]])
+    db.flush()
 
 
 def commit_import(db: Session, user: User, session_id: str, preview_version: str) -> dict:
@@ -428,18 +429,29 @@ def commit_import(db: Session, user: User, session_id: str, preview_version: str
     db.flush()
 
     existing_identities = load_existing_identities(db, user.id)
+    matched_ids = {pid for pid in existing_identities.values() if pid is not None}
+    people = ({person.id: person for person in db.query(NetworkPerson).filter(
+        NetworkPerson.user_id == user.id, NetworkPerson.id.in_(matched_ids))} if matched_ids else {})
     seen_profiles: set[str] = set()
     counts = {"created": 0, "matched": 0, "skipped": 0, "invalid": 0}
     issues = []
     global_row_index = 0
+    pending: list[dict] = []
 
     for batch in batches:
         for row in batch.rows:
             global_row_index += 1
-            outcome, reason = _apply_row(db, user, source, global_row_index, row, existing_identities, seen_profiles)
+            outcome, reason, writes = _apply_row(user, source, global_row_index, row, existing_identities, seen_profiles, people)
             counts[outcome] += 1
             if reason:
                 issues.append({"row": global_row_index, "reason": reason})
+            if writes:
+                pending.append(writes)
+            if len(pending) >= WRITE_CHUNK:
+                _write_chunk(db, user, pending)
+                pending = []
+    if pending:
+        _write_chunk(db, user, pending)
 
     db.query(NetworkImportBatch).filter_by(session_id=session.id).delete(synchronize_session=False)
     db.delete(session)
