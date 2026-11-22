@@ -150,6 +150,47 @@ def update(db: Session, user: User, person_id: int, changes: dict) -> None:
     db.commit()
 
 
+MAX_BULK = 100
+
+
+def bulk_tag(db: Session, user: User, person_ids: list[int], add: str | None, remove: str | None) -> dict:
+    """Add one tag to, or remove one tag from, up to MAX_BULK of the owner's contacts at once. A contact already at MAX_TAGS
+    tags is skipped for an add (and counted), never trimmed. Returns what happened, so the page can say so."""
+    ids = list(dict.fromkeys(person_ids))
+    if not ids or len(ids) > MAX_BULK:
+        raise HTTPException(422, f"Choose between 1 and {MAX_BULK} contacts")
+    if (add is None) == (remove is None):
+        raise HTTPException(422, "Add or remove one tag")
+    lock_directory(db, user)
+    owned = [pid for (pid,) in scoped(db.query(NetworkPerson.id), NetworkPerson, user).filter(NetworkPerson.id.in_(ids))]
+    if len(owned) != len(ids):
+        raise HTTPException(404, "Contact not found")
+    if remove is not None:
+        key = tag_key(remove)
+        removed = (scoped(db.query(NetworkTag), NetworkTag, user)
+                   .filter(NetworkTag.person_id.in_(owned), NetworkTag.key == key).delete(synchronize_session=False))
+        db.commit()
+        return {"changed": removed, "skipped": 0}
+    [(label, key)] = clean_tags([add]) or [(None, None)]
+    if label is None:
+        raise HTTPException(422, "Enter a tag")
+    existing: dict[int, set[str]] = {}
+    for pid, k in scoped(db.query(NetworkTag.person_id, NetworkTag.key), NetworkTag, user).filter(NetworkTag.person_id.in_(owned)):
+        existing.setdefault(pid, set()).add(k)
+    changed = skipped = 0
+    for pid in owned:
+        keys = existing.get(pid, set())
+        if key in keys:
+            continue
+        if len(keys) >= MAX_TAGS:
+            skipped += 1
+            continue
+        db.add(NetworkTag(user_id=user.id, person_id=pid, label=label, key=key))
+        changed += 1
+    db.commit()
+    return {"changed": changed, "skipped": skipped}
+
+
 def tag_counts(db: Session, user: User) -> list[dict]:
     rows = (scoped(db.query(NetworkTag.key, func.min(NetworkTag.label), func.count(NetworkTag.id)), NetworkTag, user)
             .group_by(NetworkTag.key).order_by(func.count(NetworkTag.id).desc(), NetworkTag.key).limit(100).all())

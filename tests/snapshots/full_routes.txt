@@ -195,6 +195,7 @@ DELETE /api/me/network/company-aliases/{alias_id:int}
 GET /api/me/network/contacts
 POST /api/me/network/contacts
 POST /api/me/network/contacts/search
+POST /api/me/network/contacts/tags
 DELETE /api/me/network/contacts/{person_id:int}
 GET /api/me/network/contacts/{person_id:int}
 PATCH /api/me/network/contacts/{person_id:int}

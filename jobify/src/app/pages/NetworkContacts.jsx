@@ -4,6 +4,7 @@ import { Badge, Button, Notice } from "../ui.jsx";
 import { RequestDraft } from "./NetworkReferral.jsx";
 import { AddContactForm, ContactNotes } from "./NetworkContactDetails.jsx";
 import NetworkDuplicates from "./NetworkDuplicates.jsx";
+import NetworkBulkTag from "./NetworkBulkTag.jsx";
 import { FUNCTION_LABELS, LEVEL_LABELS, inferredText } from "../../lib/networkPeople.js";
 
 const PAGE_SIZE = 10;
@@ -159,7 +160,7 @@ function PrivateAliases({ onChanged }) {
   );
 }
 
-export default function NetworkContacts({ revision, referral = null, onChanged }) {
+export default function NetworkContacts({ revision, referral = null, onChanged = () => {} }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
   const [draftFor, setDraftFor] = useState(null);
@@ -169,6 +170,12 @@ export default function NetworkContacts({ revision, referral = null, onChanged }
   const [manageAliases, setManageAliases] = useState(false);
   const [adding, setAdding] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const toggle = (id) => setSelected((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else if (next.size < 100) next.add(id);
+    return next;
+  });
   const [localRevision, setLocalRevision] = useState(0);
   const [tagList, setTagList] = useState([]);
   const [tagRevision, setTagRevision] = useState(0);
@@ -207,6 +214,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged }
   }, [referralKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function apply(search, company, source, includeAliases = false, extra = {}) {
+    setSelected(new Set());
     setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases,
       tag: extra.tag || "", function: extra.function || null, level: extra.level || null });
     setPage(1);
@@ -279,6 +287,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged }
       </Button>
       {manageAliases && <PrivateAliases onChanged={() => { setPage(1); changed(); }} />}
       <p role="status" className="mt-2 text-sm text-muted">{status}</p>
+      {selected.size > 0 && <NetworkBulkTag selected={selected} onDone={changed} onClear={() => setSelected(new Set())} />}
       {result?.error && <Notice className="mt-3" tone="danger">Couldn’t load saved contacts. <Button variant="outline" onClick={retry}>Retry</Button></Notice>}
       {data?.items.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
@@ -289,7 +298,11 @@ export default function NetworkContacts({ revision, referral = null, onChanged }
             return (
               <li key={contact.id} className="py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 break-words">
+                  <label className="flex h-11 w-11 shrink-0 items-center justify-center">
+                    <input type="checkbox" className="h-4 w-4 accent-brand" checked={selected.has(contact.id)} onChange={() => toggle(contact.id)}
+                      aria-label={`Select ${contact.name}`} disabled={!selected.has(contact.id) && selected.size >= 100} />
+                  </label>
+                  <div className="min-w-0 flex-1 break-words">
                     <h3 className="text-sm font-semibold">{contact.name}</h3>
                     {(contact.title || contact.company) && <p className="text-sm text-muted">{[contact.title, contact.company].filter(Boolean).join(" at ")}</p>}
                     {inferredText(contact.inferred) && <p className="text-xs text-muted">{inferredText(contact.inferred)}</p>}
