@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc
+from src.core.analytics import capture
 from src.core.models import User
 from src.core.models.network import (
     NetworkEvidence,
@@ -80,6 +81,7 @@ def generation_for(db: Session, user: User) -> int:
 
 def start(db: Session, user: User, manifest: ImportManifest):
     row = active_session(db, user)
+    created = False
     generation = generation_for(db, user)
     data = manifest.model_dump(exclude={"generation"})
     if row is None:
@@ -90,10 +92,13 @@ def start(db: Session, user: User, manifest: ImportManifest):
         row = NetworkImportSession(id=uuid4().hex, user_id=user.id, manifest=data,
                                    expires_at=datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=1))
         db.add(row)
+        created = True
     elif row.manifest != data or manifest.generation != generation - 1:
         raise HTTPException(409, "Cancel the current import before starting a different one")
     payload = describe(db, row)
     db.commit()
+    if created:
+        capture("network_import_started")        # no properties: not the provider, the size or anything about the file
     return payload
 
 
@@ -452,4 +457,5 @@ def commit_import(db: Session, user: User, session_id: str, preview_version: str
     db.add(NetworkImportReceipt(session_id=session_id, user_id=user.id, source_id=source.id,
                                 preview_version=preview_version, result=result))
     db.commit()
+    capture("network_import_committed")          # no properties: not the provider, the counts or anything about the contacts
     return result

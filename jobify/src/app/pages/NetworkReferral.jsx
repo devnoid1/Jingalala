@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Copy, UsersRound } from "lucide-react";
 import { networkService } from "../../services/networkService.js";
+import { trackEvent } from "../../lib/analytics.js";
 import { buildRequest } from "../../lib/networkReferral.js";
 import { useApp } from "../AppProvider.jsx";
 import { Button, Notice } from "../ui.jsx";
@@ -76,6 +77,7 @@ export function RequestDraft({ contact, context }) {
     try {
       await navigator.clipboard.writeText(text);
       setCopied("Copied. Paste it into a message to send it yourself.");
+      trackEvent("network_request_copied");        // that it happened, nothing else: no contact, employer, job or text
     } catch {
       field.current?.select();                     // no clipboard access (older browser, blocked): leave it selected to copy by hand
       setCopied("Couldn’t copy automatically. The text is selected: copy it with Ctrl+C or Cmd+C.");

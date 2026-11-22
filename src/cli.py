@@ -775,6 +775,33 @@ def cmd_referrals(args):
     print(f"{t['referrers']} referrers, {t['signups']} sign-ups, {t['paid']} paid, ${t['paidUsdCents'] / 100:.2f} paid in total")
 
 
+def cmd_network_metrics(args):
+    """Aggregate referral usage for a window you choose. No names or contacts; small cohorts are withheld."""
+    from datetime import datetime
+
+    from src.database import SessionLocal
+    from src.jobify.network import metrics
+
+    try:
+        since, until = datetime.fromisoformat(args.since), datetime.fromisoformat(args.until)
+    except ValueError:
+        print("error: --since and --until must be dates like 2026-12-01")
+        sys.exit(2)
+    db = SessionLocal()
+    try:
+        try:
+            out = metrics.referral_funnel(db, since=since, until=until, min_cohort=args.min_cohort)
+        except ValueError as exc:
+            print(f"error: {exc}")
+            sys.exit(2)
+        for key, value in out.items():
+            print(f"{key}: {value}")
+        if not out["reportable"]:
+            print(f"Fewer than {args.min_cohort} different people: nothing is reported.")
+    finally:
+        db.close()
+
+
 def cmd_founders_dedupe(args):
     """Merge portfolio companies that were imported twice (same name, e.g. Lenskart). Dry run unless --apply."""
     from src.database import SessionLocal
@@ -988,6 +1015,7 @@ COMMANDS = {
     "founders-import": cmd_founders_import,
     "founders-enrich": cmd_founders_enrich,
     "founders-dedupe": cmd_founders_dedupe,
+    "network-metrics": cmd_network_metrics,
     "referrals": cmd_referrals,
     "catalog-niches": cmd_catalog_niches,
     "job-logos": cmd_job_logos,
@@ -1084,6 +1112,10 @@ def main():
     p_niche.add_argument("--limit", type=int, default=0, help="At most this many searches")
     p_ref = subparsers.add_parser("referrals", help="Who shared their referral link: sign-ups and paying customers per referrer")
     p_ref.add_argument("--detail", action="store_true", help="Also list each referred account (email, plan, payments)")
+    p_netm = subparsers.add_parser("network-metrics", help="Aggregate referral usage for a window (no names; small groups withheld)")
+    p_netm.add_argument("--since", required=True, help="Start date, inclusive, e.g. 2026-12-01")
+    p_netm.add_argument("--until", required=True, help="End date, exclusive, e.g. 2027-01-01")
+    p_netm.add_argument("--min-cohort", type=int, default=10, help="Fewest different people to report a figure (default: 10)")
     p_dedupe = subparsers.add_parser("founders-dedupe", help="Merge companies imported twice, e.g. Lenskart (dry run unless --apply)")
     p_dedupe.add_argument("--apply", action="store_true", help="Merge the rows (default: only list them)")
     p_dedupe.add_argument("--exclude", action="append", default=[], metavar="NAME",

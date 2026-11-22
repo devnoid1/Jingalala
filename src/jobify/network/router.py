@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.analytics import capture
 from src.core.config import settings
 from src.core.models import User
 from src.jobify.network import import_sessions, referrals, service
@@ -121,8 +122,12 @@ def search_contacts(filters: ContactSearch, page: int = Query(1, ge=1),
                     page_size: int = Query(20, alias="pageSize", ge=1, le=100),
                     user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     try:
-        return service.list_people(db, user, page, page_size, filters.search, filters.company, filters.source,
-                                   filters.include_aliases)
+        result = service.list_people(db, user, page, page_size, filters.search, filters.company, filters.source,
+                                     filters.include_aliases)
+        # Which filters were used, never what was typed: no names, employers, terms or result counts.
+        capture("network_search", {"has_text": bool(filters.search), "has_company": bool(filters.company),
+                                   "has_source": filters.source is not None, "aliases": filters.include_aliases})
+        return result
     except SQLAlchemyError as error:
         # Driver errors can contain the rendered SQL, including private search terms.
         log.error("Saved contact search failed (%s)", type(error).__name__)
@@ -183,6 +188,8 @@ def add_referral_step(application_id: int, action: referrals.ReferralAction, res
                       user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     result, created = referrals.record(db, user, application_id, action)
     response.status_code = 201 if created else 200
+    if created:
+        capture("network_referral_step", {"kind": action.kind})     # the kind only: no application, contact or date
     return result
 
 
@@ -191,4 +198,6 @@ def dismiss_referral_reminder(application_id: int, payload: referrals.ReminderDi
                               user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     result, created = referrals.dismiss_reminder(db, user, application_id, payload)
     response.status_code = 201 if created else 200
+    if created:
+        capture("network_referral_step", {"kind": "dismissed"})
     return result

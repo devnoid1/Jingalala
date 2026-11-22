@@ -136,6 +136,10 @@ app.conf.update(
             "task": "src.tasks.sync_gmail_mailboxes",
             "schedule": crontab(minute="30"),
         },
+        "jobify-network-import-expiry-hourly": {
+            "task": "src.tasks.expire_network_imports",
+            "schedule": crontab(minute="50"),
+        },
         "jobify-ghosted-sweep-daily": {
             "task": "src.tasks.sweep_ghosted_applications",
             "schedule": crontab(minute="15", hour="3"),

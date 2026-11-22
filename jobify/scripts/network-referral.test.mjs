@@ -63,3 +63,10 @@ test("missing facts are left out, not made up", () => {
   const fromContact = buildRequest({ contact: { name: "Li Wei", company: "Beta Co" }, context: {}, myName: "" });
   assert.match(fromContact, /a role at Beta Co\. I noticed you work at Beta Co/);
 });
+
+test("the only analytics event on the request draft says that a copy happened, with no properties", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../src/app/pages/NetworkReferral.jsx", import.meta.url), "utf8");
+  const calls = [...source.matchAll(/trackEvent\(([^)]*)\)/g)].map((m) => m[1].trim());
+  assert.deepEqual(calls, ['"network_request_copied"']);
+});
