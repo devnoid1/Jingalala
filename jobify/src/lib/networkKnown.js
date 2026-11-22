@@ -13,6 +13,13 @@ export function knownLabel(count) {
   return n === 1 ? "1 person you know" : `${n.toLocaleString("en-US")} people you know`;
 }
 
+/** How a past-employer match was found, in words that don't claim more than a shared employer name. */
+export function pastEmployerNote(seenAt, company) {
+  return seenAt === "current"
+    ? `Lists ${company} as their employer in your contacts.`
+    : `An earlier import shows them at ${company}.`;
+}
+
 /** The ids that still need a count, in batches the server accepts. Only plain numeric ids (live jobs) are asked about. */
 export function pendingBatches(ids, known) {
   const todo = [...new Set(ids.map(String))].filter((id) => /^[0-9]{1,10}$/.test(id) && !known.has(id));

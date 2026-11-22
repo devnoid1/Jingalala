@@ -8,6 +8,7 @@ import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import NetworkContacts from "./NetworkContacts.jsx";
 import NetworkData from "./NetworkData.jsx";
+import NetworkPastEmployers from "./NetworkPastEmployers.jsx";
 import { ReferralBanner, useReferralContext } from "./NetworkReferral.jsx";
 import { contextFromSearch } from "../../lib/networkReferral.js";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
@@ -573,6 +574,7 @@ function LocalImportPreview({ userId, referral, onClearReferral }) {
         />
       )}
       {isLive() && <NetworkContacts revision={directoryRevision} referral={referral.status === "ready" ? referral.context : null} />}
+      {isLive() && <NetworkPastEmployers revision={directoryRevision} />}
       <NetworkData live={isLive()} revision={directoryRevision} onChanged={() => setDirectoryRevision((value) => value + 1)} />
     </div>
   );

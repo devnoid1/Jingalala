@@ -68,6 +68,9 @@ export const networkService = {
   async deleteContact(personId) {
     return api(`/me/network/contacts/${personId}`, { method: "DELETE" });
   },
+  pastEmployers(signal) {
+    return api("/me/network/past-employers", { signal });
+  },
   knownAtJobs(jobIds) {
     return api("/me/network/jobs/known", { method: "POST", body: { jobIds } });
   },
