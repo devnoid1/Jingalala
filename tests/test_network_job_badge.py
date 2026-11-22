@@ -97,3 +97,23 @@ async def test_sorting_jobs_by_people_you_know_keeps_match_scores_and_follows_th
         monkeypatch.setattr(settings, "network_enabled", False)
         assert (await api.get("/api/jobs", headers=headers, params={"sort": "network"})).status_code == 422
         assert (await api.get("/api/jobs", headers=headers, params={"sort": "match"})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_contact_lists_the_owners_applications_at_their_employer(app, db, jobs, supabase_auth):  # noqa: F811
+    from src.core.models import Application
+    alice, bob, _ = jobs
+    ibm_person = db.query(NetworkPerson).filter_by(user_id=alice.id, name="Ibm Person").one()   # employer: International Business Machines Corporation
+    db.add_all([Application(user_id=alice.id, company="IBM", position="Engineer", kanban_stage="interview"),
+                Application(user_id=alice.id, company="Newest Employer", position="Analyst"),
+                Application(user_id=alice.id, company=None, position="No company"),
+                Application(user_id=bob.id, company="IBM", position="Bob Secret")])
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        ibm = (await api.get(f"{PREFIX}/contacts/{ibm_person.id}", headers=headers)).json()["applicationsHere"]
+        assert [(a["company"], a["position"], a["stage"]) for a in ibm] == [("IBM", "Engineer", "interview")]   # via the published alias
+        newest = (await api.get(f"{PREFIX}/contacts/810002", headers=headers)).json()["applicationsHere"]
+        assert [a["position"] for a in newest] == ["Analyst"]
+        assert (await api.get(f"{PREFIX}/contacts/810003", headers=headers)).json()["applicationsHere"] == []   # no employer
+        assert "Bob Secret" not in (await api.get(f"{PREFIX}/contacts/{ibm_person.id}", headers=headers)).text

@@ -154,17 +154,40 @@ def _private_alias_names(db: Session, user: User, keys: set[str]) -> dict[str, s
 MAX_JOB_IDS = 100
 
 
+def employer_names(db: Session, user: User, keys: set[str]) -> dict[str, set[str]]:
+    """For each folded employer name, every name it matches: itself, published abbreviations and the user's private aliases."""
+    private = _private_alias_names(db, user, keys)
+    out = {}
+    for key in keys:
+        group = BY_NAME.get(key)
+        out[key] = {key} | private[key] | (set(group.search_names) if group else set())
+    return out
+
+
+MAX_CONTACT_APPLICATIONS = 10
+
+
+def applications_at_employer(db: Session, user: User, person: NetworkPerson) -> list[dict]:
+    """The owner's applications at this contact's employer, newest first: same exact folding and aliases as the company
+    filter, so it agrees with Find people. Empty when the contact has no employer."""
+    key = (person.search_company or "").strip()
+    if not key:
+        return []
+    names = employer_names(db, user, {key})[key]
+    rows = (scoped(db.query(Application.id, Application.company, Application.position, Application.kanban_stage), Application, user)
+            .filter(Application.company.isnot(None)).order_by(Application.id.desc()).limit(1000).all())
+    matches = [{"id": app_id, "company": company, "position": position or "", "stage": stage or "applied"}
+               for app_id, company, position, stage in rows if fold_contact_search(company) in names]
+    return matches[:MAX_CONTACT_APPLICATIONS]
+
+
 def employer_counts(db: Session, user: User, companies: set[str | None]) -> dict[str, int]:
     """{folded employer name: saved contacts there}, with the Network company filter's exact folding and aliases."""
     keys = {fold_contact_search(c) for c in companies if c and c.strip()}
     keys.discard("")
     if not keys:
         return {}
-    private = _private_alias_names(db, user, keys)
-    names_for = {}
-    for key in keys:
-        group = BY_NAME.get(key)
-        names_for[key] = {key} | private[key] | (set(group.search_names) if group else set())
+    names_for = employer_names(db, user, keys)
     every = set().union(*names_for.values())
     counts = dict(scoped(db.query(NetworkPerson.search_company, func.count(NetworkPerson.id)), NetworkPerson, user)
                   .filter(NetworkPerson.search_company.in_(every)).group_by(NetworkPerson.search_company).all())
@@ -243,6 +266,7 @@ def person_detail(db: Session, user: User, person_id: int, page: int, page_size:
                  .filter(NetworkEvidence.person_id == person_id).distinct()}
     return {**_person_payload(person, tags_for(db, user, [person_id]).get(person_id)), "note": person.note or "",
             "addedByYou": providers == {"manual"}, "referralHistory": referrals.history_for_person(db, user, person_id),
+            "applicationsHere": applications_at_employer(db, user, person),
             "evidence": page_data}
 
 
