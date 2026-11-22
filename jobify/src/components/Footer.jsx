@@ -68,6 +68,7 @@ export default function Footer() {
             )}
             <Link to="/terms" className={legalCls}>Terms of Service</Link>
             <Link to="/refund" className={legalCls}>Refund &amp; Cancellation</Link>
+            <Link to="/delivery" className={legalCls}>Delivery Policy</Link>
           </div>
         </div>
       </div>
