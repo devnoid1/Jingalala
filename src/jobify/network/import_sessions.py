@@ -12,8 +12,9 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
-from src.api.contract import iso_utc
+from src.api.contract import iso_utc, scoped
 from src.core.analytics import capture
+from src.core.config import settings
 from src.core.models import User
 from src.core.models.network import (
     NetworkEvidence,
@@ -317,6 +318,7 @@ def compute_preview(db: Session, user: User, session_id: str) -> dict:
             else:
                 new_contacts += 1
 
+    saved = scoped(db.query(NetworkPerson), NetworkPerson, user).count()
     generation = generation_for(db, user)
     version_input = [session.id, generation, [batch.digest for batch in batches], matches,
                      valid_rows, new_contacts, duplicates_in_file, conflicts]
@@ -332,6 +334,9 @@ def compute_preview(db: Session, user: User, session_id: str) -> dict:
         "duplicatesInFile": duplicates_in_file,
         "conflictingRows": conflicts,
         "previewVersion": version,
+        "savedContacts": saved,
+        "contactLimit": settings.network_max_contacts,
+        "overLimit": saved + new_contacts > settings.network_max_contacts,
     }
 
 
@@ -419,6 +424,9 @@ def commit_import(db: Session, user: User, session_id: str, preview_version: str
     preview = compute_preview(db, user, session_id)
     if preview["previewVersion"] != preview_version:
         raise HTTPException(409, "Preview version has expired or changed")
+    if preview["overLimit"]:
+        raise HTTPException(409, f"This import would take you past {settings.network_max_contacts:,} saved contacts. "
+                                 "Delete an older import or import a smaller file.")
 
     source = NetworkSource(
         user_id=user.id,

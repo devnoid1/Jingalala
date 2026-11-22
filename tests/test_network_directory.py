@@ -940,3 +940,23 @@ async def test_import_reports_conflicted_and_invalid_rows_without_contact_data(a
         assert "Private conflict example" not in response.text and profile not in response.text
         evidence = db.query(NetworkEvidence).filter_by(source_id=result["sourceId"]).one()
         assert evidence.imported_at == imported_at.replace(tzinfo=None)
+
+
+@pytest.mark.asyncio
+async def test_the_contact_cap_is_shown_in_the_preview_and_enforced_at_commit(app, db, seeded, supabase_auth, monkeypatch):
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    monkeypatch.setattr(settings, "network_max_contacts", 3)                  # Alice already has 2 saved contacts
+    manifest = {"provider": "csv", "file_sha256": "9" * 64, "mapping": {"name": 0}, "delimiter": ",", "row_count": 2}
+    async with client(app) as api:
+        sid = (await api.post(f"{PREFIX}/imports", headers=headers, json=manifest)).json()["id"]
+        await api.put(f"{PREFIX}/imports/{sid}/batches/0", headers=headers, json={"rows": [{"name": "New One"}, {"name": "New Two"}]})
+        preview = (await api.post(f"{PREFIX}/imports/{sid}/preview", headers=headers)).json()
+        assert (preview["savedContacts"], preview["contactLimit"], preview["overLimit"]) == (2, 3, True)
+        refused = await api.post(f"{PREFIX}/imports/{sid}/commit", headers=headers, json={"previewVersion": preview["previewVersion"]})
+        assert refused.status_code == 409 and "past 3 saved contacts" in refused.json()["error"]["message"]
+        assert (await api.get(f"{PREFIX}/contacts", headers=headers)).json()["total"] == 2          # nothing was written
+        monkeypatch.setattr(settings, "network_max_contacts", 4)
+        again = (await api.post(f"{PREFIX}/imports/{sid}/preview", headers=headers)).json()
+        assert again["overLimit"] is False
+        done = await api.post(f"{PREFIX}/imports/{sid}/commit", headers=headers, json={"previewVersion": again["previewVersion"]})
+        assert done.status_code == 200 and done.json()["created"] == 2

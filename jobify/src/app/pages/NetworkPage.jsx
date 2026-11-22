@@ -303,8 +303,14 @@ function MappingPreview({ preview, file, onClear, onImported }) {
                   {uploadState.serverPreview.conflictingRows.toLocaleString()} rows match multiple saved contacts and will be skipped.
                 </p>
               )}
+              {uploadState.serverPreview.overLimit && (
+                <Notice className="mt-3 rounded-lg" tone="warning">
+                  This would take you past {uploadState.serverPreview.contactLimit.toLocaleString()} saved contacts (you have{" "}
+                  {uploadState.serverPreview.savedContacts.toLocaleString()}). Delete an older import under “Your imported data”, or import a smaller file.
+                </Notice>
+              )}
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Button onClick={commitImport}>
+                <Button onClick={commitImport} disabled={uploadState.serverPreview.overLimit}>
                   <Check aria-hidden="true" className="size-4" />
                   Confirm import
                 </Button>
