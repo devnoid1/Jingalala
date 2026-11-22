@@ -1,25 +1,10 @@
-"""Import every module that declares tables on `src.models.Base`, in one place.
+"""Moved to src/core/model_registry.py. New code imports `src.core.model_registry`.
 
-`Base.metadata` only knows the tables whose modules have been imported. Alembic
-(`alembic/env.py`) and `create_all` (`src/database.py`) both call `load_all_models()`,
-so autogenerate, `alembic check` and local schema creation always see the same tables.
-A new module with `__tablename__` classes must be added here, or Alembic will offer
-to drop its tables.
-"""
+This alias keeps the old path working: it puts the moved module in sys.modules under this name too, so `src.model_registry`
+and `src.core.model_registry` are the SAME module object (one copy of its state; patching either name patches both)."""
 
-from __future__ import annotations
+import sys
 
-import importlib
+from src.core import model_registry as _moved
 
-MODEL_MODULES = (
-    "src.models",
-    "src.answer_bank.models",
-    "src.nextraise.models",
-    "src.tsenta.models",
-    "src.workday.models",
-)
-
-
-def load_all_models() -> None:
-    for name in MODEL_MODULES:
-        importlib.import_module(name)
+sys.modules[__name__] = _moved

@@ -6,6 +6,7 @@ import { useApp } from "../AppProvider.jsx";
 import ComposeEmail from "../ComposeEmail.jsx";
 import { Avatar, Badge, Button, EmptyState, PageHeader, Pagination, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
+import { fmtNumber } from "../../lib/format.js";
 
 const PAGE_SIZE = 10;
 const XIcon = () => <svg viewBox="0 0 24 24" className="w-3 h-3" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-7.4 8.4L23 22h-6.8l-5.3-7-6.1 7H1.7l7.9-9L1.3 2h7l4.8 6.4L18.9 2Zm-1.2 18h1.9L6.6 3.9H4.6L17.7 20Z" /></svg>;
@@ -21,7 +22,7 @@ export default function FoundersPage() {
   const [data, setData] = useState(null);
   const [state, setState] = useState({ saved: [], unlocked: [] });
   const [expanded, setExpanded] = useState({});
-  const [compose, setCompose] = useState(null); // null | { initial: { to, subject, body } } — kept in state so ComposeEmail's `initial` is stable
+  const [compose, setCompose] = useState(null); // null | { initial: { to, subject, body } } — kept in state so ComposeEmail’s `initial` is stable
   const live = isLive();
   const [facets, setFacets] = useState({ countries: [], industries: [], unlockCost: 5 });
   const UNLOCK_COST = facets.unlockCost;
@@ -37,37 +38,37 @@ export default function FoundersPage() {
     setData(null);
     founderService.list({ q: dq, country, industry, hiringOnly, page, pageSize: PAGE_SIZE })
       .then((d) => !c && setData(d))
-      .catch(() => { if (!c) { setData({ items: [], total: 0, page, pageSize: PAGE_SIZE }); toast("Couldn't load founders. Try again.", "error"); } });
+      .catch(() => { if (!c) { setData({ items: [], total: 0, page, pageSize: PAGE_SIZE }); toast("Couldn’t load founders. Try again.", "error"); } });
     return () => { c = true; };
   }, [dq, country, industry, hiringOnly, page]);
 
   const unlock = async (co) => {
     let r;
     try { r = await founderService.unlock(co.id, credits); }
-    catch { return toast("Couldn't unlock right now. Try again.", "error"); }
+    catch { return toast("Couldn’t unlock right now. Try again.", "error"); }
     if (!r.ok) return toast(plan ? "Not enough credits to unlock." : "Choose a plan to get credits.", "error");
     if (r.cost) spendCredits(r.cost);
     setState({ ...r.state });
     // Live: the server returns the company again, now with founder emails.
     if (r.company) setData((d) => d && { ...d, items: d.items.map((x) => (x.id === r.company.id ? r.company : x)) });
-    toast(live ? `Unlocked ${co.name}. Contact details are now visible.` : `Unlocked ${co.name} (demo). No real contact data is provided.`);
+    toast(live ? `Contact details for ${co.name} are now showing.` : `Contact details for ${co.name} shown (demo). No real contact data is provided.`);
   };
   const toggleSaved = async (co) => {
     try { setState({ ...(await founderService.toggleSaved(co.id)) }); }
-    catch { toast("Couldn't update saved companies.", "error"); }
+    catch { toast("Couldn’t update saved companies.", "error"); }
   };
 
   return (
     <div className="min-h-full">
-      <PageHeader icon={Users} title="Startup Founders" sub={<span className="text-[12.5px] text-[#707070] hidden md:inline">The people behind the startups{live ? "" : " (demo data)"}</span>}>
-        <span className="text-[12px] text-[#707070]">{credits} credits</span>
+      <PageHeader icon={Users} title="Startup Founders" sub={<span className="text-small text-muted hidden md:inline">The people behind the startups{live ? "" : " (demo data)"}</span>}>
+        <span className="text-caption text-muted tnum">{fmtNumber(credits)} credits</span>
       </PageHeader>
 
-      <div className="px-4 md:px-6 py-3 flex flex-wrap gap-2 border-b border-[#E7E7E7] bg-white">
+      <div className="px-4 md:px-6 py-3 flex flex-wrap gap-2 border-b border-line bg-white">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#A0A0A0]" aria-hidden="true" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
           <input aria-label="Search founders and companies" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search founders, companies, industries…"
-            className="w-full h-10 rounded-lg border border-[#E7E7E7] pl-9 pr-3 text-[13.5px] focus:outline-none focus:border-[#161616]" />
+            className="w-full h-10 rounded-lg border border-faint pl-9 pr-3 text-ui focus:outline-none focus:border-ink" />
         </div>
         <Select aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value)} className="w-[150px]"><option value="">All countries</option>{facets.countries.map((c) => <option key={c}>{c}</option>)}</Select>
         <Select aria-label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className="w-[160px]"><option value="">All industries</option>{facets.industries.map((c) => <option key={c}>{c}</option>)}</Select>
@@ -82,47 +83,48 @@ export default function FoundersPage() {
           const open = expanded[co.id];
           const shown = open ? co.founders : co.founders.slice(0, 2);
           return (
-            <article key={co.id} className="rounded-xl border border-[#E7E7E7] bg-white overflow-hidden">
+            <article key={co.id} className="rounded-xl border border-line bg-white overflow-hidden">
               <div className="p-4">
-                <div className="flex items-start gap-3">
-                  <Avatar label={co.name[0]} color={co.color} fg="#fff" square size={40} src={co.logo} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5"><h2 className="text-[14px] font-semibold truncate">{co.name}</h2>
-                      <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="text-[#A0A0A0] hover:text-[#161616]"><ExternalLink className="w-3 h-3" /></a></div>
-                    <p className="flex items-center gap-1 text-[12px] text-[#707070]"><MapPin className="w-3 h-3" />{co.location}</p>
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
+                  <Avatar label={co.name[0]} seed={co.name} square size={40} src={co.logo} />
+                  <div className="min-w-0 flex-1 basis-[7rem]">
+                    <div className="flex items-center gap-1.5"><h2 className="text-ui font-semibold break-words">{co.name}</h2>
+                      <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="inline-flex items-center justify-center text-faint hover:text-ink max-md:p-4 max-md:-m-4"><ExternalLink className="w-3 h-3" /></a></div>
+                    <p className="flex items-center gap-1 text-caption text-muted"><MapPin className="w-3 h-3" />{co.location}</p>
                   </div>
-                  <div className="flex flex-col items-end gap-1.5">
-                    {co.hiring && <Badge tone="success">Hiring</Badge>}
-                    <div className="flex gap-1">
-                      <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 rounded-md border border-[#E7E7E7] flex items-center justify-center hover:bg-[#F4F4F4]"><Heart className={cn("w-3.5 h-3.5", saved && "fill-[#DC4C5C] text-[#DC4C5C]")} /></button>
-                      {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Unlocked</> : <><Unlock className="w-3 h-3" />Unlock · {UNLOCK_COST} credits</>}</Button>}
-                    </div>
+                  {co.hiring && <Badge tone="success" className="shrink-0">Hiring</Badge>}
+                </div>
+                <p className="mt-3 text-small text-ink-2">{co.description}</p>
+                {/* Same structure on every card (badge top right, actions in their own row), so cards never differ in height by a badge. */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <p className="text-caption text-muted">{co.industry}</p>
+                  <div className="flex gap-1">
+                    <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 max-md:w-11 max-md:h-11 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-danger-deep text-danger-deep")} /></button>
+                    {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-caption whitespace-nowrap" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Contacts shown</> : <><Unlock className="w-3 h-3" />Show contacts · {UNLOCK_COST} credits</>}</Button>}
                   </div>
                 </div>
-                <p className="mt-3 text-[13px] text-[#444]">{co.description}</p>
-                <p className="mt-2 text-[11.5px] text-[#888]">{co.industry}</p>
               </div>
-              {co.founders.length === 0 && <p className="border-t border-[#F0F0F0] px-4 py-2.5 text-[12px] text-[#888]">Founders not on file yet.</p>}
-              <ul className="border-t border-[#F0F0F0]">
+              {co.founders.length === 0 && <p className="border-t border-line-soft px-4 py-2.5 text-caption text-muted">Founders not on file yet.</p>}
+              <ul className="border-t border-line-soft">
                 {shown.map((f) => (
-                  <li key={f.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-[#F7F7F7] last:border-0">
+                  <li key={f.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-cream-2 last:border-0">
                     <Avatar label={f.initials} size={32} />
-                    <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">{f.name}</div><div className="text-[11.5px] text-[#707070]">{f.role}</div>
+                    <div className="min-w-0 flex-1"><div className="text-small font-medium">{f.name}</div><div className="text-caption text-muted">{f.role}</div>
                       {unlocked && (f.email
-                        ? <span className="text-[11.5px] flex items-center gap-1.5 flex-wrap">
-                            <a href={`mailto:${f.email}`} className="text-[#2685E8] inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
-                            {f.emailVerified === false && <span title="This address follows the company's usual pattern but hasn't been confirmed. It may bounce."><Badge tone="warning" className="text-[10.5px]">Unverified</Badge></span>}
+                        ? <span className="text-caption flex items-center gap-1.5 flex-wrap">
+                            <a href={`mailto:${f.email}`} className="text-info-deep inline-flex items-center gap-1 hover:underline"><Mail className="w-3 h-3" />{f.email}</a>
+                            {f.emailVerified === false && <span title="This address follows the company’s usual pattern but hasn’t been confirmed. It may bounce."><Badge tone="warning" className="text-caption">Unverified</Badge></span>}
                             <button type="button" onClick={() => setCompose({ initial: { to: f.email, subject: "", body: "" } })}
-                              className="inline-flex items-center gap-1 text-[#444] hover:text-[#161616] underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
+                              className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline underline-offset-2"><PenLine className="w-3 h-3" />Write email</button>
                           </span>
-                        : <div className="text-[11.5px] text-[#707070] flex items-center gap-1"><Mail className="w-3 h-3" />{live ? "No email on file" : "No email in demo data"}</div>)}</div>
-                    {f.linkedin && <a href={f.linkedin} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on LinkedIn`} className="w-7 h-7 rounded-md bg-[#0A66C2]/10 text-[#0A66C2] flex items-center justify-center"><Linkedin className="w-3.5 h-3.5" /></a>}
-                    {f.x && <a href={f.x} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on X`} className="w-7 h-7 rounded-md bg-[#141414]/10 text-[#141414] flex items-center justify-center"><XIcon /></a>}
+                        : <div className="text-caption text-muted flex items-center gap-1"><Mail className="w-3 h-3" />{live ? "No email on file" : "No email in demo data"}</div>)}</div>
+                    {f.linkedin && <a href={f.linkedin} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on LinkedIn`} className="w-7 h-7 max-md:w-11 max-md:h-11 rounded-md bg-info-soft text-info-deep flex items-center justify-center"><Linkedin className="w-3.5 h-3.5" /></a>}
+                    {f.x && <a href={f.x} target="_blank" rel="noreferrer noopener" aria-label={`${f.name} on X`} className="w-7 h-7 max-md:w-11 max-md:h-11 rounded-md bg-forest/10 text-ink flex items-center justify-center"><XIcon /></a>}
                   </li>
                 ))}
               </ul>
               {co.founders.length > 2 && (
-                <button type="button" onClick={() => setExpanded({ ...expanded, [co.id]: !open })} className="w-full py-2 text-[12px] text-[#707070] hover:bg-[#FAFAFA] border-t border-[#F0F0F0]">{open ? "Show fewer" : `Show all ${co.founders.length} founders`}</button>
+                <button type="button" onClick={() => setExpanded({ ...expanded, [co.id]: !open })} className="w-full py-2 text-caption text-muted hover:bg-cream border-t border-line-soft">{open ? "Show fewer" : `Show all ${co.founders.length} founders`}</button>
               )}
             </article>
           );

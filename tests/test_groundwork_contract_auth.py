@@ -21,7 +21,7 @@ def _creds(token):
 def test_valid_token_provisions_user(supabase_auth, test_db):
     user = get_current_user(_creds(supabase_auth.token("user_new", "new@example.com")), test_db)
     assert user.auth_user_id == "user_new"
-    assert user.credits_balance == settings.default_signup_credits
+    assert user.credits_balance == settings.welcome_credits      # a verified email gets the welcome credits
 
 
 def test_token_rejected_when_project_not_configured(supabase_auth, test_db, monkeypatch):

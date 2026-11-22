@@ -2,85 +2,79 @@ import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import { SITE_CONTENT } from "../data/siteContent.js";
+import { OperatorLine } from "./BusinessIdentity.jsx";
+import { operatorName } from "../data/business.js";
+import { isAnalyticsConfigured } from "../lib/analytics.js";
+import { openAnalyticsSettings } from "./AnalyticsControls.jsx";
 
+const linkCls = "inline-flex min-h-[44px] min-w-[44px] items-center text-ui text-ink-2 hover:text-brand transition-colors";
+const legalCls = "inline-flex min-h-[44px] items-center hover:text-ink transition-colors";
+
+/**
+ * Light footer: link columns, who operates the service, the legal row, and the wordmark set very large along the bottom
+ * edge (decoration only, hidden from assistive tech).
+ */
 export default function Footer() {
   const { footer } = SITE_CONTENT;
   const location = useLocation();
   const navigate = useNavigate();
 
-  const handleLinkClick = (e, href) => {
-    if (href.startsWith("#")) {
-      e.preventDefault();
-      const targetId = href.replace("#", "");
-      if (location.pathname === "/") {
-        const el = document.getElementById(targetId);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth" });
-        }
-      } else {
-        navigate(`/${href}`);
-      }
-    }
+  const handleAnchor = (e, href) => {
+    e.preventDefault();
+    const id = href.replace(/^\/?#/, "");
+    if (location.pathname === "/") document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    else navigate(`/#${id}`);
   };
 
   return (
-    <footer className="w-full bg-white border-t border-[#E8E8E8] pt-16 md:pt-20 pb-12">
-      <div className="mx-auto w-full max-w-[1120px] px-6 md:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] gap-12 lg:gap-16 items-start">
-          {/* Left Column: Brand & Mission */}
-          <div className="flex flex-col items-start text-left max-w-[320px]">
+    <footer className="border-t border-line bg-cream pt-16 lg:pt-20 overflow-hidden">
+      <div className="wrap">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          <div className="lg:col-span-4">
             <Logo variant="footer" />
-            <p className="mt-4 font-body text-[14px] text-[#626262] leading-relaxed">
-              {footer.description}
-            </p>
+            <p className="mt-5 max-w-[320px] text-body leading-relaxed text-muted">{footer.description}</p>
           </div>
-
-          {/* Right Column: 4 Link Columns */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 text-left font-body">
+          <div className="lg:col-span-8 grid grid-cols-1 min-[440px]:grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-8">
             {footer.linkGroups.map((group) => (
-              <div key={group.title} className="flex flex-col gap-3">
-                <span className="text-[11.5px] font-bold text-[#888888] tracking-wider uppercase">
-                  {group.title}
-                </span>
-                <ul className="space-y-2.5">
+              <nav key={group.title} aria-label={group.title}>
+                <h2 className="font-display text-lead font-semibold text-ink">{group.title.charAt(0) + group.title.slice(1).toLowerCase()}</h2>
+                <ul className="mt-2">
                   {group.links.map((link) => (
                     <li key={link.label}>
-                      {link.href.startsWith("#") ? (
-                        <a
-                          href={link.href}
-                          onClick={(e) => handleLinkClick(e, link.href)}
-                          className="text-[13.5px] text-[#626262] hover:text-[#161616] transition-colors"
-                        >
-                          {link.label}
-                        </a>
+                      {link.href.startsWith("/#") ? (
+                        <a href={link.href} onClick={(e) => handleAnchor(e, link.href)} className={linkCls}>{link.label}</a>
                       ) : (
-                        <Link
-                          to={link.href}
-                          className="text-[13.5px] text-[#626262] hover:text-[#161616] transition-colors"
-                        >
-                          {link.label}
-                        </Link>
+                        <Link to={link.href} className={linkCls}>{link.label}</Link>
                       )}
                     </li>
                   ))}
                 </ul>
-              </div>
+              </nav>
             ))}
           </div>
         </div>
 
-        {/* Bottom Row */}
-        <div className="mt-16 pt-8 border-t border-[#F0F0F0] flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-[13px] font-body text-[#888888]">
-          <p>{footer.copyright}</p>
-          <div className="flex items-center gap-6">
-            <Link to="/privacy" className="hover:text-[#161616] transition-colors">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="hover:text-[#161616] transition-colors">
-              Terms of Service
-            </Link>
+        {/* Who operates the service (shown once the legal name is set in data/business.js) */}
+        <OperatorLine className="mt-12 text-small text-muted leading-relaxed" />
+
+        <div className="mt-10 pt-6 border-t border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4 text-small text-muted">
+          <p>{`© ${new Date().getFullYear()} ${operatorName() ? operatorName().replace(/ \(.*\)$/, "") : "Jingalala"}. All rights reserved.`}</p>
+          <div className="flex flex-wrap gap-x-6">
+            <Link to="/privacy" className={legalCls}>Privacy Policy</Link>
+            {isAnalyticsConfigured() && (
+              <button type="button" onClick={openAnalyticsSettings} className={legalCls}>
+                Privacy settings
+              </button>
+            )}
+            <Link to="/terms" className={legalCls}>Terms of Service</Link>
+            <Link to="/refund" className={legalCls}>Refund &amp; Cancellation</Link>
+            <Link to="/delivery" className={legalCls}>Delivery Policy</Link>
           </div>
         </div>
+      </div>
+
+      <div className="wrap mt-8 lg:mt-12" aria-hidden="true">
+        <p className="giant-mark -mb-[0.1em] text-center">Jingalala</p>
       </div>
     </footer>
   );

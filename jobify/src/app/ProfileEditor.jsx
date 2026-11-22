@@ -18,12 +18,12 @@ const blank = {
 
 function Group({ title, hint, onAdd, addLabel, children }) {
   return (
-    <section className="border-t border-[#EEE] pt-4">
+    <section className="border-t border-line-soft pt-4">
       <div className="flex items-center gap-2 mb-2">
-        <h3 className="text-[13px] font-semibold">{title}</h3>
+        <h3 className="text-small font-semibold">{title}</h3>
         {onAdd && <Button size="sm" variant="outline" className="ml-auto" onClick={onAdd}><Plus className="w-3.5 h-3.5" />{addLabel}</Button>}
       </div>
-      {hint && <p className="text-[11.5px] text-[#888] mb-2">{hint}</p>}
+      {hint && <p className="text-caption text-muted mb-2">{hint}</p>}
       <div className="flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -31,12 +31,88 @@ function Group({ title, hint, onAdd, addLabel, children }) {
 
 function Card({ onRemove, label, children }) {
   return (
-    <div className="rounded-lg border border-[#E7E7E7] p-3 flex flex-col gap-2">
+    <div className="rounded-lg border border-line p-3 flex flex-col gap-2">
       {children}
-      <button type="button" onClick={onRemove} className="self-end inline-flex items-center gap-1 text-[12px] text-[#DC4C5C]" aria-label={`Remove ${label}`}>
+      <button type="button" onClick={onRemove} className="self-end inline-flex items-center gap-1 text-caption text-danger-deep" aria-label={`Remove ${label}`}>
         <Trash2 className="w-3.5 h-3.5" />Remove
       </button>
     </div>
+  );
+}
+
+function ResumeSnapshot({ insights }) {
+  if (!insights) return null;
+  const { numbers, scores, skills, strengths, standouts, gaps } = insights;
+  return (
+    <section aria-label="Resume evidence snapshot" className="rounded-lg border border-line p-3 flex flex-col gap-3">
+      <div>
+        <h3 className="text-small font-semibold">Resume evidence snapshot · {insights.overall}/100</h3>
+        <p className="text-caption text-muted">A rule-based check of this profile, not an ATS prediction. Years are calculated from role dates; if the resume states a different total, review your Jobs matching profile.</p>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[
+          [numbers.years === null ? "Not available" : `${numbers.years} years`, "From role dates"],
+          [numbers.roles, "Roles"],
+          [numbers.quantified, `of ${numbers.lines} lines with numbers`],
+          [`${numbers.skillsShown}/${numbers.skills}`, "Skills shown in work"],
+        ].map(([value, label]) => (
+          <div key={label} className="rounded-md bg-cream-2 p-2">
+            <p className="text-small font-semibold">{value}</p>
+            <p className="text-caption text-muted">{label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid sm:grid-cols-2 gap-2">
+        {scores.map((score) => (
+          <div key={score.id}>
+            <div className="flex justify-between text-caption"><span>{score.label}</span><span>{score.value}</span></div>
+            <div className="h-1.5 rounded bg-line-soft"><div className="h-full rounded bg-success" style={{ width: `${score.value}%` }} /></div>
+          </div>
+        ))}
+      </div>
+      {strengths.length > 0 && (
+        <div>
+          <h4 className="text-caption font-semibold mb-1">Strengths the resume supports</h4>
+          <ul className="flex flex-col gap-1.5">
+            {strengths.slice(0, 4).map((item) => (
+              <li key={item.id} className="text-caption">
+                <span className="font-medium">{item.label}:</span> {item.detail}
+                {item.quote && <span className="block text-muted italic">“{item.quote}”</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {skills.length > 0 && (
+        <div>
+          <h4 className="text-caption font-semibold mb-1">Skill evidence</h4>
+          <ul className="grid sm:grid-cols-2 gap-1">
+            {skills.slice(0, 8).map((skill) => (
+              <li key={skill.name} className="text-caption">
+                <span className="font-medium">{skill.name}</span> · {skill.strength}
+                {skill.quote && <span className="block text-muted truncate">{skill.quote}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {standouts.length > 0 && (
+        <div>
+          <h4 className="text-caption font-semibold mb-1">Quantified standouts</h4>
+          <ul className="list-disc pl-4 text-caption text-ink-2">
+            {standouts.slice(0, 3).map((item) => <li key={item.quote}>{item.quote}</li>)}
+          </ul>
+        </div>
+      )}
+      {gaps.length > 0 && (
+        <div>
+          <h4 className="text-caption font-semibold mb-1">Ways to strengthen the evidence</h4>
+          <ul className="list-disc pl-4 text-caption text-muted">
+            {gaps.slice(0, 4).map((item) => <li key={item.id}>{item.detail}</li>)}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -55,11 +131,14 @@ function skillsByNames(profile, names) {
 }
 
 export default function ProfileEditor({ open, onClose, onSaved }) {
-  const { credits, plan, toast, spendCredits } = useApp();
+  const { toast, spendCredits } = useApp();
   const [data, setData] = useState(null);
+  const [insights, setInsights] = useState(null);
+  const [importNotes, setImportNotes] = useState([]);
   const [costs, setCosts] = useState(resumeService.costs);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importStage, setImportStage] = useState("");
   const [confirmFile, setConfirmFile] = useState(null);
   const [skillsText, setSkillsText] = useState("");
   const [langText, setLangText] = useState("");
@@ -73,8 +152,8 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
   useEffect(() => {
     if (!open) return;
     setData(null);
-    resumeService.getProfile().then((r) => { if (alive.current) { setData(r.profile); setCosts(r.costs || resumeService.costs); syncText(r.profile); } })
-      .catch((e) => toast(e?.message || "Couldn't load your profile.", "error"));
+    resumeService.getProfile().then((r) => { if (alive.current) { setData(r.profile); setInsights(r.insights || null); setCosts(r.costs || resumeService.costs); syncText(r.profile); } })
+      .catch((e) => toast(e?.message || "Couldn’t load your profile.", "error"));
   }, [open, toast]);
 
   const syncText = (p) => {
@@ -113,11 +192,12 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
     setSaving(true);
     try {
       const r = await resumeService.saveProfile(data);
+      setInsights(r.insights || null);
       toast("Resume profile saved.");
       onSaved?.(r);
       onClose();
     } catch (e) {
-      toast(e?.message || "Couldn't save your profile.", "error");
+      toast(e?.message || "Couldn’t save your profile.", "error");
     } finally {
       setSaving(false);
     }
@@ -125,11 +205,27 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
 
   const runImport = async (file) => {
     setConfirmFile(null);
-    if (credits < costs.import) return toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
     setImporting(true);
+    setImportStage("Reading the resume");
+    setImportNotes([]);
     try {
-      let task = await resumeService.importResume(file);
-      spendCredits(costs.import);
+      const result = await resumeService.importResume(file);
+      if (!alive.current) return;
+      setCosts(result.costs || resumeService.costs);
+      setImportNotes(result.warnings || []);
+      if (result.profile) {
+        setData(result.profile);
+        setInsights(result.insights || null);
+        syncText(result.profile);
+        onSaved?.(result);
+      }
+      let task = result.task;
+      if (!task) {
+        toast(result.notice || result.warnings?.[0] || "Your resume was read. Check the details, then save your profile.");
+        return;
+      }
+      spendCredits(task.creditsCharged || 0);
+      if (task.status === "queued" || task.status === "running") setImportStage("Quick read ready; checking with AI");
       for (let i = 0; i < POLL_MAX && alive.current && (task.status === "queued" || task.status === "running"); i++) {
         await new Promise((r) => setTimeout(r, POLL_MS));
         task = await resumeService.getTask(task.id);
@@ -138,18 +234,30 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
       if (task.status === "done" && !task.refunded) {
         const r = await resumeService.getProfile();
         setData(r.profile);
+        setInsights(r.insights || null);
         syncText(r.profile);
         onSaved?.(r);
-        toast(task.reply || "Your resume was read into the profile. Check it, then save.");
+        toast(task.reply || result.notice || "Your resume was read into the profile. Check it, then save.");
+      } else if (task.status === "queued" || task.status === "running") {
+        toast("The quick read is saved. The AI check is still running; your profile is available now.");
       } else {
-        spendCredits(0);
-        toast(task.error || "We couldn't read facts from that file. Your credits were refunded.", "error");
+        if (task.refunded) spendCredits(0);
+        toast(task.reply || task.error || result.notice || "The quick read is saved, but the AI check didn’t finish.",
+          task.status === "failed" ? "error" : undefined);
       }
     } catch (e) {
-      if (e?.status === 402) toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
-      else toast(e?.message || "Couldn't read that file. You weren't charged.", "error");
+      try {
+        const r = await resumeService.getProfile();
+        if (alive.current) {
+          setData(r.profile);
+          setInsights(r.insights || null);
+          syncText(r.profile);
+          onSaved?.(r);
+        }
+      } catch { /* the upload error is more useful than a second profile-load error */ }
+      toast(e?.message || "Couldn’t read that file.", "error");
     } finally {
-      if (alive.current) setImporting(false);
+      if (alive.current) { setImporting(false); setImportStage(""); }
     }
   };
 
@@ -161,14 +269,15 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
       if (!alive.current) return;
       const keep = data?.basics || {};
       const basics = { ...r.profile.basics };
-      for (const k of Object.keys(keep)) if (!basics[k] && keep[k]) basics[k] = keep[k]; // LinkedIn doesn't export phone/country/URL
+      for (const k of Object.keys(keep)) if (!basics[k] && keep[k]) basics[k] = keep[k]; // LinkedIn doesn’t export phone/country/URL
       const next = { ...r.profile, basics, highlights: data?.highlights || [] };
       setData(next);
+      setInsights(r.insights || null);
       syncText(next);
       setLiNotes(r.warnings || []);
       toast("Read from your LinkedIn export. Check it, then save.");
     } catch (e) {
-      toast(e?.message || "Couldn't read that file.", "error");
+      toast(e?.message || "Couldn’t read that file.", "error");
     } finally {
       if (alive.current) setLiBusy(false);
     }
@@ -177,29 +286,31 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
   return (
     <Dialog open={open} onClose={onClose} title="Resume profile" side width={640}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={!data || saving}>{saving ? "Saving…" : "Save profile"}</Button></>}>
-      {!data ? <p className="text-[13px] text-[#888]">Loading…</p> : (
-        <div className="flex flex-col gap-5 text-[13px]">
-          <p className="text-[12px] text-[#626262]">Every resume is written only from what's here: nothing is added that isn't in this profile. Keep it accurate.</p>
+      {!data ? <p className="text-small text-muted">Loading…</p> : (
+        <div className="flex flex-col gap-5 text-small">
+          <p className="text-caption text-muted">Every resume is written only from what’s here: nothing is added that isn’t in this profile. Keep it accurate.</p>
 
-          <div className="rounded-lg bg-[#F7F7F7] p-3 flex flex-wrap items-center gap-3">
-            <p className="text-[12.5px] flex-1 min-w-[200px]">Start from a resume file (PDF, Word or text). AI reads it into this profile and drops anything the file doesn't say.</p>
+          <div className="rounded-lg bg-cream-2 p-3 flex flex-wrap items-center gap-3">
+            <p className="text-small flex-1 min-w-[200px]">The quick read is free. If available, AI checks it too; later AI checks cost {costs.import} credits. Review the extracted details before saving.</p>
             <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" aria-label="Choose a resume file"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setConfirmFile(f); }} />
             <Button size="sm" variant="outline" disabled={importing} onClick={() => fileRef.current?.click()}>
-              {importing ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />Read from file · {costs.import} credits</>}
+              {importing ? <><Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />{importStage || "Reading…"}</> : <><Upload className="w-3.5 h-3.5" />Read from file</>}
             </Button>
           </div>
+          {importNotes.length > 0 && <ul role="status" className="list-disc pl-5 text-caption text-warning-deep">{importNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
+          <ResumeSnapshot insights={insights} />
 
-          <div className="rounded-lg bg-[#F7F7F7] p-3 flex flex-col gap-2">
+          <div className="rounded-lg bg-cream-2 p-3 flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-[12.5px] flex-1 min-w-[200px]">Import from LinkedIn (free). On LinkedIn open Settings, Data privacy, Get a copy of your data, pick Profile, Positions, Education, Skills, then upload the .zip it emails you. We read only your own export; nothing is scraped.</p>
+              <p className="text-small flex-1 min-w-[200px]">Import from LinkedIn (free). On LinkedIn open Settings, Data privacy, Get a copy of your data, pick Profile, Positions, Education, Skills, then upload the .zip it emails you. We read only your own export; nothing is scraped.</p>
               <input ref={linkedinRef} type="file" accept=".zip" className="hidden" aria-label="Choose your LinkedIn export (.zip)"
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) runLinkedIn(f); }} />
               <Button size="sm" variant="outline" disabled={liBusy} onClick={() => linkedinRef.current?.click()}>
-                {liBusy ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />LinkedIn export (.zip)</>}
+                {liBusy ? <><Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />Reading…</> : <><Upload className="w-3.5 h-3.5" />LinkedIn export (.zip)</>}
               </Button>
             </div>
-            {liNotes.length > 0 && <ul className="list-disc pl-5 text-[11.5px] text-[#9A6A00]">{liNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
+            {liNotes.length > 0 && <ul className="list-disc pl-5 text-caption text-warning-deep">{liNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
           </div>
 
           <Group title="About you">
@@ -215,7 +326,7 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
             <Textarea aria-label="Skills" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} onBlur={(e) => applySkills(e.target.value)} />
           </Group>
 
-          <Group title="Experience" hint="Bullets: one achievement per line. Real numbers help, and only what's true." onAdd={() => add("experience", blank.role)} addLabel="Add role">
+          <Group title="Experience" hint="Bullets: one achievement per line. Real numbers help, and only what’s true." onAdd={() => add("experience", blank.role)} addLabel="Add role">
             {data.experience.map((x) => (
               <Card key={x.id} label={x.role || "role"} onRemove={() => remove("experience", x.id)}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -224,7 +335,7 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
                   <Field label="Start"><Input placeholder="Jan 2022" value={x.start} onChange={(e) => patch("experience", x.id, { start: e.target.value })} /></Field>
                   <Field label="End"><Input placeholder="Dec 2024" disabled={x.current} value={x.current ? "" : x.end} onChange={(e) => patch("experience", x.id, { end: e.target.value })} /></Field>
                 </div>
-                <div className="flex flex-wrap gap-4 text-[12.5px]">
+                <div className="flex flex-wrap gap-4 text-small">
                   <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={x.current} onChange={(e) => patch("experience", x.id, { current: e.target.checked })} />Current role</label>
                   <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={x.volunteering} onChange={(e) => patch("experience", x.id, { volunteering: e.target.checked })} />Volunteering</label>
                 </div>
@@ -283,7 +394,7 @@ export default function ProfileEditor({ open, onClose, onSaved }) {
         </div>
       )}
       <ConfirmDialog open={!!confirmFile} title="Read this file into your profile?" confirmLabel={`Read it · ${costs.import} credits`}
-        message={`AI will read ${confirmFile?.name || "the file"} and replace your saved resume profile with what it says. The file's text is sent to a third-party AI model to do this. ${costs.import} credits, refunded if it can't read anything.`}
+        message={`AI will read ${confirmFile?.name || "the file"} and replace your saved resume profile with what it says. The file’s text is sent to a third-party AI model to do this. ${costs.import} credits, refunded if it can’t read anything.`}
         onConfirm={() => runImport(confirmFile)} onClose={() => setConfirmFile(null)} />
     </Dialog>
   );

@@ -49,6 +49,7 @@ def test_the_product_surface_is_all_there():
     paths = {re.sub(r":\w+", "", p) for _, p in _routes(customer)}          # "{job_id:int}" -> "{job_id}"
     for needed in ("/api/jobs", "/api/me/subscription", "/api/applications", "/api/founders", "/api/portfolio",
                    "/api/conversations", "/api/me/resume-profile", "/api/jobs/{job_id}/resume",
+                   "/api/auth/analytics-preference",
                    "/api/billing/plans", "/api/billing/webhook/dodo", "/api/auth/account/delete", "/api/inbound/email", "/healthz", "/readyz"):
         assert needed in paths, needed
 
@@ -73,11 +74,22 @@ def test_security_headers_and_trace_id_are_set(client):
 
 def test_cold_start_does_not_import_the_legacy_platform():
     """The reason this app exists. If one of these slips back into the import graph, every cold start pays for it."""
+    # posthog/main (2026-11-19): analytics is optional and lazy (src/core/analytics.py); a top-level
+    # `from posthog import ...` pushed the graph to 1,027 modules and `from main import posthog_client` would load the
+    # whole legacy platform on the first analytics call.
+    # The last four were found on 2026-11-17 adding ~1.8 s to every cold start (NextRaise/tsenta through the model
+    # registry, the Celery app through task_dispatch, the 1,600-line legacy api_models through the error handlers).
+    # Counts distinct module OBJECTS: the old paths of moved modules (src.config -> src.core.config, ...) put the same
+    # module in sys.modules under two names, which costs nothing at start-up and must not count twice.
     code = ("import sys; import src.api.customer_app; "
             "bad = [m for m in ('src.job_processor','src.copilot','src.routes.startups_gallery','src.autonomous_job_crawler',"
-            "'src.agent_fleet','src.market_radar','svix','bs4') if m in sys.modules]; print(len(sys.modules), bad)")
+            "'src.agent_fleet','src.market_radar','svix','bs4','src.nextraise.client','src.tsenta.client','celery.app',"
+            "'src.api_models','posthog','main') if m in sys.modules]; print(len({id(m) for m in sys.modules.values()}), bad)")
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120,
-                         env={**__import__("os").environ, "ENV": "development"}).stdout.strip().splitlines()[-1]
+                         env={**__import__("os").environ, "ENV": "development",
+                              "POSTHOG_PROJECT_TOKEN": "", "POSTHOG_HOST": ""}).stdout.strip().splitlines()[-1]
     modules, bad = out.split(" ", 1)
     assert bad == "[]", f"heavy modules imported at start-up: {bad}"
-    assert int(modules) < 1600, f"import graph grew to {modules} modules (was ~1,090; main.py is ~2,390)"
+    # ~820 locally on Windows and ~900 on Linux CI for the same code (platform/stdlib differences); the legacy
+    # platform (main.py) is ~2,400, so a real regression blows far past this.
+    assert int(modules) < 1000, f"import graph grew to {modules} modules (2026-11-17: ~820 Windows, ~900 Linux CI)"

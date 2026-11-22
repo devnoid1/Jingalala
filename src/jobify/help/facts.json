@@ -1,0 +1,160 @@
+{
+  "brand": "Jingalala",
+  "supportEmail": "hello@jingalala.work",
+  "policy": {
+    "currency": "USD",
+    "paymentPartner": "Dodo Payments",
+    "supportResponse": "within 1 business day",
+    "billingErrorBusinessDays": 5
+  },
+  "plans": [
+    {
+      "id": "basic",
+      "name": "Basic",
+      "monthly": 5,
+      "yearly": 50,
+      "credits": 500,
+      "intro": {
+        "amount": 2,
+        "days": 7,
+        "credits": 125
+      },
+      "features": [
+        "500 AI credits every month",
+        "Up to 50 tailored resumes a month",
+        "Job board with match scores and filters",
+        "Application board with notes, interviews and offers",
+        "Your own Jingalala inbox: replies move your cards",
+        "ATS keyword pointers for every job",
+        "Founder profiles and email drafts (contact details unlock with credits)",
+        "Portfolio builder"
+      ]
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "monthly": 8,
+      "yearly": 80,
+      "credits": 1500,
+      "intro": {
+        "amount": 3,
+        "days": 7,
+        "credits": 375
+      },
+      "features": [
+        "Same as Basic, plus",
+        "1,500 AI credits every month (3x Basic)",
+        "Up to 150 tailored resumes a month"
+      ]
+    }
+  ],
+  "creditCosts": [
+    {
+      "id": "resume_import",
+      "label": "Read an uploaded resume into your profile (your first successful read is free)",
+      "credits": 5
+    },
+    {
+      "id": "resume_tailor",
+      "label": "Tailor your resume to one job",
+      "credits": 10
+    },
+    {
+      "id": "resume_review",
+      "label": "Line-by-line ATS pointers for one job",
+      "credits": 5
+    },
+    {
+      "id": "resume_refine",
+      "label": "Ask the AI to revise a tailored resume",
+      "credits": 2
+    },
+    {
+      "id": "founder_unlock",
+      "label": "Unlock the contact details on file for one company's founders",
+      "credits": 5
+    },
+    {
+      "id": "interview_prep",
+      "label": "Interview prep pack for one job: likely questions, your proof, stories and honest answers",
+      "credits": 10
+    },
+    {
+      "id": "interview_answer",
+      "label": "Score and feedback on one practice interview answer",
+      "credits": 2
+    }
+  ],
+  "faq": [
+    {
+      "q": "What is Jingalala?",
+      "a": "Jingalala is a job-search workspace. It lists jobs from public job feeds and employer career pages, scores how well each one matches your profile, tailors your resume to a specific job, tracks your applications on a board, and gives you an inbox address so recruiter replies move your cards for you.",
+      "link": null
+    },
+    {
+      "q": "Does Jingalala apply to jobs for me?",
+      "a": "No. You decide where to apply. Jingalala never applies on your behalf and never sends an email unless you press Send. We do not guarantee interviews or offers.",
+      "link": null
+    },
+    {
+      "q": "How much does Jingalala cost?",
+      "a": "Basic is $5 per month or $50 per year with 500 credits a month. Pro is $8 per month or $80 per year with 1,500 credits a month. Prices are in USD, taxes are added at checkout, and payments are handled by Dodo Payments. Plans renew automatically until you cancel. You can also pay $5 or $8 once for 30 days with no autopay. A new account starts with 280 AI credits to try it.",
+      "link": "/pricing"
+    },
+    {
+      "q": "What is the intro week?",
+      "a": "A new monthly subscriber pays $2 (Basic) or $3 (Pro) for the first 7 days. After that the plan renews at $5 or $8 a month unless you cancel before the 7 days end. The intro payment is final and non-refundable.",
+      "link": null
+    },
+    {
+      "q": "Can I try Jingalala before paying?",
+      "a": "Yes. A new account starts with 280 AI credits, so you can use the real product until they run out and then choose a plan. You can also open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $2 (Basic) or $3 (Pro) before the plan renews. If you would rather not set up autopay, pay $5 (Basic) or $8 (Pro) once for 30 days; it does not renew. Jingalala has no free plan.",
+      "link": "/demo/resume"
+    },
+    {
+      "q": "What are credits?",
+      "a": "Credits pay for AI actions. For example, tailoring your resume to one job costs 10 credits and unlocking a company's founder details costs 5. The cost is shown before you spend it, and credits are restored automatically if a task fails.",
+      "link": "/pricing#credits"
+    },
+    {
+      "q": "What do I get after I pay?",
+      "a": "Your plan is switched on in your account shortly after your payment is confirmed, usually within a few minutes, and your credits are added. You get a receipt by email. Nothing is shipped; everything is used online.",
+      "link": "/delivery"
+    },
+    {
+      "q": "Can I get a refund?",
+      "a": "No. All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm this at checkout. Charges made in error, such as the same period billed twice, are reversed, and rights you have under the law where you live are not affected.",
+      "link": "/refund"
+    },
+    {
+      "q": "How do I cancel?",
+      "a": "You can cancel any time, and you will not be charged again. Cancel in the payment customer portal, or email us. Cancelling stops future charges; it does not refund what you have already paid. Deleting your account does not cancel a subscription, so cancel first.",
+      "link": "/refund#how-to-cancel"
+    },
+    {
+      "q": "Can I track multiple job applications?",
+      "a": "Yes. Each application sits on a board in one of five stages: Applied, Interview, Offer, Rejected or Ghosted (moved automatically after 30 days of silence). You can add notes, interview dates and offer details.",
+      "link": null
+    },
+    {
+      "q": "How can I find suitable opportunities?",
+      "a": "Filter the job board by work mode, job type, country, skills and salary, and sort by how well each role matches the profile you save. Role categories such as internships and remote jobs are one click away.",
+      "link": null
+    },
+    {
+      "q": "Is my Gmail data safe?",
+      "a": "Connecting Gmail is optional. Sending needs only permission to send mail you wrote, and only when you click Send. Jingalala does not read your Gmail: replies reach you through your Jingalala job inbox address. You can disconnect any time. We do not use Google user data for advertising or to train AI models.",
+      "link": "/privacy"
+    },
+    {
+      "q": "Where does the job and founder data come from?",
+      "a": "Jobs come from public job feeds and employer career pages. Founder details come from public sources and datasets, and emails shown are not verified. If you are listed and want to be removed, email us and we will remove you.",
+      "link": null
+    },
+    {
+      "q": "How can I contact support?",
+      "a": "Email hello@jingalala.work or use the contact form. We reply within 1 business day.",
+      "link": "/support"
+    }
+  ]
+}

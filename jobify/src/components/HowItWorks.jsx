@@ -1,207 +1,121 @@
-import React, { useState } from "react";
-import { Search, Compass, CheckCircle, FileText, Calendar, ArrowRight, Clock, Star, Bell } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import Section from "./Section.jsx";
-import Reveal from "./ui/Reveal.jsx";
-import { SITE_CONTENT } from "../data/siteContent.js";
-import { cn } from "../lib/utils.js";
+import ProductShot from "./ProductShot.jsx";
+import { CREDIT_COSTS } from "../data/plans.js";
+
+const cost = (id) => CREDIT_COSTS.find((c) => c.id === id).credits;
+
+/**
+ * The job search as one path: discover, prepare, apply, track, connect, present. Each stage is a real screen of the demo
+ * workspace (unedited captures in public/assets/product, sample data) with what that screen does in plain words. Every
+ * sentence is something the product does; credit costs come from CREDIT_COSTS, and nothing is described as automatic.
+ *
+ * Tabs with the arrow-key pattern. Without JavaScript the tab strip is hidden and all six panels show, stacked
+ * (styles/public.css), so the page reads the same to a crawler as to a visitor.
+ */
+const STAGES = [
+  {
+    id: "discover", name: "Discover",
+    body: "Browse roles from public job feeds and employer career pages. Each one is scored against the profile you save, and you can filter by work mode, country, skills and salary.",
+    demo: ["Open Jobs", "/demo/jobs"],
+    img: ["jobs-filters", [1208, 790], [720, 1280], "The job board in the demo workspace with the Filters panel open: work mode, employment type, country, skills, years of experience and minimum salary."],
+  },
+  {
+    id: "prepare", name: "Prepare",
+    body: `Add your resume once and see how it reads against one posting: an estimate, the keywords it has and the ones it lacks. Then get stronger versions of your own lines. Nothing is invented and your format stays. Line-by-line pointers cost ${cost("resume_review")} credits and a tailored resume ${cost("resume_tailor")}, shown before you spend them.`,
+    demo: ["Open Resume", "/demo/resume"],
+    img: ["resume", [1208, 790], [720, 1280], "The resume screen for one job in the demo workspace: an ATS match estimate with scores for keywords, role title, numbers, action verbs and ease of skimming, then the keywords from the posting that are in the resume and the ones that are not."],
+  },
+  {
+    id: "apply", name: "Apply",
+    body: "Open a role to see why it matches and what it asks for. You apply on the employer’s own page. Mark the role as applied and it becomes a card on your board. Jingalala never applies for you.",
+    demo: ["Open a job", "/demo/jobs?job=job_1"],
+    img: ["job-detail", [1208, 790], [720, 1280], "A job open in the demo workspace, with its match score, why it matches, the skills you share and how each fit signal was scored."],
+  },
+  {
+    id: "track", name: "Track",
+    body: "Applied, Interview, Offer, Rejected and Ghosted (moved automatically after 30 days of silence). Add notes, interview dates and offer details to each card.",
+    demo: ["Open Applications", "/demo/applications"],
+    img: ["applications", [1208, 790], [720, 1280], "The application board in the demo workspace: cards in Applied, Interview, Offer and Rejected stages, each with the latest email from the company."],
+  },
+  {
+    id: "connect", name: "Connect",
+    body: `You get your own Jingalala inbox address; when a company replies to it, the matching card moves forward. Founder profiles come from public sources, contact details show for ${cost("founder_unlock")} credits, and you write and send your own email.`,
+    demo: ["Open Founders", "/demo/founders"],
+    img: ["founders", [1208, 790], [720, 1280], "The founders page in the demo workspace: company cards with founders listed, a Hiring tag and a Show contacts button priced in credits."],
+  },
+  {
+    id: "present", name: "Present",
+    body: "Build a portfolio from your own resume and projects, review the draft, and publish it when you are ready. It lives at its own public address that you can share.",
+    demo: ["Open Portfolio", "/demo/portfolio"],
+    img: ["portfolio", [956, 646], [632, 1280], "A portfolio page built in the demo workspace: the owner’s name set large, with their title and a short introduction."],
+  },
+];
 
 export default function HowItWorks() {
-  const { howItWorks } = SITE_CONTENT;
-  const [activeStep, setActiveStep] = useState("search");
+  const [active, setActive] = useState(0);
+  const tabs = useRef([]);
+
+  const onKeyDown = (e, i) => {
+    const last = STAGES.length - 1;
+    const next = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setActive(next);
+    tabs.current[next]?.focus();
+  };
 
   return (
-    <Section id="how-it-works" className="py-16 md:py-24 bg-white">
-      <div className="mx-auto max-w-[820px] text-center">
-        {/* Eyebrow */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4">
-          <span>{howItWorks.eyebrow}</span>
-        </div>
-
-        {/* Heading */}
-        <Reveal>
-          <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
-            {howItWorks.heading}
+    <Section id="how-it-works" fullWidth className="band band-white">
+      <div className="wrap">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-14 items-end">
+          <h2 className="lg:col-span-7 font-display text-section-h2 text-ink">
+            From the first search to a published portfolio.
           </h2>
-          <p className="mt-3.5 mx-auto max-w-[480px] font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed">
-            {howItWorks.description}
+          <p className="lg:col-span-5 text-body-lg leading-relaxed text-ink-2">
+            One path through the whole job search. Each step below is a real screen you can open in the demo workspace, with sample data and no sign-up.
           </p>
-        </Reveal>
-      </div>
+        </div>
 
-      {/* Main Interactive Product Preview Showcase */}
-      <div className="mt-12 md:mt-16 mx-auto max-w-[960px]">
-        <div className="rounded-2xl bg-[#141414] text-white p-6 sm:p-8 shadow-app overflow-hidden relative">
-          {/* Subtle glow / grid in the background */}
-          <div
-            className="absolute inset-0 opacity-15 pointer-events-none"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 50% 0%, #FFFFFF 1px, transparent 1px)",
-              backgroundSize: "24px 24px",
-            }}
-          />
-
-          {/* Step Selector Tab Bar inside the preview */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
-              <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
-              <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
-              <span className="text-[12px] font-body text-white/50 ml-2">Jingalala Workflow Engine</span>
-            </div>
-            <div className="flex items-center gap-1.5 p-1 bg-white/5 rounded-lg border border-white/10">
-              {howItWorks.steps.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setActiveStep(s.id)}
-                  className={cn(
-                    "px-3 py-1 rounded-md text-[12px] font-body font-medium transition-colors",
-                    activeStep === s.id
-                      ? "bg-white text-[#141414]"
-                      : "text-white/60 hover:text-white"
-                  )}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+        <div className="mt-10 lg:mt-14">
+          <div role="tablist" aria-label="Stages of a job search" className="tour-tabs">
+            {STAGES.map((s, i) => (
+              <button
+                key={s.id} ref={(el) => (tabs.current[i] = el)} type="button" role="tab"
+                id={`tour-tab-${s.id}`} aria-controls={`tour-panel-${s.id}`}
+                aria-selected={i === active} tabIndex={i === active ? 0 : -1}
+                onClick={(e) => { setActive(i); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }} onKeyDown={(e) => onKeyDown(e, i)} className="tour-tab"
+              >
+                <span>{String(i + 1).padStart(2, "0")}</span>{s.name}
+              </button>
+            ))}
           </div>
 
-          {/* Dynamic Content Views corresponding to the selected capability */}
-          <div className="relative z-10 py-6 min-h-[220px] flex items-center justify-center">
-            {activeStep === "search" && (
-              <div className="w-full max-w-[720px] space-y-3">
-                <div className="flex items-center gap-3 p-3.5 rounded-xl bg-white/5 border border-white/10">
-                  <Search className="w-4 h-4 text-white/60 shrink-0" />
-                  <span className="text-[13px] text-white/80 font-body">
-                    Role: "Frontend Developer" · Location: "Remote" · Experience: "Mid / Senior"
-                  </span>
-                  <span className="ml-auto text-[11px] px-2 py-0.5 rounded bg-white/10 text-white/90">
-                    42 Matches
-                  </span>
+          <div className="tour-panels mt-8 lg:mt-10">
+            {STAGES.map((s, i) => (
+              <div key={s.id} id={`tour-panel-${s.id}`} role="tabpanel" aria-labelledby={`tour-tab-${s.id}`} data-active={i === active} className="tour-panel">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-4 items-start">
+                  <h3 className="lg:col-span-3 font-display text-card-h3 text-ink">{s.name}</h3>
+                  <p className="lg:col-span-6 text-body-lg leading-relaxed text-ink-2">{s.body}</p>
+                  <div className="lg:col-span-3 lg:justify-self-end">
+                    <Link to={s.demo[1]} className="btn btn-ghost whitespace-nowrap">{s.demo[0]} <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 text-left">
-                    <div className="text-[13px] font-bold text-white">Acme Corp</div>
-                    <div className="text-[12px] text-white/70">Senior React Engineer · $140k - $160k</div>
-                    <div className="mt-2 flex items-center gap-1 text-[11px] text-[#4ADE80]">
-                      <Star className="w-3 h-3 fill-current" /> 98% Profile Match
+                {/* Quiet stage: the lime stage is reserved for the hero and the closing call to action, so it stays a moment instead of a pattern. */}
+                <div className="stage stage-quiet tour-stage mt-8">
+                  <figure className="shot w-full">
+                    <div className="shot-crop">
+                      <ProductShot name={s.img[0]} size={s.img[1]} phone={s.img[2]} alt={s.img[3]} eager={i === 0} />
                     </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 text-left">
-                    <div className="text-[13px] font-bold text-white">Linear</div>
-                    <div className="text-[12px] text-white/70">UI/UX Systems Engineer · Remote</div>
-                    <div className="mt-2 flex items-center gap-1 text-[11px] text-[#4ADE80]">
-                      <Star className="w-3 h-3 fill-current" /> 95% Profile Match
-                    </div>
-                  </div>
+                    <figcaption>Demo workspace, sample data.</figcaption>
+                  </figure>
                 </div>
               </div>
-            )}
-
-            {activeStep === "track" && (
-              <div className="w-full max-w-[720px] grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-left text-[12px]">
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-white/50 text-[11px] mb-2 font-medium">SAVED (12)</div>
-                  <div className="p-2 rounded bg-white/10 mb-1.5 font-medium text-white">Stripe</div>
-                  <div className="p-2 rounded bg-white/10 font-medium text-white">Figma</div>
-                </div>
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[#60A5FA] text-[11px] mb-2 font-medium">APPLIED (8)</div>
-                  <div className="p-2 rounded bg-white/10 mb-1.5 font-medium text-white">Notion</div>
-                  <div className="p-2 rounded bg-white/10 font-medium text-white">Vercel</div>
-                </div>
-                <div className="p-3 rounded-xl bg-white/10 border border-white/20">
-                  <div className="text-[#FBBF24] text-[11px] mb-2 font-medium">INTERVIEW (3)</div>
-                  <div className="p-2 rounded bg-white/20 mb-1.5 font-medium text-white">Acme Corp</div>
-                  <div className="p-2 rounded bg-white/20 font-medium text-white">Linear</div>
-                </div>
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[#4ADE80] text-[11px] mb-2 font-medium">OFFER (1)</div>
-                  <div className="p-2 rounded bg-[#238636]/40 font-medium text-[#86EFAC]">Studio North</div>
-                </div>
-              </div>
-            )}
-
-            {activeStep === "prepare" && (
-              <div className="w-full max-w-[640px] p-4 rounded-xl bg-white/5 border border-white/10 text-left">
-                <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-white/80" />
-                    <span className="text-[13px] font-medium text-white">Resume_Software_Eng_2026.pdf</span>
-                  </div>
-                  <span className="text-[11px] text-[#4ADE80] bg-[#4ADE80]/10 px-2 py-0.5 rounded">Ready for Review</span>
-                </div>
-                <div className="space-y-1.5 text-[12px] text-white/70">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
-                    <span>Keyword alignment checked for 14 saved engineering job descriptions</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-3.5 h-3.5 text-[#4ADE80]" />
-                    <span>Portfolio and GitHub project links verified</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeStep === "organize" && (
-              <div className="w-full max-w-[640px] space-y-2 text-left">
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Calendar className="w-4 h-4 text-[#FBBF24]" />
-                    <div>
-                      <div className="text-[13px] font-medium text-white">Acme Technical Screen</div>
-                      <div className="text-[11px] text-white/60">Tomorrow at 10:00 AM PST with Engineering Manager</div>
-                    </div>
-                  </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-white/10 text-white/80">Prep Sheet</span>
-                </div>
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Bell className="w-4 h-4 text-[#60A5FA]" />
-                    <div>
-                      <div className="text-[13px] font-medium text-white">Follow-up with Linear Recruiter</div>
-                      <div className="text-[11px] text-white/60">Sent 4 days ago · Gentle nudge scheduled for Thursday</div>
-                    </div>
-                  </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-white/10 text-white/80">Template</span>
-                </div>
-              </div>
-            )}
+            ))}
           </div>
         </div>
-      </div>
-
-      {/* Four Capability Columns Below */}
-      <div className="mt-14 md:mt-18 mx-auto max-w-[1040px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-        {howItWorks.steps.map((step) => {
-          const isSelected = activeStep === step.id;
-
-          return (
-            <div
-              key={step.num}
-              onClick={() => setActiveStep(step.id)}
-              className={cn(
-                "cursor-pointer p-4 rounded-xl transition-all duration-200 text-left border",
-                isSelected
-                  ? "bg-[#F7F7F7] border-[#141414] shadow-xs"
-                  : "bg-white border-transparent hover:border-[#E8E8E8]"
-              )}
-            >
-              <div className="text-[12px] font-bold text-[#888888] font-body tracking-wider mb-2">
-                {step.num}. {step.label}
-              </div>
-              <h3 className="font-display font-medium text-[17px] text-[#161616] mb-2 leading-snug">
-                {step.title}
-              </h3>
-              <p className="font-body text-[13.5px] text-[#626262] leading-relaxed">
-                {step.description}
-              </p>
-            </div>
-          );
-        })}
       </div>
     </Section>
   );

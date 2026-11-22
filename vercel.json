@@ -5,10 +5,10 @@
   "buildCommand": "npm run build --prefix jobify",
   "outputDirectory": "jobify/dist",
   "rewrites": [
-    {
-      "source": "/((?!assets/).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/(app|demo)", "destination": "/spa.html" },
+    { "source": "/(app|demo)/:path*", "destination": "/spa.html" },
+    { "source": "/(signin|login|signup|plans|checkout)", "destination": "/spa.html" },
+    { "source": "/p/:username", "destination": "/spa.html" }
   ],
   "headers": [
     {
@@ -49,7 +49,7 @@
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://jobify-api.vercel.app https://*.supabase.co; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://jobify-api.vercel.app https://*.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }

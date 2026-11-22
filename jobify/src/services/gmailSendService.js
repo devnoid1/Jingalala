@@ -26,14 +26,23 @@ const mock = {
 
 const live = {
   getConnection: () => api("/gmail/send"),
-  async connect() {
-    const { url } = await api("/gmail/send/connect", { method: "POST" });
-    window.location.assign(url);
+  async connect({ keepDraftOpen = false } = {}) {
+    // Open during the click so browsers allow the new tab. Keep the draft in the original tab.
+    const tab = keepDraftOpen ? window.open("about:blank", "_blank") : null;
+    if (keepDraftOpen && !tab) throw new Error("Gmail connection tab was blocked");
+    if (tab) tab.opener = null;
+    try {
+      const { url } = await api("/gmail/send/connect", { method: "POST" });
+      (tab || window).location.assign(url);
+    } catch (error) {
+      tab?.close();
+      throw error;
+    }
   },
   disconnect: () => api("/gmail/send/connection", { method: "DELETE" }),
-  send: ({ to, subject, body, applicationId }) => api("/gmail/send", {
+  send: ({ to, subject, body, applicationId, expectedSender }) => api("/gmail/send", {
     method: "POST", timeout: 30000,
-    body: { to, subject, body, confirm: true, applicationId: applicationId ? Number(applicationId) || null : null },
+    body: { to, subject, body, expectedSender, confirm: true, applicationId: applicationId ? Number(applicationId) || null : null },
   }),
 };
 
@@ -41,7 +50,7 @@ const impl = () => (isLive() ? live : mock);
 
 export const gmailSendService = {
   getConnection: () => impl().getConnection(),
-  connect: () => impl().connect(),
+  connect: (options) => impl().connect(options),
   disconnect: () => impl().disconnect(),
   send: (m) => impl().send(m),
 };

@@ -35,7 +35,7 @@ export default function AccountButton() {
       await deleteAccount(typed.trim());
       await signOut();
     } catch (e) {
-      setError(e?.message || "Couldn't delete the account. Try again.");
+      setError(e?.message || "Couldn’t delete the account. Try again.");
       setBusy(false);
     }
   };
@@ -43,32 +43,32 @@ export default function AccountButton() {
   return (
     <div className="relative" ref={box}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu"
-        className="h-8 w-8 rounded-full overflow-hidden bg-[#141414] text-white text-[13px] font-medium grid place-items-center">
+        className="h-8 w-8 rounded-full overflow-hidden bg-forest text-white text-small font-medium grid place-items-center">
         {user.avatar ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : initial}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-[280px] rounded-xl border border-[#E7E7E7] bg-white p-3 shadow-lg text-[13px] z-50">
+        <div role="menu" className="absolute right-0 mt-2 w-[280px] rounded-xl border border-line bg-white p-3 shadow-lg text-small z-50">
           <p className="font-medium truncate">{user.name}</p>
-          <p className="text-[#707070] truncate">{user.email}</p>
+          <p className="text-muted truncate">{user.email}</p>
           {!confirming ? (
-            <div className="mt-3 flex flex-col gap-1 border-t border-[#EEE] pt-2">
-              <button type="button" role="menuitem" onClick={signOut} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-[#F4F4F4] text-left">
+            <div className="mt-3 flex flex-col gap-1 border-t border-line-soft pt-2">
+              <button type="button" role="menuitem" onClick={signOut} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-cream-2 text-left">
                 <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
               </button>
-              <button type="button" role="menuitem" onClick={() => setConfirming(true)} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-[#FDECEC] text-[#B42318] text-left">
+              <button type="button" role="menuitem" onClick={() => setConfirming(true)} className="flex items-center gap-2 h-9 px-2 rounded-lg hover:bg-danger-soft text-danger-deep text-left">
                 <Trash2 className="w-4 h-4" aria-hidden="true" /> Delete account…
               </button>
             </div>
           ) : (
-            <div className="mt-3 border-t border-[#EEE] pt-3">
-              <p className="text-[12.5px] text-[#444]">This permanently deletes your profile, applications, inbox and resumes. It can't be undone. Type <b>{user.email}</b> to confirm.</p>
+            <div className="mt-3 border-t border-line-soft pt-3">
+              <p className="text-small text-ink-2">This permanently deletes your profile, applications, inbox and resumes. It can’t be undone. Type <b>{user.email}</b> to confirm.</p>
               <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type your email to confirm" autoComplete="off"
-                className="mt-2 h-9 w-full rounded-lg border border-[#D8D8D8] px-2 text-[13px]" />
-              {error && <p role="alert" className="mt-2 text-[12px] text-[#B42318]">{error}</p>}
+                className="mt-2 h-9 w-full rounded-lg border border-line-strong px-2 text-small" />
+              {error && <p role="alert" className="mt-2 text-caption text-danger-deep">{error}</p>}
               <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => { setConfirming(false); setTyped(""); setError(""); }} className="h-9 flex-1 rounded-lg border border-[#E7E7E7] hover:bg-[#F4F4F4]">Cancel</button>
+                <button type="button" onClick={() => { setConfirming(false); setTyped(""); setError(""); }} className="h-9 flex-1 rounded-lg border border-line hover:bg-cream-2">Cancel</button>
                 <button type="button" onClick={remove} disabled={busy || typed.trim().toLowerCase() !== user.email.toLowerCase()}
-                  className="h-9 flex-1 rounded-lg bg-[#B42318] text-white disabled:opacity-40">{busy ? "Deleting…" : "Delete"}</button>
+                  className="h-9 flex-1 rounded-lg bg-danger-deep text-white disabled:opacity-40">{busy ? "Deleting…" : "Delete"}</button>
               </div>
             </div>
           )}

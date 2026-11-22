@@ -1,6 +1,6 @@
 /**
  * Pure helpers for the welcome flow's WhatsApp number and portfolio link. They mirror the server's validators
- * in src/jobify/services/onboarding.py (E.164 numbers, http(s) links), so the client never sends what the API
+ * in src/jobify/onboarding/service.py (E.164 numbers, http(s) links), so the client never sends what the API
  * would reject. The server stays the authority.
  */
 

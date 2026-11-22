@@ -3,12 +3,12 @@ from datetime import date
 
 import pytest
 
-from src.jobify.services.tailoring.grounding import Grounding, figures
-from src.jobify.services.tailoring.profile import (
+from src.jobify.resume.tailoring.grounding import Grounding, figures
+from src.jobify.resume.tailoring.profile import (
     Basics, Certification, Education, Experience, Highlight, Profile, Project, Skill, claims_text, paid_months,
     paid_years, prompt_view, year_month,
 )
-from src.jobify.services.tailoring.skills import mentions, same_skill, vocab_hits, vocab_key
+from src.jobify.resume.tailoring.skills import mentions, same_skill, vocab_hits, vocab_key
 
 TODAY = date(2026, 11, 10)
 JOB = {"title": "Backend Engineer · Initech", "company": "Initech", "location": "Remote, India"}

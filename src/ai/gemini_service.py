@@ -23,11 +23,13 @@ import asyncio
 import json
 import logging
 import re
+import time
 from typing import Any, Dict, List, Optional
 
 import aiohttp
 
 from src.config import settings
+from src.core.ai_observability import capture_generation, elapsed_s
 
 log = logging.getLogger(__name__)
 
@@ -190,7 +192,8 @@ class GeminiService:
         
         # Add API key as query parameter
         params = {"key": self._api_key}
-        
+        started_at = time.monotonic()
+
         try:
             async with session.post(url, json=payload, params=params) as response:
                 # Check for HTTP errors
@@ -212,27 +215,43 @@ class GeminiService:
                 # Response format: {candidates: [{content: {parts: [{text: "..."}]}}]}
                 try:
                     candidates = data.get("candidates", [])
+                    parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                    text = parts[0].get("text", "") if parts else ""
                     if not candidates:
                         log.warning("No candidates in Gemini response")
-                        return ""
-                    
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    if not parts:
+                    elif not parts:
                         log.warning("No parts in Gemini response")
-                        return ""
-                    
-                    text = parts[0].get("text", "")
+                    usage = data.get("usageMetadata") or {}
+                    capture_generation(
+                        provider="gemini",
+                        model=self.MODEL,
+                        input_messages=[{"role": "user", "content": prompt}],
+                        output=text,
+                        latency_s=elapsed_s(started_at),
+                        http_status=response.status,
+                        input_tokens=usage.get("promptTokenCount"),
+                        output_tokens=usage.get("candidatesTokenCount"),
+                    )
                     return text
-                    
+
                 except (KeyError, IndexError, TypeError) as exc:
                     log.error("Failed to parse Gemini response: %s", exc)
                     raise ValueError(f"Invalid Gemini API response structure: {exc}")
-                    
-        except asyncio.TimeoutError:
-            log.error("Gemini API request timed out")
-            raise
-        except aiohttp.ClientError as exc:
-            log.error("Gemini API HTTP error: %s", exc)
+
+        except (asyncio.TimeoutError, aiohttp.ClientError, ValueError) as exc:
+            capture_generation(
+                provider="gemini",
+                model=self.MODEL,
+                input_messages=[{"role": "user", "content": prompt}],
+                output="",
+                latency_s=elapsed_s(started_at),
+                http_status=getattr(locals().get("response", None), "status", None),
+                error=type(exc).__name__,
+            )
+            if isinstance(exc, asyncio.TimeoutError):
+                log.error("Gemini API request timed out")
+            elif isinstance(exc, aiohttp.ClientError):
+                log.error("Gemini API HTTP error: %s", exc)
             raise
 
     # ── Public methods ────────────────────────────────────────────────────────

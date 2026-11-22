@@ -26,13 +26,24 @@ from src.api.contract import error_payload
 from src.api.hardening import BodySizeLimitMiddleware, SecurityHeadersMiddleware, safe_trace_id
 from src.api_error_handlers import register_error_handlers
 from src.auth.dependencies import enforce_auth_unless_public
+from src.core import analytics
 from src.config import settings
 from src.database import init_db
-from src.observability import configure_logging, init_sentry, trace_id_var
+from src.observability import (
+    configure_logging,
+    configure_posthog_log_capture,
+    init_sentry,
+    shutdown_posthog_log_capture,
+    trace_id_var,
+)
 
 configure_logging(settings.env, settings.log_level)
 init_sentry(settings.sentry_dsn, settings.env)
 log = logging.getLogger("customer_app")
+posthog_log = configure_posthog_log_capture(
+    settings.posthog_project_token,
+    settings.posthog_host,
+)
 
 
 @asynccontextmanager
@@ -40,6 +51,8 @@ async def lifespan(_app: FastAPI):
     init_db()                       # production: no DDL (alembic owns the schema); nothing else to start
     log.info("customer API ready")
     yield
+    analytics.flush()               # serverless instances can be frozen right after a response: send queued events
+    shutdown_posthog_log_capture()
 
 
 def _cors_kwargs() -> dict:
@@ -81,19 +94,22 @@ def create_app() -> FastAPI:
     from src.api.routers.auth_router import router as auth_router
     from src.api.routers.billing_router import router as billing_router
     from src.api.routers.ops_router import router as ops_router
-    from src.jobify.routers.applications import router as applications
-    from src.jobify.routers.chat import router as chat
-    from src.jobify.routers.founders import router as founders
-    from src.jobify.routers.gmail import router as gmail
-    from src.jobify.routers.inbox import router as inbox
-    from src.jobify.routers.me_jobs import router as me_jobs
-    from src.jobify.routers.portfolio import router as portfolio
-    from src.jobify.routers.rag import router as rag
-    from src.jobify.routers.resume import router as resume
-    from src.jobify.routers.resume_studio import router as resume_studio
+    from src.jobify.applications.router import router as applications
+    from src.jobify.chat.router import router as chat
+    from src.jobify.founders.router import router as founders
+    from src.jobify.help.router import router as help_assistant
+    from src.jobify.mail.gmail_router import router as gmail
+    from src.jobify.mail.inbox_router import router as inbox
+    from src.jobify.jobs.router import router as me_jobs
+    from src.jobify.portfolio.router import router as portfolio
+    from src.jobify.rag.router import router as rag
+    from src.jobify.referrals.router import router as referrals
+    from src.jobify.interview.router import router as interview
+    from src.jobify.resume.profile_import_router import router as resume
+    from src.jobify.resume.router import router as resume_studio
 
     for router in (auth_router, billing_router, me_jobs, applications, gmail, inbox, founders, portfolio, chat,
-                   resume, resume_studio, rag, ops_router, health_router):
+                   resume, resume_studio, rag, help_assistant, referrals, interview, ops_router, health_router):
         app.include_router(router)
 
     app.add_middleware(CORSMiddleware, **_cors_kwargs())
@@ -107,6 +123,9 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def trace_middleware(request: Request, call_next):
+        analytics_token = analytics.begin_request(
+            request.headers.get("x-analytics-disabled", "").strip().lower() in {"1", "true", "yes"}
+        )
         tid = safe_trace_id(request.headers.get("X-Trace-ID"))      # client ids are validated (log injection)
         token = trace_id_var.set(tid)
         request.state.trace_id = tid
@@ -114,15 +133,54 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
             response.headers["X-Trace-ID"] = tid
+            duration_ms = round((time.time() - started) * 1000, 2)
             log.info("[%s] %s %s -> %d in %.0fms", tid, request.method, request.url.path, response.status_code,
-                     (time.time() - started) * 1000)
+                     duration_ms)
+            if posthog_log:
+                if not analytics.is_opted_out():
+                    posthog_log.info(
+                        "customer_api_request_completed",
+                        extra={
+                            "http_method": request.method,
+                            "http_status_code": response.status_code,
+                            "duration_ms": duration_ms,
+                        },
+                    )
+            route = getattr(request.scope.get("route"), "path", "")
+            if route.startswith("/api/") and route not in {"/api/health", "/api/healthz"}:
+                analytics.capture("api_request_completed", {
+                    "method": request.method,
+                    "route": route,
+                    "status_code": response.status_code,
+                    "duration_ms": duration_ms,
+                    "environment": settings.env,
+                })
             return response
         except Exception as exc:
+            duration_ms = round((time.time() - started) * 1000, 2)
             log.error("[%s] request failed: %s %s: %s", tid, request.method, request.url.path, exc, exc_info=True)
+            if posthog_log and not analytics.is_opted_out():
+                posthog_log.warning(
+                    "customer_api_request_failed",
+                    extra={
+                        "http_method": request.method,
+                        "duration_ms": duration_ms,
+                    },
+                )
+            route = getattr(request.scope.get("route"), "path", "")
+            if route.startswith("/api/") and route not in {"/api/health", "/api/healthz"}:
+                analytics.capture("api_request_completed", {
+                "method": request.method,
+                "route": route,
+                "status_code": 500,
+                "duration_ms": duration_ms,
+                "environment": settings.env,
+                })
             return JSONResponse(error_payload(500, "An internal server error occurred. Please try again later.", trace_id=tid),
                                 status_code=500, headers={"X-Trace-ID": tid})
         finally:
             trace_id_var.reset(token)
+            analytics.end_request(analytics_token)
 
     return app
 

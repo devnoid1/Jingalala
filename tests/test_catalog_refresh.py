@@ -16,6 +16,8 @@ from src import tasks
 from src.config import settings
 from src.models import Base, CatalogRefreshRun, User
 from src.services import catalog_runs
+from src.workers import catalog as catalog_worker
+from src.workers import legacy_pipeline
 
 
 @pytest.fixture(autouse=True)
@@ -62,7 +64,7 @@ def test_full_pipeline_chain_has_no_outreach_step(monkeypatch):
         captured.extend(steps)
         return _Workflow()
 
-    monkeypatch.setattr(tasks, "chain", fake_chain)
+    monkeypatch.setattr(legacy_pipeline, "chain", fake_chain)      # run_full_pipeline lives in src/workers/legacy_pipeline.py
     tasks.run_full_pipeline()
     names = []
     for step in captured:
@@ -83,6 +85,7 @@ def test_catalog_queries_from_settings(monkeypatch, raw, expected):
 
 def test_refresh_dispatches_one_scrape_per_query(monkeypatch, run_db):
     monkeypatch.setattr(settings, "catalog_queries", "A,B,C")
+    monkeypatch.setattr(settings, "catalog_niche_queries_per_run", 0)     # niches: tests/test_job_niches.py
     seen = {}
 
     class _Result:
@@ -92,7 +95,7 @@ def test_refresh_dispatches_one_scrape_per_query(monkeypatch, run_db):
         seen["header"] = list(header)
         return lambda callback: seen.setdefault("callback", callback) and _Result()
 
-    monkeypatch.setattr(tasks, "chord", fake_chord)
+    monkeypatch.setattr(catalog_worker, "chord", fake_chord)        # the refresh lives in src/workers/catalog.py
     assert tasks.refresh_job_catalog() == "chord-id"
     assert [s.task for s in seen["header"]] == ["src.tasks.scrape_catalog_query"] * 3
     assert [s.args[0] for s in seen["header"]] == ["A", "B", "C"]
@@ -108,11 +111,11 @@ def test_catalog_query_failure_is_reported_not_raised(monkeypatch):
     def boom(_q):
         raise RuntimeError("source down")
 
-    monkeypatch.setattr(tasks, "_scrape", boom)
+    monkeypatch.setattr(catalog_worker, "_scrape", boom)
     out = tasks.scrape_catalog_query("Backend")
     assert out == {"query": "Backend", "stored": 0, "error": "RuntimeError: source down"}
 
-    monkeypatch.setattr(tasks, "_scrape", lambda _q: 7)
+    monkeypatch.setattr(catalog_worker, "_scrape", lambda _q: 7)
     assert tasks.scrape_catalog_query("Python")["stored"] == 7
 
 
@@ -151,7 +154,7 @@ def test_tracking_failure_never_breaks_the_refresh(monkeypatch):
         raise RuntimeError("db down")
 
     monkeypatch.setattr(src.database, "SessionLocal", broken)
-    monkeypatch.setattr(tasks, "chord", lambda header: (lambda cb: type("R", (), {"id": "x"})()))
+    monkeypatch.setattr(catalog_worker, "chord", lambda header: (lambda cb: type("R", (), {"id": "x"})()))
     assert tasks.refresh_job_catalog() == "x"
     assert tasks.catalog_refresh_done([{"query": "a", "stored": 1, "error": None}], run_id=5)["new_jobs"] == 1
 

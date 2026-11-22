@@ -12,7 +12,8 @@ import { api, apiStream, ApiError, isLive } from "../lib/apiClient.js";
  *   onDelta(text) receives reply chunks as they arrive. The server charges credits; a provider
  *   failure before any text is refunded. The reply comes from the server's CHAT_PROVIDER
  *   ("echo" stub until an LLM is chosen). Nothing is ever sent on the user's behalf.
- * /demo or no API: scripted local replies; no AI provider is called.
+ * /demo or no API: scripted local replies; no AI provider is called. `opts.topic: "resume"` only picks the demo script;
+ *   the live API ignores it.
  */
 const load = () => readStore("chats", CONVERSATIONS);
 const save = (v) => writeStore("chats", v);
@@ -20,6 +21,13 @@ const save = (v) => writeStore("chats", v);
 const REPLIES = [
   (t) => `This is a simulated reply. A real assistant would research founders for "${t}". In demo mode I can only point you to the Founders directory, where hiring companies are filterable.`,
   (t) => `Demo response: for "${t}", start by shortlisting three companies in the Founders tab, then draft a short email that references one specific project of yours. Nothing is sent without your approval.`,
+];
+
+// /demo replies for the Resume workspace (topic "resume"): general advice, labelled as simulated by the UI.
+const RESUME_REPLIES = [
+  "This is a simulated reply. When you don't know an exact figure, give the honest scale instead: how many users, how many people, how often, how big. If you can't, leave the number out. Never guess one.",
+  "This is a simulated reply. An ATS mostly looks for the posting's own words in your lines: the tools, the title, the kind of work. It reads plain text best, so keep one column and standard headings.",
+  "This is a simulated reply. One page is enough up to about ten years of experience. Two pages are fine after that, as long as the second page still earns its place.",
 ];
 
 const mock = {
@@ -39,7 +47,7 @@ const mock = {
     save(load().filter((c) => c.id !== id));
   },
   /** Appends the user message, then resolves with the simulated assistant message. Abortable. */
-  async sendMessage(id, text, mode, { signal } = {}) {
+  async sendMessage(id, text, mode, { signal, topic } = {}) {
     const now = () => new Date().toISOString();
     const user = { id: uid("m"), role: "user", content: text, at: now() };
     save(load().map((c) => (c.id === id ? { ...c, mode, title: c.messages.length ? c.title : text.slice(0, 48), messages: [...c.messages, user], updatedAt: now() } : c)));
@@ -50,7 +58,7 @@ const mock = {
         reject(new DOMException("Stopped", "AbortError"));
       });
     });
-    const reply = { id: uid("m"), role: "assistant", content: REPLIES[text.length % REPLIES.length](text), at: now(), demo: true, mode };
+    const reply = { id: uid("m"), role: "assistant", content: topic === "resume" ? RESUME_REPLIES[text.length % RESUME_REPLIES.length] : REPLIES[text.length % REPLIES.length](text), at: now(), demo: true, mode };
     save(load().map((c) => (c.id === id ? { ...c, messages: [...c.messages, reply], updatedAt: now() } : c)));
     return reply;
   },

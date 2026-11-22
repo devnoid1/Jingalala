@@ -1,203 +1,189 @@
 import React, { useState } from "react";
-import { Mail, Clock, MapPin, Send, CheckCircle2, AlertCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Mail, Clock, MapPin, Phone, Send, CheckCircle2, AlertCircle, UserCheck } from "lucide-react";
 import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
-import { SITE_CONTENT, SUPPORT_EMAIL } from "../data/siteContent.js";
+import { IDENTITY, POLICY, SUPPORT_EMAIL, formatAddress, grievanceEmail, operatorName, phoneHref } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
-export default function Contact() {
-  const { contact } = SITE_CONTENT;
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    subject: "",
-    message: "",
-  });
+const iconBox = "icon-tile !w-10 !h-10";
+
+function Row({ icon: Icon, label, children }) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className={iconBox}><Icon className="w-4 h-4" /></div>
+      <div>
+        <div className="text-small font-medium text-muted">{label}</div>
+        <div className="mt-0.5 font-medium text-ink">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Contact details and a message form. On the home page it is a section (<h2>); on /contact (`page`) it is the page
+ * itself (<h1>) and also lists who operates the service and the grievance officer.
+ * The form opens the visitor's own email app with the message filled in: nothing is sent from here, and the page says so.
+ */
+export default function Contact({ page = false }) {
+  const contact = {
+    eyebrow: "GET IN TOUCH",
+    heading: page ? "Contact Us" : "Get in touch.",
+    description: "Have a question about your account, billing or a cancellation? Write to us and a person will reply.",
+  };
+  const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState({ type: "idle", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});   // { name, email, message }: shown under each field, the first one gets focus
+  const Heading = page ? "h1" : "h2";
+  const address = formatAddress();
 
   const handleSubmit = (e) => {
     e.preventDefault();
     const { name, email, subject, message } = formData;
 
-    if (!name.trim() || !email.trim() || !message.trim()) {
-      setStatus({
-        type: "error",
-        message: "Please fill in all required fields (Name, Email, Message).",
-      });
-      return;
-    }
-
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      setStatus({
-        type: "error",
-        message: "Please enter a valid email address.",
-      });
+    const found = {};
+    if (!name.trim()) found.name = "Enter your name so we know who to reply to.";
+    if (!email.trim()) found.email = "Enter the email address we should reply to.";
+    else if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = "That email address looks incomplete. It should look like you@example.com.";
+    if (!message.trim()) found.message = "Tell us what you need help with.";
+    setErrors(found);
+    const first = ["name", "email", "message"].find((k) => found[k]);
+    if (first) {
+      setStatus({ type: "idle", message: "" });
+      document.getElementById(`contact-${first}`)?.focus();
       return;
     }
 
     setIsSubmitting(true);
-    setStatus({ type: "loading", message: "Preparing your message..." });
+    setStatus({ type: "loading", message: "Opening your email app…" });
 
-    // Honest handling: simulate client preparation and open user's email client directly
     setTimeout(() => {
       setIsSubmitting(false);
       setStatus({
         type: "success",
-        message: `Thank you, ${name}! Your inquiry has been prepared for hello@jingalala.work.`,
+        message: `Your email app should open with your message to ${SUPPORT_EMAIL} filled in. Press Send there. If nothing opens, email us at ${SUPPORT_EMAIL} directly.`,
       });
-      // Optionally trigger mailto link
       const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-        subject || "Jingalala Inquiry"
-      )}&body=${encodeURIComponent(
-        `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`
-      )}`;
+        subject || "Jingalala enquiry"
+      )}&body=${encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`)}`;
       window.location.href = mailtoUrl;
     }, 400);
   };
 
-  return (
-    <Section id="contact" className="py-16 md:py-24 bg-[#FAFAFA] border-t border-[#F0F0F0]">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-10 lg:gap-16 items-start">
-        {/* Left Column: Context & Contact Details */}
-        <div className="flex flex-col text-left">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4 w-fit">
-            <span>{contact.eyebrow}</span>
-          </div>
+  const set = (k) => (e) => { setFormData({ ...formData, [k]: e.target.value }); if (errors[k]) setErrors({ ...errors, [k]: undefined }); };
+  const err = (k) => errors[k] && <p id={`contact-${k}-error`} className="mt-1.5 flex items-start gap-1.5 text-small text-danger-deep"><AlertCircle className="w-4 h-4 shrink-0 mt-px" aria-hidden="true" />{errors[k]}</p>;
+  const a11y = (k) => ({ "aria-invalid": errors[k] ? "true" : undefined, "aria-describedby": errors[k] ? `contact-${k}-error` : undefined, "aria-required": k !== "subject" ? "true" : undefined });
 
+  const field =
+    "w-full h-12 px-4 rounded-lg border border-muted bg-white text-body text-ink placeholder:text-muted focus:border-brand outline-none transition-colors";
+
+  return (
+    <Section id="contact" fullWidth className={cn("band", page ? "!pt-10 md:!pt-16" : "band-quiet")}>
+      <div className="wrap grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        {/* Left Column: Context & Contact Details */}
+        <div className="lg:col-span-5 flex flex-col text-left">
           <Reveal>
-            <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
-              {contact.heading}
-            </h2>
-            <p className="mt-3.5 font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed max-w-[420px]">
+            <Heading className="font-display text-section-h2 text-ink">{page ? <>Contact <span className="marker">us.</span></> : "Get in touch."}</Heading>
+            <p className="mt-5 font-body text-body-lg text-ink-2 leading-relaxed max-w-[440px]">
               {contact.description}
             </p>
 
-            {/* Contact Information List */}
-            <div className="mt-8 space-y-4 text-[14px] font-body">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E8E8] flex items-center justify-center text-[#161616]">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-[12px] text-[#888888]">Support Email</div>
-                  <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-[#161616] hover:underline">
-                    {SUPPORT_EMAIL}
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E8E8] flex items-center justify-center text-[#161616]">
-                  <Clock className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-[12px] text-[#888888]">Response Window</div>
-                  <div className="font-medium text-[#161616]">Within 24 business hours</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white border border-[#E8E8E8] flex items-center justify-center text-[#161616]">
-                  <MapPin className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-[12px] text-[#888888]">Headquarters</div>
-                  <div className="font-medium text-[#161616]">San Francisco, CA & Global Remote</div>
-                </div>
-              </div>
+            <div className="mt-8 space-y-4 text-ui font-body">
+              <Row icon={Mail} label="Support email">
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center min-h-[44px] hover:underline">{SUPPORT_EMAIL}</a>
+              </Row>
+              {IDENTITY.phone && (
+                <Row icon={Phone} label="Phone">
+                  <a href={phoneHref()} className="inline-flex items-center min-h-[44px] hover:underline">{IDENTITY.phone}</a>
+                </Row>
+              )}
+              <Row icon={Clock} label="Response time">
+                We reply {POLICY.supportResponse}
+                {IDENTITY.supportHours && <span className="block font-normal text-muted">{IDENTITY.supportHours}</span>}
+              </Row>
+              {(address || operatorName()) && (
+                <Row icon={MapPin} label="Registered business">
+                  {operatorName() && <span className="block">{operatorName()}</span>}
+                  {address && <span className="block font-normal text-muted">{address}</span>}
+                </Row>
+              )}
+              {page && IDENTITY.grievanceOfficer.name && (
+                <Row icon={UserCheck} label="Grievance officer">
+                  {IDENTITY.grievanceOfficer.name}
+                  <a href={`mailto:${grievanceEmail()}`} className="block font-normal text-muted hover:underline">{grievanceEmail()}</a>
+                  <span className="block font-normal text-muted">
+                    Acknowledged within {POLICY.grievanceAckHours} hours, resolved within {POLICY.grievanceResolveDays} days.
+                  </span>
+                </Row>
+              )}
             </div>
+
+            <p className="mt-8 text-small text-muted font-body leading-relaxed max-w-[420px]">
+              For a billing problem or a cancellation, include the email you paid with and your receipt. All payments are final and non-refundable; see our{" "}
+              <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>{" "}
+              and <Link to="/support" className="link">Customer Support</Link> page.
+            </p>
           </Reveal>
         </div>
 
         {/* Right Column: Contact Form */}
-        <div className="rounded-2xl bg-white border border-[#E8E8E8] p-6 sm:p-8 shadow-subtle text-left">
+        <div className="lg:col-span-7 card-quiet p-6 sm:p-9 text-left">
           <form onSubmit={handleSubmit} noValidate className="space-y-4 font-body">
             <div>
-              <label htmlFor="contact-name" className="block text-[13px] font-medium text-[#161616] mb-1.5">
-                Full Name <span className="text-[#D94B4B]">*</span>
+              <label htmlFor="contact-name" className="block text-small font-medium text-ink mb-1.5">
+                Full name <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
-              <input
-                id="contact-name"
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Alex Morgan"
-                className="w-full h-11 px-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all"
-              />
+              <input id="contact-name" type="text" autoComplete="name" value={formData.name} {...a11y("name")}
+                onChange={set("name")} placeholder="Your name" className={field} />
+              {err("name")}
             </div>
 
             <div>
-              <label htmlFor="contact-email" className="block text-[13px] font-medium text-[#161616] mb-1.5">
-                Email Address <span className="text-[#D94B4B]">*</span>
+              <label htmlFor="contact-email" className="block text-small font-medium text-ink mb-1.5">
+                Email address <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
-              <input
-                id="contact-email"
-                type="email"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="alex@example.com"
-                className="w-full h-11 px-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all"
-              />
+              <input id="contact-email" type="email" autoComplete="email" value={formData.email} {...a11y("email")}
+                onChange={set("email")} placeholder="you@example.com" className={field} />
+              {err("email")}
             </div>
 
             <div>
-              <label htmlFor="contact-subject" className="block text-[13px] font-medium text-[#161616] mb-1.5">
-                Subject
-              </label>
-              <input
-                id="contact-subject"
-                type="text"
-                value={formData.subject}
-                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                placeholder="Job search tracking question"
-                className="w-full h-11 px-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all"
-              />
+              <label htmlFor="contact-subject" className="block text-small font-medium text-ink mb-1.5">Subject</label>
+              <input id="contact-subject" type="text" value={formData.subject}
+                onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Billing, cancellation or account" className={field} />
             </div>
 
             <div>
-              <label htmlFor="contact-message" className="block text-[13px] font-medium text-[#161616] mb-1.5">
-                Message <span className="text-[#D94B4B]">*</span>
+              <label htmlFor="contact-message" className="block text-small font-medium text-ink mb-1.5">
+                Message <span className="text-danger-deep" aria-hidden="true">*</span>
               </label>
-              <textarea
-                id="contact-message"
-                required
-                rows={4}
-                value={formData.message}
-                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                placeholder="How can Jingalala assist your current job hunt?"
-                className="w-full p-3.5 rounded-lg border border-[#E8E8E8] bg-[#FDFDFD] text-[14px] text-[#161616] placeholder:text-[#AAAAAA] focus:border-[#141414] focus:bg-white outline-none transition-all resize-y"
-              />
+              <textarea id="contact-message" rows={4} value={formData.message} {...a11y("message")}
+                onChange={set("message")} placeholder="How can we help?"
+                className="w-full p-4 rounded-lg border border-muted bg-white text-body text-ink placeholder:text-muted focus:border-brand outline-none transition-colors resize-y" />
+              {err("message")}
             </div>
 
-            {/* Status Feedback Message */}
             {status.message && (
-              <div
-                role="status"
-                aria-live="polite"
+              <div role="status" aria-live="polite"
                 className={cn(
-                  "p-3 rounded-lg text-[13px] font-medium flex items-center gap-2",
-                  status.type === "success" && "bg-[#DCFCE7] text-[#15803D]",
-                  status.type === "error" && "bg-[#FEE2E2] text-[#991B1B]",
-                  status.type === "loading" && "bg-[#F2F2F2] text-[#626262]"
-                )}
-              >
-                {status.type === "success" && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-                {status.type === "error" && <AlertCircle className="w-4 h-4 shrink-0" />}
+                  "p-3 rounded-lg text-small font-medium flex items-start gap-2",
+                  status.type === "success" && "bg-success-soft text-success-deep",
+                  status.type === "error" && "bg-danger-soft text-danger-deep",
+                  status.type === "loading" && "bg-cream-2 text-muted"
+                )}>
+                {status.type === "success" && <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />}
+                {status.type === "error" && <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
                 <span>{status.message}</span>
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-[46px] rounded-full bg-[#141414] text-white text-[14.5px] font-medium transition-all duration-150 hover:bg-[#2A2A2A] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60"
-            >
-              <span>{isSubmitting ? "Sending..." : "Send Message"}</span>
+            <button type="submit" disabled={isSubmitting}
+              className="btn w-full cursor-pointer disabled:opacity-60">
+              <span>{isSubmitting ? "Opening your email app…" : "Open in my email app"}</span>
               <Send className="w-4 h-4" />
             </button>
+            <p className="text-caption text-muted text-center">Nothing is sent from this page. Your email app opens with the message filled in, and you press Send there.</p>
           </form>
         </div>
       </div>

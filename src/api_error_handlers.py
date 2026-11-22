@@ -19,7 +19,6 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api.contract import error_response, http_exception_handler
-from src.api_models import ErrorDetail
 
 log = logging.getLogger("api_error_handlers")
 
@@ -162,6 +161,10 @@ def build_validation_error_response(
     
     Requirements: 23.2 (Comprehensive error responses)
     """
+    # Imported here: src.api_models is the 1,600-line legacy model file and this is its only use on the customer
+    # API, so importing it at module level added ~0.3 s to every cold start.
+    from src.api_models import ErrorDetail
+
     details = []
     for error in errors:
         # Extract field path

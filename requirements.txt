@@ -3,10 +3,10 @@
 # (The previous file pinned pydantic==2.5.0 against svix>=2.10 and could not be installed.)
 
 # Core
-fastapi==0.162.5
+fastapi==0.162.6
 uvicorn==0.54.0
 pydantic==2.14.3
-pydantic-settings==2.16.2
+pydantic-settings==2.16.3
 python-dotenv==1.2.4
 pyyaml==6.0.3
 python-multipart==0.0.33
@@ -20,13 +20,13 @@ feedparser==6.0.14  # RSS/Atom job feeds (src/job_sources)
 tenacity==8.2.3
 
 # PDF
-pypdf>=7.0.1
-pypdf==7.0.1  # successor of PyPDF2 (unmaintained, PYSEC-2026-1835)
+pypdf>=7.1.0
+pypdf==7.1.0  # successor of PyPDF2 (unmaintained, PYSEC-2026-1835)
 pdfplumber==0.11.10
-reportlab==4.0.7
+reportlab==5.1.0
 
 # AI providers
-google-genai==2.34.0
+google-genai==3.2.0
 
 # Google services (Gmail sync, Sheets export)
 google-api-python-client==2.202.0
@@ -35,7 +35,7 @@ google-auth-oauthlib==1.5.0
 gspread==6.2.1
 
 # Database
-sqlalchemy==2.0.23
+sqlalchemy==2.0.57
 alembic==1.20.1
 psycopg2-binary==2.9.13
 aiosqlite==0.22.1
@@ -48,7 +48,7 @@ redis==6.4.0  # kombu 5.7 (Celery 5.6.3) refuses redis-py < 6.1; its redis extra
 # Email
 secure-smtplib==0.1.1
 sendgrid==6.12.5
-boto3==1.44.1
+boto3==1.44.2
 
 # DNS
 dnspython==2.9.2
@@ -65,4 +65,9 @@ cryptography==50.0.2
 svix==2.10.0
 
 # Observability (active when SENTRY_DSN is set; src/observability.py)
-sentry-sdk[fastapi,celery]==2.74.0
+sentry-sdk[fastapi,celery]==2.75.0
+posthog>=7.69.0,<8
+# PostHog Logs OTLP export (active when PostHog is configured)
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp

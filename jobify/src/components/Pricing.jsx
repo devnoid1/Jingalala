@@ -1,210 +1,160 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { Check, Sparkles } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Check, Command, CreditCard, Flame } from "lucide-react";
 import Section from "./Section.jsx";
 import Reveal from "./ui/Reveal.jsx";
-import { SITE_CONTENT } from "../data/siteContent.js";
+import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS, introLabel, yearlyListPrice, yearlyMonthsFree, yearlyOffPercent } from "../data/plans.js";
+import { POLICY } from "../data/business.js";
 import { cn } from "../lib/utils.js";
 
-export default function Pricing() {
-  const { pricing } = SITE_CONTENT;
-  const [isYearly, setIsYearly] = useState(true);
+const ICONS = { basic: Command, pro: Flame };
+const dotted = "underline decoration-dotted decoration-faint underline-offset-[5px] hover:decoration-ink transition-colors";
+
+function Feature({ feature }) {
+  const item = typeof feature === "string" ? { text: feature } : feature;
+  return (
+    <li className="flex items-start gap-2.5">
+      <Check className="w-4 h-4 mt-[3px] shrink-0 text-brand" strokeWidth={2.6} aria-hidden="true" />
+      <span>{item.href ? <Link to={item.href} className={dotted}>{item.text}</Link> : item.text}</span>
+    </li>
+  );
+}
+
+/**
+ * One plan. Each card has its own monthly / yearly switch (like the layout it follows). Everything shown is derived from
+ * data/plans.js: the "first week" price is the paid trial configured on the Dodo product, the struck-through yearly
+ * price is exactly twelve months at the monthly price, and the percentage is computed from the two.
+ */
+function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
+  const [yearly, setYearly] = useState(defaultYearly);
+  const Icon = ICONS[plan.id] ?? Command;
+  const href = `/checkout?plan=${plan.id}&interval=${yearly ? "yearly" : "monthly"}`;
+  const primary = plan.id === "pro";
 
   return (
-    <Section id="pricing" className="py-16 md:py-24 bg-white">
-      <div className="mx-auto max-w-[820px] text-center">
-        {/* Eyebrow */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4">
-          <span>{pricing.eyebrow}</span>
-        </div>
-
-        {/* Heading */}
-        <Reveal>
-          <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
-            {pricing.heading}
-          </h2>
-          <p className="mt-3.5 mx-auto max-w-[480px] font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed">
-            {pricing.description}
-          </p>
-        </Reveal>
-
-        {/* Billing Toggle */}
-        <div className="mt-8 flex items-center justify-center gap-3">
-          <span
-            className={cn(
-              "text-[14px] font-body transition-colors",
-              !isYearly ? "text-[#161616] font-medium" : "text-[#888888]"
-            )}
-          >
-            Monthly billing
-          </span>
-
+    <article aria-label={`${plan.name} plan`} className="plan-card rounded-2xl bg-white border border-line shadow-subtle overflow-hidden flex flex-col text-left">
+      {/* Billing switch */}
+      <div className="flex items-center justify-between gap-3 bg-cream-2 border-b border-line-soft px-3.5 py-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             role="switch"
-            aria-checked={isYearly}
-            aria-label="Toggle annual billing discount"
-            onClick={() => setIsYearly(!isYearly)}
-            className={cn(
-              "w-12 h-6 rounded-full p-0.5 transition-colors duration-200 ease-in-out cursor-pointer relative",
-              isYearly ? "bg-[#141414]" : "bg-[#D5D5D5]"
-            )}
+            aria-checked={yearly}
+            aria-label={`Bill ${plan.name} yearly`}
+            onClick={() => setYearly(!yearly)}
+            className="-ml-1.5 w-11 h-11 shrink-0 cursor-pointer flex items-center justify-center rounded-full"
           >
-            <div
-              className={cn(
-                "w-5 h-5 rounded-full bg-white transition-transform duration-200 ease-in-out",
-                isYearly ? "translate-x-6" : "translate-x-0"
-              )}
-            />
-          </button>
-
-          <span
-            className={cn(
-              "text-[14px] font-body flex items-center gap-2 transition-colors",
-              isYearly ? "text-[#161616] font-medium" : "text-[#888888]"
-            )}
-          >
-            Annual billing
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">
-              2 months free
+            <span className={cn("relative block w-9 h-5 rounded-full transition-colors duration-200", yearly ? "bg-brand" : "bg-line-strong")}>
+              <span className={cn("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200", yearly && "translate-x-4")} />
             </span>
-          </span>
+          </button>
+          <span className="font-body text-small text-ink">Annually</span>
+        </div>
+        <span className="rounded-full bg-white px-2.5 py-1 font-body text-caption text-ink whitespace-nowrap">
+          {yearlyMonthsFree(plan)} months free with yearly billing
+        </span>
+      </div>
+
+      {plan.banner ? (
+        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-caption font-semibold text-white">{plan.banner}</div>
+      ) : (
+        // Same height as the banner on the other card, so the two cards' content lines up.
+        reserveBanner && <div className="hidden md:block h-[27px]" aria-hidden="true" />
+      )}
+
+      <div className="flex-1 flex flex-col p-5 sm:p-6">
+        <Icon className="w-4 h-4 text-ink" aria-hidden="true" />
+        <NameTag className="mt-3 font-display text-figure text-ink tracking-tight">{plan.name}</NameTag>
+
+        {/* Price */}
+        <div className="mt-5 min-h-[88px]">
+          {yearly ? (
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <s className="font-mono text-small text-muted" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
+                <span className="font-display text-display leading-none font-semibold tracking-tight text-ink">${plan.yearly}</span>
+                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-body text-caption font-semibold text-ink">{yearlyOffPercent(plan)}% OFF</span>
+                <span className="font-body text-small text-muted">/year</span>
+              </div>
+              <p className="mt-2 font-body text-small leading-relaxed text-muted">
+                Billed once a year. Twelve months at ${plan.monthly}/month would be ${yearlyListPrice(plan)}. Renews each year until you cancel.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <span className="font-display text-display leading-none font-semibold tracking-tight text-ink">${plan.intro.amount}</span>
+                <span className="font-mono text-caption text-muted">{introLabel(plan)}</span>
+              </div>
+              <p className="mt-2 font-body text-small leading-relaxed text-muted">
+                Billed monthly: ${plan.intro.amount} today, then ${plan.monthly} a month after the first week. Renews until you cancel.
+              </p>
+            </>
+          )}
+        </div>
+
+        <ul className="mt-5 pt-5 border-t border-line-soft space-y-3 font-body text-ui leading-snug text-ink">
+          {plan.features.map((f, i) => <Feature key={i} feature={f} />)}
+        </ul>
+
+        <div className="mt-auto pt-7">
+          <Link
+            to={href}
+            className={cn(
+              "w-full h-[44px] rounded-lg flex items-center justify-center font-body text-body font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]",
+              primary ? "bg-brand text-white hover:bg-brand-hover shadow-sm" : "bg-white text-ink border border-line hover:bg-cream-2"
+            )}
+          >
+            Get Started
+          </Link>
+          {/* One month, no autopay: a one-time payment for people who want to try it without a mandate. */}
+          <Link to={`/checkout?plan=${plan.id}&interval=once`} className="mt-2.5 block text-center font-body text-small text-ink-2 underline underline-offset-4 hover:text-ink">
+            Or pay ${plan.monthly} once for {ONE_TIME_DAYS} days, no autopay
+          </Link>
+          <p className="mt-3 text-center font-body text-caption leading-relaxed text-muted">
+            All payments are final and non-refundable.{" "}
+            <Link to="/refund" className="underline hover:text-ink">Read the policy</Link>
+          </p>
         </div>
       </div>
+    </article>
+  );
+}
 
-      {/* Two Plan Cards */}
-      <div className="mt-12 md:mt-16 mx-auto max-w-[840px] grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-        {pricing.plans.map((plan) => {
-          const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
+/** The two plan cards. Shared by the home page, /pricing and /plans. */
+export function PlanCards({ defaultYearly = false, NameTag = "h3" }) {
+  const [params] = useSearchParams();
+  const yearly = defaultYearly || params.get("billing") === "yearly";   // /pricing?billing=yearly opens on yearly prices
+  const reserveBanner = PLANS.some((p) => p.banner);
+  return (
+    <div className="plan-grid mx-auto max-w-[860px] grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+      {PLANS.map((plan) => <PlanCard key={plan.id} plan={plan} defaultYearly={yearly} reserveBanner={reserveBanner} NameTag={NameTag} />)}
+    </div>
+  );
+}
 
-          return (
-            <div
-              key={plan.id}
-              className={cn(
-                "rounded-2xl p-7 sm:p-8 flex flex-col justify-between transition-all duration-200 border",
-                plan.isPopular
-                  ? "bg-[#141414] text-white border-[#141414] shadow-app relative"
-                  : "bg-white text-[#161616] border-[#E8E8E8] shadow-subtle hover:border-[#D0D0D0]"
-              )}
-            >
-              {/* Card Header */}
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span
-                    className={cn(
-                      "text-[12px] font-body font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-md",
-                      plan.isPopular
-                        ? "bg-white/10 text-white"
-                        : "bg-[#F2F2F2] text-[#626262]"
-                    )}
-                  >
-                    {plan.badge}
-                  </span>
-                  {plan.isPopular && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4ADE80]">
-                      <Sparkles className="w-3 h-3" />
-                      Most Popular
-                    </span>
-                  )}
-                </div>
-
-                <h3
-                  className={cn(
-                    "font-display font-bold text-[24px] tracking-tight",
-                    plan.isPopular ? "text-white" : "text-[#161616]"
-                  )}
-                >
-                  {plan.name}
-                </h3>
-
-                <p
-                  className={cn(
-                    "mt-2 text-[14px] font-body leading-relaxed",
-                    plan.isPopular ? "text-white/70" : "text-[#626262]"
-                  )}
-                >
-                  {plan.description}
-                </p>
-
-                {/* Price Display */}
-                <div className="mt-6 mb-6 pb-6 border-b border-current/10">
-                  <div className="flex items-baseline gap-1">
-                    <span
-                      className={cn(
-                        "font-display text-[42px] font-bold tracking-tight",
-                        plan.isPopular ? "text-white" : "text-[#161616]"
-                      )}
-                    >
-                      ${Number.isInteger(price) ? price : price.toFixed(2)}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-[14px] font-body",
-                        plan.isPopular ? "text-white/60" : "text-[#888888]"
-                      )}
-                    >
-                      /{plan.id === "free" ? "forever" : "month"}
-                    </span>
-                  </div>
-                  {isYearly && plan.id !== "free" && (
-                    <div className="text-[11.5px] text-[#4ADE80] font-body mt-1">
-                      Billed annually (${plan.yearlyTotal}/year)
-                    </div>
-                  )}
-                </div>
-
-                {/* Features List */}
-                <div className="space-y-3">
-                  <div
-                    className={cn(
-                      "text-[12px] font-bold uppercase tracking-wider",
-                      plan.isPopular ? "text-white/60" : "text-[#888888]"
-                    )}
-                  >
-                    Included in {plan.name}:
-                  </div>
-                  <ul className="space-y-2.5 text-[13.5px] font-body">
-                    {plan.features.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-2.5">
-                        <Check
-                          className={cn(
-                            "w-4 h-4 shrink-0 mt-0.5",
-                            plan.isPopular ? "text-[#4ADE80]" : "text-[#238636]"
-                          )}
-                        />
-                        <span className={plan.isPopular ? "text-white/90" : "text-[#161616]"}>
-                          {feature}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Action Button */}
-              <div className="mt-8 pt-4">
-                <Link
-                  to={plan.ctaHref}
-                  className={cn(
-                    "w-full h-[46px] rounded-full flex items-center justify-center text-[14.5px] font-medium transition-all duration-150 active:scale-[0.98]",
-                    plan.isPopular
-                      ? "bg-white text-[#141414] hover:bg-[#F2F2F2] shadow-sm"
-                      : "bg-[#141414] text-white hover:bg-[#2A2A2A]"
-                  )}
-                >
-                  {plan.ctaLabel}
-                </Link>
-              </div>
-            </div>
-          );
-        })}
+/** The /pricing page header and plan cards. (Not on the home page any more: the nav links here.) */
+export default function Pricing() {
+  return (
+    <Section id="pricing" fullWidth className="band">
+      <div className="wrap">
+        <div className="mx-auto max-w-[760px] flex flex-col items-center text-center">
+          <h1 className="font-display text-section-h2 text-ink">
+            Two plans, one <span className="marker">difference.</span>
+          </h1>
+          <p className="mt-5 max-w-[540px] text-body-lg leading-relaxed text-ink-2">
+            Everything in Jingalala is in both plans. Pro gives you three times the AI credits each month. There is no free plan, but a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try it.{" "}
+            <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
+          </p>
+        </div>
+      <div className="mt-12">
+        <PlanCards NameTag="h2" />
       </div>
 
-      {/* Transparent Disclaimer */}
-      <div className="mt-8 text-center">
-        <p className="text-[12px] font-body text-[#888888]">
-          {pricing.disclaimer}
-        </p>
+      <p className="mt-10 mx-auto text-center text-small leading-relaxed text-muted max-w-[760px]">
+        Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel; a one-month payment does not renew. All payments are final and non-refundable.{" "}
+        <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>
+      </p>
       </div>
     </Section>
   );

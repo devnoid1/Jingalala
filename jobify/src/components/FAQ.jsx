@@ -1,132 +1,45 @@
-import React, { useState, useRef } from "react";
-import { Plus, Minus, HelpCircle } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import React from "react";
+import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
 import Section from "./Section.jsx";
-import Reveal from "./ui/Reveal.jsx";
 import { SITE_CONTENT } from "../data/siteContent.js";
-import { cn } from "../lib/utils.js";
+import { SUPPORT_EMAIL } from "../data/business.js";
 
+/**
+ * Native <details> accordion: every answer is in the HTML (crawlers, Ctrl-F, no-JS), the keyboard and screen-reader
+ * behaviour is the browser's own, and `name` makes it exclusive in browsers that support it.
+ */
 export default function FAQ() {
   const { faq } = SITE_CONTENT;
-  const [openIndex, setOpenIndex] = useState(0); // First question open by default
-  const questionRefs = useRef([]);
-
-  const toggleQuestion = (idx) => {
-    setOpenIndex(openIndex === idx ? -1 : idx);
-  };
-
-  const handleKeyDown = (e, index) => {
-    let nextIndex = null;
-    if (e.key === "ArrowDown") {
-      nextIndex = (index + 1) % faq.items.length;
-    } else if (e.key === "ArrowUp") {
-      nextIndex = (index - 1 + faq.items.length) % faq.items.length;
-    } else if (e.key === "Home") {
-      nextIndex = 0;
-    } else if (e.key === "End") {
-      nextIndex = faq.items.length - 1;
-    }
-
-    if (nextIndex !== null) {
-      e.preventDefault();
-      questionRefs.current[nextIndex]?.focus();
-    }
-  };
-
   return (
-    <Section id="faq" className="py-16 md:py-24 bg-white border-t border-[#F0F0F0]">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-10 lg:gap-16 items-start">
-        {/* Left Column: Heading and Context */}
-        <div className="flex flex-col text-left">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7F7F7] border border-[#E8E8E8] text-[11.5px] font-body font-medium text-[#626262] tracking-wider uppercase mb-4 w-fit">
-            <HelpCircle className="w-3.5 h-3.5 text-[#161616]" />
-            <span>{faq.eyebrow}</span>
+    <Section id="faq" fullWidth className="band band-white">
+      <div className="wrap">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+          <div className="lg:col-span-4 lg:sticky lg:top-28">
+            <h2 className="font-display text-section-h2 text-ink">{faq.heading}</h2>
+            <p className="mt-5 text-body-lg leading-relaxed text-ink-2">{faq.description}</p>
+            <p className="mt-6 text-ui leading-relaxed text-muted">
+              Still unsure? Use the <Link to="/contact" className="link">contact page</Link> or email{" "}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="link whitespace-nowrap">{SUPPORT_EMAIL}</a>.
+            </p>
           </div>
 
-          <Reveal>
-            <h2 className="font-display text-section-h2 text-[#161616] tracking-tight">
-              {faq.heading}
-            </h2>
-            <p className="mt-3.5 font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed max-w-[420px]">
-              {faq.description}
-            </p>
-
-            <div className="mt-8 p-4 rounded-xl bg-[#F7F7F7] border border-[#E8E8E8] max-w-[380px]">
-              <div className="font-medium text-[13.5px] text-[#161616] font-body">
-                Still have questions?
-              </div>
-              <div className="text-[12.5px] text-[#626262] font-body mt-1">
-                Reach out anytime via our{" "}
-                <a href="#contact" className="underline hover:text-[#161616]">
-                  contact form
-                </a>{" "}
-                or email us at hello@jingalala.work.
-              </div>
-            </div>
-          </Reveal>
-        </div>
-
-        {/* Right Column: Accessible Expandable Accordion List */}
-        <div className="divide-y divide-[#E8E8E8] w-full">
-          {faq.items.map((item, idx) => {
-            const isOpen = openIndex === idx;
-
-            return (
-              <div key={idx} className="py-4.5 sm:py-5">
-                <h3>
-                  <button
-                    type="button"
-                    ref={(el) => (questionRefs.current[idx] = el)}
-                    id={`faq-btn-${idx}`}
-                    aria-expanded={isOpen}
-                    aria-controls={`faq-answer-${idx}`}
-                    onClick={() => toggleQuestion(idx)}
-                    onKeyDown={(e) => handleKeyDown(e, idx)}
-                    className="w-full flex items-center justify-between text-left gap-4 py-1 group focus-visible:rounded-sm cursor-pointer"
-                  >
-                    <span
-                      className={cn(
-                        "font-body text-[15px] sm:text-[16px] transition-colors leading-snug",
-                        isOpen
-                          ? "text-[#161616] font-semibold"
-                          : "text-[#161616] font-normal group-hover:text-[#626262]"
-                      )}
-                    >
-                      {item.q}
-                    </span>
-
-                    <div className="w-[28px] h-[28px] rounded-full bg-[#F2F2F2] group-hover:bg-[#E8E8E8] flex items-center justify-center shrink-0 text-[#161616] transition-colors">
-                      {isOpen ? (
-                        <Minus className="w-3.5 h-3.5 stroke-[2]" />
-                      ) : (
-                        <Plus className="w-3.5 h-3.5 stroke-[2]" />
-                      )}
-                    </div>
-                  </button>
-                </h3>
-
-                <AnimatePresence initial={false}>
-                  {isOpen && (
-                    <motion.div
-                      id={`faq-answer-${idx}`}
-                      role="region"
-                      aria-labelledby={`faq-btn-${idx}`}
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.22, ease: "easeInOut" }}
-                    >
-                      <div className="pt-3 pb-2 pr-6 sm:pr-8">
-                        <p className="font-body text-[14px] text-[#626262] leading-relaxed">
-                          {item.a}
-                        </p>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
+          <div className="lg:col-span-8 border-t border-line">
+            {faq.items.map((item, idx) => (
+              <details key={item.q} name="faq" open={idx === 0} className="group border-b border-line">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 min-h-[64px] [&::-webkit-details-marker]:hidden">
+                  <span className="font-display text-title leading-snug text-ink group-hover:text-brand transition-colors">{item.q}</span>
+                  <span className="w-9 h-9 shrink-0 rounded-full bg-cream-2 group-hover:bg-brand-100 flex items-center justify-center transition-colors">
+                    <Plus className="w-4 h-4 text-ink transition-transform duration-200 group-open:rotate-45" aria-hidden="true" />
+                  </span>
+                </summary>
+                <p className="pb-6 pr-12 text-body leading-[1.75] text-ink-2 max-w-[680px]">
+                  {item.a}
+                  {item.link && (<> <Link to={item.link.to} className="link">{item.link.label}</Link>.</>)}
+                </p>
+              </details>
+            ))}
+          </div>
         </div>
       </div>
     </Section>

@@ -11,11 +11,12 @@ from __future__ import annotations
 import logging
 import ssl
 from functools import lru_cache
-from typing import Any, Sequence
-
-from celery import Celery
+from typing import TYPE_CHECKING, Any, Sequence
 
 from src.config import settings
+
+if TYPE_CHECKING:                     # Celery is imported on the first send, not at start-up (~0.5 s of every cold start)
+    from celery import Celery
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +28,8 @@ def redis_ssl_options(url: str) -> dict[str, Any]:
 
 @lru_cache(maxsize=1)
 def _producer() -> Celery:
+    from celery import Celery
+
     opts = redis_ssl_options(settings.redis_url)
     return Celery(
         "jobify-producer",

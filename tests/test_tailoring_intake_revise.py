@@ -2,9 +2,9 @@
 import asyncio
 from datetime import date
 
-from src.jobify.services.tailoring import intake, revise
-from src.jobify.services.tailoring.pipeline import Extracted
-from src.jobify.services.tailoring.profile import Basics, Certification, Education, Experience, Profile, Skill
+from src.jobify.resume.tailoring import intake, revise
+from src.jobify.resume.tailoring.pipeline import Extracted
+from src.jobify.resume.tailoring.profile import Basics, Certification, Education, Experience, Profile, Skill
 
 RESUME = """Jane Doe
 Backend Engineer | Pune, India | jane@example.com | +91 99999 11111
@@ -51,7 +51,9 @@ GOOD = {
 
 
 def read(answer, text=RESUME):
-    return run(intake.read_resume(FakeLLM(answer), text))
+    """The whole-resume answer format (Proposal) through verify(): its checks still guard that path.
+    The line-numbered reading that read_resume uses now is covered in tests/test_resume_intake.py."""
+    return intake.verify(intake.Proposal.model_validate(answer), text)
 
 
 # ── intake ───────────────────────────────────────────────────────────────────────────────────────────────

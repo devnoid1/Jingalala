@@ -63,10 +63,11 @@ def test_plans_catalog_structure():
     catalog = get_plans_catalog()
     assert {p["id"] for p in catalog["plans"]} == set(PLANS)
     assert {p["id"] for p in catalog["credit_packs"]} == set(CREDIT_PACKS)
-    assert set(PLANS) == {"pro"}  # one paid plan ($4); "free" = no subscription; Basic was retired
-    assert PLANS["pro"]["monthly"] == 4 and PLANS["pro"]["yearly"] == 40
+    assert set(PLANS) == {"basic", "pro"}  # two paid plans; no free plan ("free" = no subscription)
+    assert (PLANS["basic"]["monthly"], PLANS["basic"]["yearly"]) == (5, 50)
+    assert (PLANS["pro"]["monthly"], PLANS["pro"]["yearly"]) == (8, 80)
     assert all(p["credits"] > 0 for p in catalog["plans"] + catalog["credit_packs"])
-    assert len(catalog["plans"]) == 1 and catalog["credit_packs"]
+    assert len(catalog["plans"]) == 2 and catalog["credit_packs"]
 
 
 def test_create_checkout_session_mock_mode(billing_db_session):
@@ -322,12 +323,17 @@ def test_apply_purchase_grants_exactly_what_was_bought(billing_db_session):
     apply_purchase(billing_db_session, user, "pro", "subscription", interval="year")
     assert user.credits_balance - before == credits_for("pro", "year") == 12 * PLANS["pro"]["credits"]
 
-    # A payment for a retired plan (a checkout opened before Basic was retired) has already happened,
-    # so it resolves to Pro rather than leaving a paying customer with nothing. Checkout itself rejects
+    # Basic is a real plan: it grants Basic's credits and sets the Basic tier.
+    before = user.credits_balance
+    assert apply_purchase(billing_db_session, user, "basic", "subscription")["tier"] == "basic"
+    assert user.credits_balance - before == PLANS["basic"]["credits"]
+
+    # A payment for a retired plan (a checkout opened before "starter" was retired) has already happened,
+    # so it resolves to Basic rather than leaving a paying customer with nothing. Checkout itself rejects
     # retired names (test_billing_catalog), so nobody can START a purchase of one.
     before = user.credits_balance
-    assert apply_purchase(billing_db_session, user, "basic", "subscription")["tier"] == "pro"
-    assert user.credits_balance - before == PLANS["pro"]["credits"]
+    assert apply_purchase(billing_db_session, user, "starter", "subscription")["tier"] == "basic"
+    assert user.credits_balance - before == PLANS["basic"]["credits"]
 
     before = user.credits_balance
     assert apply_purchase(billing_db_session, user, "gold", "subscription")["status"] == "ignored"

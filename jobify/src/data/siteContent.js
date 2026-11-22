@@ -1,109 +1,49 @@
 /**
  * Centralized Site Content & Copy for Jingalala
  * Adheres to Aarivi information architecture and section requirements.
+ *
+ * Every claim here must be true of the shipped product (payment providers compare what a site says with what it
+ * delivers). No invented customers, logos, review quotes or counts; sample UI is labelled as sample data.
+ * Plans and prices live in data/plans.js; who operates the service and the policy numbers live in data/business.js.
+ * There is no free plan and no refunds: do not add copy that implies either.
  */
-import { PLANS } from "./plans.js";
-import { env, hasApi } from "../config/env.js";
+import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS, CREDIT_COSTS } from "./plans.js";
+import { SIGNUP_PATH } from "./routes.js";
+import { SUPPORT_EMAIL, POLICY, BRAND } from "./business.js";
 
-export const SUPPORT_EMAIL = "hello@jingalala.work";
+export { SUPPORT_EMAIL };
+
+const BASIC = PLANS.find((p) => p.id === "basic");
+const PRO = PLANS.find((p) => p.id === "pro");
+const cost = (id) => CREDIT_COSTS.find((c) => c.id === id).credits;
+const n = (v) => v.toLocaleString("en-US");
 
 export const SITE_CONTENT = {
   brand: {
-    name: "Jingalala",
+    name: BRAND,
     tagline: "Job Search & Application Management",
     navCta: "Get Started",
     navSignIn: "Sign In",
   },
 
   hero: {
-    eyebrow: "YOUR JOB SEARCH, ALL IN ONE PLACE",
-    headline: "Your job search, all in one place.",
-    subheadline: "Discover opportunities. Track applications. Move your career forward.",
-    description:
-      "Find relevant opportunities, organize every application, and manage your job search from one focused workspace.",
+    // `lead` is plain; `mark` is the highlighted phrase. Every clause is true of the shipped product (see FAQ and the tour).
+    headline: { lead: "One workspace for your", mark: "whole job search." },
+    description: "Find roles, tailor resumes and track replies. Nothing is sent without you.",
     primaryCta: {
-      label: "Get Started",
-      href: "/signup",
+      label: "Try the demo",
+      href: "/demo/jobs",
     },
     secondaryCta: {
-      label: "Watch Demo",
-      href: "/demo/resume",
+      label: "Get Started",
+      href: SIGNUP_PATH,
     },
-    // Illustrative demo application records for realistic dashboard preview
-    demoApplications: [
-      {
-        id: "app-1",
-        title: "Frontend Developer",
-        company: "Acme Corp",
-        companyInitials: "AC",
-        companyBg: "#1E293B",
-        location: "San Francisco, CA (Remote)",
-        type: "Full-time",
-        status: "Interview",
-        statusVariant: "warning", // status warning color #D99A22
-        appliedDate: "Oct 24",
-        matchScore: "96%",
-      },
-      {
-        id: "app-2",
-        title: "Product Designer",
-        company: "Linear Design",
-        companyInitials: "LN",
-        companyBg: "#5E6AD2",
-        location: "New York, NY (Remote)",
-        type: "Full-time",
-        status: "Offer",
-        statusVariant: "success", // status success color #238636
-        appliedDate: "Oct 21",
-        matchScore: "94%",
-      },
-      {
-        id: "app-3",
-        title: "Full Stack Developer",
-        company: "Example Labs",
-        companyInitials: "EL",
-        companyBg: "#0F766E",
-        location: "Austin, TX (Hybrid)",
-        type: "Full-time",
-        status: "Applied",
-        statusVariant: "info",
-        appliedDate: "Oct 28",
-        matchScore: "89%",
-      },
-      {
-        id: "app-4",
-        title: "UI/UX Designer",
-        company: "Studio North",
-        companyInitials: "SN",
-        companyBg: "#C026D3",
-        location: "London, UK (Remote)",
-        type: "Contract",
-        status: "Review",
-        statusVariant: "neutral",
-        appliedDate: "Oct 29",
-        matchScore: "92%",
-      },
-      {
-        id: "app-5",
-        title: "Data Analyst",
-        company: "Example Analytics",
-        companyInitials: "EA",
-        companyBg: "#EA580C",
-        location: "Chicago, IL (On-site)",
-        type: "Full-time",
-        status: "Applied",
-        statusVariant: "info",
-        appliedDate: "Oct 27",
-        matchScore: "86%",
-      },
-    ],
-    supportingCompanies: [
-      { name: "Acme Corp", label: "Acme" },
-      { name: "Linear", label: "Linear" },
-      { name: "Stripe", label: "Stripe" },
-      { name: "Figma", label: "Figma" },
-      { name: "Notion", label: "Notion" },
-      { name: "Vercel", label: "Vercel" },
+    demoNote: "Explore with sample data. No sign-in required.",
+    // Plain facts about how the product behaves (each is enforced in code), shown instead of a logo strip.
+    trustPoints: [
+      "Try the full demo workspace first. No sign-up needed.",
+      "You approve every email. Nothing is sent automatically.",
+      "Delete your account and data any time.",
     ],
   },
 
@@ -113,20 +53,20 @@ export const SITE_CONTENT = {
     description:
       "Discover opportunities across different industries, experience levels, and career paths.",
     chips: [
-      { id: "ai", label: "AI Engineer", icon: "Bot", count: "340+ roles" },
-      { id: "frontend", label: "Frontend Developer", icon: "Code", count: "820+ roles" },
-      { id: "backend", label: "Backend Developer", icon: "Server", count: "750+ roles" },
-      { id: "fullstack", label: "Full Stack Developer", icon: "Layers", count: "910+ roles" },
-      { id: "product-designer", label: "Product Designer", icon: "Figma", count: "430+ roles" },
-      { id: "ui-ux", label: "UI/UX Designer", icon: "Layout", count: "390+ roles" },
-      { id: "data-analyst", label: "Data Analyst", icon: "BarChart3", count: "510+ roles" },
-      { id: "data-scientist", label: "Data Scientist", icon: "Binary", count: "420+ roles" },
-      { id: "devops", label: "DevOps Engineer", icon: "Cpu", count: "380+ roles" },
-      { id: "mobile", label: "Mobile Developer", icon: "Smartphone", count: "310+ roles" },
-      { id: "marketing", label: "Marketing", icon: "Megaphone", count: "290+ roles" },
-      { id: "qa", label: "QA Engineer", icon: "CheckSquare", count: "240+ roles" },
-      { id: "internships", label: "Internships", icon: "GraduationCap", count: "650+ roles" },
-      { id: "remote", label: "Remote Jobs", icon: "Globe", count: "1,200+ roles" },
+      { id: "ai", label: "AI Engineer", icon: "Bot" },
+      { id: "frontend", label: "Frontend Developer", icon: "Code" },
+      { id: "backend", label: "Backend Developer", icon: "Server" },
+      { id: "fullstack", label: "Full Stack Developer", icon: "Layers" },
+      { id: "product-designer", label: "Product Designer", icon: "Layout" },
+      { id: "ui-ux", label: "UI/UX Designer", icon: "Layout" },
+      { id: "data-analyst", label: "Data Analyst", icon: "BarChart3" },
+      { id: "data-scientist", label: "Data Scientist", icon: "Binary" },
+      { id: "devops", label: "DevOps Engineer", icon: "Cpu" },
+      { id: "mobile", label: "Mobile Developer", icon: "Smartphone" },
+      { id: "marketing", label: "Marketing", icon: "Megaphone" },
+      { id: "qa", label: "QA Engineer", icon: "CheckSquare" },
+      { id: "internships", label: "Internships", icon: "GraduationCap" },
+      { id: "remote", label: "Remote Jobs", icon: "Globe" },
     ],
   },
 
@@ -149,7 +89,7 @@ export const SITE_CONTENT = {
         label: "TRACK",
         title: "Manage every application.",
         description:
-          "Keep track of applications, deadlines, interviews, and your progress in one organized workspace.",
+          "Keep track of applications, interviews, notes, and your progress in one organized workspace.",
       },
       {
         id: "prepare",
@@ -165,7 +105,7 @@ export const SITE_CONTENT = {
         label: "STAY ORGANIZED",
         title: "Keep your job search moving.",
         description:
-          "Stay on top of your next steps, upcoming interviews, and important follow-ups without spreadsheet chaos.",
+          "Replies land in your Jingalala inbox and move your cards forward, so you always see where each application stands.",
       },
     ],
   },
@@ -201,74 +141,11 @@ export const SITE_CONTENT = {
       },
       {
         id: "card-4",
-        eyebrow: "ORGANIZED FOLLOW-UPS",
+        eyebrow: "NEXT STEPS",
         title: "Stay ready for what's next.",
         description:
-          "Keep deadlines, interview dates, and next steps visible throughout your job search without manual reminders.",
+          "Keep interview dates, notes, and next steps visible throughout your job search.",
         badge: "Milestones",
-      },
-    ],
-  },
-
-  pricing: {
-    eyebrow: "SIMPLE PRICING",
-    heading: "Choose the right plan for your job search.",
-    description: "Start with the essentials and choose more support as your needs grow.",
-    monthlyYearlyDiscount: "2 months free on annual",
-    // Derived from data/plans.js so the home page, /plans and checkout can never disagree on price.
-    plans: PLANS.map((p) => ({
-      id: p.id,
-      name: p.name,
-      badge: p.id === "pro" ? "RECOMMENDED" : "STARTER",
-      description: p.description,
-      monthlyPrice: p.monthly,
-      yearlyPrice: p.yearly ? Math.round((p.yearly / 12) * 100) / 100 : 0, // per month, billed yearly
-      yearlyTotal: p.yearly,
-      period: p.monthly === 0 ? "forever" : "per month",
-      ctaLabel: p.id === "free" ? "Get started free" : "Start Pro",
-      ctaHref: p.id === "free" ? "/signup?plan=free" : "/signup?plan=pro",
-      isPopular: p.id === "pro",
-      features: p.features,
-    })),
-    disclaimer: !hasApi
-      ? "Prices shown are illustrative for the preview version. Free tier available upon signup."
-      : env.paymentsLive
-        ? "Prices in USD; taxes are added at checkout. Cancel any time."
-        : "Payments are in test mode right now: no real charge is made.",
-  },
-
-  testimonials: {
-    eyebrow: "CUSTOMER REVIEWS",
-    heading: "What customers are saying.",
-    description: "Real experiences from people using Jingalala.",
-    disclaimer: "Illustrative feedback from early preview community testers.",
-    items: [
-      {
-        id: "t-1",
-        quote:
-          "Jingalala replaced my messy spreadsheet within ten minutes. Seeing all my applications and interview stages in one clear view reduced my anxiety immensely.",
-        name: "Alex Morgan",
-        role: "Frontend Engineer",
-        org: "Recent University Graduate",
-        avatarInitials: "AM",
-      },
-      {
-        id: "t-2",
-        quote:
-          "Applying to 40+ internship roles while studying was exhausting until I started using Jingalala. The follow-up reminders made sure I never missed a recruiter call.",
-        name: "Sarah Chen",
-        role: "Product Design Student",
-        org: "Internship Candidate",
-        avatarInitials: "SC",
-      },
-      {
-        id: "t-3",
-        quote:
-          "Simple, fast, and completely free of clutter. I could easily monitor which companies reached out for interviews and which ones were pending.",
-        name: "David Kim",
-        role: "Data Analyst",
-        org: "Early Career Professional",
-        avatarInitials: "DK",
       },
     ],
   },
@@ -280,94 +157,113 @@ export const SITE_CONTENT = {
     items: [
       {
         q: "What is Jingalala?",
-        a: "Jingalala is a focused job-search and application management platform designed to help job seekers discover roles, track application statuses, organize resume materials, and prepare for interviews from a single workspace.",
+        a: "Jingalala is a job-search workspace. It lists jobs from public job feeds and employer career pages, scores how well each one matches your profile, tailors your resume to a specific job, tracks your applications on a board, and gives you an inbox address so recruiter replies move your cards for you.",
       },
       {
-        q: "How does Jingalala help with my job search?",
-        a: "Instead of juggling scattered spreadsheets, email threads, and multiple job boards, Jingalala brings your search into one structured dashboard where you can see application progress, set reminders, and maintain candidate profiles.",
+        q: "Does Jingalala apply to jobs for me?",
+        a: "No. You decide where to apply. Jingalala never applies on your behalf and never sends an email unless you press Send. We do not guarantee interviews or offers.",
+      },
+      {
+        q: "How much does Jingalala cost?",
+        a: `Basic is $${BASIC.monthly} per month or $${BASIC.yearly} per year with ${n(BASIC.credits)} credits a month. Pro is $${PRO.monthly} per month or $${PRO.yearly} per year with ${n(PRO.credits)} credits a month. Prices are in ${POLICY.currency}, taxes are added at checkout, and payments are handled by ${POLICY.paymentPartner}. Plans renew automatically until you cancel. You can also pay $${BASIC.monthly} or $${PRO.monthly} once for ${ONE_TIME_DAYS} days with no autopay. A new account starts with ${n(WELCOME_CREDITS)} AI credits to try it.`,
+        link: { to: "/pricing", label: "See full pricing" },
+      },
+      {
+        q: "What is the intro week?",
+        a: `A new monthly subscriber pays $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) for the first ${BASIC.intro.days} days. After that the plan renews at $${BASIC.monthly} or $${PRO.monthly} a month unless you cancel before the ${BASIC.intro.days} days end. The intro payment is final and non-refundable.`,
+      },
+      {
+        q: "Can I try Jingalala before paying?",
+        a: `Yes. A new account starts with ${n(WELCOME_CREDITS)} AI credits, so you can use the real product until they run out and then choose a plan. You can also open the demo workspace (sample data, no sign-up) to see how it works. Or take the intro week and use the full product for $${BASIC.intro.amount} (Basic) or $${PRO.intro.amount} (Pro) before the plan renews. If you would rather not set up autopay, pay $${BASIC.monthly} (Basic) or $${PRO.monthly} (Pro) once for ${ONE_TIME_DAYS} days; it does not renew. Jingalala has no free plan.`,
+        link: { to: "/demo/resume", label: "Open the demo workspace" },
+      },
+      {
+        q: "What are credits?",
+        a: `Credits pay for AI actions. For example, tailoring your resume to one job costs ${cost("resume_tailor")} credits and unlocking a company's founder details costs ${cost("founder_unlock")}. The cost is shown before you spend it, and credits are restored automatically if a task fails.`,
+        link: { to: "/pricing#credits", label: "See what each action costs" },
+      },
+      {
+        q: "What do I get after I pay?",
+        a: "Your plan is switched on in your account shortly after your payment is confirmed, usually within a few minutes, and your credits are added. You get a receipt by email. Nothing is shipped; everything is used online.",
+        link: { to: "/delivery", label: "Read the Delivery Policy" },
+      },
+      {
+        q: "Can I get a refund?",
+        a: "No. All payments are final and non-refundable, including the intro week, renewals and yearly plans. You confirm this at checkout. Charges made in error, such as the same period billed twice, are reversed, and rights you have under the law where you live are not affected.",
+        link: { to: "/refund", label: "Read the Refund & Cancellation Policy" },
+      },
+      {
+        q: "How do I cancel?",
+        a: "You can cancel any time, and you will not be charged again. Cancel in the payment customer portal, or email us. Cancelling stops future charges; it does not refund what you have already paid. Deleting your account does not cancel a subscription, so cancel first.",
+        link: { to: "/refund#how-to-cancel", label: "How to cancel" },
       },
       {
         q: "Can I track multiple job applications?",
-        a: "Yes. You can track every application across customizable stages such as Saved, Applied, Interview, Offer, and Archived, along with interview dates, notes, and contact contacts.",
+        a: "Yes. Each application sits on a board in one of five stages: Applied, Interview, Offer, Rejected or Ghosted (moved automatically after 30 days of silence). You can add notes, interview dates and offer details.",
       },
       {
         q: "How can I find suitable opportunities?",
-        a: "Jingalala provides curated role categories, experience level tags, and remote filters to quickly discover roles that match your background and career goals.",
+        a: "Filter the job board by work mode, job type, country, skills and salary, and sort by how well each role matches the profile you save. Role categories such as internships and remote jobs are one click away.",
       },
       {
-        q: "Is Jingalala suitable for fresh graduates?",
-        a: "Yes. Fresh graduates and career changers use Jingalala to organize their high-volume initial application process and stay prepared for recruiter follow-ups.",
+        q: "Is my Gmail data safe?",
+        a: "Connecting Gmail is optional. Sending needs only permission to send mail you wrote, and only when you click Send. Jingalala does not read your Gmail: replies reach you through your Jingalala job inbox address. You can disconnect any time. We do not use Google user data for advertising or to train AI models.",
+        link: { to: "/privacy", label: "Read the Privacy Policy" },
       },
       {
-        q: "Can I use Jingalala for internships?",
-        a: "Yes. Jingalala includes dedicated internship tracking filters and milestone checklists specifically tailored for seasonal recruiting cycles.",
-      },
-      {
-        q: "Does Jingalala offer a free plan?",
-        a: "Yes. Jingalala offers a permanent Free tier that includes core job discovery, basic application tracking, and profile storage.",
+        q: "Where does the job and founder data come from?",
+        a: "Jobs come from public job feeds and employer career pages. Founder details come from public sources and datasets, and emails shown are not verified. If you are listed and want to be removed, email us and we will remove you.",
       },
       {
         q: "How can I contact support?",
-        a: "You can reach out directly using the contact form below or email our support desk at hello@jingalala.work.",
+        a: `Email ${SUPPORT_EMAIL} or use the contact form. We reply ${POLICY.supportResponse}.`,
+        link: { to: "/support", label: "Visit Customer Support" },
       },
-    ],
-  },
-
-  contact: {
-    eyebrow: "GET IN TOUCH",
-    heading: "Get in touch.",
-    description:
-      "Have a question or need help with your job search? Send us a message and our team will get back to you.",
-    details: [
-      { label: "Email Support", value: "hello@jingalala.work" },
-      { label: "Response Time", value: "Within 24 business hours" },
-      { label: "Location", value: "San Francisco, CA & Global Remote" },
     ],
   },
 
   finalCta: {
-    heading: "Ready to start applying?",
+    heading: "Start your search in one place.",
     description:
-      "Bring your job search into one place and take the next step in your career.",
+      "Find roles, tailor your resume and track every reply. You decide where to apply.",
     buttonLabel: "Get Started",
-    buttonHref: "/signup",
+    buttonHref: SIGNUP_PATH,
   },
 
   footer: {
-    wordmark: "Jingalala",
     description:
       "A simpler way to discover opportunities, track applications, and manage your job search.",
-    copyright: `© ${new Date().getFullYear()} Jingalala. All rights reserved.`,
     linkGroups: [
       {
         title: "PRODUCT",
         links: [
-          { label: "Features", href: "#how-it-works" },
-          { label: "Job Categories", href: "#categories" },
-          { label: "Pricing", href: "#pricing" },
-          { label: "FAQ", href: "#faq" },
+          { label: "How it works", href: "/#how-it-works" },
+          { label: "Pricing", href: "/pricing" },
+          { label: "Demo Workspace", href: "/demo/resume" },
         ],
       },
       {
         title: "COMPANY",
         links: [
           { label: "About", href: "/about" },
-          { label: "Contact", href: "#contact" },
-          { label: "Blog", href: "/blog" },
+          { label: "Contact", href: "/contact" },
+          { label: "Support", href: "/support" },
+        ],
+      },
+      {
+        title: "LEGAL",
+        links: [
+          { label: "Terms of Service", href: "/terms" },
+          { label: "Privacy Policy", href: "/privacy" },
+          { label: "Refund & Cancellation", href: "/refund" },
+          { label: "Delivery Policy", href: "/delivery" },
         ],
       },
       {
         title: "ACCOUNT",
         links: [
           { label: "Sign In", href: "/signin" },
-          { label: "Get Started", href: "/signup" },
-        ],
-      },
-      {
-        title: "LEGAL",
-        links: [
-          { label: "Privacy Policy", href: "/privacy" },
-          { label: "Terms of Service", href: "/terms" },
+          { label: "Get Started", href: SIGNUP_PATH },
         ],
       },
     ],
