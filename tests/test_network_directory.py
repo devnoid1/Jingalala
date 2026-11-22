@@ -566,6 +566,27 @@ async def test_source_deletion_rebuilds_projection_and_clears_supported_key(app,
 
 
 @pytest.mark.asyncio
+async def test_sources_report_how_many_people_each_import_holds_for_the_owner_only(app, db, seeded, supabase_auth):
+    alice, _ = seeded
+    # the same person seen twice in one import still counts once
+    db.add(NetworkEvidence(user_id=alice.id, person_id=810002, source_id=810005, source_key="alice-again",
+                           name="Current Name", kind="connection"))
+    db.commit()
+    async with client(app) as api:
+        mine = supabase_auth.headers("alice", "alice@example.test")
+        listed = (await api.get(f"{PREFIX}/sources", headers=mine)).json()
+        by_provider = {item["provider"]: item for item in listed["items"]}
+        assert listed["total"] == 2
+        assert by_provider["linkedin"]["contacts"] == 2 and by_provider["csv"]["contacts"] == 1
+        assert {"id", "provider", "createdAt", "contacts"} == set(by_provider["csv"])
+        bobs = (await api.get(f"{PREFIX}/sources", headers=supabase_auth.headers("bob", "bob@example.test"))).json()
+        assert [(item["id"], item["contacts"]) for item in bobs["items"]] == [(810007, 1)]
+        assert (await api.delete(f"{PREFIX}/sources/810005", headers=mine)).status_code == 204
+        after = (await api.get(f"{PREFIX}/sources", headers=mine)).json()
+        assert [(item["provider"], item["contacts"]) for item in after["items"]] == [("csv", 1)]
+
+
+@pytest.mark.asyncio
 async def test_contact_and_directory_deletes_preserve_other_users(app, db, seeded, supabase_auth):
     async with client(app) as api:
         headers = supabase_auth.headers("alice", "alice@example.test")

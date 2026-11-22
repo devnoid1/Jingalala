@@ -6,6 +6,7 @@ import { networkService } from "../../services/networkService.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import NetworkContacts from "./NetworkContacts.jsx";
+import NetworkData from "./NetworkData.jsx";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
 
 const READ_TIMEOUT_MS = 30_000;
@@ -562,6 +563,7 @@ function LocalImportPreview({ userId }) {
         />
       )}
       {isLive() && <NetworkContacts revision={directoryRevision} />}
+      <NetworkData live={isLive()} revision={directoryRevision} onChanged={() => setDirectoryRevision((value) => value + 1)} />
     </div>
   );
 }

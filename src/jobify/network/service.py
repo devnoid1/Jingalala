@@ -129,10 +129,21 @@ def person_detail(db: Session, user: User, person_id: int, page: int, page_size:
 
 
 def list_sources(db: Session, user: User, page: int, page_size: int) -> dict:
+    """One row per import. `contacts` is how many different people it currently holds evidence for (a person seen twice
+    in the same import counts once), so the page can show what deleting that import would affect."""
     rows = scoped(db.query(NetworkSource), NetworkSource, user).order_by(NetworkSource.id.desc())
-    return paginate(rows, page, page_size, lambda row: {
+    out = paginate(rows, page, page_size, lambda row: {
         "id": row.id, "provider": row.provider, "createdAt": iso_utc(row.created_at),
     })
+    ids = [item["id"] for item in out["items"]]
+    counts = dict(
+        scoped(db.query(NetworkEvidence.source_id, func.count(func.distinct(NetworkEvidence.person_id))),
+               NetworkEvidence, user)
+        .filter(NetworkEvidence.source_id.in_(ids)).group_by(NetworkEvidence.source_id).all()
+    ) if ids else {}
+    for item in out["items"]:
+        item["contacts"] = counts.get(item["id"], 0)
+    return out
 
 
 def lock_directory(db: Session, user: User) -> None:

@@ -47,6 +47,12 @@ export const networkService = {
   async getContact(personId, query = {}, signal) {
     return api(`/me/network/contacts/${personId}`, { query, signal });
   },
+  listSources(page = 1, signal) {
+    return api("/me/network/sources", { query: { page }, signal });
+  },
+  async deleteSource(sourceId) {
+    return api(`/me/network/sources/${sourceId}`, { method: "DELETE" });
+  },
   async deleteContact(personId) {
     return api(`/me/network/contacts/${personId}`, { method: "DELETE" });
   },
