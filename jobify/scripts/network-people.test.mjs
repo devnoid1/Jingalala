@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FUNCTION_LABELS, LEVEL_LABELS, historyLine, inferredText, parseTags, tagProblem } from "../src/lib/networkPeople.js";
+import { FUNCTION_LABELS, LEVEL_LABELS, historyLine, mergeSummary, inferredText, parseTags, tagProblem } from "../src/lib/networkPeople.js";
 
 test("tags: trimmed, empty parts dropped, duplicates ignoring case dropped", () => {
   assert.deepEqual(parseTags(" College friend, college FRIEND ,, Mentor  "), ["College friend", "Mentor"]);
@@ -32,4 +32,11 @@ test("a history line says what was recorded, for which application, and nothing 
   assert.equal(historyLine({ kind: "replied", company: "Acme" }), "They replied · Acme");
   assert.equal(historyLine({ kind: "referred", position: "", company: "" }), "They referred you");
   assert.equal(historyLine({}), "Step recorded");
+});
+
+test("the merge confirmation says who stays, how many move and that it can't be undone", () => {
+  assert.match(mergeSummary({ name: "Meera Iyer" }, 1), /^Merge 1 other contact into Meera Iyer\?/);
+  assert.match(mergeSummary({ name: "Meera Iyer" }, 3), /3 other contacts/);
+  assert.match(mergeSummary(null, 1), /into this contact/);
+  assert.match(mergeSummary({ name: "A" }, 1), /can’t be undone/);
 });

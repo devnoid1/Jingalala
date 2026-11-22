@@ -3,6 +3,7 @@ import { networkService } from "../../services/networkService.js";
 import { Badge, Button, Notice } from "../ui.jsx";
 import { RequestDraft } from "./NetworkReferral.jsx";
 import { AddContactForm, ContactNotes } from "./NetworkContactDetails.jsx";
+import NetworkDuplicates from "./NetworkDuplicates.jsx";
 import { FUNCTION_LABELS, LEVEL_LABELS, inferredText } from "../../lib/networkPeople.js";
 
 const PAGE_SIZE = 10;
@@ -167,6 +168,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged }
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [manageAliases, setManageAliases] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [localRevision, setLocalRevision] = useState(0);
   const [tagList, setTagList] = useState([]);
   const [tagRevision, setTagRevision] = useState(0);
@@ -270,6 +272,8 @@ export default function NetworkContacts({ revision, referral = null, onChanged }
       </form>
       <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add a contact"}</Button>
       {adding && <AddContactForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); setPage(1); changed(); }} />}
+      <Button variant="ghost" aria-expanded={reviewing} onClick={() => setReviewing(!reviewing)}>{reviewing ? "Close duplicates" : "Possible duplicates"}</Button>
+      {reviewing && <NetworkDuplicates onChanged={() => { setPage(1); changed(); }} />}
       <Button variant="ghost" aria-expanded={manageAliases} onClick={() => setManageAliases(!manageAliases)}>
         Manage private aliases
       </Button>
