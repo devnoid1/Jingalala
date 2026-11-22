@@ -7,7 +7,7 @@ import { useLocation } from "react-router-dom";
 import { usePersisted, uid } from "../lib/storage.js";
 import { DEMO_USER, fromAuthUser } from "../services/authService.js";
 import { getPlan } from "../data/plans.js";
-import { api, isLive, setLiveMode, setTokenGetter } from "../lib/apiClient.js";
+import { api, isLive, setLiveMode, setTokenGetter, setUnauthorizedHandler } from "../lib/apiClient.js";
 import { referralService } from "../services/referralService.js";
 
 const Ctx = createContext(null);
@@ -22,11 +22,19 @@ export const useApp = () => useContext(Ctx);
  */
 export function AppProvider({ children }) {
   const { pathname, search } = useLocation();
-  const { user: authUser, isLoaded, isSignedIn, signOut, getToken } = useAuthState();   // when mounted (see AuthGate)
+  const { user: authUser, isLoaded, isSignedIn, signOut, getToken, refreshSession, expireSession } = useAuthState();   // when mounted (see AuthGate)
   // Give the API client access to the session JWT (used once services call the backend).
   setTokenGetter(getToken);
   const mode = pathname.startsWith("/demo") ? "demo" : "app";
   setLiveMode(mode === "app");
+  // The server refused the session token. First try a fresh session and let the request run once more; if that fails too, the
+  // session is over (revoked, deleted or expired): clear it on this device and go to sign-in, keeping the page they were on.
+  setUnauthorizedHandler(async (attempt) => {
+    if (mode !== "app") return false;
+    if (attempt === 1) { const s = await refreshSession(); if (s?.access_token) return true; }
+    await expireSession();
+    return false;
+  });
   const live = isLive();
   const user = mode === "demo" ? DEMO_USER : fromAuthUser(authUser);
 

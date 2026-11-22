@@ -7,6 +7,8 @@ import { useAuthState } from "../../lib/auth.jsx";
 import { hasAuthConfig, supabase } from "../../lib/supabase.js";
 import { env } from "../../config/env.js";
 import { WELCOME_CREDITS, getPlan } from "../../data/plans.js";
+import { authErrorMessage, reasonMessage, safeRedirect } from "../../lib/authFlow.js";
+import { fmtNumber } from "../../lib/format.js";
 
 /** Shown when sign-in can't work: this build has no Supabase keys. */
 function AuthUnavailable() {
@@ -15,7 +17,10 @@ function AuthUnavailable() {
       <AlertTriangle className="w-6 h-6 mx-auto text-sun-deep" aria-hidden="true" />
       <h2 className="mt-3 text-body-lg font-semibold">Sign-in isn’t available right now</h2>
       <p className="mt-2 text-small text-muted">
-        This deployment has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment variables and redeploy.
+        {/* The variable names are for whoever runs the deployment: visitors to the live site get a plain message. */}
+        {env.isProd
+          ? "We can’t sign anyone in at the moment. Please try again later, or look around the demo workspace."
+          : "This build has no authentication project configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the environment and restart."}
       </p>
       <div className="mt-4 flex flex-col gap-2">
         <Link to="/demo/resume" className="inline-flex items-center justify-center h-11 rounded-lg border border-line text-small font-medium hover:bg-cream-2">Try the demo workspace</Link>
@@ -47,26 +52,32 @@ const PROVIDERS = ALL_PROVIDERS.filter((p) => env.authProviders.includes(p.id));
 /** "Google" or "Google or LinkedIn": the copy names only the sign-in buttons that are really shown. */
 const PROVIDER_NAMES = (PROVIDERS.length ? PROVIDERS : ALL_PROVIDERS.slice(0, 1)).map((p) => p.name).join(" or ");
 
-/** A failed OAuth round trip comes back as ?error_description=... (or in the hash). Read it once for display. */
+/** A failed OAuth round trip comes back as ?error_description=... (or in the hash). Read it once and turn it into a plain sentence:
+ *  the provider's own text travels in the URL, so it is never shown as it is. */
 function returnedError() {
   try {
     const q = new URLSearchParams(window.location.search);
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    return q.get("error_description") || h.get("error_description") || "";
+    return authErrorMessage(q.get("error") || q.get("error_description") || h.get("error") || h.get("error_description") || "");
   } catch { return ""; }
 }
 
-function AuthPanel({ redirect }) {
+function AuthPanel({ redirect, notice }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState(returnedError);
 
   const go = async (provider) => {
     setBusy(provider); setError("");
-    const { error: err } = await supabase().auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: `${window.location.origin}${redirect}` },
-    });
-    if (err) { setError(err.message || "Couldn’t start sign-in. Try again."); setBusy(""); }   // on success the browser leaves for the provider
+    try {
+      const { error: err } = await supabase().auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}${redirect}` },
+      });
+      if (err) { setError(authErrorMessage(err.message)); setBusy(""); }   // on success the browser leaves for the provider
+    } catch (e) {
+      setError(authErrorMessage(e?.message || "network"));   // offline or the sign-in service is down: say so, and let them try again
+      setBusy("");
+    }
   };
 
   return (
@@ -78,7 +89,8 @@ function AuthPanel({ redirect }) {
           </Button>
         ))}
       </div>
-      {error && <p role="alert" className="mt-4 text-small text-danger-deep">{error}</p>}
+      {error ? <p role="alert" className="mt-4 text-small text-danger-deep">{error}</p>
+        : notice ? <p role="status" className="mt-4 text-small text-ink-2">{notice}</p> : null}
       <p className="mt-4 text-caption text-muted text-center">
         By continuing you agree to the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.
       </p>
@@ -90,7 +102,7 @@ function AuthPanel({ redirect }) {
 const NEXT_STEPS = [
   ["Create your account", `${PROVIDER_NAMES}, one click`],
   ["Answer two quick questions", "So jobs are scored for you"],
-  [`Use your ${WELCOME_CREDITS.toLocaleString("en-US")} welcome credits`, "Then choose a plan; nothing is charged before that"],
+  [`Use your ${fmtNumber(WELCOME_CREDITS)} welcome credits`, "Then choose a plan; nothing is charged before that"],
 ];
 
 function NextSteps({ planName }) {
@@ -114,8 +126,8 @@ export default function SignInPage() {
   const [params] = useSearchParams();
   const { isLoaded, isSignedIn } = useAuthState();
   const mode = params.get("mode") === "signup" ? "signup" : "signin";
-  const raw = params.get("redirect_to") || "/app/resume";
-  const redirect = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/app/resume"; // same-origin paths only
+  const redirect = safeRedirect(params.get("redirect_to"));   // same-origin paths only
+  const notice = reasonMessage(params.get("reason"));
 
   // Arrived from a plan card ("Get Started" on /pricing): remember which plan so the page can say so and checkout opens on it.
   const picked = (() => {
@@ -133,9 +145,9 @@ export default function SignInPage() {
 
   return (
     <div className="app min-h-screen grid lg:grid-cols-2 bg-cream-2 font-body">
-      <aside className="on-dark hidden lg:flex flex-col justify-between p-10 bg-forest text-white">
+      <aside className="on-dark hidden lg:flex flex-col p-10 pb-32 bg-forest text-white">
         <Logo variant="nav" onDark />
-        <div className="max-w-[460px]">
+        <div className="max-w-[460px] my-auto">
           <h2 className="font-display text-display leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
           <ul className="mt-8 border-t border-white/20 text-body text-white/85">
             {["Jobs scored against your profile", "A resume improved for each posting", "An application board that follows your replies", "You press Send. Nothing goes out on its own"].map((t) => (
@@ -150,16 +162,16 @@ export default function SignInPage() {
 
         <div className="text-center">
           <h1 className="font-display text-figure">
-            {mode === "signup" ? (picked ? `Create your account to start ${picked.name}` : "Create your account") : "Welcome back"}
+            {mode === "signup" ? (picked ? `Create your account to start ${picked.name}` : "Create your account") : "Sign in"}
           </h1>
           <p className="mt-1 text-small text-muted">
             {mode === "signup"
-              ? `Sign up with ${PROVIDER_NAMES} and start with ${WELCOME_CREDITS.toLocaleString("en-US")} AI credits. Nothing is charged until you choose a plan.`
-              : `Sign in to pick up where you left off. New here? Signing in with ${PROVIDER_NAMES} creates your account.`}
+              ? `Sign up with ${PROVIDER_NAMES} and start with ${fmtNumber(WELCOME_CREDITS)} AI credits. Nothing is charged until you choose a plan.`
+              : `Use ${PROVIDER_NAMES} to pick up where you left off. A first sign-in creates your account.`}
           </p>
         </div>
 
-        {hasAuthConfig ? <AuthPanel redirect={redirect} /> : <AuthUnavailable />}
+        {hasAuthConfig ? <AuthPanel redirect={redirect} notice={notice} /> : <AuthUnavailable />}
 
         {mode === "signup" && hasAuthConfig && <NextSteps planName={picked?.name} />}
 

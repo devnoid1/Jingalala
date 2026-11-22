@@ -4,6 +4,7 @@ import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSqu
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { plansReasonFor } from "../lib/checkoutReturn.js";
+import { returnedAuthError, signInUrl } from "../lib/authFlow.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Notice, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
@@ -192,7 +193,8 @@ export default function DashboardLayout() {
   const welcome = useWelcomeGate({ enabled: mode === "app" && isSignedIn, userId: user?.id });
 
   if (!authLoaded) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
-  if (mode === "app" && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname)}`} replace />;
+  // Not signed in: sign-in, then back to this page. A failed sign-in lands back here with its error in the URL: pass it on so the sign-in page can say so.
+  if (mode === "app" && !isSignedIn) return <Navigate to={signInUrl({ from: pathname + search, error: returnedAuthError(search) })} replace />;
   if (mode === "app" && welcome === "checking") return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
   // No free plan: without access (an active plan, or a free start on the welcome credits) the app is closed and the
