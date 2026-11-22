@@ -196,7 +196,7 @@ export function AtsTeaser({ jobId, base }) {
               {gaps.map((k) => <Badge key={k.term} tone={k.status === "skills" ? "warning" : "neutral"} className="text-caption">{k.term}{k.status === "skills" ? " · in Skills only" : ""}</Badge>)}
             </div>
           )}
-          <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
+          <Link to={go} className="inline-flex mt-3 h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
           <p className="mt-2 text-caption text-muted">Free check. Pointers improve the lines you already have; your resume’s format never changes.</p>
         </>
       )}

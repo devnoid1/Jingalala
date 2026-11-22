@@ -203,9 +203,10 @@ export default function HelpAssistant() {
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="fixed z-40 bottom-4 right-4 h-11 px-4 inline-flex items-center gap-2 rounded-lg bg-brand text-white text-ui font-medium shadow-app hover:bg-brand-hover transition-colors"
+        aria-label="Help"
+        className="fixed z-40 bottom-4 right-4 h-11 px-4 max-sm:w-11 max-sm:px-0 max-sm:justify-center inline-flex items-center gap-2 rounded-lg bg-brand text-white text-ui font-medium shadow-app hover:bg-brand-hover transition-colors"
       >
-        <LifeBuoy className="w-4 h-4" aria-hidden="true" />Help
+        <LifeBuoy className="w-4 h-4" aria-hidden="true" /><span className="max-sm:sr-only">Help</span>
       </button>
     </div>
   );
