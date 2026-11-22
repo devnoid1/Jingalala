@@ -55,6 +55,17 @@ export function todayInputValue(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/**
+ * How a suggested reply is introduced. "linked" = the email reached the application's own address or thread;
+ * "review" = it was matched by a guess or its sender failed authentication, so the user should check it first.
+ */
+export function suggestionLead(suggestion) {
+  const from = String(suggestion?.from || "").trim() || "someone";
+  return suggestion?.evidence === "linked"
+    ? `${from} wrote back on this application after your request.`
+    : `An email from ${from} may be about this application. Check it in your Inbox before you record it.`;
+}
+
 /** A sentence for a failed call, never a status code or the server's text. */
 export function failureMessage(error) {
   if (error?.status === 401) return "Your session ended. Sign in again to continue.";

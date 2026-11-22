@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { HandHelping } from "lucide-react";
 import { networkService } from "../../services/networkService.js";
 import {
-  KIND_LABEL, failureMessage, newKey, occurredAtFromDate, reminderText, summaryLine, todayInputValue,
+  KIND_LABEL, failureMessage, newKey, occurredAtFromDate, reminderText, suggestionLead, summaryLine, todayInputValue,
 } from "../../lib/referralTimeline.js";
 import { Button, Notice } from "../ui.jsx";
 import ReferralPacket from "./ReferralPacket.jsx";
@@ -78,6 +78,11 @@ export default function ReferralTimeline({ applicationId }) {
     (idempotencyKey) => networkService.addReferral(applicationId, { kind: "retracted", corrects: event.id, idempotencyKey }),
     "Step undone. It stays in the list so you can see what changed.",
   );
+  const answer = (suggestion, kind) => run(
+    `suggestion|${kind}|${suggestion.messageId}`,
+    (idempotencyKey) => networkService.addReferral(applicationId, { kind, messageId: suggestion.messageId, idempotencyKey }),
+    kind === "replied" ? "Reply saved from that email." : "Set aside. It won't be suggested again.",
+  );
   const dismiss = (reminder) => run(
     `dismiss|${reminder.requestId}`,
     (idempotencyKey) => networkService.dismissReferralReminder(applicationId, { requestId: reminder.requestId, idempotencyKey }),
@@ -109,6 +114,20 @@ export default function ReferralTimeline({ applicationId }) {
               </div>
             </Notice>
           )}
+          {(data.suggestions || []).map((suggestion) => (
+            <div key={suggestion.messageId} className="rounded-lg border border-line bg-cream p-3 text-[12.5px]">
+              <p className="font-medium">{suggestion.evidence === "linked" ? "Possible reply" : "Needs your review"}</p>
+              <p className="mt-1 text-ink-2">{suggestionLead(suggestion)}</p>
+              <p className="mt-1 break-words text-[12px] text-muted">“{suggestion.subject || "(no subject)"}”{suggestion.receivedAt && ` · ${fmt(suggestion.receivedAt)}`}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" aria-disabled={!!busy || undefined} onClick={() => answer(suggestion, "replied")}>
+                  {suggestion.evidence === "linked" ? "They replied" : "Yes, they replied"}
+                </Button>
+                <Button size="sm" variant="ghost" aria-disabled={!!busy || undefined} onClick={() => answer(suggestion, "ignored")}>Not related</Button>
+              </div>
+              <p className="mt-1 text-[12px] text-muted">A reply isn’t a referral. Record “I was referred” yourself when it happens.</p>
+            </div>
+          ))}
           <p className="text-[12.5px] text-ink-2">{summaryLine(events)}</p>
           {events.length > 0 && (
             <ol className="border-l border-line pl-4 space-y-2">

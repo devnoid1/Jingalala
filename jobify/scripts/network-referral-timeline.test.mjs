@@ -1,7 +1,7 @@
 // Referral steps on an application (src/lib/referralTimeline.js): keys, wording and the date sent to the server.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { failureMessage, newKey, occurredAtFromDate, reminderText, standingSteps, summaryLine, todayInputValue } from "../src/lib/referralTimeline.js";
+import { failureMessage, newKey, suggestionLead, occurredAtFromDate, reminderText, standingSteps, summaryLine, todayInputValue } from "../src/lib/referralTimeline.js";
 
 test("keys fit what the server accepts and are not reused", () => {
   const keys = new Set(Array.from({ length: 50 }, newKey));
@@ -49,4 +49,11 @@ test("failures become sentences, not status codes", () => {
     assert.ok(text.endsWith("."));
   }
   assert.match(failureMessage(null), /didn't save/);
+});
+
+test("a suggested reply says how sure we are, and never calls it a referral", () => {
+  assert.equal(suggestionLead({ from: "Priya Nair", evidence: "linked" }), "Priya Nair wrote back on this application after your request.");
+  assert.match(suggestionLead({ from: "Team", evidence: "review" }), /may be about this application\. Check it in your Inbox/);
+  assert.match(suggestionLead({ evidence: "review" }), /from someone/);
+  for (const s of [{ from: "A", evidence: "linked" }, { from: "B", evidence: "review" }]) assert.doesNotMatch(suggestionLead(s), /referr/i);
 });

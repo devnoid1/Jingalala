@@ -47,7 +47,7 @@ async def test_only_a_click_records_a_step_and_reads_change_nothing(app, db, boa
     async with client(app) as api:
         empty = await api.get(url(mine), headers=headers)
         assert empty.status_code == 200 and empty.headers["Cache-Control"] == "no-store"
-        assert empty.json() == {"applicationId": mine.id, "events": [], "reminder": None, "reminderAfterDays": 7}
+        assert empty.json() == {"applicationId": mine.id, "events": [], "reminder": None, "reminderAfterDays": 7, "suggestions": []}
         assert db.query(ApplicationReferralEvent).count() == 0            # looking records nothing
         made = await api.post(url(mine), headers=headers, json={"kind": "requested", "idempotencyKey": key()})
         assert made.status_code == 201
@@ -262,8 +262,8 @@ def test_the_event_limit_is_a_pace_limit_not_a_data_loss(db, board):  # noqa: F8
 def test_nothing_in_the_referral_module_can_send_or_charge():
     source = open(referrals.__file__, encoding="utf-8").read().lower()
     imports = " ".join(line for line in source.splitlines() if line.startswith(("import ", "from ")))
-    for word in ("smtp", "gmail", "httpx", "requests", "celery", "credit", "analytics", "mail"):
-        assert word not in imports, word
+    for word in ("smtp", "gmail", "httpx", "requests", "celery", "credit", "analytics", "src.jobify.mail", "inbox"):
+        assert word not in imports, word                     # reading the mail models is fine; sending code is not
     for word in ("sendmail", "deduct_credits", ".send(", "kanban_stage", "capture("):
         assert word not in source, word
 

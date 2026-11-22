@@ -152,6 +152,7 @@ class ApplicationReferralEvent(Base):
     kind = Column(String(16), nullable=False)
     person_id = Column(Integer)
     target_id = Column(Integer)
+    message_id = Column(Integer)          # the inbox message a suggested reply came from (plain reference, owner-checked)
     idempotency_key = Column(String(64), nullable=False)
     occurred_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
