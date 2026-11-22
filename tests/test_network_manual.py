@@ -178,7 +178,10 @@ async def test_contacts_can_be_sorted_by_name_newest_or_employer(app, db, seeded
             assert r.status_code == 200, r.text[:200]
             return [p["name"] for p in r.json()["items"]]
         assert await names("name") == ["Ann Lee", "Bob Ray", "Current Name", "One-source Person", "zoë Adams"]   # case-insensitive
-        assert (await names("recent"))[0] == "Bob Ray"                                       # newest saved first
+        # Newest saved first. Compare only the contacts added here: the seeded ones use fixed ids, which on PostgreSQL don't
+        # advance the id sequence, so they can sort ahead of rows added later. In real use every id comes from the sequence.
+        added = ["zoë Adams", "Ann Lee", "Bob Ray"]
+        assert [n for n in await names("recent") if n in added] == ["Bob Ray", "Ann Lee", "zoë Adams"]
         by_company = await names("company")
         assert by_company[:3] == ["Bob Ray", "zoë Adams", "Current Name"] and set(by_company[3:]) == {"Ann Lee", "One-source Person"}
         assert await names("recent", search=True) == await names("recent")
