@@ -81,8 +81,9 @@ def list_people(db: Session, user: User, page: int, page_size: int, search: str 
                 source: str | None = None, include_aliases: bool = False, tag: str = "", function: str | None = None,
                 level: str | None = None, sort: str = "name") -> dict:
     rows = scoped(db.query(NetworkPerson), NetworkPerson, user).order_by(*SORTS.get(sort, SORTS["name"]))
-    fields = (NetworkPerson.search_name, NetworkPerson.search_company, NetworkPerson.search_title)
-    for word in fold_contact_search(search).split():
+    fields = (NetworkPerson.search_name, NetworkPerson.search_company, NetworkPerson.search_title, NetworkPerson.search_note)
+    words = fold_contact_search(search).split()
+    for word in words:
         rows = rows.filter(or_(*(field.contains(word, autoescape=True) for field in fields)))
     company_filter = fold_contact_search(company)
     group = BY_NAME.get(company_filter) if include_aliases else None
@@ -120,6 +121,9 @@ def list_people(db: Session, user: User, page: int, page_size: int, search: str 
 
     def result(person):
         item = _person_payload(person, tag_map.get(person.id))
+        # Say when only the private note explains the match, so a result that looks unrelated isn't confusing.
+        shown = (person.search_name, person.search_company, person.search_title)
+        item["matchedNote"] = bool(words) and any(w in (person.search_note or "") and not any(w in f for f in shown) for w in words)
         if employer and person.search_company == employer[0] and person.search_company != company_filter:
             item["companyDomain"] = employer[1]
         elif person.search_company in private_names:

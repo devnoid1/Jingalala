@@ -62,8 +62,9 @@ class NetworkPerson(Base):
     title_function = Column(String(24))
     title_level = Column(String(16))
     note = Column(Text)                       # the owner's private note (user-authored, never imported)
+    search_note = Column(Text, nullable=False, server_default="")   # folded copy of `note`, so the owner can search it
 
-    @validates("name", "company", "title")
+    @validates("name", "company", "title", "note")
     def _sync_search_text(self, field: str, value: str | None) -> str | None:
         setattr(self, f"search_{field}", fold_contact_search(value))
         if field == "title":

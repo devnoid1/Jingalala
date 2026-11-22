@@ -186,3 +186,25 @@ async def test_contacts_can_be_sorted_by_name_newest_or_employer(app, db, seeded
         assert by_company[:3] == ["Bob Ray", "zoë Adams", "Current Name"] and set(by_company[3:]) == {"Ann Lee", "One-source Person"}
         assert await names("recent", search=True) == await names("recent")
         assert (await api.get(f"{PREFIX}/contacts", headers=headers, params={"sort": "salary"})).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_private_notes_are_searchable_by_their_owner_only_and_flagged(app, db, seeded, supabase_auth):  # noqa: F811
+    alice, bob = seeded
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    bob_h = supabase_auth.headers("bob", "bob@example.test")
+    async with client(app) as api:
+        await api.patch(f"{PREFIX}/contacts/810002", headers=headers, json={"note": "Met at the 2019 Hackathon in Zürich"})
+        await api.patch(f"{PREFIX}/contacts/810004", headers=bob_h, json={"note": "hackathon judge"})
+        async def search(h, text):
+            r = await api.post(f"{PREFIX}/contacts/search", headers=h, json={"search": text})
+            assert r.status_code == 200, r.text[:200]
+            return r.json()["items"]
+        found = await search(headers, "hackathon")
+        assert [(p["id"], p["matchedNote"]) for p in found] == [(810002, True)]               # Bob's note never matches for Alice
+        assert [p["id"] for p in await search(headers, "ZÜRICH")] == [810002]               # case- and Unicode-folded
+        by_name = await search(headers, "current")
+        assert by_name and by_name[0]["matchedNote"] is False                               # matched on the name, not the note
+        await api.patch(f"{PREFIX}/contacts/810002", headers=headers, json={"note": ""})   # clearing the note clears its search copy
+        assert await search(headers, "hackathon") == []
+    assert db.get(NetworkPerson, 810002).search_note == ""
