@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { PLANS } from "../data/plans.js";
 import { trackEvent } from "../lib/analytics.js";
+import ProductShot from "./ProductShot.jsx";
 
 /**
  * First screen: the headline, one sentence, both ways in, and the price in the same breath. The real product (a capture of
@@ -21,7 +22,7 @@ export default function Hero() {
           <h1 className="font-display text-hero-h1 text-ink">
             {hero.headline.lead} <span className="marker">{hero.headline.mark}</span>
           </h1>
-          <p className="mt-5 max-w-[44rem] text-[17px] sm:text-[18px] leading-[1.6] text-ink-2">{hero.description}</p>
+          <p className="mt-5 max-w-[44rem] text-lead leading-[1.6] text-ink-2">{hero.description}</p>
 
           <div className="mt-7 flex flex-col sm:flex-row justify-center gap-3 w-full sm:w-auto">
             <Link to={hero.primaryCta.href} className="btn btn-lg whitespace-nowrap" onClick={() => void trackEvent("homepage_cta_clicked", { destination: "demo" })}>
@@ -34,7 +35,7 @@ export default function Hero() {
           <p className="mt-3 text-sm text-muted">{hero.demoNote}</p>
 
           {/* Cost and terms sit right under the buttons: nothing about price is behind the click. */}
-          <p className="mt-4 max-w-[30rem] text-[13.5px] leading-relaxed text-muted">
+          <p className="mt-4 max-w-[30rem] text-small leading-relaxed text-muted">
             Basic is ${basic.intro.amount} for the first week, then ${basic.monthly}/month. All payments are final and non-refundable.{" "}
             <Link to="/pricing" className="link whitespace-nowrap">See plans</Link>
           </p>
@@ -44,10 +45,9 @@ export default function Hero() {
         <div className="hero-stage stage">
           <figure className="shot mx-auto w-full max-w-[1040px]">
             <div className="shot-crop">
-              <img
-                src="/assets/product/jobs.webp" width="1208" height="790"
+              <ProductShot
+                name="jobs" size={[1208, 790]} phone={[720, 1280]} priority
                 alt="The Jingalala job board in the demo workspace: roles listed with location, experience, skills, a match percentage and work mode."
-                fetchPriority="high" decoding="async"
               />
             </div>
           </figure>

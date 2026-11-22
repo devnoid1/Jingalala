@@ -4,9 +4,11 @@ import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSqu
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { plansReasonFor } from "../lib/checkoutReturn.js";
+import { returnedAuthError, signInUrl } from "../lib/authFlow.js";
 import { prefetchRoute, prefetchWhenIdle } from "./prefetch.js";
 import { Avatar, Notice, Skeleton, ToastViewport, initialsOf } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
+import { fmtNumber } from "../lib/format.js";
 import { POLICY } from "../data/business.js";
 import Logo from "../components/Logo.jsx";
 import { SIGNUP_PATH } from "../data/routes.js";
@@ -26,6 +28,8 @@ const CAREER = [
 ];
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }, { to: "referrals", label: "Invite friends", icon: Gift }];
 const NETWORK = { to: "network", label: "Network", icon: Network };
+// Every workspace screen names itself in the tab title ("Jobs · Jingalala"), from the same labels as the sidebar so they never drift.
+const SCREEN_TITLES = Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label]));
 
 // Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
 // button, so the pill used to run underneath the toggle.
@@ -47,7 +51,7 @@ function NavItem({ item, base, collapsed, onNavigate }) {
       onFocus={() => prefetchRoute(item.to)}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        cn("flex items-center gap-2.5 h-9 max-md:h-11 px-2.5 rounded-lg text-[13.5px] transition-colors", isActive ? "nav-active bg-white text-ink font-medium ring-1 ring-line" : "text-ink-2 hover:bg-cream-2 hover:text-ink", collapsed && "justify-center px-0")
+        cn("flex items-center gap-2.5 h-9 max-md:h-11 px-2.5 rounded-lg text-ui transition-colors", isActive ? "nav-active bg-white text-ink font-medium ring-1 ring-line" : "text-ink-2 hover:bg-cream-2 hover:text-ink", collapsed && "justify-center px-0")
       }
     >
       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -67,13 +71,13 @@ function ProfileMenu({ collapsed }) {
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, [open]);
-  const item = "flex items-center gap-2 w-full px-3 h-9 text-[13px] text-left hover:bg-cream-2";
+  const item = "flex items-center gap-2 w-full px-3 h-9 text-small text-left hover:bg-cream-2";
   return (
     <div ref={ref} className="relative p-2 border-t border-line">
       {open && (
         <div role="menu" className="absolute bottom-full left-2 right-2 mb-1 bg-white border border-line rounded-xl shadow-lg py-1 z-10 min-w-[200px]">
-          <div className="px-3 py-2 text-[12px] text-muted border-b border-line-soft">
-            {mode === "demo" ? "Demo account" : plan ? `${plan.name} plan` : "No plan"} · {credits} credits
+          <div className="px-3 py-2 text-caption text-muted border-b border-line-soft">
+            {mode === "demo" ? "Demo account" : plan ? `${plan.name} plan` : "No plan"} · {fmtNumber(credits)} credits
           </div>
           {mode === "demo" ? (
             <>
@@ -102,8 +106,8 @@ function ProfileMenu({ collapsed }) {
         {!collapsed && (
           <>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block text-[13px] font-medium truncate">{user?.name}</span>
-              <span className="block text-[12px] text-muted truncate">{user?.email}</span>
+              <span className="block text-small font-medium truncate">{user?.name}</span>
+              <span className="block text-caption text-muted truncate">{user?.email}</span>
             </span>
             <ChevronsUpDown className="w-4 h-4 text-muted" aria-hidden="true" />
           </>
@@ -125,12 +129,12 @@ function PlanCard({ onNavigate }) {
   const low = allowance > 0 && credits / allowance < 0.15;
   return (
     <div className="mx-2 mb-2 rounded-xl border border-line bg-white p-3">
-      <span className="block text-[12px] font-medium text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : freeStart ? "Welcome credits" : "No plan"}</span>
-      <p className="mt-1.5 text-[13px] text-ink"><span className="tnum font-semibold">{credits.toLocaleString("en-US")}</span> <span className="text-muted">AI credits</span></p>
+      <span className="block text-caption font-medium text-muted">{mode === "demo" ? "Demo workspace" : plan ? `${plan.name} plan` : freeStart ? "Welcome credits" : "No plan"}</span>
+      <p className="mt-1.5 text-small text-ink"><span className="tnum font-semibold">{fmtNumber(credits)}</span> <span className="text-muted">AI credits</span></p>
       {allowance > 0 && (
         <div className={cn("meter mt-2", low && "low")} role="img" aria-label={`${credits} of ${allowance} monthly credits left`}><i style={{ width: `${pct}%` }} /></div>
       )}
-      <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-caption">
         <Link to={mode === "demo" ? SIGNUP_PATH : "/plans"} onClick={onNavigate} className="font-medium text-brand-deep underline-offset-4 hover:underline max-md:py-2">{mode === "demo" ? "Create account" : freeStart ? "Choose a plan" : "Manage plan"}</Link>
         <Link to="/pricing#credits" target="_blank" rel="noopener" className="text-muted hover:text-ink underline underline-offset-4 max-md:py-2">Credit costs</Link>
       </div>
@@ -157,9 +161,9 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         </button>
       )}
       <nav aria-label="Application" className="flex-1 overflow-y-auto px-2 pt-2">
-        {!collapsed && <p className="px-2.5 pb-1.5 text-[12px] font-medium text-muted">Career</p>}
+        {!collapsed && <p className="px-2.5 pb-1.5 text-caption font-medium text-muted">Career</p>}
         <div className="flex flex-col gap-0.5">{career.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
-        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-[12px] font-medium text-muted">Tools</p>}
+        {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-caption font-medium text-muted">Tools</p>}
         {collapsed && <div className="h-4" />}
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       </nav>
@@ -176,6 +180,8 @@ export default function DashboardLayout() {
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => setDrawer(false), [pathname]);
+  const screen = pathname.split("/")[2];   // /app/jobs -> "jobs", /demo/interview/job_1 -> "interview"
+  useEffect(() => { if (SCREEN_TITLES[screen]) document.title = `${SCREEN_TITLES[screen]} · Jingalala`; }, [screen]);
   useEffect(() => (mode === "app" ? prefetchWhenIdle() : undefined), [mode]);   // warm the busiest screens' code while idle
   useEffect(() => {
     if (!drawer) return;
@@ -190,7 +196,8 @@ export default function DashboardLayout() {
   const welcome = useWelcomeGate({ enabled: mode === "app" && isSignedIn, userId: user?.id });
 
   if (!authLoaded) return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
-  if (mode === "app" && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname)}`} replace />;
+  // Not signed in: sign-in, then back to this page. A failed sign-in lands back here with its error in the URL: pass it on so the sign-in page can say so.
+  if (mode === "app" && !isSignedIn) return <Navigate to={signInUrl({ from: pathname + search, error: returnedAuthError(search) })} replace />;
   if (mode === "app" && welcome === "checking") return <div className="h-screen flex items-center justify-center"><Skeleton className="w-40 h-6" /></div>;
   if (mode === "app" && welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
   // No free plan: without access (an active plan, or a free start on the welcome credits) the app is closed and the

@@ -12,11 +12,10 @@ import { env } from "../../config/env.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { MenuItem, MoreMenu } from "../MoreMenu.jsx";
 import { cn } from "../../lib/utils.js";
 
 const fmt = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-const COLORS = ["#2563EB", "#059669", "#DC2626", "#7C3AED", "#D97706", "#0891B2", "#DB2777", "var(--color-forest)"];
-const colorFor = (s) => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 
 const STATUS_LABEL = { not_connected: "Not connected", pending: "Connecting…", connected: "Gmail connected (simulated)", syncing: "Syncing…", failed: "Sync failed", disconnected: "Disconnected" };
 const NO_CONN = { status: "not_connected", email: null, lastSync: null, nextScan: null };
@@ -35,14 +34,14 @@ function AppCard({ a, onOpen, onDragStart }) {
     <div draggable onDragStart={(e) => onDragStart(e, a.id)} className="rounded-xl border border-line bg-white p-3 shadow-xs cursor-grab active:cursor-grabbing">
       <button type="button" onClick={() => onOpen(a)} className="w-full text-left">
         <div className="flex items-start gap-2.5">
-          <Avatar label={a.company[0]} color={colorFor(a.company)} fg="#fff" square size={34} />
-          <div className="min-w-0"><div className="text-[13.5px] font-semibold leading-snug">{a.position}</div><div className="text-[12px] text-muted">{a.company}</div></div>
+          <Avatar label={a.company[0]} seed={a.company} square size={34} />
+          <div className="min-w-0"><div className="text-ui font-semibold leading-snug">{a.position}</div><div className="text-caption text-muted">{a.company}</div></div>
         </div>
-        <div className="mt-2.5 rounded-lg bg-cream-2 px-2.5 py-2 text-[12px]">
+        <div className="mt-2.5 rounded-lg bg-cream-2 px-2.5 py-2 text-caption">
           <div className="flex items-start gap-1.5"><Mail className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted" /><span className="leading-snug">{a.subject}</span></div>
-          {a.sender && <div className="pl-5 text-[12px] text-muted">From {a.sender}</div>}
+          {a.sender && <div className="pl-5 text-caption text-muted">From {a.sender}</div>}
         </div>
-        <div className="mt-2.5 pt-2 border-t border-line-soft flex items-center text-[12px] text-muted">
+        <div className="mt-2.5 pt-2 border-t border-line-soft flex items-center text-caption text-muted">
           <Calendar className="w-3 h-3 mr-1" />{fmt(a.date)}
           {a.messages > 1 && <span className="ml-auto inline-flex items-center gap-1"><MessageSquare className="w-3 h-3" />{a.messages}</span>}
         </div>
@@ -178,36 +177,35 @@ export default function ApplicationsPage() {
       <PageHeader icon={LayoutPanelTop} title="Applications"
         sub={<>
           {(!live || conn.available) && <Badge tone={STATUS_TONE[conn.status]}>{live && conn.status === "connected" ? "Gmail connected" : STATUS_LABEL[conn.status]}</Badge>}
-          {connected && <span className="text-[12px] text-muted hidden xl:inline">{conn.email} · Last sync {conn.lastSync ? fmt(conn.lastSync) : "never"} · Next scan {conn.nextScan ? fmt(conn.nextScan) : "n/a"}</span>}
+          {connected && <span className="text-caption text-muted hidden xl:inline">{conn.email} · Last sync {conn.lastSync ? fmt(conn.lastSync) : "never"} · Next scan {conn.nextScan ? fmt(conn.nextScan) : "n/a"}</span>}
         </>}>
-        <div className="relative">
+        {/* One primary action (Add). Search takes its own row on phones. Gmail is optional and lives in the More menu, with Write email
+            (inline from lg up) and the job email address. Nothing was removed: every action is still one or two taps away. */}
+        <div className="relative max-sm:w-full">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
-          <input aria-label="Search applications" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 w-[160px] sm:w-[200px] rounded-lg border border-faint pl-8 pr-3 text-[13px] focus:outline-none focus:border-ink" />
+          <input aria-label="Search applications" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 w-full sm:w-[200px] rounded-lg border border-faint pl-8 pr-3 text-small focus:outline-none focus:border-ink" />
         </div>
         {inbox?.address && (
-          <>
-            <Button variant="outline" onClick={copyAddress} title="Use this address on applications"><Copy className="w-3.5 h-3.5" /><span className="hidden lg:inline max-w-[220px] truncate">{inbox.address}</span><span className="lg:hidden">Job email</span></Button>
-            <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-[12px] bg-info-deep text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
-          </>
+          <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-caption bg-info-deep text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
         )}
-        <Button variant="outline" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>
-        <Button variant="outline" onClick={() => { setErrors({}); setForm({ ...blank }); }}><Plus className="w-3.5 h-3.5" />Add</Button>
-        {(!live || conn.available) && (connected ? (
-          <>
-            <Button disabled={conn.status === "syncing"} onClick={() => sync(false)}><RefreshCw className={cn("w-3.5 h-3.5", conn.status === "syncing" && "motion-safe:animate-spin")} />Sync</Button>
-            <Button variant="outline" onClick={disconnect}><Unplug className="w-3.5 h-3.5" />Disconnect</Button>
-          </>
-        ) : (
-          <Button disabled={conn.status === "pending"} onClick={connect}><Plug className="w-3.5 h-3.5" />{live ? "Connect Gmail" : "Connect Gmail (demo)"}</Button>
-        ))}
+        <Button variant="outline" className="max-lg:hidden" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>
+        {connected && <Button variant="outline" disabled={conn.status === "syncing"} onClick={() => sync(false)}><RefreshCw className={cn("w-3.5 h-3.5", conn.status === "syncing" && "motion-safe:animate-spin")} />Sync</Button>}
         {conn.status === "failed" && <Button variant="outline" onClick={() => sync(false)}>Retry sync</Button>}
+        <Button onClick={() => { setErrors({}); setForm({ ...blank }); }}><Plus className="w-3.5 h-3.5" />Add</Button>
+        <MoreMenu>
+          {inbox?.address && <MenuItem icon={Copy} sub={inbox.address} onClick={copyAddress}>Copy job email address</MenuItem>}
+          <MenuItem icon={Mail} className="lg:hidden" onClick={() => setCompose({})}>Write email</MenuItem>
+          {(!live || conn.available) && (connected
+            ? <MenuItem icon={Unplug} onClick={disconnect}>Disconnect Gmail</MenuItem>
+            : <MenuItem icon={Plug} disabled={conn.status === "pending"} onClick={connect}>{live ? "Connect Gmail" : "Connect Gmail (demo)"}</MenuItem>)}
+        </MoreMenu>
       </PageHeader>
 
       {/* Mobile stage tabs */}
       <div role="tablist" aria-label="Stages" className="md:hidden flex gap-1 overflow-x-auto px-4 pt-3">
         {STAGES.map((s) => (
           <button key={s.id} type="button" role="tab" aria-selected={mobileStage === s.id} onClick={() => setMobileStage(s.id)}
-            className={cn("h-8 px-3 shrink-0 rounded-full text-[12.5px] whitespace-nowrap", mobileStage === s.id ? "bg-forest text-white" : "bg-line-soft")}>{s.label} {byStage(s.id).length}</button>
+            className={cn("h-8 px-3 shrink-0 rounded-full text-small whitespace-nowrap", mobileStage === s.id ? "bg-forest text-white" : "bg-line-soft")}>{s.label} {byStage(s.id).length}</button>
         ))}
       </div>
 
@@ -220,7 +218,7 @@ export default function ApplicationsPage() {
               onDragOver={(e) => { e.preventDefault(); setDragOver(s.id); }} onDragLeave={() => setDragOver(null)}
               onDrop={(e) => { e.preventDefault(); setDragOver(null); move(e.dataTransfer.getData("text/plain"), s.id); }}
               className={cn("rounded-2xl border bg-cream-2 p-3 min-w-[280px] md:w-[300px] md:shrink-0 w-full", s.id !== mobileStage && "hidden md:block", dragOver === s.id ? "border-ink" : "border-line")}>
-              <header className="flex items-center gap-2 mb-3 px-1"><span className="w-2 h-2 rounded-full" style={{ background: s.dot }} /><h2 className="text-[13px] font-medium">{s.label}</h2><span className="ml-auto text-[12px] bg-white border border-line rounded-full px-2">{list.length}</span></header>
+              <header className="flex items-center gap-2 mb-3 px-1"><span className="w-2 h-2 rounded-full" style={{ background: s.dot }} /><h2 className="text-small font-medium">{s.label}</h2><span className="ml-auto text-caption bg-white border border-line rounded-full px-2">{list.length}</span></header>
               <div className="flex flex-col gap-2.5">
                 {list.map((a) => <AppCard key={a.id} a={a} onOpen={(x) => setDetailId(x.id)} onDragStart={(e, id) => e.dataTransfer.setData("text/plain", id)} />)}
                 {list.length === 0 && <EmptyState title={`No ${s.label.toLowerCase()} applications`} text={s.id === "ghosted" ? "Applications with no reply for 30 days land here." : "Drag a card here or add an application."} />}
@@ -247,34 +245,34 @@ export default function ApplicationsPage() {
       <Dialog open={!!detail} onClose={() => setDetailId(null)} title={detail ? `${detail.position} · ${detail.company}` : ""} side width={480}
         footer={detail && <><Button variant="outline" onClick={() => { setErrors({}); setForm({ ...detail }); }}>Edit</Button><Button variant="danger" onClick={() => setDeleting(detail)}><Trash2 className="w-3.5 h-3.5" />Delete</Button></>}>
         {detail && (
-          <div className="flex flex-col gap-5 text-[13px]">
+          <div className="flex flex-col gap-5 text-small">
             <Field label="Status" htmlFor="dst"><Select id="dst" value={detail.stage} onChange={(e) => move(detail.id, e.target.value)}>{STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Select></Field>
             {(detail.jobId || mode === "demo") && (
               <div className={cn("rounded-lg border p-3 flex items-center gap-3", detail.stage === "interview" ? "border-brand bg-cream" : "border-line")}>
                 <MessageSquareQuote className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />
-                <p className="flex-1 text-[12.5px] text-ink-2">{detail.stage === "interview" ? "Your interview is coming up. Get the likely questions and practise your answers." : "Prepare for this interview before it's booked."}</p>
+                <p className="flex-1 text-small text-ink-2">{detail.stage === "interview" ? "Your interview is coming up. Get the likely questions and practise your answers." : "Prepare for this interview before it's booked."}</p>
                 <Button size="sm" onClick={() => navigate(`${base}/interview/${detail.jobId || "demo-1"}`)}>Prepare</Button>
               </div>
             )}
             {env.networkImportPreview && mode !== "demo" && (
               <div className="rounded-lg border border-line p-3 flex items-center gap-3">
                 <UsersRound className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />
-                <p className="flex-1 text-[12.5px] text-ink-2">See whether anyone in your saved contacts works at {detail.company || "this employer"}.</p>
+                <p className="flex-1 text-small text-ink-2">See whether anyone in your saved contacts works at {detail.company || "this employer"}.</p>
                 <Button size="sm" variant="outline" onClick={() => navigate(`${base}/network?application=${detail.id}`)}>Find people</Button>
               </div>
             )}
             {env.networkImportPreview && mode !== "demo" && <ReferralTimeline key={detail.id} applicationId={detail.id} />}
-            <section><h3 className="text-[12.5px] font-semibold mb-2">Communication timeline</h3>
+            <section><h3 className="text-small font-semibold mb-2">Communication timeline</h3>
               <ol className="border-l border-line pl-4 space-y-3">
-                <li><div className="font-medium">{detail.subject}</div><div className="text-[12px] text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
-                {detail.events.map((e) => <li key={e.id}><div className="font-medium">Interview: {e.title}</div><div className="text-[12px] text-muted">{fmt(e.at)}</div></li>)}
-                {detail.source !== "demo" && <li className="text-[12px] text-muted">Added manually in Jingalala</li>}
+                <li><div className="font-medium">{detail.subject}</div><div className="text-caption text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
+                {detail.events.map((e) => <li key={e.id}><div className="font-medium">Interview: {e.title}</div><div className="text-caption text-muted">{fmt(e.at)}</div></li>)}
+                {detail.source !== "demo" && <li className="text-caption text-muted">Added manually in Jingalala</li>}
               </ol>
             </section>
-            <section><h3 className="text-[12.5px] font-semibold mb-2">Notes</h3>
+            <section><h3 className="text-small font-semibold mb-2">Notes</h3>
               <Textarea aria-label="Notes" defaultValue={detail.notes} onBlur={(e) => e.target.value !== detail.notes && patch(detail.id, { notes: e.target.value })} placeholder="Add notes…" />
             </section>
-            <section><h3 className="text-[12.5px] font-semibold mb-2">Add interview event</h3>
+            <section><h3 className="text-small font-semibold mb-2">Add interview event</h3>
               <div className="flex flex-wrap gap-2">
                 <Input aria-label="Event title" placeholder="e.g. Onsite round" className="flex-1 min-w-[140px]" value={eventDraft.title} onChange={(e) => setEventDraft({ ...eventDraft, title: e.target.value })} />
                 <Input aria-label="Event time" type="datetime-local" className="w-auto" value={eventDraft.at} onChange={(e) => setEventDraft({ ...eventDraft, at: e.target.value })} />
@@ -282,7 +280,7 @@ export default function ApplicationsPage() {
               </div>
             </section>
             {detail.stage === "offer" && (
-              <section><h3 className="text-[12.5px] font-semibold mb-2">Offer details</h3>
+              <section><h3 className="text-small font-semibold mb-2">Offer details</h3>
                 <div className="flex gap-2">
                   <Input aria-label="Offer amount" placeholder="Compensation" defaultValue={detail.offer?.salary || ""} onBlur={(e) => patch(detail.id, { offer: { ...(detail.offer || {}), salary: e.target.value } })} />
                   <Input aria-label="Offer deadline" type="date" className="w-auto" defaultValue={detail.offer?.deadline || ""} onBlur={(e) => patch(detail.id, { offer: { ...(detail.offer || {}), deadline: e.target.value } })} />

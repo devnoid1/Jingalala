@@ -43,11 +43,11 @@ export default function AccountButton() {
   return (
     <div className="relative" ref={box}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu"
-        className="h-8 w-8 rounded-full overflow-hidden bg-forest text-white text-[13px] font-medium grid place-items-center">
+        className="h-8 w-8 rounded-full overflow-hidden bg-forest text-white text-small font-medium grid place-items-center">
         {user.avatar ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : initial}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-[280px] rounded-xl border border-line bg-white p-3 shadow-lg text-[13px] z-50">
+        <div role="menu" className="absolute right-0 mt-2 w-[280px] rounded-xl border border-line bg-white p-3 shadow-lg text-small z-50">
           <p className="font-medium truncate">{user.name}</p>
           <p className="text-muted truncate">{user.email}</p>
           {!confirming ? (
@@ -61,10 +61,10 @@ export default function AccountButton() {
             </div>
           ) : (
             <div className="mt-3 border-t border-line-soft pt-3">
-              <p className="text-[12.5px] text-ink-2">This permanently deletes your profile, applications, inbox and resumes. It can’t be undone. Type <b>{user.email}</b> to confirm.</p>
+              <p className="text-small text-ink-2">This permanently deletes your profile, applications, inbox and resumes. It can’t be undone. Type <b>{user.email}</b> to confirm.</p>
               <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type your email to confirm" autoComplete="off"
-                className="mt-2 h-9 w-full rounded-lg border border-line-strong px-2 text-[13px]" />
-              {error && <p role="alert" className="mt-2 text-[12px] text-danger-deep">{error}</p>}
+                className="mt-2 h-9 w-full rounded-lg border border-line-strong px-2 text-small" />
+              {error && <p role="alert" className="mt-2 text-caption text-danger-deep">{error}</p>}
               <div className="mt-3 flex gap-2">
                 <button type="button" onClick={() => { setConfirming(false); setTyped(""); setError(""); }} className="h-9 flex-1 rounded-lg border border-line hover:bg-cream-2">Cancel</button>
                 <button type="button" onClick={remove} disabled={busy || typed.trim().toLowerCase() !== user.email.toLowerCase()}

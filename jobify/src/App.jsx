@@ -57,7 +57,7 @@ function AppContent() {
   const { pathname } = useLocation();
   const noticeBelowWorkspace = /^\/(app|demo)\/jobs\/?$/i.test(pathname)
     || (env.networkImportPreview && /^\/app\/network\/?$/i.test(pathname));
-  // Leave room for the analytics notice below mobile workspaces with interactive controls.
+  // Leave room below the mobile job board and Network page for the analytics notice and its controls.
   const layout = noticeBelowWorkspace
     ? "contents max-md:flex max-md:h-dvh max-md:flex-col max-md:[&>.app]:min-h-0 max-md:[&>.app]:flex-1"
     : "contents";

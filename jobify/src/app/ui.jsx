@@ -13,7 +13,7 @@ export function Button({ variant = "primary", size = "md", className, type = "bu
     danger: "bg-danger-deep text-white hover:opacity-90",
   }[variant];
   // 44px on touch screens, compact on pointer devices (WCAG 2.2 target size).
-  const s = { sm: "h-8 px-3 text-[12.5px]", md: "h-9 px-4 text-[13px]", lg: "h-11 px-5 text-[14px]" }[size] + " [@media(pointer:coarse)]:min-h-11";
+  const s = { sm: "h-8 px-3 text-small", md: "h-9 px-4 text-small", lg: "h-11 px-5 text-ui" }[size] + " [@media(pointer:coarse)]:min-h-11";
   return (
     <button
       type={type}
@@ -31,19 +31,33 @@ export function Badge({ tone = "neutral", className, children }) {
     info: "bg-info-soft text-info-deep",
     danger: "bg-danger-soft text-danger-deep",
   }[tone];
-  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", t, className)}>{children}</span>;
+  return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-caption font-medium whitespace-nowrap", t, className)}>{children}</span>;
 }
 
-export function Avatar({ label, color = "var(--color-line)", fg = "var(--color-ink-2)", size = 32, square, className, src }) {
+// Letter-avatar tints: six quiet pairs from the Paper & Moss palette (letter contrast 8.6 to 12.2 : 1), so a list of companies
+// is told apart by tint and initial without a rainbow competing with the one moss accent. The tint comes from a stable hash of
+// `seed` (the company name), never from data, so a company keeps its tile everywhere it appears.
+const TONES = [
+  ["--color-brand-tint", "--color-brand-deep"],
+  ["--color-pale", "--color-forest"],
+  ["--color-cream-2", "--color-ink-2"],
+  ["--color-forest-100", "--color-forest"],
+  ["--color-leaf-soft", "--color-brand-deep"],
+  ["--color-line", "--color-ink"],
+];
+const toneFor = (seed) => TONES[[...String(seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length];
+
+export function Avatar({ label, seed, size = 32, square, className, src }) {
   // Optional image (e.g. a scraped company logo). A missing or broken image falls back to the label.
   const [broken, setBroken] = useState(false);
   const showImage = Boolean(src) && !broken;
+  const [bg, fg] = seed ? toneFor(seed) : ["--color-line", "--color-ink-2"];
   return (
     <span
       aria-hidden="true"
-      style={{ width: size, height: size, background: showImage ? "var(--color-paper)" : color, color: fg, fontSize: size * 0.38 }}
+      style={{ width: size, height: size, background: `var(${showImage ? "--color-paper" : bg})`, color: `var(${fg})`, fontSize: size * 0.38 }}
       className={cn("shrink-0 inline-flex items-center justify-center font-semibold", square ? "rounded-lg" : "rounded-full",
-        showImage && "overflow-hidden border border-line", className)}
+        showImage ? "overflow-hidden border border-line" : seed && "ring-1 ring-inset ring-ink/10", className)}
     >
       {showImage ? (
         <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
@@ -59,26 +73,26 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <label htmlFor={htmlFor} className="text-[12px] text-ink-2 font-medium">
+        <label htmlFor={htmlFor} className="text-caption text-ink-2 font-medium">
           {label}
         </label>
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-[12px] text-danger-deep">{error}</p>
+        <p role="alert" className="text-caption text-danger-deep">{error}</p>
       ) : hint ? (
-        <p className="text-[12px] text-muted">{hint}</p>
+        <p className="text-caption text-muted">{hint}</p>
       ) : null}
     </div>
   );
 }
 
 export const inputCls =
-  "w-full h-10 rounded-lg border border-faint bg-white px-3 text-[13.5px] text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink aria-[invalid=true]:border-danger-deep";
+  "w-full h-10 rounded-lg border border-faint bg-white px-3 text-ui text-ink placeholder:text-muted hover:border-ink-2 focus:border-ink aria-[invalid=true]:border-danger-deep";
 
 export const Input = React.forwardRef(({ className, ...p }, ref) => <input ref={ref} className={cn(inputCls, className)} {...p} />);
 export const Textarea = ({ className, ...p }) => <textarea className={cn(inputCls, "h-auto py-2 min-h-[88px] resize-y", className)} {...p} />;
-const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23707070' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
+const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235F655B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
 export const Select = ({ className, children, style, ...p }) => (
   <select
     style={{ backgroundImage: CHEVRON, backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center", ...style }}
@@ -127,7 +141,7 @@ export function Dialog({ open, onClose, title, children, footer, side, width = 4
         className={cn("relative bg-white shadow-xl flex flex-col max-h-full", side ? "h-full border-l border-line" : "rounded-2xl max-h-[90vh] mx-4 border border-line")}
       >
         <div className="flex items-center justify-between px-5 h-14 border-b border-line shrink-0">
-          <h2 className="font-display text-[17px]">{title}</h2>
+          <h2 className="font-display text-lead">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-lg hover:bg-cream-2 flex items-center justify-center">
             <X className="w-4 h-4" />
           </button>
@@ -143,7 +157,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Delete", o
   return (
     <Dialog open={open} onClose={onClose} title={title} width={400}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button></>}>
-      <p className="text-[13.5px] text-muted">{message}</p>
+      <p className="text-ui text-muted">{message}</p>
     </Dialog>
   );
 }
@@ -164,13 +178,13 @@ function pageWindow(page, pages) {
 export function Pagination({ page, total, pageSize, onChange }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
-  const btn = "w-8 h-8 rounded-lg flex items-center justify-center text-[13px] hover:bg-line-soft disabled:opacity-40 disabled:pointer-events-none";
+  const btn = "w-8 h-8 rounded-lg flex items-center justify-center text-small hover:bg-line-soft disabled:opacity-40 disabled:pointer-events-none";
   return (
     <nav aria-label="Pagination" className="flex items-center gap-1">
       <button type="button" aria-label="Previous page" className={btn} disabled={page === 1} onClick={() => onChange(page - 1)}><ChevronLeft className="w-4 h-4" /></button>
       {pageWindow(page, pages).map((n, i) =>
         n === null ? (
-          <span key={`gap-${i}`} className="w-8 h-8 flex items-center justify-center text-[13px] text-faint" aria-hidden="true">…</span>
+          <span key={`gap-${i}`} className="w-8 h-8 flex items-center justify-center text-small text-faint" aria-hidden="true">…</span>
         ) : (
           <button key={n} type="button" aria-current={n === page ? "page" : undefined} onClick={() => onChange(n)}
             className={cn(btn, n === page && "bg-brand text-white hover:bg-brand")}>{n}</button>
@@ -183,9 +197,9 @@ export function Pagination({ page, total, pageSize, onChange }) {
 export function EmptyState({ icon: Icon = Inbox, title, text, action }) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-14 px-6 gap-2">
-      <span className="w-11 h-11 rounded-xl bg-white border border-line flex items-center justify-center mb-1"><Icon className="w-5 h-5 text-ink-2" aria-hidden="true" /></span>
-      <p className="font-display text-[17px]">{title}</p>
-      {text && <p className="text-[13px] text-muted max-w-sm leading-relaxed">{text}</p>}
+      <span className="w-11 h-11 rounded-lg bg-white border border-line flex items-center justify-center mb-1"><Icon className="w-5 h-5 text-ink-2" aria-hidden="true" /></span>
+      <p className="font-display text-lead">{title}</p>
+      {text && <p className="text-small text-muted max-w-sm leading-relaxed">{text}</p>}
       {action}
     </div>
   );
@@ -197,15 +211,15 @@ export function PageHeader({ icon: Icon, title, children, sub }) {
   return (
     <div className="min-h-[56px] border-b border-line bg-white px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
       {Icon && <Icon className="w-4 h-4 text-ink-2" aria-hidden="true" />}
-      <h1 className="font-display text-[17px]">{title}</h1>
+      <h1 className="font-display text-lead">{title}</h1>
       {sub}
-      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+      <div className="ml-auto max-sm:ml-0 max-sm:w-full flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }
 
 export function DemoNotice({ children }) {
-  return <p className="text-[12px] text-muted">{children}</p>;
+  return <p className="text-caption text-muted">{children}</p>;
 }
 
 export function ToastViewport() {
@@ -213,7 +227,7 @@ export function ToastViewport() {
   return (
     <div className="fixed bottom-[4.75rem] right-4 z-[90] flex flex-col gap-2" role="status" aria-live="polite">   {/* above the help launcher */}
       {toasts.map((t) => (
-        <div key={t.id} className="on-dark flex items-center gap-2 bg-forest text-white text-[13px] rounded-lg pl-3 pr-2 py-2.5 shadow-lg max-w-sm">
+        <div key={t.id} className="on-dark flex items-center gap-2 bg-forest text-white text-small rounded-lg pl-3 pr-2 py-2.5 shadow-lg max-w-sm">
           {t.tone === "error" ? <AlertCircle className="w-4 h-4 text-danger-soft" /> : <Check className="w-4 h-4 text-brand-200" />}
           <span className="flex-1">{t.message}</span>
           <button type="button" aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="w-8 h-8 rounded hover:bg-white/10 flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
@@ -234,5 +248,5 @@ export function Notice({ tone = "info", className, children }) {
     danger: "bg-danger-soft text-danger-deep",
     success: "bg-success-soft text-success-deep",
   }[tone];
-  return <div role={tone === "danger" ? "alert" : "status"} className={cn("text-[12.5px] px-4 py-2 text-center", t, className)}>{children}</div>;
+  return <div role={tone === "danger" ? "alert" : "status"} className={cn("text-small px-4 py-2 text-center", t, className)}>{children}</div>;
 }

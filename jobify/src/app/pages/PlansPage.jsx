@@ -9,6 +9,7 @@ import { useApp } from "../AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../../lib/welcomeGate.js";
 import { SIGNUP_PATH } from "../../data/routes.js";
 import { Skeleton } from "../ui.jsx";
+import { fmtNumber } from "../../lib/format.js";
 
 /**
  * Plan selection, the step AFTER sign-up. Jingalala has no free plan: a signed-in account without a plan lands here (the
@@ -44,12 +45,12 @@ export default function PlansPage() {
   return (
     <div className="app min-h-screen bg-cream-2 font-body">
       <header className="flex items-center justify-between px-5 h-14">
-        <Link to="/" className="inline-flex items-center gap-1.5 min-h-[44px] text-[13px] text-ink-2 hover:text-ink"><ArrowLeft className="w-4 h-4" />Back to home</Link>
-        {isSignedIn && <button type="button" onClick={() => signOut({ redirectUrl: "/" })} className="inline-flex items-center gap-1.5 text-[13px] text-ink-2"><LogOut className="w-4 h-4" />Sign out</button>}
+        <Link to="/" className="inline-flex items-center gap-1.5 min-h-[44px] text-small text-ink-2 hover:text-ink"><ArrowLeft className="w-4 h-4" />Back to home</Link>
+        {isSignedIn && <button type="button" onClick={() => signOut({ redirectUrl: "/" })} className="inline-flex items-center gap-1.5 text-small text-ink-2"><LogOut className="w-4 h-4" />Sign out</button>}
       </header>
       <main className="max-w-[900px] mx-auto px-4 pb-16 pt-6 text-center">
-        <h1 className="text-[28px] font-semibold font-display">Choose your plan</h1>
-        <p role={checkout ? "status" : undefined} className="mt-2 text-[13.5px] text-muted">{message}</p>
+        <h1 className="text-figure font-semibold font-display">Choose your plan</h1>
+        <p role={checkout ? "status" : undefined} className="mt-2 text-ui text-muted">{message}</p>
 
         {/* Account status: only what the server reported (plan, billing interval, status, credits). Never inferred from the browser. */}
         {mode === "app" && plan && (
@@ -60,20 +61,20 @@ export default function PlansPage() {
                 ? `1 month, no autopay${subscription?.endsAt ? `, ends ${new Date(subscription.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`
                 : subscription?.interval === "yearly" || subscription?.interval === "year" ? "Yearly" : "Monthly"],
               ["Status", subscription?.status ? String(subscription.status).replace(/_/g, " ") : "active"],
-              ["AI credits left", Number(credits).toLocaleString("en-US")],
+              ["AI credits left", fmtNumber(credits)],
             ].map(([k, v]) => (
               <div key={k}>
-                <p className="text-[12px] font-medium text-muted">{k}</p>
-                <p className="mt-0.5 text-[14px] font-medium text-ink capitalize tnum">{v}</p>
+                <p className="text-caption font-medium text-muted">{k}</p>
+                <p className="mt-0.5 text-ui font-medium text-ink capitalize tnum">{v}</p>
               </div>
             ))}
-            <p className="sm:col-span-4 text-[12.5px] text-muted">To change or cancel your plan, use the payment portal. Cancelling stops future charges; it does not refund what you have paid. <Link to="/refund#how-to-cancel" className="underline underline-offset-4 hover:text-ink">How to cancel</Link></p>
+            <p className="sm:col-span-4 text-small text-muted">To change or cancel your plan, use the payment portal. Cancelling stops future charges; it does not refund what you have paid. <Link to="/refund#how-to-cancel" className="underline underline-offset-4 hover:text-ink">How to cancel</Link></p>
           </section>
         )}
 
         <div className="mt-8"><PlanCards NameTag="h2" /></div>
 
-        <p className="mt-6 text-[12px] text-muted">
+        <p className="mt-6 text-caption text-muted">
           {!hasApi
             ? "Prices shown are demo placeholders. No payment is taken in this build."
             : env.paymentsLive

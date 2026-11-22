@@ -751,6 +751,26 @@ def cmd_catalog_niches(args):
     print(f"done: {total} new jobs from {len(queries)} searches")
 
 
+def cmd_welcome_backfill(args):
+    """Give the welcome credits (once) to accounts created before they existed. A dry run unless --apply."""
+    from src.core.auth import welcome
+    from src.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        out = welcome.backfill(db, apply=args.apply, limit=args.limit)
+    finally:
+        db.close()
+    if out["credits"] <= 0:
+        print("WELCOME_CREDITS is 0: nothing to give.")
+        return
+    for masked in out["accounts"]:
+        print(f"  {'granted' if out['applied'] else 'would grant'} {out['credits']} credits  {masked}")
+    verb = "granted to" if out["applied"] else "would be granted to"
+    print(f"{out['credits']} welcome credits {verb} {out['count']} accounts"
+          + ("" if out["applied"] else ". Add --apply to do it."))
+
+
 def cmd_referrals(args):
     """Who shared their referral link: sign-ups and paying customers per referrer (read only)."""
     from src.database import SessionLocal
@@ -1017,6 +1037,7 @@ COMMANDS = {
     "founders-dedupe": cmd_founders_dedupe,
     "network-metrics": cmd_network_metrics,
     "referrals": cmd_referrals,
+    "welcome-backfill": cmd_welcome_backfill,
     "catalog-niches": cmd_catalog_niches,
     "job-logos": cmd_job_logos,
     "backfill-skill-keys": cmd_backfill_skill_keys,
@@ -1110,6 +1131,9 @@ def main():
     p_niche.add_argument("--run", action="store_true", help="Fetch and store the jobs (default: only list the niches)")
     p_niche.add_argument("--category", action="append", metavar="NICHE", help='Only this niche, e.g. --category Sales (repeatable)')
     p_niche.add_argument("--limit", type=int, default=0, help="At most this many searches")
+    p_wb = subparsers.add_parser("welcome-backfill", help="Give the welcome credits once to accounts created before they existed (dry run unless --apply)")
+    p_wb.add_argument("--apply", action="store_true", help="Grant the credits (default: only list who would get them)")
+    p_wb.add_argument("--limit", type=int, default=0, help="At most this many accounts (0 = all)")
     p_ref = subparsers.add_parser("referrals", help="Who shared their referral link: sign-ups and paying customers per referrer")
     p_ref.add_argument("--detail", action="store_true", help="Also list each referred account (email, plan, payments)")
     p_netm = subparsers.add_parser("network-metrics", help="Aggregate referral usage for a window (no names; small groups withheld)")

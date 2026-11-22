@@ -48,15 +48,15 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
               <span className={cn("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200", yearly && "translate-x-4")} />
             </span>
           </button>
-          <span className="font-body text-[13px] text-ink">Annually</span>
+          <span className="font-body text-small text-ink">Annually</span>
         </div>
-        <span className="rounded-full bg-white px-2.5 py-1 font-body text-[12px] text-ink whitespace-nowrap">
+        <span className="rounded-full bg-white px-2.5 py-1 font-body text-caption text-ink whitespace-nowrap">
           {yearlyMonthsFree(plan)} months free with yearly billing
         </span>
       </div>
 
       {plan.banner ? (
-        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-[12px] font-semibold text-white">{plan.banner}</div>
+        <div className="flex h-[27px] items-center justify-center bg-forest font-body text-caption font-semibold text-white">{plan.banner}</div>
       ) : (
         // Same height as the banner on the other card, so the two cards' content lines up.
         reserveBanner && <div className="hidden md:block h-[27px]" aria-hidden="true" />
@@ -64,36 +64,36 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
 
       <div className="flex-1 flex flex-col p-5 sm:p-6">
         <Icon className="w-4 h-4 text-ink" aria-hidden="true" />
-        <NameTag className="mt-3 font-display text-[28px] text-ink tracking-tight">{plan.name}</NameTag>
+        <NameTag className="mt-3 font-display text-figure text-ink tracking-tight">{plan.name}</NameTag>
 
         {/* Price */}
         <div className="mt-5 min-h-[88px]">
           {yearly ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <s className="font-mono text-[13px] text-muted" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
-                <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-ink">${plan.yearly}</span>
-                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-body text-[12px] font-semibold text-ink">{yearlyOffPercent(plan)}% OFF</span>
-                <span className="font-body text-[13px] text-muted">/year</span>
+                <s className="font-mono text-small text-muted" aria-label={`${yearlyListPrice(plan)} dollars at the monthly price`}>${yearlyListPrice(plan)}</s>
+                <span className="font-display text-display leading-none font-semibold tracking-tight text-ink">${plan.yearly}</span>
+                <span className="rounded-full bg-cream-2 border border-line px-2 py-0.5 font-body text-caption font-semibold text-ink">{yearlyOffPercent(plan)}% OFF</span>
+                <span className="font-body text-small text-muted">/year</span>
               </div>
-              <p className="mt-2 font-body text-[12.5px] leading-relaxed text-muted">
+              <p className="mt-2 font-body text-small leading-relaxed text-muted">
                 Billed once a year. Twelve months at ${plan.monthly}/month would be ${yearlyListPrice(plan)}. Renews each year until you cancel.
               </p>
             </>
           ) : (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <span className="font-display text-[40px] leading-none font-semibold tracking-tight text-ink">${plan.intro.amount}</span>
-                <span className="font-mono text-[12px] text-muted">{introLabel(plan)}</span>
+                <span className="font-display text-display leading-none font-semibold tracking-tight text-ink">${plan.intro.amount}</span>
+                <span className="font-mono text-caption text-muted">{introLabel(plan)}</span>
               </div>
-              <p className="mt-2 font-body text-[12.5px] leading-relaxed text-muted">
+              <p className="mt-2 font-body text-small leading-relaxed text-muted">
                 Billed monthly: ${plan.intro.amount} today, then ${plan.monthly} a month after the first week. Renews until you cancel.
               </p>
             </>
           )}
         </div>
 
-        <ul className="mt-5 pt-5 border-t border-line-soft space-y-3 font-body text-[14px] leading-snug text-ink">
+        <ul className="mt-5 pt-5 border-t border-line-soft space-y-3 font-body text-ui leading-snug text-ink">
           {plan.features.map((f, i) => <Feature key={i} feature={f} />)}
         </ul>
 
@@ -101,17 +101,17 @@ function PlanCard({ plan, defaultYearly, reserveBanner, NameTag = "h3" }) {
           <Link
             to={href}
             className={cn(
-              "w-full h-[44px] rounded-[10px] flex items-center justify-center font-body text-[14.5px] font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]",
+              "w-full h-[44px] rounded-lg flex items-center justify-center font-body text-body font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]",
               primary ? "bg-brand text-white hover:bg-brand-hover shadow-sm" : "bg-white text-ink border border-line hover:bg-cream-2"
             )}
           >
             Get Started
           </Link>
           {/* One month, no autopay: a one-time payment for people who want to try it without a mandate. */}
-          <Link to={`/checkout?plan=${plan.id}&interval=once`} className="mt-2.5 block text-center font-body text-[13px] text-ink-2 underline underline-offset-4 hover:text-ink">
+          <Link to={`/checkout?plan=${plan.id}&interval=once`} className="mt-2.5 block text-center font-body text-small text-ink-2 underline underline-offset-4 hover:text-ink">
             Or pay ${plan.monthly} once for {ONE_TIME_DAYS} days, no autopay
           </Link>
-          <p className="mt-3 text-center font-body text-[12px] leading-relaxed text-muted">
+          <p className="mt-3 text-center font-body text-caption leading-relaxed text-muted">
             All payments are final and non-refundable.{" "}
             <Link to="/refund" className="underline hover:text-ink">Read the policy</Link>
           </p>
@@ -142,7 +142,7 @@ export default function Pricing() {
           <h1 className="font-display text-section-h2 text-ink">
             Two plans, one <span className="marker">difference.</span>
           </h1>
-          <p className="mt-5 max-w-[540px] text-[16px] leading-relaxed text-ink-2">
+          <p className="mt-5 max-w-[540px] text-body-lg leading-relaxed text-ink-2">
             Everything in Jingalala is in both plans. Pro gives you three times the AI credits each month. There is no free plan, but a new account starts with {WELCOME_CREDITS.toLocaleString("en-US")} AI credits to try it.{" "}
             <Link to="/refund#how-to-cancel" className="link">Cancel any time</Link>.
           </p>
@@ -151,7 +151,7 @@ export default function Pricing() {
         <PlanCards NameTag="h2" />
       </div>
 
-      <p className="mt-10 mx-auto text-center text-[13px] leading-relaxed text-muted max-w-[760px]">
+      <p className="mt-10 mx-auto text-center text-small leading-relaxed text-muted max-w-[760px]">
         Prices in {POLICY.currency}; taxes are added at checkout. Plans renew automatically until you cancel; a one-month payment does not renew. All payments are final and non-refundable.{" "}
         <Link to="/refund" className="link">Refund &amp; Cancellation Policy</Link>
       </p>

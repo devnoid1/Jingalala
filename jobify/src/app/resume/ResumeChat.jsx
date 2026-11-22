@@ -52,7 +52,7 @@ function Mark() {
 }
 
 function UserBubble({ children }) {
-  return <div className="flex justify-end"><div className="max-w-[85%] rounded-[22px] bg-cream px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap break-words">{children}</div></div>;
+  return <div className="flex justify-end"><div className="max-w-[85%] rounded-2xl bg-cream px-4 py-2.5 text-body leading-relaxed whitespace-pre-wrap break-words">{children}</div></div>;
 }
 
 function FileBubble({ name, size }) {
@@ -61,8 +61,8 @@ function FileBubble({ name, size }) {
       <span className="inline-flex items-center gap-2.5 max-w-[85%] rounded-2xl border border-line bg-white pl-2 pr-4 py-2">
         <span className="w-9 h-9 rounded-lg bg-brand text-white flex items-center justify-center shrink-0"><FileText className="w-4 h-4" aria-hidden="true" /></span>
         <span className="min-w-0 leading-tight">
-          <span className="block text-[13.5px] font-medium truncate">{name}</span>
-          {size ? <span className="block text-[12px] text-muted">{size >= 1_000_000 ? `${(size / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1000))} KB`}</span> : null}
+          <span className="block text-ui font-medium truncate">{name}</span>
+          {size ? <span className="block text-caption text-muted">{size >= 1_000_000 ? `${(size / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1000))} KB`}</span> : null}
         </span>
       </span>
     </div>
@@ -81,10 +81,10 @@ function Assistant({ children, label = "Assistant" }) {
 function Steps({ steps, task }) {
   return (
     <div role="status" className="rounded-2xl border border-line bg-white p-4 max-w-[420px]">
-      <p className="text-[14px] font-medium">Reading your resume</p>
+      <p className="text-ui font-medium">Reading your resume</p>
       <ul className="mt-3 flex flex-col gap-2.5">
         {steps.map((s) => (
-          <li key={s.id} className="flex items-start gap-2.5 text-[13.5px]">
+          <li key={s.id} className="flex items-start gap-2.5 text-ui">
             <span className="w-5 h-5 mt-px shrink-0 flex items-center justify-center" aria-hidden="true">
               {s.state === "done" ? <span className="w-[18px] h-[18px] rounded-full bg-success text-white flex items-center justify-center"><Check className="w-3 h-3" strokeWidth={3} /></span>
                 : s.state === "active" ? <Loader2 className="w-[18px] h-[18px] motion-safe:animate-spin text-brand motion-reduce:animate-none" />
@@ -92,7 +92,7 @@ function Steps({ steps, task }) {
             </span>
             <span className={s.state === "pending" ? "text-muted" : "text-ink"}>
               {s.label}
-              {s.id === "ai" && s.state === "active" && queueText(task) && <span className="block text-[12px] text-muted">{queueText(task)}</span>}
+              {s.id === "ai" && s.state === "active" && queueText(task) && <span className="block text-caption text-muted">{queueText(task)}</span>}
             </span>
           </li>
         ))}
@@ -104,12 +104,12 @@ function Steps({ steps, task }) {
 function AssistantText({ m, onCopy }) {
   return (
     <div>
-      {m.text ? <p className="text-[15px] leading-[1.65] whitespace-pre-wrap break-words">{m.text}</p>
-        : <span role="status" className="inline-flex h-6 items-center text-[13.5px] text-muted motion-safe:animate-pulse">Writing a reply…</span>}
+      {m.text ? <p className="text-body leading-[1.65] whitespace-pre-wrap break-words">{m.text}</p>
+        : <span role="status" className="inline-flex h-6 items-center text-ui text-muted motion-safe:animate-pulse">Writing a reply…</span>}
       {m.text && !m.streaming && (
         <div className="mt-1.5 -ml-2 flex items-center gap-1 text-muted">
           <button type="button" onClick={() => onCopy(m.text)} aria-label="Copy reply" className="w-8 h-8 rounded-lg hover:bg-cream flex items-center justify-center"><Copy className="w-4 h-4" /></button>
-          {m.note && <span className="text-[12px]">{m.note}</span>}
+          {m.note && <span className="text-caption">{m.note}</span>}
         </div>
       )}
     </div>
@@ -123,10 +123,10 @@ function LinkedInPreview({ m, onSave, onDiscard, saving }) {
   ].filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(" · ");
   return (
     <div>
-      <p className="text-[15px] leading-relaxed">I read your LinkedIn export{p.basics?.name ? ` for ${p.basics.name}` : ""}. {facts ? `It has ${facts}.` : ""} Nothing is saved until you say so.</p>
-      {m.warnings?.length > 0 && <ul className="mt-2 list-disc pl-5 text-[13px] text-warning-deep">{m.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
-      {m.state === "saved" ? <p className="mt-3 text-[13.5px] text-success-deep flex items-center gap-1.5"><Check className="w-4 h-4" aria-hidden="true" />Saved to your resume profile.</p>
-        : m.state === "discarded" ? <p className="mt-3 text-[13.5px] text-muted">Discarded. Nothing was changed.</p>
+      <p className="text-body leading-relaxed">I read your LinkedIn export{p.basics?.name ? ` for ${p.basics.name}` : ""}. {facts ? `It has ${facts}.` : ""} Nothing is saved until you say so.</p>
+      {m.warnings?.length > 0 && <ul className="mt-2 list-disc pl-5 text-small text-warning-deep">{m.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+      {m.state === "saved" ? <p className="mt-3 text-ui text-success-deep flex items-center gap-1.5"><Check className="w-4 h-4" aria-hidden="true" />Saved to your resume profile.</p>
+        : m.state === "discarded" ? <p className="mt-3 text-ui text-muted">Discarded. Nothing was changed.</p>
         : (
           <div className="mt-3 flex gap-2">
             <Button size="sm" onClick={() => onSave(m)} disabled={saving}>{saving ? <><Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />Saving…</> : "Save to my resume profile"}</Button>
@@ -395,7 +395,7 @@ export default function ResumeChat() {
     <div key="dock" className={cn(hero ? "w-full max-w-[720px] mx-auto" : "")}>
       <BusyNotice busy={busyNotice} onClear={clearBusy} className="mb-3 max-w-none" />
       {problem && (
-        <p role="alert" className="mb-2 flex items-start gap-2 rounded-xl bg-warning-soft text-warning-deep px-3.5 py-2.5 text-[13px] leading-snug">
+        <p role="alert" className="mb-2 flex items-start gap-2 rounded-xl bg-warning-soft text-warning-deep px-3.5 py-2.5 text-small leading-snug">
           <AlertTriangle className="w-4 h-4 mt-px shrink-0" aria-hidden="true" />{problem}
         </p>
       )}
@@ -422,10 +422,10 @@ export default function ResumeChat() {
       onDrop={onDrop}
     >
       <header className="h-14 shrink-0 flex items-center gap-2 px-4 md:px-5">
-        <h1 className="text-[16px] font-semibold tracking-tight">Resume</h1>
-        {profile.loaded && profile.usable && profile.name && <span className="hidden sm:inline text-[13px] text-muted truncate">· {profile.name}</span>}
+        <h1 className="text-body-lg font-semibold tracking-tight">Resume</h1>
+        {profile.loaded && profile.usable && profile.name && <span className="hidden sm:inline text-small text-muted truncate">· {profile.name}</span>}
         <div className="ml-auto">
-          <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />{profile.usable ? "Edit resume profile" : "Enter it by hand"}</Button>
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />{profile.usable ? "Edit resume profile" : "Enter it by hand"}</Button>
         </div>
       </header>
 
@@ -437,7 +437,7 @@ export default function ResumeChat() {
       {!profile.loaded ? (
         <div className="flex-1 flex flex-col items-center justify-center px-4 pb-20" aria-busy="true">
           <Skeleton className="h-9 w-72 max-w-full mb-8" />
-          <Skeleton className="h-[54px] w-full max-w-[720px] !rounded-[26px]" />
+          <Skeleton className="h-[54px] w-full max-w-[720px] !rounded-2xl" />
         </div>
       ) : hero ? (
         <div className="flex-1 min-h-0 overflow-y-auto">
@@ -446,7 +446,7 @@ export default function ResumeChat() {
               <h2 className="font-display text-[clamp(1.75rem,1.3rem+1.8vw,2.5rem)] leading-[1.08] text-ink">
                 Let’s <span className="marker">sharpen</span> your resume.
               </h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-muted">Add it once. I’ll score it, show what’s working and what isn’t, and answer your questions.</p>
+              <p className="mt-3 text-body leading-relaxed text-muted">Add it once. I’ll score it, show what’s working and what isn’t, and answer your questions.</p>
             </div>
             {composer}
             <ul className="w-full max-w-[720px] mx-auto mt-5 flex flex-col" aria-label="Ways to add your resume">
@@ -458,13 +458,13 @@ export default function ResumeChat() {
                 <li key={label}>
                   <button type="button" onClick={fn} className="w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-left hover:bg-cream transition-colors [@media(pointer:coarse)]:min-h-14">
                     <Icon className="w-[18px] h-[18px] text-ink-2 shrink-0" aria-hidden="true" />
-                    <span className="text-[15px] text-ink-2">{label}</span>
-                    <span className="ml-auto hidden sm:block text-[13px] text-muted">{sub}</span>
+                    <span className="text-body text-ink-2">{label}</span>
+                    <span className="ml-auto hidden sm:block text-small text-muted">{sub}</span>
                   </button>
                 </li>
               ))}
             </ul>
-            {profile.failed && <p role="alert" className="mt-4 text-center text-[13px] text-danger-deep">Couldn’t check what’s on file. You can still add a resume.</p>}
+            {profile.failed && <p role="alert" className="mt-4 text-center text-small text-danger-deep">Couldn’t check what’s on file. You can still add a resume.</p>}
           </div>
         </div>
       ) : (
@@ -477,19 +477,19 @@ export default function ResumeChat() {
                     <Assistant>
                       {m.type === "steps" && <Steps steps={m.steps} task={m.task} />}
                       {m.type === "text" && <AssistantText m={m} onCopy={copy} />}
-                      {m.type === "error" && <p role="alert" className="flex items-start gap-2 text-[14.5px] leading-relaxed text-danger-deep"><AlertTriangle className="w-4 h-4 mt-1 shrink-0" aria-hidden="true" />{m.text}</p>}
+                      {m.type === "error" && <p role="alert" className="flex items-start gap-2 text-body leading-relaxed text-danger-deep"><AlertTriangle className="w-4 h-4 mt-1 shrink-0" aria-hidden="true" />{m.text}</p>}
                       {m.type === "linkedin" && <LinkedInPreview m={m} onSave={saveLinkedIn} onDiscard={(x) => patch(x.id, { state: "discarded" })} saving={savingLi} />}
                       {m.type === "report" && (
                         <>
-                          {m.intro && <p className="text-[15px] leading-relaxed mb-4">Welcome back{profile.name ? `, ${profile.name.split(" ")[0]}` : ""}. Here’s your resume on file.</p>}
-                          {!m.intro && <p className="text-[15px] leading-relaxed mb-4">{m.notes?.length ? "Here’s what I found." : "Done. Here’s what I found."}</p>}
-                          {m.notes?.length > 0 && <ul className="mb-4 flex flex-col gap-1.5 text-[13px] text-warning-deep bg-warning-soft rounded-xl px-3.5 py-2.5 list-none">{m.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+                          {m.intro && <p className="text-body leading-relaxed mb-4">Welcome back{profile.name ? `, ${profile.name.split(" ")[0]}` : ""}. Here’s your resume on file.</p>}
+                          {!m.intro && <p className="text-body leading-relaxed mb-4">{m.notes?.length ? "Here’s what I found." : "Done. Here’s what I found."}</p>}
+                          {m.notes?.length > 0 && <ul className="mb-4 flex flex-col gap-1.5 text-small text-warning-deep bg-warning-soft rounded-xl px-3.5 py-2.5 list-none">{m.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
                           <ResumeReport insights={m.insights} base={base} fromJob={fromJob} onEdit={() => setEditing(true)} />
                           {i === thread.length - 1 && (
                             <div className="mt-6 flex flex-wrap gap-2" aria-label="Things you can ask">
                               {["How do I add numbers when I don’t know the exact figure?", "What does an ATS actually look for?", "How long should my resume be?"].map((q) => (
                                 <button key={q} type="button" disabled={busyNow} onClick={() => { setText(q); setMode("ask"); taRef.current?.focus(); }}
-                                  className="rounded-full border border-line-strong bg-white px-3.5 py-2 text-[13px] text-ink-2 hover:bg-cream hover:border-ink disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 text-left">{q}</button>
+                                  className="rounded-full border border-line-strong bg-white px-3.5 py-2 text-small text-ink-2 hover:bg-cream hover:border-ink disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 text-left">{q}</button>
                               ))}
                             </div>
                           )}
@@ -510,8 +510,8 @@ export default function ResumeChat() {
       {dragging && (
         <div className="absolute inset-3 z-30 rounded-3xl border-2 border-dashed border-brand bg-white/95 flex flex-col items-center justify-center gap-2 pointer-events-none" aria-hidden="true">
           <span className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center"><Upload className="w-5 h-5" /></span>
-          <p className="font-display text-[20px]">Drop your resume to add it</p>
-          <p className="text-[13px] text-muted">PDF, Word or text · up to 1.5 MB</p>
+          <p className="font-display text-title">Drop your resume to add it</p>
+          <p className="text-small text-muted">PDF, Word or text · up to 1.5 MB</p>
         </div>
       )}
 

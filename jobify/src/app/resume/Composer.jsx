@@ -61,12 +61,12 @@ export default function Composer({
     }
   };
 
-  const item = "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13.5px] text-ink text-left hover:bg-cream focus-visible:bg-cream";
+  const item = "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-ui text-ink text-left hover:bg-cream focus-visible:bg-cream";
 
   return (
     <div>
       <div className={cn(
-        "relative rounded-[26px] border border-faint bg-white shadow-subtle transition-colors",
+        "relative rounded-2xl border border-faint bg-white shadow-subtle transition-colors",
         "focus-within:border-ink hover:border-ink-2 focus-within:hover:border-ink",
       )}>
         {(attachment || mode === "paste") && (
@@ -75,8 +75,8 @@ export default function Composer({
               <span className="inline-flex items-center gap-2.5 max-w-full rounded-xl border border-line bg-cream pl-2 pr-1 py-1.5">
                 <span className="w-8 h-8 rounded-lg bg-brand text-white flex items-center justify-center shrink-0"><FileText className="w-4 h-4" aria-hidden="true" /></span>
                 <span className="min-w-0 leading-tight">
-                  <span className="block text-[13px] font-medium truncate max-w-[220px]">{attachment.name}</span>
-                  <span className="block text-[11.5px] text-muted">{kb(attachment.size)}</span>
+                  <span className="block text-small font-medium truncate max-w-[220px]">{attachment.name}</span>
+                  <span className="block text-caption text-muted">{kb(attachment.size)}</span>
                 </span>
                 <button type="button" onClick={onClearAttachment} aria-label={`Remove ${attachment.name}`} className="w-8 h-8 rounded-lg hover:bg-cream-2 flex items-center justify-center text-muted hover:text-ink">
                   <X className="w-4 h-4" />
@@ -84,7 +84,7 @@ export default function Composer({
               </span>
             )}
             {mode === "paste" && !attachment && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-cream pl-3 pr-1 h-8 text-[12.5px] font-medium">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-cream pl-3 pr-1 h-8 text-small font-medium">
                 <Type className="w-3.5 h-3.5 text-muted" aria-hidden="true" />Pasting resume text
                 <button type="button" onClick={() => onModeChange("ask")} aria-label="Stop pasting resume text" className="w-6 h-6 rounded-full hover:bg-cream-2 flex items-center justify-center text-muted hover:text-ink"><X className="w-3.5 h-3.5" /></button>
               </span>
@@ -103,7 +103,7 @@ export default function Composer({
           onKeyDown={onKey}
           readOnly={!!attachment}
           placeholder={attachment ? "Press send to read this resume" : placeholder}
-          className="block w-full resize-none bg-transparent px-[58px] pt-[15px] pb-[13px] text-[15.5px] leading-[1.45] text-ink placeholder:text-muted focus-visible:!outline-none disabled:opacity-60"
+          className="block w-full resize-none bg-transparent px-[58px] pt-[15px] pb-[13px] text-body-lg leading-[1.45] text-ink placeholder:text-muted focus-visible:!outline-none disabled:opacity-60"
           style={{ minHeight: 54 }}
         />
 
@@ -111,7 +111,7 @@ export default function Composer({
           <button
             ref={plusRef} type="button" onClick={() => setMenu((m) => !m)} disabled={disabled || busy}
             aria-label="Add a resume" aria-haspopup="menu" aria-expanded={menu}
-            className="w-[38px] h-[38px] rounded-full flex items-center justify-center text-ink-2 hover:bg-cream disabled:opacity-40 max-md:w-11 max-md:h-11"
+            className="w-[38px] h-[38px] rounded-lg flex items-center justify-center text-ink-2 hover:bg-cream disabled:opacity-40 max-md:w-11 max-md:h-11"
           >
             <Plus className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -119,15 +119,15 @@ export default function Composer({
             <div ref={menuRef} role="menu" aria-label="Add a resume" className="absolute left-0 bottom-full mb-2 w-[300px] max-w-[calc(100vw-48px)] rounded-2xl border border-line bg-white p-1.5 shadow-lg z-20">
               <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); onUpload(); }}>
                 <Upload className="w-4 h-4 text-ink-2 shrink-0" aria-hidden="true" />
-                <span><span className="block font-medium">Upload resume</span><span className="block text-[12px] text-muted">PDF, Word or text, up to 1.5 MB</span></span>
+                <span><span className="block font-medium">Upload resume</span><span className="block text-caption text-muted">PDF, Word or text, up to 1.5 MB</span></span>
               </button>
               <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); onModeChange("paste"); taRef.current?.focus(); }}>
                 <Type className="w-4 h-4 text-ink-2 shrink-0" aria-hidden="true" />
-                <span><span className="block font-medium">Paste resume text</span><span className="block text-[12px] text-muted">Copy it from anywhere</span></span>
+                <span><span className="block font-medium">Paste resume text</span><span className="block text-caption text-muted">Copy it from anywhere</span></span>
               </button>
               <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); onLinkedIn(); }}>
                 <Linkedin className="w-4 h-4 text-ink-2 shrink-0" aria-hidden="true" />
-                <span><span className="block font-medium">LinkedIn export</span><span className="block text-[12px] text-muted">Your own data download (.zip) · free</span></span>
+                <span><span className="block font-medium">LinkedIn export</span><span className="block text-caption text-muted">Your own data download (.zip) · free</span></span>
               </button>
             </div>
           )}
@@ -135,18 +135,18 @@ export default function Composer({
 
         <div className="absolute right-2 bottom-2">
           {busy && canStop ? (
-            <button type="button" onClick={onStop} aria-label="Stop generating" className="w-[38px] h-[38px] rounded-full bg-ink text-white flex items-center justify-center hover:opacity-90 max-md:w-11 max-md:h-11">
+            <button type="button" onClick={onStop} aria-label="Stop generating" className="w-[38px] h-[38px] rounded-lg bg-ink text-white flex items-center justify-center hover:opacity-90 max-md:w-11 max-md:h-11">
               <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
             </button>
           ) : (
             <button type="button" onClick={onSend} disabled={!canSend} aria-label={attachment ? "Send resume" : mode === "paste" ? "Read pasted text" : "Send message"}
-              className="w-[38px] h-[38px] rounded-full bg-brand text-white flex items-center justify-center hover:bg-brand-hover disabled:bg-line disabled:text-faint max-md:w-11 max-md:h-11 transition-colors">
+              className="w-[38px] h-[38px] rounded-lg bg-brand text-white flex items-center justify-center hover:bg-brand-hover disabled:bg-line disabled:text-faint max-md:w-11 max-md:h-11 transition-colors">
               <ArrowUp className="w-[18px] h-[18px]" strokeWidth={2.4} aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
-      {hint && <p className="mt-2 px-4 text-center text-[12px] leading-snug text-muted">{hint}</p>}
+      {hint && <p className="mt-2 px-4 text-center text-caption leading-snug text-muted">{hint}</p>}
     </div>
   );
 }

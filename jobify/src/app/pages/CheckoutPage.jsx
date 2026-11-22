@@ -4,6 +4,7 @@ import { useAuthState } from "../../lib/auth.jsx";
 import { ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { CURRENCIES, DISCOUNT_CODES, GST_RATE, ONE_TIME_DAYS, featureText, formatMoney, getPlan, introPeriod, yearlyListPrice } from "../../data/plans.js";
 import { env, hasApi } from "../../config/env.js";
+import { SIGNUP_PATH } from "../../data/routes.js";
 import { billingService } from "../../services/billingService.js";
 import { useApp } from "../AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../../lib/welcomeGate.js";
@@ -36,7 +37,9 @@ function LiveCheckout() {
   // Someone who picked a plan and then signed up answers the welcome questions first, then lands back here (lib/welcomeGate.js).
   const welcome = useWelcomeGate({ enabled: isLoaded && isSignedIn, userId: appUser?.id });
 
-  if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
+  // Sign up first, decide about paying afterwards: someone who isn't signed in is sent to create an account and lands in the
+  // app (on their welcome credits). They are NOT carried on to this payment page; the plans page is one click away there.
+  if (isLoaded && !isSignedIn) return <Navigate to={SIGNUP_PATH} replace />;
   if (!plan) return <Navigate to="/plans" replace />;
   if (!isLoaded || welcome === "checking") return <div className="app min-h-screen flex items-center justify-center bg-cream"><Skeleton className="w-40 h-6" /></div>;
   if (welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
@@ -65,30 +68,30 @@ function LiveCheckout() {
   return (
     <div className="app min-h-screen flex items-center justify-center bg-cream p-6 font-body">
       <div className="w-full max-w-[480px] bg-white border border-line rounded-2xl p-7">
-        <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-[13px] text-ink-2"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
-        <h1 className="mt-6 text-[18px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({once ? `1 month, no autopay` : yearly ? "yearly" : "monthly"})</span></h1>
-        <ul className="mt-3 text-[13px] text-muted list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
+        <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3 text-small text-ink-2"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
+        <h1 className="mt-6 text-lead font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({once ? `1 month, no autopay` : yearly ? "yearly" : "monthly"})</span></h1>
+        <ul className="mt-3 text-small text-muted list-disc pl-5 space-y-1">{plan.features.map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
 
         <div className="mt-6 border-t border-line pt-4">
           <div className="flex justify-between items-baseline">
-            <span className="text-[13px] text-muted">Due today</span>
-            <span className="text-[20px] font-semibold">{formatMoney(dueToday)}{once ? <span className="text-[12px] text-muted font-normal"> one time</span> : intro ? <span className="text-[12px] text-muted font-normal"> intro {introPeriod(plan)}</span> : <span className="text-[12px] text-muted font-normal"> / year</span>}</span>
+            <span className="text-small text-muted">Due today</span>
+            <span className="text-title font-semibold">{formatMoney(dueToday)}{once ? <span className="text-caption text-muted font-normal"> one time</span> : intro ? <span className="text-caption text-muted font-normal"> intro {introPeriod(plan)}</span> : <span className="text-caption text-muted font-normal"> / year</span>}</span>
           </div>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2" data-testid="renewal-terms">
+          <p className="mt-2 text-small leading-relaxed text-ink-2" data-testid="renewal-terms">
             {once
               ? <>One payment for {ONE_TIME_DAYS} days of Jingalala {plan.name} and {plan.credits.toLocaleString("en-US")} AI credits. No autopay or mandate is set up and nothing renews. When the {ONE_TIME_DAYS} days end, buy another month or subscribe.{endsOn && <> Your current month ends on {endsOn}; this adds {ONE_TIME_DAYS} more days.</>}</>
               : intro
                 ? <>Then {formatMoney(plan.monthly)} every month, starting after the first {intro.days} days. Renews automatically until you cancel. Cancel before the {intro.days} days end to avoid the full price.</>
                 : <>Then {formatMoney(plan.yearly)} every year. Renews automatically until you cancel.</>}
           </p>
-          {!once && holdsMonth && <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">The subscription starts today and replaces your one-month payment; any days left on that month are not carried over.</p>}
+          {!once && holdsMonth && <p className="mt-2 text-small leading-relaxed text-ink-2">The subscription starts today and replaces your one-month payment; any days left on that month are not carried over.</p>}
         </div>
-        <p className="mt-2 text-[12px] text-muted">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
-        {!env.paymentsLive && <p role="note" className="mt-3 text-[12px] rounded-lg bg-warning-soft border border-line-strong text-warning-deep px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
-        {hasPlan && <p role="status" className="mt-3 text-[12.5px] rounded-lg bg-warning-soft text-warning-deep px-3 py-2">You already have a plan. To change it, cancel it first (see the <Link to="/refund#how-to-cancel" className={legalLink}>cancellation steps</Link>) or contact support.</p>}
+        <p className="mt-2 text-caption text-muted">Taxes are added by our payment provider on the next page. Billed to {user?.primaryEmailAddress?.emailAddress || user?.email || "your account email"}.</p>
+        {!env.paymentsLive && <p role="note" className="mt-3 text-caption rounded-lg bg-warning-soft border border-line-strong text-warning-deep px-3 py-2">Payments are in test mode: you will not be charged real money.</p>}
+        {hasPlan && <p role="status" className="mt-3 text-small rounded-lg bg-warning-soft text-warning-deep px-3 py-2">You already have a plan. To change it, cancel it first (see the <Link to="/refund#how-to-cancel" className={legalLink}>cancellation steps</Link>) or contact support.</p>}
 
         {/* Acceptance of the no-refund policy: required before we create the payment, and recorded with it. */}
-        <label className="mt-5 flex items-start gap-2.5 text-[12.5px] leading-relaxed text-ink-2 cursor-pointer">
+        <label className="mt-5 flex items-start gap-2.5 text-small leading-relaxed text-ink-2 cursor-pointer">
           <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} aria-describedby="policy-terms" />
           <span id="policy-terms">
             I have read the <Link to="/terms" target="_blank" className={legalLink}>Terms of Service</Link> and the <Link to="/refund" target="_blank" className={legalLink}>Refund &amp; Cancellation Policy</Link>.
@@ -96,11 +99,11 @@ function LiveCheckout() {
           </span>
         </label>
 
-        {error && <p role="alert" className="mt-3 text-[12.5px] text-danger-deep">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-small text-danger-deep">{error}</p>}
         <Button size="lg" className="mt-5 w-full" onClick={go} disabled={state === "redirecting" || hasPlan || !accepted}>
           {state === "redirecting" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Taking you to secure payment…</> : "Continue to secure payment"}
         </Button>
-        <p className="mt-3 text-[12px] text-muted text-center">You will pay on our payment partner’s hosted page. We never see or store card details.</p>
+        <p className="mt-3 text-caption text-muted text-center">You will pay on our payment partner’s hosted page. We never see or store card details.</p>
       </div>
     </div>
   );
@@ -173,8 +176,8 @@ function DemoCheckout() {
       <div className="app min-h-screen flex items-center justify-center bg-white p-6 font-body">
         <div className="max-w-[420px] text-center flex flex-col items-center gap-3">
           {ok ? <CheckCircle2 className="w-10 h-10 text-success" /> : <XCircle className="w-10 h-10 text-danger-deep" />}
-          <h1 className="text-[20px] font-semibold">{ok ? "Simulated payment complete" : state === "failed" ? "Simulated payment failed" : "Checkout cancelled"}</h1>
-          <p className="text-[13px] text-muted">{ok ? "No money was charged and no payment provider was contacted. When the backend is connected, this screen will follow a real payment confirmation." : "Nothing was charged. You can try again or change your plan."}</p>
+          <h1 className="text-title font-semibold">{ok ? "Simulated payment complete" : state === "failed" ? "Simulated payment failed" : "Checkout cancelled"}</h1>
+          <p className="text-small text-muted">{ok ? "No money was charged and no payment provider was contacted. When the backend is connected, this screen will follow a real payment confirmation." : "Nothing was charged. You can try again or change your plan."}</p>
           <div className="flex gap-2 mt-2">
             {ok ? <Button onClick={() => nav("/app/resume")}>Continue to Jingalala</Button> : <Button onClick={() => setState("form")}>Back to checkout</Button>}
             {!ok && <Button variant="outline" onClick={() => nav("/plans")}>Change plan</Button>}
@@ -184,7 +187,7 @@ function DemoCheckout() {
     );
   }
 
-  const row = "flex justify-between text-[13px]";
+  const row = "flex justify-between text-small";
   return (
     <div className="app min-h-screen grid lg:grid-cols-2 bg-white font-body">
       <section className="px-6 lg:px-16 py-8 lg:py-12" aria-label="Order summary">
@@ -192,47 +195,47 @@ function DemoCheckout() {
           <div className="flex items-center justify-between">
             <Link to="/plans" aria-label="Back to plans" className="flex items-center gap-3"><ArrowLeft className="w-4 h-4" /><span className="font-display font-semibold">Jingalala</span></Link>
             <label className="sr-only" htmlFor="cur">Currency</label>
-            <Select id="cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-[130px] h-9 text-[12.5px]">{Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>Pay in {c}</option>)}</Select>
+            <Select id="cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-[130px] h-9 text-small">{Object.keys(CURRENCIES).map((c) => <option key={c} value={c}>Pay in {c}</option>)}</Select>
           </div>
-          <div className="mt-10 flex justify-between items-baseline"><h1 className="text-[15px] font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({params.get("interval") === "once" ? "1 month, no autopay" : yearly ? "yearly" : "monthly"})</span></h1>
-            <div><span className="text-[15px] font-semibold">{formatMoney(yearly ? plan.yearly / 12 : plan.monthly, currency)}</span><span className="text-[12px] text-muted">/mo</span></div></div>
-          <ul className="mt-3 text-[13px] text-muted list-disc pl-5 space-y-1">{plan.features.slice(0, 3).map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
+          <div className="mt-10 flex justify-between items-baseline"><h1 className="text-body font-semibold">Jingalala {plan.name} <span className="text-muted font-normal">({params.get("interval") === "once" ? "1 month, no autopay" : yearly ? "yearly" : "monthly"})</span></h1>
+            <div><span className="text-body font-semibold">{formatMoney(yearly ? plan.yearly / 12 : plan.monthly, currency)}</span><span className="text-caption text-muted">/mo</span></div></div>
+          <ul className="mt-3 text-small text-muted list-disc pl-5 space-y-1">{plan.features.slice(0, 3).map((f) => <li key={featureText(f)}>{featureText(f)}</li>)}</ul>
           <div className="mt-6 rounded-xl border border-line p-3">
             <div className="flex items-center gap-2"><label htmlFor="code" className="sr-only">Discount code</label>
               <Input id="code" placeholder="Have a discount code?" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && applyCode()} className="border-0 h-9" />
               <Button variant="outline" size="sm" onClick={applyCode}>Apply</Button></div>
-            {codeErr && <p role="alert" className="text-[12px] text-danger-deep px-1 pt-1">{codeErr}</p>}
-            {applied && <p className="text-[12px] text-success px-1 pt-1">{applied} applied. Try WELCOME10 or STUDENT20 (demo codes).</p>}
+            {codeErr && <p role="alert" className="text-caption text-danger-deep px-1 pt-1">{codeErr}</p>}
+            {applied && <p className="text-caption text-success px-1 pt-1">{applied} applied. Try WELCOME10 or STUDENT20 (demo codes).</p>}
           </div>
           <div className="mt-6 flex flex-col gap-3">
             <div className={row}><span className="text-muted">Subtotal</span><span>{formatMoney(totals.list, currency)}</span></div>
             <div className={row}><span className="text-muted">Discount</span><span>-{formatMoney(totals.planDiscount + totals.codeDiscount, currency)}</span></div>
             <div className={row}><span className="text-muted">GST ({form.country === "India" ? "18%" : "n/a"})</span><span>{formatMoney(totals.gst, currency)}</span></div>
-            <div className="flex justify-between border-t border-line pt-4 text-[15px] font-semibold"><span>Total</span><span>{formatMoney(totals.total, currency)}</span></div>
-            <p className="text-[12px] text-muted">Preview only: figures are estimates and no payment provider is connected.</p>
+            <div className="flex justify-between border-t border-line pt-4 text-body font-semibold"><span>Total</span><span>{formatMoney(totals.total, currency)}</span></div>
+            <p className="text-caption text-muted">Preview only: figures are estimates and no payment provider is connected.</p>
           </div>
         </div>
       </section>
 
       <section className="px-6 lg:px-16 py-8 lg:py-12 bg-cream lg:border-l border-line" aria-label="Billing details">
         <form noValidate onSubmit={(e) => { e.preventDefault(); pay("success"); }} className="max-w-[512px] flex flex-col gap-4">
-          <h2 className="text-[15px] font-semibold">Contact information</h2>
+          <h2 className="text-body font-semibold">Contact information</h2>
           <Field label="Full name *" htmlFor="cn" error={errors.name}><Input id="cn" autoComplete="name" value={form.name} onChange={set("name")} /></Field>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Email *" htmlFor="ce" error={errors.email}><Input id="ce" type="email" autoComplete="email" value={form.email} onChange={set("email")} /></Field>
             <Field label="Phone (optional)" htmlFor="cp" error={errors.phone}><Input id="cp" type="tel" autoComplete="tel" placeholder="+91" value={form.phone} onChange={set("phone")} /></Field>
           </div>
-          <h2 className="text-[15px] font-semibold pt-2">Billing address *</h2>
+          <h2 className="text-body font-semibold pt-2">Billing address *</h2>
           <Field label="Country" htmlFor="cc"><Select id="cc" value={form.country} onChange={set("country")}>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
           <Field label="Address" htmlFor="ca" error={errors.address}><Input id="ca" autoComplete="street-address" placeholder="Street, city, postal code" value={form.address} onChange={set("address")} /></Field>
-          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={form.business} onChange={set("business")} />Purchasing as a business</label>
-          <p className="text-[12px] text-muted">All payments are final and non-refundable. See the <Link to="/refund" className={legalLink}>Refund &amp; Cancellation Policy</Link>.</p>
+          <label className="flex items-center gap-2 text-small"><input type="checkbox" checked={form.business} onChange={set("business")} />Purchasing as a business</label>
+          <p className="text-caption text-muted">All payments are final and non-refundable. See the <Link to="/refund" className={legalLink}>Refund &amp; Cancellation Policy</Link>.</p>
           <Button type="submit" size="lg" disabled={state === "processing"}>{state === "processing" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Processing…</> : "Continue to Payment"}</Button>
-          <div className="flex gap-2 text-[12px]">
+          <div className="flex gap-2 text-caption">
             <button type="button" className="underline text-muted" onClick={() => pay("fail")}>Simulate failure</button>
             <button type="button" className="underline text-muted" onClick={() => setState("cancelled")}>Cancel checkout</button>
           </div>
-          <p className="text-[12px] text-muted">Simulated checkout. Do not enter card details; none are requested or stored.</p>
+          <p className="text-caption text-muted">Simulated checkout. Do not enter card details; none are requested or stored.</p>
         </form>
       </section>
     </div>

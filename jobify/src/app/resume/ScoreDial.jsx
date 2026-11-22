@@ -26,7 +26,7 @@ export default function ScoreDial({ value, size = 76, caption, faded, label }) {
         </svg>
         <span className="absolute inset-0 flex items-center justify-center font-semibold tabular-nums" style={{ fontSize: size * 0.28 }}>{value}</span>
       </div>
-      {caption && <figcaption className="text-[12px] text-muted">{caption}</figcaption>}
+      {caption && <figcaption className="text-caption text-muted">{caption}</figcaption>}
     </figure>
   );
 }
