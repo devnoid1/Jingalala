@@ -140,7 +140,7 @@ function Coach({ jobId }) {
   return (
     <div className="flex flex-col h-full bg-white">
       <header className="shrink-0 min-h-14 px-4 md:px-6 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line">
-        <button type="button" onClick={() => navigate(`${base}/interview`)} className="text-small text-muted hover:text-ink inline-flex items-center gap-1 rounded-lg px-2 h-8 hover:bg-cream"><ArrowLeft className="w-3.5 h-3.5" />Interviews</button>
+        <button type="button" onClick={() => navigate(`${base}/interview`)} className="text-small text-muted hover:text-ink inline-flex items-center gap-1 rounded-lg px-2 h-8 max-md:min-h-11 hover:bg-cream"><ArrowLeft className="w-3.5 h-3.5" />Interviews</button>
         <h1 className="text-body-lg font-semibold tracking-tight min-w-0 truncate">Interview prep{title && <span className="text-muted font-normal"> · {title}</span>}</h1>
         {pack && (
           <div className="ml-auto flex items-center gap-3">

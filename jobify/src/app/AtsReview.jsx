@@ -72,7 +72,7 @@ function KeywordsCard({ keywords }) {
   ];
   return (
     <section aria-label="Keywords" className="rounded-xl border border-line bg-white p-4">
-      <h3 className="text-small font-semibold">Keywords from the posting</h3>
+      <h2 className="text-small font-semibold">Keywords from the posting</h2>
       {groups.map(([status, label, tone, hint]) => {
         const items = keywords.filter((k) => k.status === status);
         if (!items.length) return null;
@@ -98,7 +98,7 @@ function ProofCard({ requirements }) {
   if (!requirements?.length) return null;
   return (
     <section aria-label="Where you meet the posting" className="rounded-xl border border-line bg-white p-4">
-      <h3 className="text-small font-semibold">Your proof for each requirement</h3>
+      <h2 className="text-small font-semibold">Your proof for each requirement</h2>
       <ul className="mt-2.5 space-y-2.5">
         {requirements.map((r) => (
           <li key={r.requirement} className="text-caption">
@@ -196,7 +196,7 @@ export function AtsTeaser({ jobId, base }) {
               {gaps.map((k) => <Badge key={k.term} tone={k.status === "skills" ? "warning" : "neutral"} className="text-caption">{k.term}{k.status === "skills" ? " · in Skills only" : ""}</Badge>)}
             </div>
           )}
-          <Link to={go} className="inline-flex mt-3 h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
+          <Link to={go} className="inline-flex mt-3 h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
           <p className="mt-2 text-caption text-muted">Free check. Pointers improve the lines you already have; your resume’s format never changes.</p>
         </>
       )}

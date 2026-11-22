@@ -236,8 +236,8 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` | White capsule, 60 px high; links and the current page (`brand-100`) use the 10 px control radius; mobile menu is a 20 px overlay sheet |
 | **Chip** | `.tag-chip` | Small `leaf-soft` tag |
 | **Highlighter** | `.marker` | Lime bar behind the lower part of a phrase; one per heading at most |
-| **Shot** | `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow; on phones it shows the top-left zoomed in |
-| **Stage** | `.stage` (`-quiet`, `-forest`) | The coloured panel a shot sits on |
+| **Shot** | `components/ProductShot.jsx`, `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow. Below 640 px it swaps to a real phone layout of the same screen (`<name>-m.webp`), shown whole; the desktop capture is never cropped or zoomed |
+| **Stage** | `.stage` (`-quiet`, `-forest`) | The panel a shot sits on. Lime is reserved for the two moments: the hero and the closing call to action. The six-stage tour uses `stage-quiet` so lime stays a moment, not a pattern |
 | **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 16 px radius, 1 px hairline; hover lifts 2 px |
 | **Icon tile** | `.icon-tile` | 44 px square, 10 px radius, `pale` fill, green glyph |
 | **Step numeral** | `.step-n` | 36 px moss disc, white numeral (real text) |
@@ -246,7 +246,8 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Plan card** | `.plan-card` (`components/Pricing.jsx`, shared with `/plans`) | 16 px radius, billing switch, featured card has a moss outline; CTA uses the 10 px control radius |
 | **FAQ** | `components/FAQ.jsx` | Native `<details name="faq">`; 64 px rows; a round plus control that rotates |
 | **Form field** | `Contact.jsx` | 48 px inputs, 10 px radius, visible label above, errors in a `danger` notice with an icon |
-| **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, legal row, decorative wordmark (`aria-hidden`) |
+| **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, a legal row listing all four policies, decorative wordmark (`aria-hidden`) |
+| **Policy switcher** | `LegalPage.jsx` (`<nav aria-label="Policies">`, reuses `.nav-link`) | The four policies side by side beside "Back to home"; the current one is `aria-current="page"` |
 | **Mobile CTA** | `MobileCta.jsx` | Capsule bar with price and a green 10 px button; appears after the first screen, steps aside near the footer |
 | **Logo** | `components/Logo.jsx` (the one logo: site, sign-in, sidebar, footer) | The mark from `public/favicon.svg`: moss tile, white J, lime tick; Bricolage wordmark with no trailing dot; lime tile on dark. Variants `nav` (30 px tile) and `footer` (36 px) |
 | **Letter avatar** | `ui.jsx` `Avatar` | Six quiet tints from the palette (letter contrast 8.6 to 12.2 : 1) chosen by a stable hash of the company name, with an inset hairline; a real logo replaces it. No rainbow |
@@ -281,11 +282,12 @@ video. Everything is off under reduced motion and content is visible without Jav
 ## 9. Responsive behaviour
 
 - **Navigation:** the capsule stays on every size; below `md` the links move into an overlay sheet opened by a 44 px button.
-- **Hero:** centred and stacked at every width; exactly one screen from 640 px up (`.hero` has a definite height, `clamp(720px, 100svh - 72px, 960px)`), with the job-board capture on a lime stage running off the fold; natural height on phones, where the capture is zoomed so rows stay legible.
-- **How it works (the tour):** a six-tab strip (scrolls sideways on phones), then a 19 rem text column beside a stage at `lg`, stacked below; every capture sits in the same frame shape (1208 : 790), so switching tabs never moves the page.
+- **Hero:** centred and stacked at every width; exactly one screen from 640 px up (`.hero` has a definite height, `clamp(720px, 100svh - 72px, 960px)`), with the job-board capture on a lime stage running off the fold; natural height on phones, where the stage shows the real phone layout of the job board (job cards, readable at 1:1) instead of a shrunken table.
+- **How it works (the tour):** a six-tab strip (tighter below `lg` so all six fit at 768 px; scrolls sideways on phones, the next tab cut off as the cue, and the chosen tab scrolls into view), then a 19 rem text column beside a stage at `lg`, stacked below; every capture sits in the same frame shape (1208 : 790), so switching tabs never moves the page.
 - **Pricing:** two plan cards from `md`, stacked below; the banner spacer is hidden when stacked.
 - **Footer:** four link columns, two across on phones; the wordmark scales with the viewport (`20.5vw`, capped at 280 px).
-- **Legal pages:** a sticky "On this page" list at `lg`, a single column below.
+- **Legal pages:** a sticky "On this page" list at `lg`, a single column below; the policy switcher wraps under "Back to home" on phones.
+- **Support and the step lists (About, Pricing):** on phones the three contact cards are compact icon-and-text rows, the numbered steps put the numeral beside the title and run the text full width, and a seventh "Common requests" card spans both columns instead of sitting alone.
 - Verified: no horizontal overflow at 320 to 1920 px on every public page, the app screens, sign-in and plans.
 
 ---
@@ -293,10 +295,14 @@ video. Everything is off under reduced motion and content is visible without Jav
 ## 10. Imagery and brand assets
 
 - **Product first.** Marketing visuals are unedited captures of the `/demo` workspace (sample data, labelled as such) in
-  `public/assets/product/{jobs,jobs-filters,resume,job-detail,applications,founders,portfolio}.webp`: the content pane of the app at a 1440 x 900 window
-  (no sidebar, the demo banner kept), about 1208 x 790. **Re-shoot them whenever the app UI changes**: open `/demo/jobs` (also with Filters open),
-  `/demo/resume`, `/demo/jobs?job=job_1` (the job card only), `/demo/applications`, `/demo/founders` and `/demo/portfolio` (Preview draft) with the Help
-  launcher hidden, clip to the pane and save as webp (quality about 0.88). Width and height are set in `HowItWorks.jsx` and `Hero.jsx`.
+  `public/assets/product/`, each in two shapes: the desktop pane `<name>.webp` (content pane of the app at a 1440 x 900 window, no sidebar,
+  the demo banner kept, about 1208 x 790) and a phone layout `<name>-m.webp` (a 360 px wide window at 2x, so 720 px wide, about 600 to 640 css px tall).
+  Names: `jobs`, `jobs-filters`, `resume`, `job-detail`, `applications`, `founders`, `portfolio`. **Re-shoot all of them whenever the app UI changes.**
+  Screens: `/demo/jobs` (also with Filters open), `/demo/resume/job_5` after saving the sample profile through "Enter it by hand" (the per-job ATS view),
+  `/demo/jobs?job=job_1` (the open job), `/demo/applications`, `/demo/founders` and `/demo/portfolio` with "Preview draft" open, with the Help launcher
+  hidden; clip, then save as webp (quality about 0.88 desktop, 0.8 phone). A phone frame may start below a screen's sticky header or tab row when that part
+  is not presentable on phones, but it is never edited or composed; the caption under every shot says "Demo workspace, sample data." Sizes are set in
+  `HowItWorks.jsx` and `Hero.jsx` and served by `components/ProductShot.jsx` (`<picture>`, so a phone downloads only the phone image).
 - **Photography:** Pexels only (free for commercial use), self-hosted in `public/assets/images/` with credits in `src/data/images.js`;
   never hotlinked, never Pinterest. The redesigned pages currently use product captures only.
 - **Generated brand assets** (not stock): `public/favicon.svg`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` (full-bleed moss

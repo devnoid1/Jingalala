@@ -215,8 +215,8 @@ function JobResume({ jobId }) {
   return (
     <div className="flex flex-col h-full bg-white">
       <JobHeader title={view === "pointers" ? `Your resume for ${title}` : `Tailored resume for ${title}`}>
-        <Link to={`${base}/jobs`} className="text-small text-muted hover:text-ink inline-flex items-center gap-1 rounded-lg px-2 h-8 hover:bg-cream"><ArrowLeft className="w-3.5 h-3.5" />Jobs</Link>
-        <div role="tablist" aria-label="How to use your resume for this job" className="inline-flex h-8 rounded-lg border border-line p-0.5 bg-cream">
+        <Link to={`${base}/jobs`} className="text-small text-muted hover:text-ink inline-flex items-center gap-1 rounded-lg px-2 h-8 max-md:min-h-11 hover:bg-cream"><ArrowLeft className="w-3.5 h-3.5" />Jobs</Link>
+        <div role="tablist" aria-label="How to use your resume for this job" className="inline-flex md:h-8 rounded-lg border border-line p-0.5 bg-cream">
           {[["pointers", "Improve my resume"], ["tailored", "Full rewrite"]].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
               className={`px-3 rounded-md text-caption font-medium ${view === k ? "bg-white shadow-sm text-ink" : "text-muted hover:text-ink"}`}>{label}</button>

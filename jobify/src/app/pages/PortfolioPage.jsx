@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AppWindow, Eye, Copy, ExternalLink, EyeOff, Sparkles, FileText, Github, User, Code2, Briefcase, GraduationCap, Trophy, FlaskConical, Globe, Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Loader2 } from "lucide-react";
+import { AppWindow, Eye, Copy, ExternalLink, EyeOff, FileText, Github, User, Code2, Briefcase, GraduationCap, Trophy, FlaskConical, Globe, Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Loader2, RefreshCw, Clock } from "lucide-react";
 import { portfolioService } from "../../services/portfolioService.js";
 import PortfolioView from "../../components/PortfolioView.jsx";
 import { uid } from "../../lib/storage.js";
@@ -15,7 +15,7 @@ const TABS = [
   { id: "hacks", label: "Hacks", icon: Trophy },
   { id: "research", label: "Research", icon: FlaskConical },
   { id: "socials", label: "Socials", icon: Globe },
-  { id: "custom", label: "Custom", icon: Sparkles },
+  { id: "custom", label: "Custom", icon: Pencil },
 ];
 const LIST_LABELS = {
   projects: ["Project name", "Link", "Add project"],
@@ -185,8 +185,8 @@ export default function PortfolioPage() {
 
       <div className="max-w-[830px] mx-auto p-4 md:p-6 flex flex-col gap-5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[["Status", live ? "Live" : "Draft", live ? "var(--color-success)" : "var(--color-warning)"], ["Projects", p.projects.length, "var(--color-info-deep)"], ["Experiences", p.experience.length, "var(--color-lilac-deep)"], ["Custom", p.custom.length, "var(--color-brand-400)"]].map(([k, v, c]) => (
-            <div key={k} className="rounded-xl border border-line bg-white p-4"><div className="flex items-center gap-1.5 text-caption text-muted"><span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />{k}</div><div className="text-title font-semibold mt-1.5">{v}</div></div>
+          {[["Status", live ? "Live" : "Draft", live ? "var(--color-success)" : "var(--color-warning)"], ["Projects", p.projects.length], ["Experiences", p.experience.length], ["Custom", p.custom.length]].map(([k, v, c]) => (
+            <div key={k} className="rounded-xl border border-line bg-white p-4"><div className="flex items-center gap-1.5 text-caption text-muted">{c && <span className="w-1.5 h-1.5 rounded-full" style={{ background: c }} />}{k}</div><div className="text-title font-semibold mt-1.5">{v}</div></div>
           ))}
         </div>
 
@@ -203,23 +203,23 @@ export default function PortfolioPage() {
           <section className={card} aria-label="Source freshness">
             <h2 className="text-ui font-semibold">Source freshness</h2><p className="text-caption text-muted mb-3">What the current portfolio is grounded in.</p>
             <ul className="flex flex-col gap-2 text-small">
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-caption text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Demo fixture · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><FileText className="w-4 h-4 text-muted" /><span className="flex-1">Resume <span className="block text-caption text-muted">{isLive ? (p.sources.resume ? `Matching profile · ${new Date(p.sources.resume).toLocaleDateString()}` : "No profile saved yet") : `Sample resume · ${p.sources.resume}`}</span></span><Button size="sm" variant="outline" onClick={() => setTab("identity")}>Review</Button></li>
               <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Github className="w-4 h-4 text-muted" /><span className="flex-1">GitHub <span className="block text-caption text-muted">{p.socials.github ? "Link saved, not analysed" : "Not connected"}</span></span><Button size="sm" variant="outline" onClick={() => setTab("socials")}>Review</Button></li>
-              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Sparkles className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-caption text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
+              <li className="flex items-center gap-2 rounded-lg border border-line p-2.5"><Clock className="w-4 h-4 text-muted" /><span className="flex-1">Portfolio snapshot <span className="block text-caption text-muted">{p.sources.snapshot ? new Date(p.sources.snapshot).toLocaleString() : "Not generated yet"}</span></span></li>
             </ul>
-            <p className="text-caption text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren’t available yet." : "Resume parsing and GitHub analysis arrive with the backend."}</p>
+            <p className="text-caption text-muted mt-2">{isLive ? "Resume parsing and GitHub analysis aren’t available yet." : "Resume parsing and GitHub analysis aren’t available in the demo."}</p>
           </section>
           <section className={card} aria-label="Regenerate">
             <div className="flex items-center"><h2 className="text-ui font-semibold">Regenerate</h2>{live && <Badge tone="success" className="ml-auto">Published</Badge>}</div>
-            <p className="text-caption text-muted mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "AI reads your resume and GitHub to build content (simulated in this build)."}</p>
-            <Button className="w-full" disabled={busy === "regen"} onClick={() => setConfirmRegen(true)}>{busy === "regen" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Regenerating…</> : <><Sparkles className="w-4 h-4" />Regenerate</>}</Button>
+            <p className="text-caption text-muted mb-3">{isLive ? "Fills empty fields from your saved profile. Your edits are kept." : "In the live app this fills empty fields from your saved profile. In the demo it only refreshes the sample."}</p>
+            <Button className="w-full" disabled={busy === "regen"} onClick={() => setConfirmRegen(true)}>{busy === "regen" ? <><Loader2 className="w-4 h-4 motion-safe:animate-spin" />Regenerating…</> : <><RefreshCw className="w-4 h-4" />Regenerate</>}</Button>
           </section>
         </div>
 
-        <div role="tablist" aria-label="Portfolio sections" className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1">
+        <div role="tablist" aria-label="Portfolio sections" className="flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
           {TABS.map(({ id: tid, label, icon: Icon }) => (
             <button key={tid} type="button" role="tab" aria-selected={tab === tid} onClick={() => setTab(tid)}
-              className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-small whitespace-nowrap", tab === tid ? "bg-line-soft font-medium" : "text-muted hover:bg-cream-2")}><Icon className="w-3.5 h-3.5" />{label}</button>
+              className={cn("inline-flex items-center gap-1.5 h-9 px-3 shrink-0 rounded-lg text-small whitespace-nowrap", tab === tid ? "bg-line-soft font-medium" : "text-muted hover:bg-cream-2")}><Icon className="w-3.5 h-3.5" />{label}</button>
           ))}
         </div>
 

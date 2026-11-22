@@ -9,23 +9,6 @@ import { cn } from "../../lib/utils.js";
 export const PAPER = "bg-cream";
 const LINE = "border-line";
 
-/** Small face tile that introduces each question. Decorative. */
-export function Mascot() {
-  return (
-    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" focusable="false" className="block">
-      <rect width="44" height="44" rx="12" className="fill-pale" />
-      <g strokeWidth="1.2" fill="none" strokeLinecap="round" className="stroke-brand-deep">
-        <path d="M13.5 14.5q3-2.2 6 0" />
-        <path d="M25.5 14.5q3-2.2 6 0" />
-        <path d="M21 20.5q-2.2 4.5 1 6.8" />
-        <path d="M15 32q7 4.5 14 0" />
-      </g>
-      <circle cx="16.5" cy="18.5" r="1.1" className="fill-brand-deep" />
-      <circle cx="28.5" cy="18.5" r="1.1" className="fill-brand-deep" />
-    </svg>
-  );
-}
-
 /**
  * Segmented progress bar. `sections` = [{id, label}], `current` = index of the active one,
  * `fraction` (0..1) = how far through it. Finished sections get a check and a full bar.
@@ -56,12 +39,11 @@ export function ProgressBar({ sections, current, fraction, overall }) {
   );
 }
 
-/** The question: face tile, heading (focus target for screen readers), optional supporting text. */
+/** The question: heading (focus target for screen readers), optional supporting text. */
 export function Question({ title, hint, headingRef, children }) {
   return (
     <div>
-      <Mascot />
-      <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-title leading-[1.4] font-medium text-ink outline-none">{title}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-title leading-[1.4] font-medium text-ink outline-none">{title}</h1>
       {hint && <p className="mt-2 text-ui leading-[1.55] text-muted">{hint}</p>}
       {children}
     </div>

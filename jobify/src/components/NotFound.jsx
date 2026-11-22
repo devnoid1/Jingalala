@@ -14,12 +14,15 @@ export default function NotFound() {
         This page is <span className="marker">not here.</span>
       </h1>
       <p className="mt-6 max-w-[520px] font-body text-body-lg text-ink-2 leading-relaxed">
-        The requested page could not be located. It may have been moved, renamed, or is temporarily unavailable.
+        Check the address for typos, or head back to a page that exists.
       </p>
-      <Link to="/" className="btn mt-9">
-        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        <span>Return to home</span>
-      </Link>
+      <div className="mt-9 flex flex-col sm:flex-row gap-3">
+        <Link to="/" className="btn">
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Return to home</span>
+        </Link>
+        <Link to="/support" className="btn btn-ghost">Get help</Link>
+      </div>
     </main>
   );
 }

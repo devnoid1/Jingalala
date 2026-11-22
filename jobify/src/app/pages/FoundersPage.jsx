@@ -92,16 +92,17 @@ export default function FoundersPage() {
                       <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="inline-flex items-center justify-center text-faint hover:text-ink max-md:p-4 max-md:-m-4"><ExternalLink className="w-3 h-3" /></a></div>
                     <p className="flex items-center gap-1 text-caption text-muted"><MapPin className="w-3 h-3" />{co.location}</p>
                   </div>
-                  <div className="ml-auto flex flex-col items-end gap-1.5 max-sm:w-full max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between">
-                    {co.hiring && <Badge tone="success">Hiring</Badge>}
-                    <div className="flex gap-1">
-                      <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 max-md:w-11 max-md:h-11 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-danger-deep text-danger-deep")} /></button>
-                      {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-caption whitespace-nowrap" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Contacts shown</> : <><Unlock className="w-3 h-3" />Show contacts · {UNLOCK_COST} credits</>}</Button>}
-                    </div>
-                  </div>
+                  {co.hiring && <Badge tone="success" className="shrink-0">Hiring</Badge>}
                 </div>
                 <p className="mt-3 text-small text-ink-2">{co.description}</p>
-                <p className="mt-2 text-caption text-muted">{co.industry}</p>
+                {/* Same structure on every card (badge top right, actions in their own row), so cards never differ in height by a badge. */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <p className="text-caption text-muted">{co.industry}</p>
+                  <div className="flex gap-1">
+                    <button type="button" aria-pressed={saved} aria-label={saved ? `Unsave ${co.name}` : `Save ${co.name}`} onClick={() => toggleSaved(co)} className="w-8 h-7 max-md:w-11 max-md:h-11 rounded-md border border-line flex items-center justify-center hover:bg-cream-2"><Heart className={cn("w-3.5 h-3.5", saved && "fill-danger-deep text-danger-deep")} /></button>
+                    {co.founders.length > 0 && <Button size="sm" variant="outline" className="h-7 text-caption whitespace-nowrap" onClick={() => unlock(co)} disabled={unlocked}>{unlocked ? <><Unlock className="w-3 h-3" />Contacts shown</> : <><Unlock className="w-3 h-3" />Show contacts · {UNLOCK_COST} credits</>}</Button>}
+                  </div>
+                </div>
               </div>
               {co.founders.length === 0 && <p className="border-t border-line-soft px-4 py-2.5 text-caption text-muted">Founders not on file yet.</p>}
               <ul className="border-t border-line-soft">

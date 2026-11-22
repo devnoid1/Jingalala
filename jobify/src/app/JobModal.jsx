@@ -109,6 +109,13 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
   }, []);
 
   useEffect(() => { setActive("overview"); if (scroller.current) scroller.current.scrollTop = 0; }, [job.id]);
+  // On phones the section tabs scroll sideways: keep the current one in view as the reader scrolls or picks a section.
+  const tabNav = useRef(null);
+  useEffect(() => {
+    const nav = tabNav.current, cur = nav?.querySelector('[aria-current="true"]');
+    if (!nav || !cur || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = Math.max(0, cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2);
+  }, [active]);
 
   const spy = useCallback(() => {
     const el = scroller.current; if (!el) return;
@@ -143,11 +150,11 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
           </div>
           <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
             <Button variant="outline" size="sm" onClick={onCopyLink}><Link2 className="w-3.5 h-3.5" />Copy job link</Button>
-            <Link to={`${base}/interview/${demo ? "demo-1" : job.id}`} className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">Prepare for interview</Link>
+            <Link to={`${base}/interview/${demo ? "demo-1" : job.id}`} className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">Prepare for interview</Link>
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (
               <a href={posting} target="_blank" rel="noopener noreferrer" data-autofocus
-                className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover">
+                className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover">
                 <ExternalLink className="w-3.5 h-3.5" />View posting<span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
@@ -160,10 +167,10 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
         </header>
 
         <div className="flex flex-col sm:flex-row min-h-0 flex-1 overflow-hidden">
-          <nav aria-label="Job sections" className="shrink-0 sm:w-[168px] sm:border-r border-b sm:border-b-0 border-line-soft p-3 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto">
+          <nav ref={tabNav} aria-label="Job sections" className="shrink-0 sm:w-[168px] sm:border-r border-b sm:border-b-0 border-line-soft p-3 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto">
             {sections.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={active === s.id ? "true" : undefined}
-                className={cn("h-9 px-3 rounded-lg text-small flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-cream-2 font-medium text-ink" : "text-muted hover:bg-cream-2")}>
+                className={cn("h-9 px-3 shrink-0 rounded-lg text-small flex items-center justify-between gap-2 whitespace-nowrap text-left", active === s.id ? "bg-cream-2 font-medium text-ink" : "text-muted hover:bg-cream-2")}>
                 {s.label}{s.n != null && <span className="text-caption text-muted">{s.n}</span>}
               </button>
             ))}

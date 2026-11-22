@@ -10,6 +10,7 @@ import { uid } from "../../lib/storage.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { MenuItem, MoreMenu } from "../MoreMenu.jsx";
 import { cn } from "../../lib/utils.js";
 
 const fmt = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -176,27 +177,26 @@ export default function ApplicationsPage() {
           {(!live || conn.available) && <Badge tone={STATUS_TONE[conn.status]}>{live && conn.status === "connected" ? "Gmail connected" : STATUS_LABEL[conn.status]}</Badge>}
           {connected && <span className="text-caption text-muted hidden xl:inline">{conn.email} · Last sync {conn.lastSync ? fmt(conn.lastSync) : "never"} · Next scan {conn.nextScan ? fmt(conn.nextScan) : "n/a"}</span>}
         </>}>
-        <div className="relative">
+        {/* One primary action (Add). Search takes its own row on phones. Gmail is optional and lives in the More menu, with Write email
+            (inline from lg up) and the job email address. Nothing was removed: every action is still one or two taps away. */}
+        <div className="relative max-sm:w-full">
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
-          <input aria-label="Search applications" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 w-[160px] sm:w-[200px] rounded-lg border border-faint pl-8 pr-3 text-small focus:outline-none focus:border-ink" />
+          <input aria-label="Search applications" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 w-full sm:w-[200px] rounded-lg border border-faint pl-8 pr-3 text-small focus:outline-none focus:border-ink" />
         </div>
         {inbox?.address && (
-          <>
-            <Button variant="outline" onClick={copyAddress} title="Use this address on applications"><Copy className="w-3.5 h-3.5" /><span className="hidden lg:inline max-w-[220px] truncate">{inbox.address}</span><span className="lg:hidden">Job email</span></Button>
-            <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-caption bg-info-deep text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
-          </>
+          <Button variant="outline" onClick={() => setInboxOpen(true)}><Inbox className="w-3.5 h-3.5" />Inbox{inbox.unread > 0 && <span className="ml-1 text-caption bg-info-deep text-white rounded-full px-1.5">{inbox.unread}</span>}</Button>
         )}
-        <Button variant="outline" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>
-        <Button variant="outline" onClick={() => { setErrors({}); setForm({ ...blank }); }}><Plus className="w-3.5 h-3.5" />Add</Button>
-        {(!live || conn.available) && (connected ? (
-          <>
-            <Button disabled={conn.status === "syncing"} onClick={() => sync(false)}><RefreshCw className={cn("w-3.5 h-3.5", conn.status === "syncing" && "motion-safe:animate-spin")} />Sync</Button>
-            <Button variant="outline" onClick={disconnect}><Unplug className="w-3.5 h-3.5" />Disconnect</Button>
-          </>
-        ) : (
-          <Button disabled={conn.status === "pending"} onClick={connect}><Plug className="w-3.5 h-3.5" />{live ? "Connect Gmail" : "Connect Gmail (demo)"}</Button>
-        ))}
+        <Button variant="outline" className="max-lg:hidden" onClick={() => setCompose({})}><Mail className="w-3.5 h-3.5" />Write email</Button>
+        {connected && <Button variant="outline" disabled={conn.status === "syncing"} onClick={() => sync(false)}><RefreshCw className={cn("w-3.5 h-3.5", conn.status === "syncing" && "motion-safe:animate-spin")} />Sync</Button>}
         {conn.status === "failed" && <Button variant="outline" onClick={() => sync(false)}>Retry sync</Button>}
+        <Button onClick={() => { setErrors({}); setForm({ ...blank }); }}><Plus className="w-3.5 h-3.5" />Add</Button>
+        <MoreMenu>
+          {inbox?.address && <MenuItem icon={Copy} sub={inbox.address} onClick={copyAddress}>Copy job email address</MenuItem>}
+          <MenuItem icon={Mail} className="lg:hidden" onClick={() => setCompose({})}>Write email</MenuItem>
+          {(!live || conn.available) && (connected
+            ? <MenuItem icon={Unplug} onClick={disconnect}>Disconnect Gmail</MenuItem>
+            : <MenuItem icon={Plug} disabled={conn.status === "pending"} onClick={connect}>{live ? "Connect Gmail" : "Connect Gmail (demo)"}</MenuItem>)}
+        </MoreMenu>
       </PageHeader>
 
       {/* Mobile stage tabs */}
