@@ -11,6 +11,7 @@ import NetworkData from "./NetworkData.jsx";
 import NetworkPastEmployers from "./NetworkPastEmployers.jsx";
 import NetworkAlerts from "./NetworkAlerts.jsx";
 import NetworkProgress from "./NetworkProgress.jsx";
+import NetworkGettingStarted from "./NetworkGettingStarted.jsx";
 import { ReferralBanner, useReferralContext } from "./NetworkReferral.jsx";
 import { contextFromSearch } from "../../lib/networkReferral.js";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
@@ -527,6 +528,7 @@ function LocalImportPreview({ userId, referral, onClearReferral }) {
   return (
     <div className="mx-auto grid max-w-7xl gap-4 px-4 pb-24 pt-5 md:px-6">
       <ReferralBanner referral={referral} onClear={onClearReferral} />
+      {isLive() && <NetworkGettingStarted revision={panelRevision} />}
       <section aria-labelledby="network-file-title" className="rounded-xl border border-line bg-white p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
