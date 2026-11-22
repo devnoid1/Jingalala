@@ -133,3 +133,29 @@ async def test_bulk_tagging_adds_and_removes_one_tag_across_many_contacts(app, d
                      {"personIds": list(range(1, 102)), "add": "a"}, {"personIds": [810002], "add": "   "}, {"personIds": [810002], "add": "x" * 41}):
             assert (await api.post(url, headers=headers, json=body)).status_code == 422, body
     assert db.query(NetworkTag).filter_by(user_id=bob.id).count() == 0
+
+
+@pytest.mark.asyncio
+async def test_tags_can_be_renamed_merged_and_deleted_everywhere_for_the_owner_only(app, db, seeded, supabase_auth):  # noqa: F811
+    alice, bob = seeded
+    db.add_all([NetworkTag(user_id=alice.id, person_id=810002, label="College", key="college"),
+                NetworkTag(user_id=alice.id, person_id=810003, label="College", key="college"),
+                NetworkTag(user_id=alice.id, person_id=810002, label="Uni friend", key="uni friend"),
+                NetworkTag(user_id=bob.id, person_id=810004, label="College", key="college")])
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        renamed = await api.post(f"{PREFIX}/tags/rename", headers=headers, json={"key": "college", "label": "College friend"})
+        assert renamed.status_code == 200 and renamed.json() == {"key": "college friend", "label": "College friend", "contacts": 2}
+        # merge: renaming "uni friend" into the existing "college friend" leaves one tag per contact
+        merged = await api.post(f"{PREFIX}/tags/rename", headers=headers, json={"key": "Uni Friend", "label": "college friend"})
+        assert merged.status_code == 200
+        assert sorted((t.person_id, t.label) for t in db.query(NetworkTag).filter_by(user_id=alice.id)) == [
+            (810002, "college friend"), (810003, "college friend")]
+        assert (await api.post(f"{PREFIX}/tags/delete", headers=headers, json={"key": "COLLEGE friend"})).json() == {"removed": 2}
+        assert db.query(NetworkTag).filter_by(user_id=alice.id).count() == 0
+        assert db.query(NetworkPerson).filter_by(user_id=alice.id).count() == 2           # the contacts stay
+        assert (await api.post(f"{PREFIX}/tags/delete", headers=headers, json={"key": "college"})).status_code == 404
+        assert (await api.post(f"{PREFIX}/tags/rename", headers=headers, json={"key": "nope", "label": "x"})).status_code == 404
+        assert (await api.post(f"{PREFIX}/tags/rename", headers=headers, json={"key": "x", "label": "y" * 41})).status_code == 422
+    assert db.query(NetworkTag).filter_by(user_id=bob.id, key="college").count() == 1     # Bob's tag untouched

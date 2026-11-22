@@ -86,6 +86,12 @@ export const networkService = {
   buildPacket(body, signal) {
     return api("/me/network/packet", { method: "POST", body, signal });
   },
+  renameTag(key, label) {
+    return api("/me/network/tags/rename", { method: "POST", body: { key, label } });
+  },
+  deleteTag(key) {
+    return api("/me/network/tags/delete", { method: "POST", body: { key } });
+  },
   bulkTag(personIds, change) {
     return api("/me/network/contacts/tags", { method: "POST", body: { personIds, ...change } });
   },

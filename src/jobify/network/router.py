@@ -209,6 +209,29 @@ def bulk_tag_contacts(body: BulkTag, user: User = CURRENT_USER, db: Session = DB
     return manual.bulk_tag(db, user, body.personIds, body.add, body.remove)
 
 
+class TagRename(BaseModel):
+    key: str = Field(min_length=1, max_length=manual.MAX_TAG_CHARS)
+    label: str = Field(min_length=1, max_length=manual.MAX_TAG_CHARS)
+    validate_fields = field_validator("key", "label")(validate_text)
+
+
+@router.post("/tags/rename")
+def rename_tag(body: TagRename, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Rename a tag on every contact; renaming to an existing tag merges them."""
+    return manual.rename_tag(db, user, body.key, body.label)
+
+
+class TagKey(BaseModel):
+    key: str = Field(min_length=1, max_length=manual.MAX_TAG_CHARS)
+    validate_key = field_validator("key")(validate_text)
+
+
+@router.post("/tags/delete")
+def delete_tag(body: TagKey, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Remove a tag from every contact. The contacts stay."""
+    return {"removed": manual.delete_tag(db, user, body.key)}
+
+
 @router.get("/tags")
 def tags(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     return {"items": manual.tag_counts(db, user)}

@@ -104,6 +104,8 @@ GET /api/me/network/progress
 GET /api/me/network/sources
 DELETE /api/me/network/sources/{source_id:int}
 GET /api/me/network/tags
+POST /api/me/network/tags/delete
+POST /api/me/network/tags/rename
 GET /api/me/onboarding
 PUT /api/me/onboarding
 GET /api/me/profile
