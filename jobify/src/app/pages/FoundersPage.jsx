@@ -7,12 +7,16 @@ import ComposeEmail from "../ComposeEmail.jsx";
 import { Avatar, Badge, Button, EmptyState, PageHeader, Pagination, Select, Skeleton } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
 import { fmtNumber } from "../../lib/format.js";
+import { env } from "../../config/env.js";
+import { knownLabel } from "../../lib/networkKnown.js";
+import { networkService } from "../../services/networkService.js";
+import { useKnownCounts } from "../useKnownCounts.js";
 
 const PAGE_SIZE = 10;
 const XIcon = () => <svg viewBox="0 0 24 24" className="w-3 h-3" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-7.4 8.4L23 22h-6.8l-5.3-7-6.1 7H1.7l7.9-9L1.3 2h7l4.8 6.4L18.9 2Zm-1.2 18h1.9L6.6 3.9H4.6L17.7 20Z" /></svg>;
 
 export default function FoundersPage() {
-  const { toast, credits, spendCredits, plan } = useApp();
+  const { toast, credits, spendCredits, plan, mode } = useApp();
   const [q, setQ] = useState("");
   const [dq, setDq] = useState("");
   const [country, setCountry] = useState("");
@@ -24,6 +28,9 @@ export default function FoundersPage() {
   const [expanded, setExpanded] = useState({});
   const [compose, setCompose] = useState(null); // null | { initial: { to, subject, body } } — kept in state so ComposeEmail’s `initial` is stable
   const live = isLive();
+  // People you know at each company (Network). Counts for the companies on this page only; never touches founder data.
+  const knownCount = useKnownCounts((data?.items || []).map((co) => co.id), env.networkImportPreview && live && mode !== "demo",
+    networkService.knownAtCompanies);
   const [facets, setFacets] = useState({ countries: [], industries: [], unlockCost: 5 });
   const UNLOCK_COST = facets.unlockCost;
   useEffect(() => {
@@ -78,6 +85,7 @@ export default function FoundersPage() {
       <div className="max-w-[1000px] mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {!data && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-44" />)}
         {data?.items.map((co) => {
+          const known = knownLabel(knownCount(co.id));
           const unlocked = state.unlocked.includes(co.id);
           const saved = state.saved.includes(co.id);
           const open = expanded[co.id];
@@ -90,7 +98,7 @@ export default function FoundersPage() {
                   <div className="min-w-0 flex-1 basis-[7rem]">
                     <div className="flex items-center gap-1.5"><h2 className="text-ui font-semibold break-words">{co.name}</h2>
                       <a href={co.website} target="_blank" rel="noreferrer noopener" aria-label={`${co.name} website (demo placeholder)`} className="inline-flex items-center justify-center text-faint hover:text-ink max-md:p-4 max-md:-m-4"><ExternalLink className="w-3 h-3" /></a></div>
-                    <p className="flex items-center gap-1 text-caption text-muted"><MapPin className="w-3 h-3" />{co.location}</p>
+                    <p className="flex items-center gap-1 text-caption text-muted"><MapPin className="w-3 h-3" />{co.location}{known && <span> · {known}</span>}</p>
                   </div>
                   {co.hiring && <Badge tone="success" className="shrink-0">Hiring</Badge>}
                 </div>

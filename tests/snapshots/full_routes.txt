@@ -189,6 +189,7 @@ DELETE /api/me/network
 GET /api/me/network/alerts
 PUT /api/me/network/alerts
 POST /api/me/network/alerts/seen
+POST /api/me/network/companies/known
 GET /api/me/network/company-aliases
 POST /api/me/network/company-aliases
 DELETE /api/me/network/company-aliases/{alias_id:int}
