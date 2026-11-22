@@ -44,6 +44,8 @@ export function Question({ title, hint, headingRef, children }) {
   return (
     <div>
       <h1 ref={headingRef} tabIndex={-1} className="text-title leading-[1.4] font-medium text-ink outline-none">{title}</h1>
+      <Mascot />
+      <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-title leading-[1.4] font-medium text-ink outline-none">{title}</h1>
       {hint && <p className="mt-2 text-ui leading-[1.55] text-muted">{hint}</p>}
       {children}
     </div>

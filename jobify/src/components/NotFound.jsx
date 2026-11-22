@@ -15,6 +15,7 @@ export default function NotFound() {
       </h1>
       <p className="mt-6 max-w-[520px] font-body text-body-lg text-ink-2 leading-relaxed">
         Check the address for typos, or head back to a page that exists.
+        The requested page could not be located. It may have been moved, renamed, or is temporarily unavailable.
       </p>
       <div className="mt-9 flex flex-col sm:flex-row gap-3">
         <Link to="/" className="btn">
