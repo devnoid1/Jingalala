@@ -38,6 +38,8 @@
   min-height: 100vh;
   position: relative;
   overflow-x: clip;
+  /* Layout follows this page's own width, not the window's, so the in-app tablet and phone previews lay out as a real device would. */
+  container: pf / inline-size;
   -webkit-font-smoothing: antialiased;
 }
 @media (prefers-color-scheme: dark) {
@@ -92,19 +94,19 @@
 .pf-iconbtn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--pf-line); border-radius: 10px; background: transparent; color: var(--pf-ink); cursor: pointer; transition: background 0.2s; }
 .pf-iconbtn:hover { background: color-mix(in srgb, var(--pf-ink) 8%, transparent); }
 .pf-progress { height: 3px; background: var(--pf-accent); transform-origin: left; transform: scaleX(0); }
-@media (min-width: 760px) { .pf-links { display: flex; } .pf-nav-name { margin-right: 0; } .pf-links { margin-right: auto; } }
+@container pf (min-width: 760px) { .pf-links { display: flex; } .pf-nav-name { margin-right: 0; } .pf-links { margin-right: auto; } }
 
 /* ── hero: the one big gesture ───────────────────────────── */
-.pf-hero { position: relative; min-height: min(100svh, 900px); display: flex; align-items: flex-end; padding: 96px 0 clamp(40px, 7vw, 88px); isolation: isolate; overflow: hidden; }
+.pf-hero { position: relative; min-height: min(100svh, 900px); display: flex; align-items: flex-end; padding: 96px 0 clamp(40px, 7cqi, 88px); isolation: isolate; overflow: hidden; }
 .pf-embedded .pf-hero { min-height: 0; }
 .pf-scene { position: absolute; top: 0; right: 0; bottom: 0; width: min(78%, 980px); z-index: -1; pointer-events: none; }
 .pf-hero-in { width: min(1180px, 100% - 40px); margin-inline: auto; }
-.pf-name { font-weight: 800; font-size: clamp(3.2rem, 13.5vw, 10rem); line-height: 0.88; letter-spacing: -0.05em; max-width: 12ch; }
-.pf-name-long { font-size: clamp(2.2rem, 8.5vw, 6rem); max-width: 16ch; }
+.pf-name { font-weight: 800; font-size: clamp(3.2rem, 13.5cqi, 10rem); line-height: 0.88; letter-spacing: -0.05em; max-width: 12ch; }
+.pf-name-long { font-size: clamp(2.2rem, 8.5cqi, 6rem); max-width: 16ch; }
 .pf-word { display: inline-block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; vertical-align: bottom; }
 .pf-char { display: inline-block; }
-.pf-title { margin-top: clamp(20px, 3.4vw, 36px); font-family: var(--pf-display); font-weight: 600; font-size: clamp(1.2rem, 3vw, 1.9rem); letter-spacing: -0.02em; line-height: 1.2; max-width: 30ch; }
-.pf-tagline { margin-top: 14px; max-width: 52ch; font-size: clamp(1.1rem, 2.2vw, 1.4rem); line-height: 1.55; color: var(--pf-muted); }
+.pf-title { margin-top: clamp(20px, 3.4cqi, 36px); font-family: var(--pf-display); font-weight: 600; font-size: clamp(1.2rem, 3cqi, 1.9rem); letter-spacing: -0.02em; line-height: 1.2; max-width: 30ch; }
+.pf-tagline { margin-top: 14px; max-width: 52ch; font-size: clamp(1.1rem, 2.2cqi, 1.4rem); line-height: 1.55; color: var(--pf-muted); }
 .pf-also { margin-top: 10px; font-style: italic; color: var(--pf-muted); max-width: 52ch; }
 .pf-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: 30px; }
 .pf-btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 10px; border: 1.5px solid var(--pf-ink); font-family: var(--pf-display); font-weight: 700; font-size: 15px; letter-spacing: -0.01em; text-decoration: none; color: var(--pf-ink); background: transparent; transition: background 0.2s, color 0.2s, border-color 0.2s; }
@@ -126,19 +128,19 @@
 
 /* ── at a glance ─────────────────────────────────────────── */
 .pf-glance { background: var(--pf-band); border-block: 1px solid var(--pf-line); }
-.pf-stats { display: flex; flex-wrap: wrap; gap: 28px clamp(32px, 7vw, 96px); padding: clamp(28px, 4vw, 48px) 0; }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 28px clamp(32px, 7cqi, 96px); padding: clamp(28px, 4cqi, 48px) 0; }
 .pf-stats li { display: grid; gap: 2px; }
-.pf-stats strong { font-family: var(--pf-display); font-weight: 800; font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.pf-stats strong { font-family: var(--pf-display); font-weight: 800; font-size: clamp(2.6rem, 6cqi, 4.6rem); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .pf-stats span { font-style: italic; color: var(--pf-muted); font-size: 18px; }
 
 /* ── sections ────────────────────────────────────────────── */
-.pf-section { padding: clamp(60px, 9vw, 124px) 0; scroll-margin-top: 56px; }
-.pf-h2 { font-weight: 700; font-size: clamp(2.2rem, 5.6vw, 4rem); letter-spacing: -0.04em; margin-bottom: clamp(30px, 5vw, 60px); }
+.pf-section { padding: clamp(60px, 9cqi, 124px) 0; scroll-margin-top: 56px; }
+.pf-h2 { font-weight: 700; font-size: clamp(2.2rem, 5.6cqi, 4rem); letter-spacing: -0.04em; margin-bottom: clamp(30px, 5cqi, 60px); }
 .pf-h3 { font-weight: 600; font-size: 1.05rem; letter-spacing: -0.01em; color: var(--pf-muted); margin-bottom: 14px; }
 
-.pf-about { display: grid; gap: clamp(36px, 6vw, 80px); }
-@media (min-width: 900px) { .pf-about.has-both { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }
-.pf-bio p { font-size: clamp(1.3rem, 2.5vw, 1.75rem); line-height: 1.55; max-width: 34em; letter-spacing: -0.005em; }
+.pf-about { display: grid; gap: clamp(36px, 6cqi, 80px); }
+@container pf (min-width: 900px) { .pf-about.has-both { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }
+.pf-bio p { font-size: clamp(1.3rem, 2.5cqi, 1.75rem); line-height: 1.55; max-width: 34em; letter-spacing: -0.005em; }
 .pf-bio p + p { margin-top: 1em; }
 .pf-toolbox dl { display: grid; gap: 22px; }
 .pf-toolbox dt { font-family: var(--pf-display); font-weight: 600; font-size: 14px; color: var(--pf-muted); margin-bottom: 2px; }
@@ -146,8 +148,8 @@
 
 /* results: the person's own figures, large */
 .pf-results-band { background: var(--pf-band); border-block: 1px solid var(--pf-line); }
-.pf-results { display: grid; gap: clamp(28px, 4vw, 48px); max-width: 1000px; }
-.pf-results p { font-size: clamp(1.5rem, 3.6vw, 2.6rem); line-height: 1.22; letter-spacing: -0.015em; }
+.pf-results { display: grid; gap: clamp(28px, 4cqi, 48px); max-width: 1000px; }
+.pf-results p { font-size: clamp(1.5rem, 3.6cqi, 2.6rem); line-height: 1.22; letter-spacing: -0.015em; }
 .pf-fig { font-family: var(--pf-display); font-weight: 700; color: var(--pf-accent-text); letter-spacing: -0.03em; white-space: nowrap; }
 .pf-results small { display: block; margin-top: 8px; font-family: var(--pf-display); font-weight: 500; font-size: 14px; color: var(--pf-muted); }
 
@@ -156,14 +158,14 @@
 .pf-spine { position: absolute; top: 10px; bottom: 10px; left: var(--spine-x); width: 2px; background: var(--pf-line); }
 .pf-spine-fill { position: absolute; inset: 0; background: var(--pf-accent); transform-origin: top; }
 .pf-js .pf-spine-fill { transform: scaleY(0); }
-.pf-roles { display: grid; gap: clamp(36px, 5vw, 64px); }
+.pf-roles { display: grid; gap: clamp(36px, 5cqi, 64px); }
 .pf-role { position: relative; padding-left: 36px; }
 .pf-role-dot { position: absolute; left: calc(var(--spine-x) - 6px); top: 7px; width: 14px; height: 14px; border-radius: 50%; background: var(--pf-bg); border: 2px solid var(--pf-line); transition: background 0.3s, border-color 0.3s; }
 .pf-role.is-on .pf-role-dot, .pf:not(.pf-js) .pf-role-dot { background: var(--pf-accent); border-color: var(--pf-accent); }
 .pf-role-period { font-family: var(--pf-display); font-weight: 600; font-size: 14px; color: var(--pf-accent-text); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-.pf-role-body h3 { font-weight: 700; font-size: clamp(1.4rem, 2.8vw, 2rem); letter-spacing: -0.03em; }
+.pf-role-body h3 { font-weight: 700; font-size: clamp(1.4rem, 2.8cqi, 2rem); letter-spacing: -0.03em; }
 .pf-role-co { font-style: italic; font-size: 1.15rem; color: var(--pf-muted); margin-top: 4px; }
-@media (min-width: 860px) {
+@container pf (min-width: 860px) {
   .pf-timeline { --spine-x: 215px; }
   .pf-role { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 64px; padding-left: 0; }
   .pf-role-period { text-align: right; margin: 6px 0 0; }
@@ -176,14 +178,14 @@
 
 /* work: one featured tile, the rest quieter, so hierarchy is visible */
 .pf-work { display: grid; gap: 18px; }
-@media (min-width: 760px) { .pf-work { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-work > :first-child { grid-column: 1 / -1; } }
-.pf-tile { display: flex; flex-direction: column; background: var(--pf-surface); border: 1px solid var(--pf-line); border-radius: 12px; padding: clamp(22px, 3vw, 32px); transition: border-color 0.2s; will-change: transform; }
+@container pf (min-width: 760px) { .pf-work { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-work > :first-child { grid-column: 1 / -1; } }
+.pf-tile { display: flex; flex-direction: column; background: var(--pf-surface); border: 1px solid var(--pf-line); border-radius: 12px; padding: clamp(22px, 3cqi, 32px); transition: border-color 0.2s; will-change: transform; }
 .pf-tile:hover { border-color: var(--pf-accent-text); }
-.pf-tile h3 { font-weight: 700; font-size: clamp(1.3rem, 2.4vw, 1.7rem); letter-spacing: -0.03em; }
+.pf-tile h3 { font-weight: 700; font-size: clamp(1.3rem, 2.4cqi, 1.7rem); letter-spacing: -0.03em; }
 .pf-tile .pf-sub { color: var(--pf-muted); }
-.pf-tile-feature { background: var(--pf-feature-bg); color: var(--pf-feature-ink); border-color: transparent; border-radius: 26px; padding: clamp(28px, 5vw, 64px); }
-.pf-tile-feature h3 { font-size: clamp(1.9rem, 5vw, 3.6rem); letter-spacing: -0.045em; line-height: 1; }
-.pf-tile-feature .pf-lead, .pf-tile-feature .pf-bullets { font-size: clamp(1.1rem, 2vw, 1.3rem); }
+.pf-tile-feature { background: var(--pf-feature-bg); color: var(--pf-feature-ink); border-color: transparent; border-radius: 26px; padding: clamp(28px, 5cqi, 64px); }
+.pf-tile-feature h3 { font-size: clamp(1.9rem, 5cqi, 3.6rem); letter-spacing: -0.045em; line-height: 1; }
+.pf-tile-feature .pf-lead, .pf-tile-feature .pf-bullets { font-size: clamp(1.1rem, 2cqi, 1.3rem); }
 .pf-tile-feature .pf-bullets li::before { background: var(--pf-feature-accent); }
 .pf-tile-feature .pf-sub { color: var(--pf-feature-muted); }
 .pf-visit { margin-top: 20px; align-self: flex-start; font-family: var(--pf-display); font-weight: 700; font-size: 15px; color: var(--pf-link); text-underline-offset: 4px; }
@@ -193,18 +195,18 @@
 /* education, hacks, research: plain rows */
 .pf-rows { display: grid; gap: 28px; }
 .pf-row-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
-.pf-row h3 { font-weight: 700; font-size: clamp(1.2rem, 2.2vw, 1.5rem); letter-spacing: -0.025em; }
+.pf-row h3 { font-weight: 700; font-size: clamp(1.2rem, 2.2cqi, 1.5rem); letter-spacing: -0.025em; }
 .pf-period { font-family: var(--pf-display); font-weight: 600; font-size: 14px; color: var(--pf-accent-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pf-sub { margin-top: 3px; font-style: italic; color: var(--pf-muted); }
 .pf-sub a { color: var(--pf-link); text-underline-offset: 3px; }
-.pf-two { display: grid; gap: clamp(36px, 6vw, 72px); }
-@media (min-width: 860px) { .pf-two.cols-2 { grid-template-columns: 1fr 1fr; } }
-.pf-custom { margin-top: clamp(36px, 6vw, 64px); display: grid; gap: 30px; }
+.pf-two { display: grid; gap: clamp(36px, 6cqi, 72px); }
+@container pf (min-width: 860px) { .pf-two.cols-2 { grid-template-columns: 1fr 1fr; } }
+.pf-custom { margin-top: clamp(36px, 6cqi, 64px); display: grid; gap: 30px; }
 .pf-custom p { white-space: pre-line; max-width: 40em; }
 
 /* contact */
 .pf-contact { background: var(--pf-band); border-top: 1px solid var(--pf-line); }
-.pf-big-mail { display: inline-block; font-family: var(--pf-display); font-weight: 800; font-size: clamp(1.4rem, 5.2vw, 3.4rem); letter-spacing: -0.045em; line-height: 1.1; text-decoration-color: var(--pf-accent); text-decoration-thickness: 4px; text-underline-offset: 8px; overflow-wrap: break-word; }
+.pf-big-mail { display: inline-block; font-family: var(--pf-display); font-weight: 800; font-size: clamp(1.4rem, 5.2cqi, 3.4rem); letter-spacing: -0.045em; line-height: 1.1; text-decoration-color: var(--pf-accent); text-decoration-thickness: 4px; text-underline-offset: 8px; overflow-wrap: break-word; }
 .pf-big-mail:hover { text-decoration-color: var(--pf-ink); }
 .pf-contact .pf-cta { margin-top: 32px; }
 .pf-footer { border-top: 1px solid var(--pf-line); padding: 26px 0 44px; color: var(--pf-muted); font-size: 16px; }
@@ -212,13 +214,23 @@
 
 /* states: loading, not found, error */
 .pf-state { min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; text-align: center; }
-.pf-state h1 { font-weight: 700; font-size: clamp(1.8rem, 5vw, 2.8rem); letter-spacing: -0.04em; margin-bottom: 12px; }
+.pf-state h1 { font-weight: 700; font-size: clamp(1.8rem, 5cqi, 2.8rem); letter-spacing: -0.04em; margin-bottom: 12px; }
 .pf-state p { color: var(--pf-muted); max-width: 40ch; margin-inline: auto; }
 .pf-state .pf-btn { margin-top: 24px; }
-.pf-skeleton { width: min(520px, 86vw); display: grid; gap: 14px; }
+.pf-skeleton { width: min(520px, 86cqi); display: grid; gap: 14px; }
 .pf-skeleton i { display: block; height: 18px; border-radius: 6px; background: linear-gradient(90deg, var(--pf-line), color-mix(in srgb, var(--pf-line) 40%, transparent), var(--pf-line)); background-size: 200% 100%; animation: pf-shimmer 1.4s linear infinite; }
 .pf-skeleton i:first-child { height: 64px; width: 70%; }
 @keyframes pf-shimmer { to { background-position: -200% 0; } }
+
+/* Narrow pages (a phone, or the in-app phone preview): the 3D scene is not shown below 720 px, so a full-screen hero would be mostly
+   empty space above the name. Size it to its content instead, keep the stats in a tidy grid and give the links a comfortable target. */
+@container pf (max-width: 719px) {
+  .pf-hero { min-height: 0; padding-top: clamp(72px, 20cqi, 112px); }
+  .pf-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
+  .pf-social { gap: 0 22px; }
+  .pf-social a, .pf-visit { display: inline-flex; align-items: center; min-height: 44px; }
+  .pf-nav-name { min-height: 44px; display: inline-flex; align-items: center; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .pf *, .pf *::before, .pf *::after { animation: none !important; transition: none !important; }
