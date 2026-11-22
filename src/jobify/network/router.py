@@ -13,7 +13,7 @@ from src.core.analytics import capture
 from src.core.config import settings
 from src.core.models import User
 from src.core.network_titles import FUNCTIONS, LEVELS
-from src.jobify.network import import_sessions, manual, packet, referrals, service
+from src.jobify.network import colleagues, import_sessions, manual, packet, referrals, service
 
 log = logging.getLogger(__name__)
 
@@ -207,6 +207,12 @@ class KnownAtJobs(BaseModel):
 def known_at_jobs(body: KnownAtJobs, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     """{"counts": {job id: number of saved contacts at that employer}}. Counts only; read-only."""
     return {"counts": {str(job_id): count for job_id, count in service.known_at_jobs(db, user, body.jobIds).items()}}
+
+
+@router.get("/past-employers")
+def past_employer_contacts(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Saved contacts at companies on the user's résumé. A name match only; read-only."""
+    return colleagues.suggestions(db, user)
 
 
 @router.post("/packet")
