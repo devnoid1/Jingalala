@@ -37,13 +37,13 @@ def mailroom(db, seeded):  # noqa: F811
     return alice, bob, mine, other, theirs
 
 
-def request_step(db, user, application, when):
+def request_step(db, user, application, when):  # noqa: F811
     db.add(ApplicationReferralEvent(user_id=user.id, application_id=application.id, kind="requested",
                                     idempotency_key=f"req-{application.id}-{when:%H%M%S}", occurred_at=when))
     db.commit()
 
 
-def message(db, msg_id):
+def message(db, msg_id):  # noqa: F811
     return db.query(InboundRecruiterMessage).filter_by(message_id=msg_id).one()
 
 
