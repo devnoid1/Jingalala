@@ -124,6 +124,55 @@ def list_people(db: Session, user: User, page: int, page_size: int, search: str 
     return out
 
 
+def _private_alias_names(db: Session, user: User, keys: set[str]) -> dict[str, set[str]]:
+    """For each folded employer name, the other names the user linked to it privately."""
+    out: dict[str, set[str]] = {key: set() for key in keys}
+    if not keys:
+        return out
+    pairs = db.query(NetworkCompanyAlias.first_key, NetworkCompanyAlias.second_key).filter(
+        NetworkCompanyAlias.user_id == user.id,
+        or_(NetworkCompanyAlias.first_key.in_(keys), NetworkCompanyAlias.second_key.in_(keys)))
+    for first, second in pairs:
+        if first in out:
+            out[first].add(second)
+        if second in out:
+            out[second].add(first)
+    return out
+
+
+MAX_JOB_IDS = 100
+
+
+def known_at_jobs(db: Session, user: User, job_ids: list[int]) -> dict[int, int]:
+    """How many saved contacts work at each job's employer: {job id: count}, only where it is more than zero.
+
+    The same exact matching as the company filter with aliases on (published abbreviations plus the user's private
+    aliases), from the employer name on the job, which the server reads itself. Counts only: no names leave here, and
+    nothing about the job or its match score changes.
+    """
+    ids = list(dict.fromkeys(job_ids))[:MAX_JOB_IDS]
+    if not ids:
+        return {}
+    employers = {job_id: fold_contact_search(company) for job_id, company in db.query(Job.id, Job.company).filter(Job.id.in_(ids))}
+    keys = {key for key in employers.values() if key}
+    private = _private_alias_names(db, user, keys)
+    names_for = {}
+    for key in keys:
+        group = BY_NAME.get(key)
+        names_for[key] = {key} | private[key] | (set(group.search_names) if group else set())
+    every = set().union(*names_for.values()) if names_for else set()
+    if not every:
+        return {}
+    counts = dict(scoped(db.query(NetworkPerson.search_company, func.count(NetworkPerson.id)), NetworkPerson, user)
+                  .filter(NetworkPerson.search_company.in_(every)).group_by(NetworkPerson.search_company).all())
+    out = {}
+    for job_id, key in employers.items():
+        total = sum(counts.get(name, 0) for name in names_for.get(key, ()))
+        if total:
+            out[job_id] = total
+    return out
+
+
 def alias_payload(row):
     return {"id": row.id, "first": row.first_name, "second": row.second_name}
 

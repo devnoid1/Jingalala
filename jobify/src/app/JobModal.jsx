@@ -6,6 +6,8 @@ import FounderContacts from "./FounderContacts.jsx";
 import { Avatar, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
 import { env } from "../config/env.js";
+import { knownLabel } from "../lib/networkKnown.js";
+import { useKnownCounts } from "./useKnownCounts.js";
 
 /**
  * The job modal: a header with the actions, a section nav on the left and every section stacked on the right.
@@ -70,6 +72,7 @@ function MatchSection({ job, onSetupMatching }) {
 }
 
 export default function JobModal({ job, loading, saved, applied, onClose, onSave, onApply, onCopyLink, onSetupMatching, base, demo }) {
+  const knownCount = useKnownCounts(job?.id ? [job.id] : [], env.networkImportPreview && !demo && !!job?.id);
   const root = useRef(null);
   const scroller = useRef(null);
   const [active, setActive] = useState("overview");
@@ -153,7 +156,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             <Button variant="outline" size="sm" onClick={onCopyLink}><Link2 className="w-3.5 h-3.5" />Copy job link</Button>
             <Link to={`${base}/interview/${demo ? "demo-1" : job.id}`} className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">Prepare for interview</Link>
             {env.networkImportPreview && !demo && (
-              <Link to={`${base}/network?job=${job.id}`} className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">Find people who work here</Link>
+              <Link to={`${base}/network?job=${job.id}`} className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">{knownCount(job.id) ? `${knownLabel(knownCount(job.id))} ${knownCount(job.id) === 1 ? "works" : "work"} here` : "Find people who work here"}</Link>
             )}
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (

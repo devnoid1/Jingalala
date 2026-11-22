@@ -1,7 +1,7 @@
 """Feature-gated endpoints for private Network reads and deletion."""
 
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
@@ -197,6 +197,16 @@ def contact(person_id: int, page: int = Query(1, ge=1), page_size: int = Query(2
 
 
 MAX_ID = 2_147_483_647     # the database integer range: a larger id could only ever be a 500
+
+
+class KnownAtJobs(BaseModel):
+    jobIds: list[Annotated[int, Field(ge=1, le=MAX_ID)]] = Field(max_length=service.MAX_JOB_IDS)
+
+
+@router.post("/jobs/known")
+def known_at_jobs(body: KnownAtJobs, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """{"counts": {job id: number of saved contacts at that employer}}. Counts only; read-only."""
+    return {"counts": {str(job_id): count for job_id, count in service.known_at_jobs(db, user, body.jobIds).items()}}
 
 
 @router.post("/packet")
