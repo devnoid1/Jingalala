@@ -61,12 +61,6 @@ async def test_a_full_size_import_and_the_actions_around_it(app, db, supabase_au
         mark("commit", t)
         result = committed.json()
         assert result["created"] == ROWS and result["invalid"] == 0
-        if os.getenv("NETWORK_TEST_POSTGRES_URL"):
-            # Fresh tables have no planner statistics; production tables do (autovacuum). Measure the realistic case.
-            t = time.perf_counter()
-            from sqlalchemy import text
-            db.execute(text("ANALYZE network_people, network_evidence, network_identities, network_sources"))
-            mark("refresh planner statistics (PostgreSQL ANALYZE)", t)
 
         t = time.perf_counter()
         assert (await api.get(f"{PREFIX}/contacts?pageSize=20", headers=headers)).json()["total"] == ROWS

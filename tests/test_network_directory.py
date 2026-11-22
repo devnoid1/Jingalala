@@ -986,3 +986,29 @@ async def test_contact_export_presets_use_the_same_checks_commit_and_delete(app,
         assert (await api.delete(f"{PREFIX}/sources/{result['sourceId']}", headers=headers)).status_code == 204
         assert (await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"search": "Preset"})).json()["total"] == 0
         assert (await api.post(f"{PREFIX}/imports", headers=headers, json={**manifest, "provider": "facebook"})).status_code == 422
+
+
+def test_large_imports_refresh_planner_statistics_mid_commit_and_after(db, seeded, monkeypatch):
+    from src.jobify.network import import_sessions as sessions
+    alice, _ = seeded
+    calls = []
+    monkeypatch.setattr(sessions, "_refresh_statistics", lambda session: calls.append(session is db))
+    rows = 2500
+    manifest = ImportManifest(provider="csv", file_sha256="5" * 64, delimiter=",", row_count=rows, mapping={"name": 0}, generation=0)
+    sid = start(db, alice, manifest)["id"]
+    for index, offset in enumerate(range(0, rows, 1000)):
+        stage_batch(db, alice, sid, index, ImportBatch(rows=[{"name": f"Stats Person {n}"} for n in range(offset, min(offset + 1000, rows))]))
+    version = sessions.compute_preview(db, alice, sid)["previewVersion"]
+    assert sessions.commit_import(db, alice, sid, version)["created"] == rows
+    assert calls == [True, True]                     # once after the first chunk, once after committing
+
+
+def test_the_statistics_refresh_is_a_no_op_off_postgresql_and_never_raises(db, monkeypatch):
+    from src.jobify.network import import_sessions as sessions
+    sessions._refresh_statistics(db)                 # SQLite: nothing to do
+    class Bind:
+        class dialect:
+            name = "postgresql"
+    monkeypatch.setattr(db, "get_bind", lambda *a, **k: Bind())
+    monkeypatch.setattr(db, "execute", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("must be owner")))
+    sessions._refresh_statistics(db)                 # a refused ANALYZE is logged and swallowed
