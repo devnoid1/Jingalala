@@ -6,6 +6,7 @@ import DashboardLayout from "./app/DashboardLayout.jsx";
 import NotFound from "./components/NotFound.jsx";
 import AnalyticsControls from "./components/AnalyticsControls.jsx";
 import { PublicLayout, publicRoutes } from "./PublicRoutes.jsx";
+import { env } from "./config/env.js";
 import "./styles/app.css";
 
 const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
@@ -15,6 +16,7 @@ const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
 const PortfolioPage = lazy(() => import("./app/pages/PortfolioPage.jsx"));
 const ReferralsPage = lazy(() => import("./app/pages/ReferralsPage.jsx"));
 const InterviewPage = lazy(() => import("./app/pages/InterviewPage.jsx"));
+const NetworkPage = lazy(() => import("./app/pages/NetworkPage.jsx"));
 const PortfolioPublicPage = lazy(() => import("./components/PortfolioPublicPage.jsx"));
 const SignInPage = lazy(() => import("./app/pages/SignInPage.jsx"));
 const PlansPage = lazy(() => import("./app/pages/PlansPage.jsx"));
@@ -53,9 +55,10 @@ const workspace = (
 
 function AppContent() {
   const { pathname } = useLocation();
-  const jobsPage = /^\/(app|demo)\/jobs\/?$/i.test(pathname);
-  // Leave room below the mobile job board for the analytics notice and its controls.
-  const layout = jobsPage
+  const noticeBelowWorkspace = /^\/(app|demo)\/jobs\/?$/i.test(pathname)
+    || (env.networkImportPreview && /^\/app\/network\/?$/i.test(pathname));
+  // Leave room below the mobile job board and Network page for the analytics notice and its controls.
+  const layout = noticeBelowWorkspace
     ? "contents max-md:flex max-md:h-dvh max-md:flex-col max-md:[&>.app]:min-h-0 max-md:[&>.app]:flex-1"
     : "contents";
   return (
@@ -80,12 +83,15 @@ function AppContent() {
 
           {/* Product workspaces: /demo is open sample data, /app requires a signed-in session */}
           <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>
-          <Route path="/app" element={<DashboardLayout />}>{workspace}</Route>
+          <Route path="/app" element={<DashboardLayout />}>
+            {workspace}
+            {env.networkImportPreview && <Route path="network" element={<NetworkPage />} />}
+          </Route>
 
           <Route element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
         </Routes>
       </Suspense>
-      <AnalyticsControls inlineNoticeOnMobile={jobsPage} />
+      <AnalyticsControls inlineNoticeOnMobile={noticeBelowWorkspace} />
     </div>
   );
 }

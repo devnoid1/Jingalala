@@ -265,6 +265,9 @@ export default function JobsPage() {
         <Button variant="outline" aria-pressed={selecting} onClick={() => setSelecting((value) => !value)}>
           <ListChecks className="h-4 w-4" aria-hidden="true" />{selecting ? "Exit selection" : "Select jobs"}
         </Button>
+        <Button variant="outline" aria-pressed={selecting} onClick={() => setSelecting((value) => !value)}>
+          <ListChecks className="h-4 w-4" aria-hidden="true" />{selecting ? "Exit selection" : "Select jobs"}
+        </Button>
       </PageHeader>
 
       {live && profile && !profile.complete && (
