@@ -234,7 +234,8 @@ def person_detail(db: Session, user: User, person_id: int, page: int, page_size:
                  .join(NetworkEvidence, (NetworkEvidence.source_id == NetworkSource.id) & (NetworkEvidence.user_id == NetworkSource.user_id))
                  .filter(NetworkEvidence.person_id == person_id).distinct()}
     return {**_person_payload(person, tags_for(db, user, [person_id]).get(person_id)), "note": person.note or "",
-            "addedByYou": providers == {"manual"}, "evidence": page_data}
+            "addedByYou": providers == {"manual"}, "referralHistory": referrals.history_for_person(db, user, person_id),
+            "evidence": page_data}
 
 
 def referral_context(db: Session, user: User, job_id: int | None, application_id: int | None) -> dict:

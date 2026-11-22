@@ -129,6 +129,28 @@ def _step(row: ApplicationReferralEvent, people: dict, replaced: dict) -> dict:
             "replacedBy": later.id if later else None}
 
 
+MAX_HISTORY = 20
+
+
+def history_for_person(db: Session, user: User, person_id: int) -> list[dict]:
+    """The standing referral steps the user recorded with this contact, newest first, one line per step with the
+    application it was for. Owner-scoped through both the step and the application; corrected or undone steps are left
+    out (they stay on the application's own timeline). Read-only."""
+    rows = (db.query(ApplicationReferralEvent, Application)
+            .join(Application, Application.id == ApplicationReferralEvent.application_id)
+            .filter(ApplicationReferralEvent.user_id == user.id, Application.user_id == user.id,
+                    ApplicationReferralEvent.person_id == person_id, ApplicationReferralEvent.kind.in_(ACTIONS))
+            .order_by(ApplicationReferralEvent.occurred_at.desc(), ApplicationReferralEvent.id.desc()).all())
+    if not rows:
+        return []
+    replaced = {target for (target,) in scoped(db.query(ApplicationReferralEvent.target_id), ApplicationReferralEvent, user)
+                .filter(ApplicationReferralEvent.target_id.in_([event.id for event, _ in rows]),
+                        ApplicationReferralEvent.kind.notin_(META))}
+    return [{"applicationId": application.id, "company": application.company or "", "position": application.position or "",
+             "kind": event.kind, "occurredAt": event.occurred_at.isoformat()}
+            for event, application in rows if event.id not in replaced][:MAX_HISTORY]
+
+
 def timeline(db: Session, user: User, application_id: int) -> dict:
     _owned_application(db, user, application_id)
     rows = _events(db, user, application_id)

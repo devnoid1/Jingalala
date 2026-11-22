@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FUNCTION_LABELS, LEVEL_LABELS, inferredText, parseTags, tagProblem } from "../src/lib/networkPeople.js";
+import { FUNCTION_LABELS, LEVEL_LABELS, historyLine, inferredText, parseTags, tagProblem } from "../src/lib/networkPeople.js";
 
 test("tags: trimmed, empty parts dropped, duplicates ignoring case dropped", () => {
   assert.deepEqual(parseTags(" College friend, college FRIEND ,, Mentor  "), ["College friend", "Mentor"]);
@@ -25,4 +25,11 @@ test("the labels match the server's taxonomy exactly", () => {
     .matchAll(/"([a-z]+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual(FUNCTION_LABELS, dict("FUNCTION_LABELS"));
   assert.deepEqual(LEVEL_LABELS, dict("LEVEL_LABELS"));
+});
+
+test("a history line says what was recorded, for which application, and nothing more", () => {
+  assert.equal(historyLine({ kind: "requested", position: "Engineer", company: "Acme" }), "You asked · Engineer at Acme");
+  assert.equal(historyLine({ kind: "replied", company: "Acme" }), "They replied · Acme");
+  assert.equal(historyLine({ kind: "referred", position: "", company: "" }), "They referred you");
+  assert.equal(historyLine({}), "Step recorded");
 });
