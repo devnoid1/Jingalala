@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js/index-native.js";
-import { computeFileSha256, extractMappedBatches } from "../src/lib/networkImportPreview.js";
+import { computeFileSha256, extractMappedBatches, readNetworkImportPreview } from "../src/lib/networkImportPreview.js";
 
 const csv = (text, name = "contacts.csv") => new File([text], name);
 
@@ -64,6 +64,16 @@ test("extractMappedBatches works with LinkedIn ZIP archive", async () => {
   assert.equal(batches[0][0].firstName, "Amita");
   assert.equal(batches[0][0].lastName, "Sén");
   assert.equal(batches[0][1].firstName, "Nia");
+});
+
+test("treats a Notes column as a CSV heading in preview and staging", async () => {
+  const file = csv("Notes:,Full Name\nContacted,Example Person\n");
+  const preview = await readNetworkImportPreview(file);
+  assert.equal(preview.format, "csv");
+  assert.deepEqual(preview.columns, ["Notes:", "Full Name"]);
+  const { batches, rowCount } = await extractMappedBatches(file, { name: 1 }, preview.delimiter);
+  assert.equal(rowCount, 1);
+  assert.deepEqual(batches, [[{ name: "Example Person" }]]);
 });
 
 test("extractMappedBatches rejects mapping without any name field", async () => {

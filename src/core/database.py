@@ -2,7 +2,8 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine, event, inspect, text as _text  # type: ignore # pyrefly: ignore [missing-import]
 from sqlalchemy.orm import sessionmaker, Session  # type: ignore # pyrefly: ignore [missing-import]
 from src.core.config import settings
-from src.core.models import Base
+from src.core.employer_domains import backfill_company_domains
+from src.core.models import Base, Job
 from src.core.model_registry import load_all_models
 
 load_all_models()  # every table on Base.metadata (same set Alembic sees)
@@ -75,6 +76,7 @@ def init_db():
             job_additions = {
                 "provider_id": "VARCHAR(255)",
                 "company_website": "TEXT",
+                "company_domain": "VARCHAR(253)",
                 "salary_min": "FLOAT",
                 "salary_max": "FLOAT",
                 "salary_currency": "VARCHAR(10)",
@@ -90,6 +92,10 @@ def init_db():
                 for name, ddl in job_additions.items():
                     if name not in existing_jobs:
                         conn.execute(_text(f"ALTER TABLE jobs ADD COLUMN {name} {ddl}"))
+                if "company_domain" not in existing_jobs:
+                    backfill_company_domains(conn)
+                    index = next(i for i in Job.__table__.indexes if i.name == "ix_jobs_active_company_domain")
+                    index.create(conn, checkfirst=True)
 
         if "applications" in tables:
             existing_apps = {c["name"] for c in inspector.get_columns("applications")}

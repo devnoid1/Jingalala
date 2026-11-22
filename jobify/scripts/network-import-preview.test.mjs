@@ -49,6 +49,29 @@ test("recognises a plain LinkedIn Connections CSV and leaves a generic URL unmap
   assert.equal(suggestContactMapping(preview.columns, preview.mapProfileUrl).linkedin, 2);
 });
 
+test("keeps ordinary CRM files under CSV even with connections-style columns", async () => {
+  const header = "First Name,Last Name,Connected On,URL\n";
+  for (const url of ["", "https://crm.example.test/contact", "https://www.linkedin.com/in/sample-contact"]) {
+    const preview = await readNetworkImportPreview(csv(header + "Sample,Contact,2026-01-01," + url, "crm-contacts.csv"));
+    assert.equal(preview.format, "csv");
+  }
+
+  const withProfileLinks = await readNetworkImportPreview(csv(linkedin, "crm-contacts.csv"));
+  assert.equal(withProfileLinks.format, "csv");
+  assert.equal(withProfileLinks.mapProfileUrl, true);
+
+  const mixedSource = csv(linkedin.replace("https://www.linkedin.com/in/sample-amita", "https://crm.example.test/contact"),
+    "Connections.csv");
+  assert.equal((await readNetworkImportPreview(mixedSource)).format, "csv");
+});
+
+test("uses export markers when LinkedIn profile URLs are absent", async () => {
+  const noProfile = linkedin.replace("https://www.linkedin.com/in/sample-amita", "");
+  assert.equal((await readNetworkImportPreview(csv(noProfile, "Connections.csv"))).format, "linkedin");
+  assert.equal((await readNetworkImportPreview(csv("Notes:\r\nExported connections\r\n\r\n" + noProfile))).format, "linkedin");
+  assert.equal((await readNetworkImportPreview(csv(noProfile, "crm-contacts.csv"))).format, "csv");
+});
+
 test("corrects an ambiguous CSV delimiter on the same file", async () => {
   const file = csv("Name;Company, location\nNia;Example, Berlin");
   const auto = await readNetworkImportPreview(file);

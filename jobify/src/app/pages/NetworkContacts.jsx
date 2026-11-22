@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { networkService } from "../../services/networkService.js";
 import { Badge, Button, Notice } from "../ui.jsx";
 
@@ -7,17 +7,19 @@ const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn exp
 const SOURCE_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function useContactPage(page, revision, personId = null, search = "", company = "") {
+const EMPTY_FILTERS = { search: "", company: "", source: null };
+
+function useContactPage(page, revision, personId = null, filters = EMPTY_FILTERS) {
   const [state, setState] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([page, revision, personId, attempt, search, company]);
+  const key = JSON.stringify([page, revision, personId, attempt, filters]);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const query = { page, pageSize: PAGE_SIZE };
     const request = personId === null
-      ? networkService.listContacts(query, signal, search, company)
+      ? networkService.listContacts(query, signal, filters)
       : networkService.getContact(personId, query, signal);
     request.then((data) => {
       if (!signal.aborted) setState({ key, data });
@@ -25,7 +27,7 @@ function useContactPage(page, revision, personId = null, search = "", company = 
       if (!signal.aborted) setState({ key, error: true });
     });
     return () => controller.abort();
-  }, [key, page, personId, search, company]);
+  }, [key, page, personId, filters]);
 
   return { result: state?.key === key ? state : null, retry: () => setAttempt((value) => value + 1) };
 }
@@ -76,13 +78,91 @@ function ContactSources({ personId, revision }) {
   );
 }
 
+function PrivateAliases({ onChanged }) {
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(null);
+  const firstEmployer = useRef(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError("");
+    networkService.listAliases(page, controller.signal).then((list) => {
+      if (controller.signal.aborted) return;
+      if (page > 1 && !list.items.length) setPage(page - 1);
+      else setData(list);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("Couldn’t load your aliases.");
+    });
+    return () => controller.abort();
+  }, [page, refresh]);
+
+  async function change(operation, action) {
+    if (busy) return;
+    setBusy(operation);
+    setError("");
+    try {
+      await action();
+      onChanged();
+      setRefresh((value) => value + 1);
+    } catch (err) {
+      setError(err.message || "Couldn’t update your aliases.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border border-line p-3">
+      <p className="text-sm text-muted">Link two employer names for searches in your private directory.</p>
+      <form className="my-3 flex flex-wrap items-end gap-3" onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        change("save", async () => {
+          await networkService.saveAlias(values.get("first"), values.get("second"));
+          form.reset();
+          setPage(1);
+        });
+      }}>
+        {["first", "second"].map((key) => <label key={key} className="grid gap-1 text-sm">
+          {key === "first" ? "First employer name" : "Other employer name"}
+          <input ref={key === "first" ? firstEmployer : undefined} className="rounded-lg border border-line px-3 py-2"
+            name={key} required maxLength={255} disabled={busy === "save"} />
+        </label>)}
+        <Button type="submit" disabled={Boolean(busy)}>Save alias</Button>
+      </form>
+      {error && <Notice tone="danger">{error} <Button variant="outline" onClick={() => setRefresh((value) => value + 1)}>Reload</Button></Notice>}
+      {!data && !error && <Notice>Loading aliases…</Notice>}
+      {data?.total === 0 && <p className="text-sm text-muted">No private aliases saved.</p>}
+      {data && <>
+        <ul className="divide-y divide-line">{data.items.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <span className="break-words text-sm">{item.first} · {item.second}</span>
+          <Button variant="ghost" aria-disabled={Boolean(busy)} className="aria-disabled:opacity-50"
+            aria-label={`Remove alias for ${item.first} and ${item.second}`} onClick={(event) => {
+              const button = event.currentTarget;
+              change("remove", async () => {
+                await networkService.removeAlias(item.id);
+                if (document.activeElement === button) firstEmployer.current?.focus();
+              });
+            }}>Remove</Button>
+        </li>)}</ul>
+        <Pager data={data} page={page} setPage={setPage} label="Private alias pages" />
+      </>}
+    </div>
+  );
+}
+
 export default function NetworkContacts({ revision }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
-  const [filters, setFilters] = useState({ search: "", company: "" });
-  const { result, retry } = useContactPage(page, revision, null, filters.search, filters.company);
-  function apply(search, company) {
-    setFilters({ search: search.trim(), company: company.trim() });
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [manageAliases, setManageAliases] = useState(false);
+  const { result, retry } = useContactPage(page, revision, null, filters);
+  function apply(search, company, source, includeAliases = false) {
+    setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases });
     setPage(1);
     setExpanded(null);
   }
@@ -91,7 +171,7 @@ export default function NetworkContacts({ revision }) {
   if (!result) {
     status = "Loading saved contacts…";
   } else if (data?.total === 0) {
-    status = filters.search || filters.company
+    status = filters.search || filters.company || filters.source
       ? "No saved contacts match these filters." : "Imported contacts will appear here.";
   } else if (data) {
     status = data.total.toLocaleString() + (data.total === 1 ? " contact found." : " contacts found.");
@@ -104,18 +184,31 @@ export default function NetworkContacts({ revision }) {
         onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
-          apply(values.get("search"), values.get("company"));
+          apply(values.get("search"), values.get("company"), values.get("source"), values.has("aliases"));
         }}
-        onReset={() => apply("", "")}>
+        onReset={() => apply("", "", null)}>
         <label className="grid gap-1 text-sm">Name, company or title
           <input name="search" type="search" maxLength={120} className="rounded-lg border border-line px-3 py-2" />
         </label>
-        <label className="grid gap-1 text-sm">Exact company name
+        <label className="grid gap-1 text-sm">Company name or website domain
           <input name="company" maxLength={255} className="rounded-lg border border-line px-3 py-2" />
+        </label>
+        <label className="flex min-h-10 items-center gap-2 text-sm">
+          <input type="checkbox" name="aliases" />Include aliases in the company filter
+        </label>
+        <label className="grid gap-1 text-sm">Import source
+          <select name="source" className="rounded-lg border border-line px-3 py-2">
+            <option value="">All sources</option>
+            {Array.from(SOURCE_LABELS, ([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
         </label>
         <Button type="submit">Search</Button>
         <Button type="reset" variant="ghost">Clear</Button>
       </form>
+      <Button variant="ghost" aria-expanded={manageAliases} onClick={() => setManageAliases(!manageAliases)}>
+        Manage private aliases
+      </Button>
+      {manageAliases && <PrivateAliases onChanged={() => { setPage(1); retry(); }} />}
       <p role="status" className="mt-2 text-sm text-muted">{status}</p>
       {result?.error && <Notice className="mt-3" tone="danger">Couldn’t load saved contacts. <Button variant="outline" onClick={retry}>Retry</Button></Notice>}
       {data?.items.length > 0 && (
@@ -129,6 +222,21 @@ export default function NetworkContacts({ revision }) {
                   <div className="min-w-0 break-words">
                     <h3 className="text-sm font-semibold">{contact.name}</h3>
                     {(contact.title || contact.company) && <p className="text-sm text-muted">{[contact.title, contact.company].filter(Boolean).join(" at ")}</p>}
+                    {contact.companyDomain && (
+                      <p className="mt-1 text-xs text-muted">
+                        Possible employer match. A <a className="underline" href={`/app/jobs?job=${encodeURIComponent(contact.companyDomain.jobId)}`}>job listing</a>
+                        {" "}lists {contact.companyDomain.domain} for an employer with this name.
+                      </p>
+                    )}
+                    {contact.companyAlias?.kind === "personal" && (
+                      <p className="mt-1 text-xs text-muted">Matched your private alias for {contact.companyAlias.searchedName}.</p>
+                    )}
+                    {contact.companyAlias?.sourceUrl && (
+                      <p className="mt-1 text-xs text-muted">
+                        Possible employer match. {contact.companyAlias.shortName} is a published abbreviation of {contact.companyAlias.fullName}.{" "}
+                        <a className="underline" href={contact.companyAlias.sourceUrl} target="_blank" rel="noopener noreferrer">Company source</a>
+                      </p>
+                    )}
                   </div>
                   <Button variant="outline" aria-label={`${open ? "Hide" : "View"} sources for ${contact.name}`}
                     aria-expanded={open} aria-controls={panelId} onClick={() => setExpanded(open ? null : contact.id)}>

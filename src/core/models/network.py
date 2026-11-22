@@ -13,6 +13,17 @@ def fold_contact_search(value: str | None) -> str:
     return normalize("NFC", normalize("NFC", (value or "").strip()).casefold())
 
 
+class NetworkCompanyAlias(Base):
+    __tablename__ = "network_company_aliases"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    first_name = Column(String(255), nullable=False)
+    second_name = Column(String(255), nullable=False)
+    first_key = Column(Text, nullable=False)
+    second_key = Column(Text, nullable=False)
+
+
 class NetworkImportSession(Base):
     __tablename__ = "network_import_sessions"
 

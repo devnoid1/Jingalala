@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, paginate, scoped
 from src.core.models import NetworkEvidence, NetworkPerson, NetworkSource, User
-from src.core.models.network import NetworkImportSession, fold_contact_search
+from src.core.models.network import NetworkCompanyAlias, NetworkImportSession, fold_contact_search
+from src.jobify.network.company_aliases import BY_NAME
+from src.jobify.network.company_domains import catalog_employer
 
 
 def _person_payload(person: NetworkPerson) -> dict:
@@ -37,15 +39,80 @@ def _require_record(db: Session, model, user: User, record_id: int):
     return row
 
 
-def list_people(db: Session, user: User, page: int, page_size: int, search: str = "", company: str = "") -> dict:
+def list_people(db: Session, user: User, page: int, page_size: int, search: str = "", company: str = "",
+                source: str | None = None, include_aliases: bool = False) -> dict:
     rows = scoped(db.query(NetworkPerson), NetworkPerson, user).order_by(NetworkPerson.name, NetworkPerson.id)
     fields = (NetworkPerson.search_name, NetworkPerson.search_company, NetworkPerson.search_title)
     for word in fold_contact_search(search).split():
         rows = rows.filter(or_(*(field.contains(word, autoescape=True) for field in fields)))
     company_filter = fold_contact_search(company)
+    group = BY_NAME.get(company_filter) if include_aliases else None
+    employer = catalog_employer(db, company) if "." in company else None
+    private_names = set()
+    if company_filter and include_aliases:
+        pairs = db.query(NetworkCompanyAlias.first_key, NetworkCompanyAlias.second_key).filter_by(user_id=user.id)
+        for first, second in pairs.filter(or_(NetworkCompanyAlias.first_key == company_filter,
+                                              NetworkCompanyAlias.second_key == company_filter)):
+            private_names.add(second if first == company_filter else first)
     if company_filter:
-        rows = rows.filter(NetworkPerson.search_company == company_filter)
-    return paginate(rows, page, page_size, _person_payload)
+        names = private_names.union(group.search_names if group else (company_filter,))
+        if employer:
+            names.add(employer[0])
+        rows = rows.filter(NetworkPerson.search_company.in_(names))
+    if source:
+        matching_source = (
+            db.query(NetworkEvidence.id)
+            .join(NetworkSource, (NetworkEvidence.source_id == NetworkSource.id)
+                  & (NetworkEvidence.user_id == NetworkSource.user_id))
+            .filter(NetworkEvidence.user_id == user.id, NetworkEvidence.person_id == NetworkPerson.id,
+                    NetworkSource.provider == source)
+            .exists()
+        )
+        rows = rows.filter(matching_source)
+    def result(person):
+        item = _person_payload(person)
+        if employer and person.search_company == employer[0] and person.search_company != company_filter:
+            item["companyDomain"] = employer[1]
+        elif person.search_company in private_names:
+            item["companyAlias"] = {"kind": "personal", "searchedName": company.strip()}
+        elif group and person.search_company != company_filter:
+            item["companyAlias"] = {"shortName": group.abbreviation, "fullName": group.full_name,
+                                    "sourceUrl": group.source_url}
+        return item
+
+    return paginate(rows, page, page_size, result)
+
+
+def alias_payload(row):
+    return {"id": row.id, "first": row.first_name, "second": row.second_name}
+
+
+def save_alias(db, user, first, second):
+    names = sorted((first.strip(), second.strip()), key=fold_contact_search)
+    left, right = map(fold_contact_search, names)
+    if not left or not right or left == right:
+        raise HTTPException(422, "Enter two distinct company names")
+    lock_directory(db, user)
+    row = db.query(NetworkCompanyAlias).filter_by(user_id=user.id, first_key=left, second_key=right).one_or_none()
+    if row is None:
+        row = NetworkCompanyAlias(user_id=user.id, first_name=names[0], second_name=names[1],
+                                  first_key=left, second_key=right)
+        db.add(row)
+        db.flush()
+    result = alias_payload(row)
+    db.commit()
+    return result
+
+
+def remove_alias(db, user, alias_id):
+    lock_directory(db, user)
+    db.delete(_require_record(db, NetworkCompanyAlias, user, alias_id))
+    db.commit()
+
+
+def list_aliases(db, user, page):
+    rows = db.query(NetworkCompanyAlias).filter_by(user_id=user.id).order_by(NetworkCompanyAlias.id.desc())
+    return paginate(rows, page, 20, alias_payload)
 
 
 def person_detail(db: Session, user: User, person_id: int, page: int, page_size: int) -> dict:
@@ -120,6 +187,7 @@ def delete_source(db: Session, user: User, source_id: int) -> None:
 
 def delete_directory(db: Session, user: User) -> None:
     lock_directory(db, user)
+    db.query(NetworkCompanyAlias).filter_by(user_id=user.id).delete(synchronize_session=False)
     invalidate_import(db, user)
     scoped(db.query(NetworkPerson), NetworkPerson, user).delete(synchronize_session=False)
     scoped(db.query(NetworkSource), NetworkSource, user).delete(synchronize_session=False)

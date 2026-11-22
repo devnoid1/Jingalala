@@ -1,6 +1,15 @@
 import { api } from "../lib/apiClient.js";
 
 export const networkService = {
+  listAliases(page, signal) {
+    return api("/me/network/company-aliases", { query: { page }, signal });
+  },
+  saveAlias(first, second) {
+    return api("/me/network/company-aliases", { method: "POST", body: { first, second } });
+  },
+  removeAlias(id) {
+    return api(`/me/network/company-aliases/${id}`, { method: "DELETE" });
+  },
   async getImportState() {
     return api("/me/network/imports");
   },
@@ -29,9 +38,9 @@ export const networkService = {
   async cancelImport(sessionId) {
     return api(`/me/network/imports/${sessionId}`, { method: "DELETE" });
   },
-  async listContacts(query = {}, signal, search = "", company = "") {
-    if (search || company) {
-      return api("/me/network/contacts/search", { method: "POST", body: { search, company }, query, signal });
+  async listContacts(query = {}, signal, filters = {}) {
+    if (filters.search || filters.company || filters.source) {
+      return api("/me/network/contacts/search", { method: "POST", body: filters, query, signal });
     }
     return api("/me/network/contacts", { query, signal });
   },

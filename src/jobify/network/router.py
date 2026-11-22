@@ -1,6 +1,7 @@
 """Feature-gated endpoints for private Network reads and deletion."""
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
@@ -71,20 +72,48 @@ def contacts(page: int = Query(1, ge=1), page_size: int = Query(20, alias="pageS
     return service.list_people(db, user, page, page_size)
 
 
+def validate_text(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("Text contains an unsupported character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("Text contains an unsupported character") from None
+    return value
+
+
+class AliasPair(BaseModel):
+    first: str = Field(min_length=1, max_length=255)
+    second: str = Field(min_length=1, max_length=255)
+    validate_names = field_validator("first", "second")(validate_text)
+
+
+@router.get("/company-aliases")
+def company_aliases(page: int = Query(1, ge=1), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return service.list_aliases(db, user, page)
+
+
+@router.post("/company-aliases")
+def save_company_alias(pair: AliasPair, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    try:
+        return service.save_alias(db, user, pair.first, pair.second)
+    except SQLAlchemyError as error:
+        # Driver errors can expose the submitted employer names as bind parameters.
+        log.error("Private company alias save failed (%s)", type(error).__name__)
+        raise HTTPException(500, "Could not save private alias", headers={"Cache-Control": "no-store"}) from None
+
+
+@router.delete("/company-aliases/{alias_id:int}", status_code=204, response_class=Response)
+def remove_company_alias(alias_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> None:
+    service.remove_alias(db, user, alias_id)
+
+
 class ContactSearch(BaseModel):
+    include_aliases: bool = Field(default=False, alias="includeAliases", strict=True)
+    source: Literal["csv", "linkedin"] | None = None
     search: str = Field(default="", max_length=120)
     company: str = Field(default="", max_length=255)
-
-    @field_validator("search", "company")
-    @classmethod
-    def validate_search_text(cls, value: str) -> str:
-        if "\x00" in value:
-            raise ValueError("Search text contains an unsupported character")
-        try:
-            value.encode("utf-8")
-        except UnicodeEncodeError:
-            raise ValueError("Search text contains an unsupported character") from None
-        return value
+    validate_filters = field_validator("search", "company")(validate_text)
 
 
 @router.post("/contacts/search")
@@ -92,7 +121,8 @@ def search_contacts(filters: ContactSearch, page: int = Query(1, ge=1),
                     page_size: int = Query(20, alias="pageSize", ge=1, le=100),
                     user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     try:
-        return service.list_people(db, user, page, page_size, filters.search, filters.company)
+        return service.list_people(db, user, page, page_size, filters.search, filters.company, filters.source,
+                                   filters.include_aliases)
     except SQLAlchemyError as error:
         # Driver errors can contain the rendered SQL, including private search terms.
         log.error("Saved contact search failed (%s)", type(error).__name__)

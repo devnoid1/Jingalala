@@ -19,7 +19,9 @@ from src.core.auth.account_deletion import purge_user
 from src.core.config import settings
 from src.core.database import engine as app_engine
 from src.core.database import get_db, set_sqlite_pragma
+from src.core.models.jobs import Job
 from src.core.models import Base, NetworkEvidence, NetworkIdentity, NetworkPerson, NetworkSource, User
+from src.job_sources import JobRecord, store_jobs
 from src.jobify.network import service as network_service
 from src.jobify.network.service import delete_source
 from src.core.models.network import NetworkImportBatch, NetworkImportSession
@@ -307,6 +309,142 @@ async def test_flag_and_authentication(app, monkeypatch, supabase_auth):
 
 
 @pytest.mark.asyncio
+async def test_source_filter_uses_surviving_owned_evidence(app, db, seeded, supabase_auth):
+    alice, _ = seeded
+    db.add(NetworkEvidence(user_id=alice.id, person_id=810002, source_id=810005, source_key="second",
+                           name="Current Name", kind="connection"))
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        url = f"{PREFIX}/contacts/search?pageSize=1"
+        async def search(**filters):
+            response = await api.post(url, headers=headers, json=filters)
+            assert response.status_code == 200
+            return response.json()
+
+        assert (await search(source="linkedin"))["total"] == 2
+        csv = await search(source="csv")
+        assert csv["total"] == 1 and csv["items"][0]["id"] == 810002
+        assert (await search(source="linkedin", search="current", company="Newest Employer"))["total"] == 1
+        assert (await api.post(url, headers=headers, json={"source": "unknown"})).status_code == 422
+        assert (await api.delete(f"{PREFIX}/sources/810005", headers=headers)).status_code == 204
+        assert (await search(source="linkedin"))["total"] == 0
+        assert (await search(source="csv"))["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_private_alias_lifecycle(app, db, seeded, supabase_auth):
+    alice, bob = seeded
+    for owner in (alice, bob):
+        db.add(NetworkPerson(user_id=owner.id, name="Example Employee", company="Example Incorporated"))
+    db.commit()
+    alice_headers = supabase_auth.headers("alice", "alice@example.test")
+    bob_headers = supabase_auth.headers("bob", "bob@example.test")
+    url = f"{PREFIX}/company-aliases"
+    pair = {"first": "Example Inc.", "second": "Example Incorporated"}
+    async with client(app) as api:
+        async def find(headers, **opts):
+            response = await api.post(f"{PREFIX}/contacts/search", headers=headers,
+                                      json={"company": pair["first"], "includeAliases": True, **opts})
+            assert response.status_code == 200
+            return response.json()
+
+        assert (await api.post(url, json=pair)).status_code == 401
+        assert (await api.post(url, headers=alice_headers, json={"first": " Corp", "second": "corp"})).status_code == 422
+        saved = (await api.post(url, headers=alice_headers, json=pair)).json()
+        alias_url = f"{url}/{saved['id']}"
+        reversed_pair = {"first": pair["second"], "second": pair["first"].upper()}
+        assert (await api.post(url, headers=alice_headers, json=reversed_pair)).json() == saved
+        assert (await api.get(url, headers=alice_headers)).json()["items"] == [saved]
+        assert (await api.get(url, headers=bob_headers)).json()["total"] == 0
+        assert (await api.delete(alias_url, headers=bob_headers)).status_code == 404
+        assert (await find(bob_headers))["total"] == 0
+        assert (await find(alice_headers, includeAliases=False))["total"] == 0
+        assert (await find(alice_headers))["items"][0]["companyAlias"]["kind"] == "personal"
+        assert (await api.delete(alias_url, headers=alice_headers)).status_code == 204
+        assert (await find(alice_headers))["total"] == 0
+        await api.post(url, headers=alice_headers, json=pair)
+        await api.post(url, headers=bob_headers, json=pair)
+        assert (await api.delete(PREFIX, headers=alice_headers)).status_code == 204
+        assert (await api.get(url, headers=alice_headers)).json()["total"] == 0
+        assert (await find(bob_headers))["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_verified_company_aliases_are_optional_bidirectional_and_private(app, db, seeded, supabase_auth):
+    alice, bob = seeded
+    companies = ["IBM", "International Business Machines Corporation", "IBM India", "IBM Research"]
+    for i, company in enumerate(companies):
+        db.add(NetworkPerson(user_id=alice.id, name=f"Example {i}", company=company))
+    db.add(NetworkPerson(user_id=bob.id, name="Other owner", company="IBM"))
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        async def search(company, **extra):
+            response = await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"company": company, **extra})
+            assert response.status_code == 200
+            return response.json()
+
+        assert (await search("ibm"))["total"] == 1
+        for query, exact, alias in [(" ibm ", companies[0], companies[1]), (companies[1], companies[1], companies[0])]:
+            data = await search(query, includeAliases=True)
+            assert data["total"] == 2
+            items = {row["company"]: row for row in data["items"]}
+            assert "companyAlias" not in items[exact]
+            assert items[alias]["companyAlias"]["sourceUrl"] == "https://www.ibm.com/legal/copyright-trademark"
+        assert (await search("IBM India", includeAliases=True))["total"] == 1
+        assert (await search("ibm", includeAliases=True, source="linkedin"))["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_catalog_domain_search_requires_unambiguous_active_evidence(app, db, seeded, supabase_auth):
+    alice, bob = seeded
+    company = "Newest Employer"
+    db.add(NetworkPerson(user_id=bob.id, name="Another owner", company=company))
+    def posting(source, website, employer=company, **kwargs):
+        return Job(job_id=str(uuid4()), title="Engineer", company=employer, source=source,
+                   company_website=website, **kwargs)
+
+    db.add_all([
+        posting("jsearch", "HTTPS://WWW.EXAMPLE.TEST/", url="https://apply.test"),
+        posting("jobdataapi", "example.test", company.upper()),
+        posting("jsearch", "example.test", "Former employer", expired_at=datetime(2025, 1, 1)),
+        posting("manual", "untrusted.test"), posting("jsearch", "jobs.lever.co"),
+    ])
+    db.commit()
+    headers = supabase_auth.headers("alice", alice.email)
+    async with client(app) as api:
+        async def search(domain, **extra):
+            response = await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"company": domain, **extra})
+            assert response.status_code == 200
+            return response.json()
+
+        match = await search("HTTPS://WWW.Example.test:443/")
+        assert match["total"] == 1
+        evidence = match["items"][0]["companyDomain"]
+        assert evidence["domain"] == "example.test"
+        assert db.get(Job, int(evidence["jobId"])).company.casefold() == company.casefold()
+        assert match["items"][0]["company"] == company
+        for domain in (
+            "apply.test", "untrusted.test", "jobs.lever.co", "example.test.evil.test", "https://[.test",
+            "https://example.test:444/", "https://user@example.test/", "https://example.test/jobs",
+        ):
+            assert (await search(domain))["total"] == 0
+        assert (await search("example.test", search="absent"))["total"] == 0
+        conflict = posting("aidevboard", "http://example.test:80/", "Different employer")
+        db.add(conflict)
+        db.commit()
+        assert (await search("example.test"))["total"] == 0
+
+        expired = JobRecord(
+            job_id=conflict.job_id, source=conflict.source, title=conflict.title, company=conflict.company,
+            expired_at=datetime(2025, 2, 1),
+        )
+        assert store_jobs(db, [expired]) == 0
+        assert (await search("example.test"))["total"] == 1
+
+
+@pytest.mark.asyncio
 async def test_contact_search_combines_filters_and_scopes_results(app, seeded, supabase_auth):
     headers = supabase_auth.headers("alice", "alice@example.test")
     url = f"{PREFIX}/contacts/search?pageSize=1"
@@ -347,8 +485,30 @@ async def test_contact_search_folds_unicode_in_all_fields(app, db, seeded, supab
 
 
 @pytest.mark.asyncio
+async def test_alias_save_database_errors_omit_private_names(app, seeded, supabase_auth, monkeypatch, caplog):
+    def failing_save(db, user, first, second):
+        db.execute(
+            sql_text("SELECT :first, :second FROM network_alias_missing_table"),
+            {"first": first, "second": second},
+        )
+
+    monkeypatch.setattr(network_service, "save_alias", failing_save)
+    names = {"first": "Synthetic Private Employer A", "second": "Synthetic Private Employer B"}
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        response = await api.post(f"{PREFIX}/company-aliases", headers=headers, json=names)
+
+    assert response.status_code == 500
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json()["detail"] == "Could not save private alias"
+    assert "Private company alias save failed" in caplog.text
+    for name in names.values():
+        assert name not in caplog.text and name not in response.text
+
+
+@pytest.mark.asyncio
 async def test_contact_search_database_errors_omit_private_filters(app, seeded, supabase_auth, monkeypatch, caplog):
-    def failing_query(db, user, page, page_size, search, company):
+    def failing_query(db, user, page, page_size, search, company, source, include_aliases):
         db.execute(sql_text("SELECT :term FROM network_search_missing_table"), {"term": search})
 
     monkeypatch.setattr(network_service, "list_people", failing_query)

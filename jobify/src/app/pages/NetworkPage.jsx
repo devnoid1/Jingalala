@@ -9,6 +9,16 @@ import NetworkContacts from "./NetworkContacts.jsx";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
 
 const READ_TIMEOUT_MS = 30_000;
+const FICTIONAL_ROWS = [
+  ["Mira Fern", "Cobalt Orchard", "Product designer"],
+  ["Ravi Vale", "Paper Kite Studio", "Engineer"],
+  ["Nora Wren", "Cobalt Orchard", "Research lead"],
+];
+const FICTIONAL_PREVIEW = {
+  columns: ["Name", "Company", "Job title"],
+  sample: FICTIONAL_ROWS,
+  rowCount: FICTIONAL_ROWS.length,
+};
 const DELIMITER_NAMES = { ",": "Comma", ";": "Semicolon", "\t": "Tab", "|": "Pipe" };
 const READ_ERROR = "The file could not be read in this browser. Try an extracted CSV.";
 const DETAIL_FIELDS = CONTACT_FIELDS.filter(({ key }) => !["name", "firstName", "lastName"].includes(key));
@@ -42,7 +52,7 @@ function MappingPreview({ preview, file, onClear, onImported }) {
   const contacts = preview.sample.map((row) => mapContactPreview(row, mapping));
   const withName = contacts.filter((contact) => contact.name).length;
   const nameMapped = ["name", "firstName", "lastName"].some((field) => mapping[field] >= 0);
-  const canUpload = isLive();
+  const canUpload = Boolean(file) && isLive();
   const mappingLocked = Boolean(uploadState && uploadState.status !== "error");
 
   const startUpload = async () => {
@@ -347,7 +357,7 @@ function MappingPreview({ preview, file, onClear, onImported }) {
 
       <section aria-labelledby="network-preview-title" className="min-w-0 overflow-hidden rounded-xl border border-line bg-white">
         <div className="border-b border-line px-4 py-4 md:px-5">
-          <h2 id="network-preview-title" className="font-display text-[19px]">Contact preview</h2>
+          <h2 id="network-preview-title" className="font-display text-[19px]">{file ? "Contact preview" : "Fictional contact preview"}</h2>
           <p className="mt-1 text-sm text-muted" role="status">
             {contacts.length} sample rows from {preview.rowCount.toLocaleString()} total.
             {" "}{nameMapped ? `${withName} of ${contacts.length} sample rows have a name.` : "Map a name column to identify the contacts."}
@@ -381,7 +391,71 @@ function MappingPreview({ preview, file, onClear, onImported }) {
   );
 }
 
-function LocalImportPreview() {
+function LinkedInExportGuide({ userId }) {
+  const storageKey = userId ? `network.linkedinExportRequested.${userId}` : null;
+  const [requested, setRequested] = useState(() => {
+    try {
+      return Boolean(storageKey && localStorage.getItem(storageKey) === "1");
+    } catch {
+      return false;
+    }
+  });
+  const [storageError, setStorageError] = useState(false);
+
+  useEffect(() => {
+    if (!storageKey) return;
+
+    function syncReminder(event) {
+      try {
+        const storage = window.localStorage;
+        if (event && (event.storageArea !== storage || (event.key !== null && event.key !== storageKey))) return;
+        setRequested(storage.getItem(storageKey) === "1");
+        setStorageError(false);
+      } catch {
+        // Keep the last known state if browser storage becomes unavailable.
+      }
+    }
+
+    window.addEventListener("storage", syncReminder);
+    syncReminder();
+    return () => window.removeEventListener("storage", syncReminder);
+  }, [storageKey]);
+
+  function updateReminder(checked) {
+    try {
+      if (checked) localStorage.setItem(storageKey, "1");
+      else localStorage.removeItem(storageKey);
+      setRequested(checked);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }
+
+  return (
+    <details className="mt-4 border-t border-line pt-3 text-sm">
+      <summary className="cursor-pointer py-1 font-medium">
+        {requested ? "LinkedIn export requested · view next steps" : "How to get your LinkedIn connections"}
+      </summary>
+      <ol className="my-3 list-decimal space-y-2 pl-5">
+        <li>On a computer, open LinkedIn’s Me menu and choose Settings &amp; Privacy.</li>
+        <li>Under Data privacy, open Get a copy of your data. Choose the larger archive that includes connections, then request it.</li>
+        <li>When LinkedIn emails your download link, save the ZIP. Return here and choose the ZIP or its Connections.csv file to preview your contacts.</li>
+      </ol>
+      <a className="underline" href="https://www.linkedin.com/help/linkedin/answer/a566336" target="_blank" rel="noopener noreferrer">LinkedIn’s export guide</a>
+      {storageKey && (
+        <label className="mt-3 flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={requested} onChange={(event) => updateReminder(event.target.checked)} />
+          I requested my export (remember in this browser)
+        </label>
+      )}
+      {storageError && <p role="alert">Your browser couldn’t save this change. You can still preview your file when it arrives.</p>}
+    </details>
+  );
+}
+
+function LocalImportPreview({ userId }) {
+  const [showSample, setShowSample] = useState(false);
   const [directoryRevision, setDirectoryRevision] = useState(0);
   const input = useRef(null);
   const picker = useRef(null);
@@ -427,6 +501,7 @@ function LocalImportPreview() {
   const choose = (event) => {
     const selected = event.target.files?.[0];
     if (selected) {
+      setShowSample(false);
       setRead(null);
       setDelimiter("");
       setFile(selected);
@@ -448,6 +523,11 @@ function LocalImportPreview() {
             <Button ref={picker} onClick={() => input.current?.click()}>
               <FileSpreadsheet aria-hidden="true" className="size-4" />{file ? "Choose another file" : "Choose contacts file"}
             </Button>
+            {!file && (
+              <Button variant="outline" aria-expanded={showSample} onClick={() => setShowSample(!showSample)}>
+                {showSample ? "Close fictional preview" : "Try fictional contacts"}
+              </Button>
+            )}
             {file && (
               <Button variant="ghost" onClick={() => { setFile(null); setRead(null); picker.current?.focus(); }}>
                 {busy ? "Cancel preview" : "Clear preview"}
@@ -468,9 +548,11 @@ function LocalImportPreview() {
             </Select>
           </Field>
         )}
+        <LinkedInExportGuide userId={userId} />
       </section>
       {busy && <Notice className="rounded-lg">Reading the contact file…</Notice>}
       {result?.error && <Notice className="rounded-lg" tone="danger">{result.error}</Notice>}
+      {showSample && !file && <MappingPreview preview={FICTIONAL_PREVIEW} />}
       {result?.preview && (
         <MappingPreview
           preview={result.preview}
@@ -489,7 +571,7 @@ export default function NetworkPage() {
   return (
     <>
       <PageHeader icon={Network} title="Network" />
-      <LocalImportPreview key={user?.id} />
+      <LocalImportPreview key={user?.id} userId={user?.id} />
     </>
   );
 }

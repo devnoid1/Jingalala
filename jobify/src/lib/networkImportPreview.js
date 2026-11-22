@@ -9,6 +9,7 @@ const MAX_COLUMNS = 64;
 const MAX_HEADER_LENGTH = 160;
 const MAX_CELL_LENGTH = 4096;
 const SAMPLE_SIZE = 8;
+const LINKEDIN_EXPORT_HEADERS = ["first name", "last name", "email address", "company", "position", "connected on"];
 
 class PreviewError extends Error {}
 
@@ -34,10 +35,16 @@ function isLinkedInProfile(value) {
   }
 }
 
-function parseCsv(text, fromZip, delimiter) {
-  const linkedin = fromZip || /^\s*notes:/i.test(text);
-  const separator = delimiter || (linkedin ? "," : "");
-  const start = linkedin ? linkedInHeaderStart(text, separator) : 0;
+function csvLayout(text, fromZip, delimiter) {
+  const hasNotes = /^\s*notes:[ \t]*(?:\r?\n|$)/i.test(text);
+  const findHeader = fromZip || hasNotes;
+  const separator = delimiter || (findHeader ? "," : "");
+  const start = findHeader ? linkedInHeaderStart(text, separator) : 0;
+  return { separator, start, hasNotes };
+}
+
+function parseCsv(text, fromZip, delimiter, fileName) {
+  const { separator, start, hasNotes } = csvLayout(text, fromZip, delimiter);
   let columns;
   let urlColumn = -1;
   let hasProfile = false;
@@ -88,10 +95,13 @@ function parseCsv(text, fromZip, delimiter) {
   if (failure) throw new PreviewError(failure);
   if (!columns || !rowCount) throw new PreviewError("This file has no contact rows. Choose a CSV with headings and at least one contact.");
   const headers = columns.map(normalizeHeader);
-  const linkedinCsv = headers.includes("first name") && headers.includes("last name") && headers.includes("connected on");
-  const format = linkedinCsv ? "linkedin" : "csv";
-  return { columns, rowCount, sample, format, delimiter: detectedDelimiter,
-    mapProfileUrl: linkedinCsv && hasProfile && !hasOtherUrl };
+  const connectionsHeader = headers.includes("first name") && headers.includes("last name") && headers.includes("connected on");
+  const mapProfileUrl = connectionsHeader && hasProfile && !hasOtherUrl;
+  const standardHeaders = LINKEDIN_EXPORT_HEADERS.every((header) => headers.includes(header));
+  const exportMarker = hasNotes || /^connections\.csv$/i.test(fileName);
+  const linkedinExport = !hasOtherUrl && (fromZip || (standardHeaders && exportMarker));
+  return { columns, rowCount, sample, format: linkedinExport ? "linkedin" : "csv",
+    delimiter: detectedDelimiter, mapProfileUrl };
 }
 
 async function extractConnections(file) {
@@ -179,9 +189,7 @@ export async function computeFileSha256(file) {
 
 export async function extractMappedBatches(file, mapping, delimiter = "", rowsPerBatch = 1000) {
   const { text, fromZip } = await extractCsvText(file);
-  const linkedin = fromZip || /^\s*notes:/i.test(text);
-  const separator = delimiter || (linkedin ? "," : "");
-  const start = linkedin ? linkedInHeaderStart(text, separator) : 0;
+  const { separator, start } = csvLayout(text, fromZip, delimiter);
 
   const activeFields = Object.entries(mapping).filter(([, idx]) => Number(idx) >= 0);
   if (!activeFields.some(([field]) => ["name", "firstName", "lastName"].includes(field))) {
@@ -243,6 +251,6 @@ export async function extractMappedBatches(file, mapping, delimiter = "", rowsPe
 export async function readNetworkImportPreview(file, delimiter = "") {
   if (!["", ",", ";", "\t", "|"].includes(delimiter)) throw new PreviewError("Choose a supported delimiter.");
   const { text, fromZip } = await extractCsvText(file);
-  return parseCsv(text, fromZip, delimiter);
+  return parseCsv(text, fromZip, delimiter, file.name);
 }
 
