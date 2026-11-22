@@ -9,7 +9,7 @@ import {
 } from "./business.js";
 import { WELCOME_CREDITS, ONE_TIME_DAYS, PLANS } from "./plans.js";
 
-const UPDATED = "20 November 2026";
+const UPDATED = "22 November 2026";
 
 const BASIC = PLANS.find((p) => p.id === "basic");
 const PRO = PLANS.find((p) => p.id === "pro");
@@ -108,6 +108,14 @@ export const PRIVACY = {
       ],
     },
     {
+      heading: "Contacts you import",
+      paragraphs: [
+        "If you import a contacts file, such as your LinkedIn connections export or a CSV, the file is read in your browser and only the columns you choose are sent to us. For each contact we save their name, employer, job title, profile link and connection date as written in your file, and when you imported it. Email addresses, X handles and Instagram handles you map are held only while the import is being prepared and are deleted when it finishes, is cancelled, or expires after an hour; they are not saved.",
+        "Only you can see your contacts. We use them only to show you who you know at an employer and to help you write a request that you send yourself. We never contact the people in your file, never show them to other users or match them across accounts, never use them to train AI models, and never send them to analytics. Referral steps you record on an application and the referral packet you prepare are private to you, and nothing is sent for you.",
+        `Your contacts are kept until you delete them (one import, one contact, or everything, in the app), or until ${POLICY.networkRetentionDays} days pass without you signing in to Jingalala, when they are deleted automatically. Deleting your account deletes them too. Copies in our database backups are removed as those backups age out.`,
+      ],
+    },
+    {
       heading: "Cookies and browser storage",
       paragraphs: [
         "We use your sign-in session and product preferences in browser storage. If you open a referral link, its code is kept in browser storage for up to 30 days, or until you sign in. When configured, PostHog is used for product analytics; analytics is on by default after the notice is shown, and you can turn it off at any time using Privacy settings in the footer or account menu. We do not use advertising cookies, autocapture, or session replay. PostHog receives page paths and defined product/API events, not form values or page contents.",
@@ -195,6 +203,7 @@ export const TERMS = {
       heading: "Acceptable use",
       items: [
         "Do not scrape, resell or bulk-export our data, probe or disrupt the service, bypass credits or limits, or use it to break the law or others' rights.",
+        "Import only contacts you are entitled to keep, such as your own connections. Do not import purchased, scraped or other third-party contact lists.",
         "Founder and contact details, including emails, may be unverified or incomplete. Use them respectfully, for individual and relevant messages, and in line with the anti-spam and privacy laws that apply to you.",
         "Sending is capped per day and may be limited or stopped if it looks abusive. We may suspend or end accounts that break these terms, and no payment is refunded when we do.",
       ],

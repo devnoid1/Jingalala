@@ -8,8 +8,10 @@
  *   - Email, X and Instagram columns can be mapped in the preview and are held while an import is staged, but are never
  *     read when saving; staged data is deleted when the import finishes or is cancelled.
  *   - Deleting an import removes people that only it showed and keeps the rest (service.delete_source).
- * Nothing here promises backup behaviour or a retention period: those are open decisions (NET-10).
+ *   - Retention (owner's decision, 22 Nov 2026): kept until deleted, or deleted after POLICY.networkRetentionDays days
+ *     without sign-in (src/jobify/network/retention.py, NETWORK_INACTIVE_DAYS); backups age out on their own schedule.
  */
+import { POLICY } from "../data/business.js";
 
 export const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"]]);
 
@@ -51,7 +53,12 @@ export const WHAT_WE_STORE = [
   {
     title: "Who can see it",
     text: "Only you. Your contacts aren’t shared with other Jingalala users, with employers or with the people in your "
-      + "file, and nobody is contacted.",
+      + "file, and nobody is contacted. They aren’t used to train AI models or sent to analytics.",
+  },
+  {
+    title: "How long it is kept",
+    text: `Until you delete it, or until ${POLICY.networkRetentionDays} days pass without you signing in to Jingalala; then it `
+      + "is deleted automatically. Copies in our database backups are removed as those backups age out.",
   },
   {
     title: "How to delete it",

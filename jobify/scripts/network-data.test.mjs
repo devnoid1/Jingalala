@@ -1,5 +1,6 @@
 // The Network "Your imported data" wording (src/lib/networkData.js): it must stay true to what the server stores.
 import test from "node:test";
+import { POLICY } from "../src/data/business.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -44,8 +45,13 @@ test("what we store says what is saved and what is not, and promises nothing the
   assert.match(all, /name.*employer.*job title/i);
   assert.match(all, /Email addresses, X handles and Instagram handles are not saved/);
   assert.match(all, /Only you/);
-  // Open privacy decisions (NET-10): no retention period, backup or encryption promises in the UI yet.
-  assert.doesNotMatch(all, /backup|encrypt|retain|retention|days|forever|GDPR|DPDP/i);
+  // Retention is the owner's decision (22 Nov 2026) and must equal the server's setting; no encryption or legal claims.
+  const config = readFileSync(new URL("../../src/core/config.py", import.meta.url), "utf8");
+  const days = Number(/network_inactive_days: int = (\d+)/.exec(config)?.[1]);
+  assert.ok(days > 0, "network_inactive_days not found in config.py");
+  assert.equal(POLICY.networkRetentionDays, days);
+  assert.match(all, new RegExp(`${days} days pass without you signing in`));
+  assert.doesNotMatch(all, /encrypt|forever|GDPR|DPDP/i);
 });
 
 test("the fields the panel says are saved match the ones the server stores", () => {
