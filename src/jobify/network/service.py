@@ -7,7 +7,7 @@ from sqlalchemy import false, func, or_, update
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, paginate, scoped
-from src.core.models import NetworkEvidence, NetworkPerson, NetworkSource, User
+from src.core.models import Application, Job, NetworkEvidence, NetworkPerson, NetworkSource, User
 from src.core.models.network import NetworkCompanyAlias, NetworkImportSession, fold_contact_search
 from src.jobify.network.company_aliases import BY_NAME
 from src.jobify.network.company_domains import catalog_employer
@@ -126,6 +126,31 @@ def person_detail(db: Session, user: User, person_id: int, page: int, page_size:
     )
     page_data = paginate(evidence, page, page_size, lambda item: _evidence_payload(*item))
     return {**_person_payload(person), "evidence": page_data}
+
+
+def referral_context(db: Session, user: User, job_id: int | None, application_id: int | None) -> dict:
+    """The employer and role the user is looking for people at, resolved here so the page never trusts a company name
+    that arrived in a URL. Give a job (public catalog) or one of the user's own applications; an application that
+    belongs to someone else is a 404, exactly like one that doesn't exist. Reads only: nothing about the application or
+    any referral status is written."""
+    application = job = None
+    if application_id is not None:
+        application = scoped(db.query(Application), Application, user).filter(Application.id == application_id).first()
+        if application is None:
+            raise HTTPException(status_code=404, detail="Application not found")
+        job_id = application.job_id
+    if job_id is not None:
+        job = db.get(Job, job_id)
+        if job is None and application is None:
+            raise HTTPException(status_code=404, detail="Job not found")
+    company = ((application.company if application else None) or (job.company if job else None) or "").strip()
+    title = ((application.position if application else None) or (job.title if job else None) or "").strip()
+    url = (job.url or "").strip() if job else ""
+    return {
+        "company": company[:255], "title": title[:255],
+        "url": url[:2000] if url.lower().startswith(("https://", "http://")) else "",   # only a web link is ever offered
+        "jobId": job.id if job else None, "applicationId": application.id if application else None,
+    }
 
 
 def list_sources(db: Session, user: User, page: int, page_size: int) -> dict:

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, MessageSquareQuote, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
+import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, MessageSquareQuote, UsersRound, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { applicationService } from "../../services/applicationService.js";
 import { inboxService } from "../../services/inboxService.js";
@@ -7,6 +7,7 @@ import InboxPanel from "../InboxPanel.jsx";
 import ComposeEmail from "../ComposeEmail.jsx";
 import { STAGES } from "../../mocks/applications.js";
 import { uid } from "../../lib/storage.js";
+import { env } from "../../config/env.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
@@ -252,6 +253,13 @@ export default function ApplicationsPage() {
                 <MessageSquareQuote className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />
                 <p className="flex-1 text-[12.5px] text-ink-2">{detail.stage === "interview" ? "Your interview is coming up. Get the likely questions and practise your answers." : "Prepare for this interview before it's booked."}</p>
                 <Button size="sm" onClick={() => navigate(`${base}/interview/${detail.jobId || "demo-1"}`)}>Prepare</Button>
+              </div>
+            )}
+            {env.networkImportPreview && mode !== "demo" && (
+              <div className="rounded-lg border border-line p-3 flex items-center gap-3">
+                <UsersRound className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />
+                <p className="flex-1 text-[12.5px] text-ink-2">See whether anyone in your saved contacts works at {detail.company || "this employer"}.</p>
+                <Button size="sm" variant="outline" onClick={() => navigate(`${base}/network?application=${detail.id}`)}>Find people</Button>
               </div>
             )}
             <section><h3 className="text-[12.5px] font-semibold mb-2">Communication timeline</h3>

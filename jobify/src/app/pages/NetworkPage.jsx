@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Check, FileSpreadsheet, Network, ShieldCheck, Upload } from "lucide-react";
 import { CONTACT_FIELDS, mapContactPreview, suggestContactMapping } from "../../lib/networkContactMapping.js";
 import { computeFileSha256, extractMappedBatches } from "../../lib/networkImportPreview.js";
@@ -7,6 +8,8 @@ import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import NetworkContacts from "./NetworkContacts.jsx";
 import NetworkData from "./NetworkData.jsx";
+import { ReferralBanner, useReferralContext } from "./NetworkReferral.jsx";
+import { contextFromSearch } from "../../lib/networkReferral.js";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
 
 const READ_TIMEOUT_MS = 30_000;
@@ -455,7 +458,7 @@ function LinkedInExportGuide({ userId }) {
   );
 }
 
-function LocalImportPreview({ userId }) {
+function LocalImportPreview({ userId, referral, onClearReferral }) {
   const [showSample, setShowSample] = useState(false);
   const [directoryRevision, setDirectoryRevision] = useState(0);
   const input = useRef(null);
@@ -512,6 +515,7 @@ function LocalImportPreview({ userId }) {
 
   return (
     <div className="mx-auto grid max-w-7xl gap-4 px-4 pb-24 pt-5 md:px-6">
+      <ReferralBanner referral={referral} onClear={onClearReferral} />
       <section aria-labelledby="network-file-title" className="rounded-xl border border-line bg-white p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
@@ -562,7 +566,7 @@ function LocalImportPreview({ userId }) {
           onClear={() => { setFile(null); setRead(null); picker.current?.focus(); }}
         />
       )}
-      {isLive() && <NetworkContacts revision={directoryRevision} />}
+      {isLive() && <NetworkContacts revision={directoryRevision} referral={referral.status === "ready" ? referral.context : null} />}
       <NetworkData live={isLive()} revision={directoryRevision} onChanged={() => setDirectoryRevision((value) => value + 1)} />
     </div>
   );
@@ -570,10 +574,18 @@ function LocalImportPreview({ userId }) {
 
 export default function NetworkPage() {
   const { user } = useApp();
+  const [params, setParams] = useSearchParams();
+  const referral = useReferralContext(contextFromSearch(params));
+  const clearReferral = () => setParams((current) => {
+    const next = new URLSearchParams(current);
+    next.delete("job");
+    next.delete("application");
+    return next;
+  }, { replace: true });
   return (
     <>
       <PageHeader icon={Network} title="Network" />
-      <LocalImportPreview key={user?.id} userId={user?.id} />
+      <LocalImportPreview key={user?.id} userId={user?.id} referral={referral} onClearReferral={clearReferral} />
     </>
   );
 }

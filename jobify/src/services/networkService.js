@@ -47,6 +47,9 @@ export const networkService = {
   async getContact(personId, query = {}, signal) {
     return api(`/me/network/contacts/${personId}`, { query, signal });
   },
+  getContext(query, signal) {
+    return api("/me/network/context", { query, signal });
+  },
   listSources(page = 1, signal) {
     return api("/me/network/sources", { query: { page }, signal });
   },

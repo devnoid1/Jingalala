@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { networkService } from "../../services/networkService.js";
 import { Badge, Button, Notice } from "../ui.jsx";
+import { RequestDraft } from "./NetworkReferral.jsx";
 
 const PAGE_SIZE = 10;
 const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"]]);
@@ -155,12 +156,35 @@ function PrivateAliases({ onChanged }) {
   );
 }
 
-export default function NetworkContacts({ revision }) {
+export default function NetworkContacts({ revision, referral = null }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
+  const [draftFor, setDraftFor] = useState(null);
+  const form = useRef(null);
+  const hadReferral = useRef(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [manageAliases, setManageAliases] = useState(false);
   const { result, retry } = useContactPage(page, revision, null, filters);
+  // A job or application was opened from Jobs/Applications: start with its employer (and its aliases) in the company
+  // filter. The form is uncontrolled, so its fields are set directly; "Clear" still resets them to empty.
+  const referralKey = referral ? `${referral.jobId ?? ""}:${referral.applicationId ?? ""}` : "";
+  useEffect(() => {
+    if (!referralKey && !hadReferral.current) return;
+    hadReferral.current = Boolean(referralKey);
+    const company = referral?.company || "";
+    const fields = form.current?.elements;
+    if (fields) {
+      fields.search.value = "";
+      fields.company.value = company;
+      fields.aliases.checked = Boolean(company);
+      fields.source.value = "";
+    }
+    setFilters(company ? { search: "", company, source: null, includeAliases: true } : EMPTY_FILTERS);
+    setPage(1);
+    setExpanded(null);
+    setDraftFor(null);
+  }, [referralKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function apply(search, company, source, includeAliases = false) {
     setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases });
     setPage(1);
@@ -180,7 +204,7 @@ export default function NetworkContacts({ revision }) {
   return (
     <section aria-labelledby="network-contacts-title" className="rounded-xl border border-line bg-white p-4 md:p-5">
       <h2 id="network-contacts-title" className="font-display text-[20px]">Saved contacts</h2>
-      <form role="search" aria-label="Search saved contacts" className="mt-3 flex flex-wrap items-end gap-3"
+      <form ref={form} role="search" aria-label="Search saved contacts" className="mt-3 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -238,11 +262,20 @@ export default function NetworkContacts({ revision }) {
                       </p>
                     )}
                   </div>
-                  <Button variant="outline" aria-label={`${open ? "Hide" : "View"} sources for ${contact.name}`}
-                    aria-expanded={open} aria-controls={panelId} onClick={() => setExpanded(open ? null : contact.id)}>
-                    {open ? "Hide sources" : "View sources"}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {referral && (
+                      <Button aria-label={`${draftFor === contact.id ? "Close the request to" : "Write a request to"} ${contact.name}`}
+                        aria-expanded={draftFor === contact.id} onClick={() => setDraftFor(draftFor === contact.id ? null : contact.id)}>
+                        {draftFor === contact.id ? "Close request" : "Write a request"}
+                      </Button>
+                    )}
+                    <Button variant="outline" aria-label={`${open ? "Hide" : "View"} sources for ${contact.name}`}
+                      aria-expanded={open} aria-controls={panelId} onClick={() => setExpanded(open ? null : contact.id)}>
+                      {open ? "Hide sources" : "View sources"}
+                    </Button>
+                  </div>
                 </div>
+                {referral && draftFor === contact.id && <RequestDraft key={`${contact.id}:${referralKey}`} contact={contact} context={referral} />}
                 <div id={panelId} hidden={!open} className="mt-3 rounded-lg bg-cream-2 p-3">
                   {open && <ContactSources personId={contact.id} revision={revision} />}
                 </div>

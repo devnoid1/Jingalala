@@ -135,6 +135,19 @@ def contact(person_id: int, page: int = Query(1, ge=1), page_size: int = Query(2
     return service.person_detail(db, user, person_id, page, page_size)
 
 
+MAX_ID = 2_147_483_647     # the database integer range: a larger id could only ever be a 500
+
+
+@router.get("/context")
+def referral_context(job_id: int | None = Query(None, alias="jobId", ge=1, le=MAX_ID),
+                     application_id: int | None = Query(None, alias="applicationId", ge=1, le=MAX_ID),
+                     user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """The employer and role for "find people for this job", from a job or one of the caller's own applications."""
+    if (job_id is None) == (application_id is None):
+        raise HTTPException(status_code=422, detail="Give either jobId or applicationId")
+    return service.referral_context(db, user, job_id, application_id)
+
+
 @router.get("/sources")
 def sources(page: int = Query(1, ge=1), page_size: int = Query(20, alias="pageSize", ge=1, le=100),
             user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:

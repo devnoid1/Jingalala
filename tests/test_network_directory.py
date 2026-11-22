@@ -20,7 +20,7 @@ from src.core.config import settings
 from src.core.database import engine as app_engine
 from src.core.database import get_db, set_sqlite_pragma
 from src.core.models.jobs import Job
-from src.core.models import Base, NetworkEvidence, NetworkIdentity, NetworkPerson, NetworkSource, User
+from src.core.models import Application, Base, NetworkEvidence, NetworkIdentity, NetworkPerson, NetworkSource, User
 from src.job_sources import JobRecord, store_jobs
 from src.jobify.network import service as network_service
 from src.jobify.network.service import delete_source
@@ -584,6 +584,47 @@ async def test_sources_report_how_many_people_each_import_holds_for_the_owner_on
         assert (await api.delete(f"{PREFIX}/sources/810005", headers=mine)).status_code == 204
         after = (await api.get(f"{PREFIX}/sources", headers=mine)).json()
         assert [(item["provider"], item["contacts"]) for item in after["items"]] == [("csv", 1)]
+
+
+@pytest.mark.asyncio
+async def test_referral_context_resolves_employer_on_the_server_and_hides_other_users_applications(app, db, seeded, supabase_auth):
+    alice, bob = seeded
+    job = Job(job_id="ctx-1", title="Staff Engineer", company="Acme Robotics", url="https://jobs.example.test/1")
+    odd = Job(job_id="ctx-2", title="Analyst", company="Beta", url="javascript:alert(1)")
+    db.add_all([job, odd])
+    db.flush()
+    mine = Application(user_id=alice.id, job_id=job.id, company="Acme (my note)", position="Staff Engineer II")
+    manual = Application(user_id=alice.id, company="Gamma Ltd", position="Designer")
+    theirs = Application(user_id=bob.id, job_id=job.id, company="Bob Secret Co", position="Secret Role")
+    db.add_all([mine, manual, theirs])
+    db.commit()
+    before = db.query(Application).count()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        get = lambda **query: api.get(f"{PREFIX}/context", headers=headers, params=query)
+        by_job = await get(jobId=job.id)
+        assert by_job.status_code == 200 and by_job.headers["Cache-Control"] == "no-store"
+        assert by_job.json() == {"company": "Acme Robotics", "title": "Staff Engineer",
+                                 "url": "https://jobs.example.test/1", "jobId": job.id, "applicationId": None}
+        by_app = (await get(applicationId=mine.id)).json()
+        assert (by_app["company"], by_app["title"], by_app["jobId"], by_app["applicationId"]) ==             ("Acme (my note)", "Staff Engineer II", job.id, mine.id)            # her own wording wins, the link comes from the job
+        assert (await get(applicationId=manual.id)).json() == {
+            "company": "Gamma Ltd", "title": "Designer", "url": "", "jobId": None, "applicationId": manual.id}
+        assert (await get(jobId=odd.id)).json()["url"] == ""                    # only web links are ever returned
+        # another user's application looks exactly like one that does not exist, and leaks nothing
+        stranger, missing = await get(applicationId=theirs.id), await get(applicationId=999999)
+        assert stranger.status_code == missing.status_code == 404
+        assert stranger.json()["error"]["code"] == missing.json()["error"]["code"]
+        assert stranger.json()["error"]["message"] == missing.json()["error"]["message"]
+        assert "Bob Secret" not in stranger.text
+        assert (await get(jobId=999999)).status_code == 404
+        # exactly one of the two ids, and only sane ones
+        for query in ({}, {"jobId": job.id, "applicationId": mine.id}, {"jobId": 0}, {"jobId": "x"}, {"jobId": 2**31}):
+            assert (await get(**query)).status_code == 422, query
+        assert (await api.get(f"{PREFIX}/context", params={"jobId": job.id})).status_code == 401
+    assert db.query(Application).count() == before                              # a read: nothing was created or changed
+    db.refresh(mine)
+    assert (mine.company, mine.position, mine.user_id) == ("Acme (my note)", "Staff Engineer II", alice.id)
 
 
 @pytest.mark.asyncio

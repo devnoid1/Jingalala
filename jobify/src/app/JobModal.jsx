@@ -5,6 +5,7 @@ import { AtsTeaser } from "./AtsReview.jsx";
 import FounderContacts from "./FounderContacts.jsx";
 import { Avatar, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
+import { env } from "../config/env.js";
 
 /**
  * The job modal: a header with the actions, a section nav on the left and every section stacked on the right.
@@ -144,6 +145,9 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
           <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
             <Button variant="outline" size="sm" onClick={onCopyLink}><Link2 className="w-3.5 h-3.5" />Copy job link</Button>
             <Link to={`${base}/interview/${demo ? "demo-1" : job.id}`} className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-[12.5px] font-medium hover:bg-cream-2">Prepare for interview</Link>
+            {env.networkImportPreview && !demo && (
+              <Link to={`${base}/network?job=${job.id}`} className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-[12.5px] font-medium hover:bg-cream-2">Find people who work here</Link>
+            )}
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (
               <a href={posting} target="_blank" rel="noopener noreferrer" data-autofocus
