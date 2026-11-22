@@ -19,3 +19,15 @@ def expire_network_imports() -> int:
         removed = purge_expired(db)
     log.info("[network] removed %d expired import session(s)", removed)
     return removed
+
+
+@app.task(name="src.tasks.expire_inactive_network_data")
+def expire_inactive_network_data() -> int:
+    """Delete the imported contacts of accounts unused for NETWORK_INACTIVE_DAYS (90). Sends nothing."""
+    from src.core.database import SessionLocal
+    from src.jobify.network.retention import purge_inactive
+
+    with SessionLocal() as db:
+        removed = purge_inactive(db)
+    log.info("[network] removed the Network data of %d inactive account(s)", removed)
+    return removed

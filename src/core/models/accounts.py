@@ -30,6 +30,7 @@ class User(Base):
     subscription_status = Column(String(50), default="active")  # active, past_due, canceled
     current_period_end = Column(DateTime, nullable=True)
     analytics_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    last_active_at = Column(DateTime, nullable=True)   # stamped at most daily on sign-in; Network retention reads it
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

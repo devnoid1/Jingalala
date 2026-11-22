@@ -149,6 +149,7 @@ class Settings(BaseSettings):
     max_request_bytes: int = 2_000_000           # body cap; inbound email gets max_inbound_email_bytes
     network_enabled: bool = False
     network_max_contacts: int = 50_000             # saved contacts per account (owner's decision, 22 Nov 2026)
+    network_inactive_days: int = 90                # imported contacts are deleted after this long without sign-in (0 = never)
     max_inbound_email_bytes: int = 25_000_000
     legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Supabase Auth is the login)
     legacy_routes_enabled: bool = False          # production: non-product (legacy main.py) routes for non-admins
