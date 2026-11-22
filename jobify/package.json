@@ -8,31 +8,37 @@
   },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && npm run prerender",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "check": "npm run typecheck && npm run build",
-    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+    "test": "node --test scripts/help-widget.test.mjs scripts/portfolio-view.test.mjs scripts/referral.test.mjs scripts/stale-chunk.test.mjs scripts/auth-flow.test.mjs",
+    "check": "npm run typecheck && npm test && npm run build && node scripts/check-compliance.mjs",
+    "clean": "node -e \"for (const d of ['dist','dist-ssr']) require('fs').rmSync(d,{recursive:true,force:true})\"",
+    "prerender": "vite build --ssr src/prerender.jsx --outDir dist-ssr && node scripts/prerender.mjs",
+    "compliance": "node scripts/check-compliance.mjs --strict"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
-    "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-react": "^6.3.0",
     "clsx": "^2.1.1",
+    "gsap": "3.15.0",
     "lucide-react": "^0.577.0",
     "motion": "^14.14.0",
+    "posthog-js": "^1.451.3",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.5",
     "tailwind-merge": "^3.7.0",
-    "vite": "^8.3.8"
+    "three": "0.186.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
   }
 }

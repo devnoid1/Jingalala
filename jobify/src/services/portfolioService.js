@@ -16,6 +16,23 @@ import { api, isLive } from "../lib/apiClient.js";
  */
 const TAKEN = ["admin", "jobify", "jingalala", "demo", "test"];
 
+/**
+ * The address a published portfolio is reachable at. Live: the hosted page on this site, /p/<username> (components/
+ * PortfolioPublicPage.jsx). /demo: a labelled sample, nothing is hosted.
+ */
+const siteOrigin = () => (typeof window !== "undefined" && window.location?.origin) || "https://jingalala.work";
+const publicUrl = (username) => (isLive() ? `${siteOrigin()}/p/${username}` : `https://${username}.jingalala.example`);
+
+/** The published snapshot of one portfolio for a visitor (no sign-in needed): the data, or null when there is none (404). */
+async function getPublic(username) {
+  try {
+    return await api(`/portfolio/${encodeURIComponent(username)}`);
+  } catch (e) {
+    if (e?.status === 404) return null;
+    throw e;
+  }
+}
+
 const mock = {
   async get() {
     return readStore("portfolio", PORTFOLIO);
@@ -75,6 +92,8 @@ const live = {
 const impl = () => (isLive() ? live : mock);
 
 export const portfolioService = {
+  publicUrl,
+  getPublic,
   isLive: () => isLive(),
   get: () => impl().get(),
   saveDraft: (p) => impl().saveDraft(p),

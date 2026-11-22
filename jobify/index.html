@@ -3,23 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F7F7F2" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Jingalala - Job Search & Application Management</title>
     <meta name="description" content="Discover opportunities, track applications, and manage your job search in one focused workspace." />
     <meta property="og:title" content="Jingalala - Job Search & Application Management" />
     <meta property="og:description" content="Discover opportunities, track applications, and manage your job search in one focused workspace." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://jingalala.work/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Non-blocking: the page paints in the fallback font and swaps when these arrive (display=swap). The width axis is
-         dropped (it is never used) and the weight range narrowed, which shrinks the font files. -->
-    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=DM+Sans:opsz,wght@9..40,300..700&display=swap" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=DM+Sans:opsz,wght@9..40,300..700&display=swap" /></noscript>
+    <meta name="twitter:image" content="https://jingalala.work/og-image.png" />
+    <!-- Fonts are self-hosted (public/fonts, latin subset, font-display: swap; @font-face lives in src/styles/globals.css).
+         Preloaded: the display face (every heading) and Poppins 400/500 (body, buttons). Poppins 600 loads when first used. -->
+    <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/poppins-500-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       document.documentElement.classList.add('js');
     </script>
   </head>
-  <body class="bg-[#FFFFFF] text-[#161616] antialiased selection:bg-[#EAEAEA] selection:text-[#161616]">
+  <body class="bg-cream text-ink antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

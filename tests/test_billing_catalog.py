@@ -56,14 +56,17 @@ def client(billing_db):
 
 
 def _jobify_plans() -> dict:
-    """Parse id/monthly/yearly/credits for each plan out of jobify/src/data/plans.js."""
+    """Parse id/monthly/yearly/credits/intro for each plan out of jobify/src/data/plans.js (RAW_PLANS)."""
     import pathlib
 
     src = (pathlib.Path(__file__).resolve().parents[1] / "jobify" / "src" / "data" / "plans.js").read_text(encoding="utf-8")
+    raw = src[src.index("const RAW_PLANS = ["):src.index("export const PLANS")]
     plans = {}
-    for block in re.findall(r"\{[^{}]*?id: \"(\w+)\"(.*?)cta:", src, re.S):
-        plan_id, body = block
-        nums = {k: int(re.search(rf"\b{k}: (\d+)", body).group(1)) for k in ("monthly", "yearly", "credits")}
+    for chunk in re.split(r'\n  \{\n    id: "', raw)[1:]:
+        plan_id = chunk.split('"', 1)[0]
+        nums = {k: int(re.search(rf"\b{k}: (\d+)", chunk).group(1)) for k in ("monthly", "yearly", "credits")}
+        intro = re.search(r"intro: \{ amount: (\d+), days: (\d+), credits: (\d+) \}", chunk)
+        nums.update(intro_amount=int(intro.group(1)), intro_days=int(intro.group(2)), intro_credits=int(intro.group(3)))
         plans[plan_id] = nums
     assert plans, "could not parse plans.js"
     return plans
@@ -83,18 +86,17 @@ def test_public_billing_catalog_structure(client):
     assert "plans" in data
     assert "credit_packs" in data
     assert data["supported_currencies"] == ["USD", "INR"]
-    assert data["intervals"] == ["month", "year"]
+    assert data["intervals"] == ["month", "year", "once"]      # once = one month, no autopay
 
-    # Served catalog == Jobify jobify/src/data/plans.js (the frontend is the pricing spec). "free" is the
-    # no-subscription state: not sold, so not served; its credits are the backend's signup grant.
+    # Served catalog == Jobify jobify/src/data/plans.js (the frontend is the pricing spec). There is no free plan:
+    # Basic and Pro are the only plans, and "free" is just the marker for an account without one.
     served = {p["id"]: p for p in data["plans"]}
-    sold = {k: v for k, v in JOBIFY_PLANS.items() if k != "free"}
-    assert served.keys() == sold.keys() == {"pro"}
-    for plan_id, expected in sold.items():
-        for field in ("monthly", "yearly", "credits"):
+    assert served.keys() == JOBIFY_PLANS.keys() == {"basic", "pro"}
+    for plan_id, expected in JOBIFY_PLANS.items():
+        for field in ("monthly", "yearly", "credits", "intro_amount", "intro_days", "intro_credits"):
             assert served[plan_id][field] == expected[field], (plan_id, field)
-    assert served["pro"]["monthly"] == 4 and served["pro"]["yearly"] == 40
-    assert JOBIFY_PLANS["free"]["credits"] == settings.default_signup_credits
+    assert (served["basic"]["monthly"], served["basic"]["yearly"]) == (5, 50)
+    assert (served["pro"]["monthly"], served["pro"]["yearly"]) == (8, 80)
 
     pack = {p["id"]: p for p in data["credit_packs"]}["pack_100"]
     assert pack["price_usd"] == 1 and pack["credits"] == 100
@@ -152,12 +154,12 @@ def test_create_checkout_session_pro_and_aliases(client, billing_db):
     assert data_pro["provider"] == "dodo"
     assert "target=pro" in data_pro["checkout_url"]
 
-    # Basic and Starter were retired: reject them. Never remap silently (the buyer would be charged
-    # for a plan they did not pick).
-    for retired in ("basic", "starter"):
-        res = client.post("/api/billing/create-checkout-session", json={"target": retired}, headers=headers)
-        assert res.status_code == 400, retired
-        assert "no longer offered" in res.json()["detail"]
+    # Starter was retired: reject it. Never remap silently (the buyer would be charged for a plan they did not pick).
+    res = client.post("/api/billing/create-checkout-session", json={"target": "starter"}, headers=headers)
+    assert res.status_code == 400 and "no longer offered" in res.json()["detail"]
+
+    # Basic is a real plan again
+    assert client.post("/api/billing/create-checkout-session", json={"target": "basic"}, headers=headers).status_code == 200
 
     # Yearly interval accepted; unknown interval rejected
     assert client.post("/api/billing/create-checkout-session", json={"target": "pro", "interval": "year"},

@@ -1,139 +1,288 @@
+/* Hallmark · shape: kept (the project's own routes) · genre: modern-minimal · theme: brand (Paper & Moss, kept) · redesign: full
+ * paper: oklch(0.975 0.007 107) · accent: oklch(0.485 0.116 129) · display: Bricolage Grotesque · body: Poppins · hero: Stage, cut at the fold · nav: floating pill, kept · footer: link columns over a giant wordmark, kept · signature: the real job board running off the first screen, then the six-stage tour of the real demo screens
+ * axes: light/grotesk-sans/chromatic-green · posture: Stage · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, the Prepare capture is the empty resume workspace because the demo has no seeded resume report; it shows the real entry screen rather than a drawn one */
+/* Hallmark · waive 48 · portfolio.css and ResumeDocument.jsx are separate surfaces by design: a candidate's published page has its own theme and the printable resume is paper, so neither takes the product tokens (docs/design-system/README.md section 13) */
+/* Hallmark · waive 58 · the FAQ, support, pricing, contact and legal pages carry payment-gateway-reviewed copy that must stay verbatim; their word counts are the content, not decoration */
+/* Hallmark · waive 49b · long in-prose policy links ("Read the Refund & Cancellation Policy") wrap inside a sentence; footer and button labels do not */
+/* Hallmark · waive 44a · standalone text pages (about, support, contact, legal, sign-in) open on a title block and then content, not a full-screen hero */
+/* Hallmark · waive 44d · /pricing opens on the two plan cards, which stand about 720px tall; the comparison is the page, so its first section cannot be shorter than the cards */
+/* Hallmark · waive 56 · .pf-nav (a candidate's published page) and .nav-shell (the marketing site) never render on the same page */
+/* Hallmark · waive 77 · sign-in and contact are single-purpose screens, not landing pages */
+/* Hallmark · dismissed 70 · the contact form hands the message to the visitor's own mail app and says so beside the button; it prints no success state */
+/* Hallmark · dismissed 62 · the six tour panels share one grid cell and the five inactive ones are visibility:hidden by design (a tab pattern, so the section never changes height); the hidden state is scoped under .js, so with scripting off all six panels show */
+/* Hallmark · reworded Contact form: the three inline onChange handlers became one set(field) helper with the same behaviour, the error banner became per-field messages, "Send Message" became "Open in my email app" because the form only opens the visitor's mail app; Jobs "Retry" became "Try again" */
+/* Hallmark · dropped #features, EverythingYouNeed, HoverCard, AnimatedTabs (onTabChange, handleKeyDown), the 30-days Ghosted line moved into the Track stage · the features section was folded into the six-stage tour (nav "Features" is now "How it works" and still lands on #how-it-works); the two ui components were unused */
+/*
+ * Jingalala design tokens: ONE system for the whole product (marketing site, legal pages, signed-in app).
+ *
+ * Direction ("Paper & Moss"): warm paper, near-black green ink, one moss green for action, a lime for emphasis bands, a deep
+ * forest green for dark bands, pill-shaped controls, soft hairline cards. The art direction is taken from granola.ai (its
+ * paper-and-olive palette, oversized friendly headlines, pill buttons, window-framed product shots); the values below are
+ * Jingalala's own and every text/background pair was measured for contrast (docs/design-system/README.md).
+ *
+ * Type: Bricolage Grotesque for display, Poppins for everything else. Both are self-hosted (public/fonts, latin subset).
+ *
+ * Tailwind 4 turns every --color-* below into bg-/text-/border-/ring-/from- utilities (bg-cream, text-ink, border-line,
+ * bg-brand ...). Use those names in components; a raw #hex in a component is a bug. Token NAMES are stable across the
+ * redesign (cream = paper, brand = the action green, forest = the dark band), so existing markup keeps working.
+ */
+
+/* ---- Fonts (self-hosted, latin subset, swap). Preloaded in index.html. ---------------------------------------------- */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/poppins-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/poppins-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/poppins-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Metric-matched fallbacks: the page lays out almost identically before the web fonts arrive, so the swap shifts nothing. */
+@font-face { font-family: "Poppins Fallback"; src: local("Arial"); size-adjust: 112%; ascent-override: 93%; descent-override: 31%; line-gap-override: 8%; }
+@font-face { font-family: "Bricolage Fallback"; src: local("Arial"); size-adjust: 103%; ascent-override: 92%; descent-override: 24%; line-gap-override: 0%; }
+
+@theme {
+  /* Surfaces */
+  --color-cream: #F7F7F2;        /* warm paper: the page */
+  --color-cream-2: #EEEEE5;      /* inputs, chips, hover fills, quiet bands */
+  --color-paper: #FFFFFF;        /* cards that sit on paper */
+  /* Ink (text) */
+  --color-ink: #20241F;          /* headings, primary text */
+  --color-ink-2: #3E443B;        /* body text */
+  --color-muted: #5F655B;        /* secondary text (>= 5.1:1 on paper, white, cream-2, pale) */
+  --color-faint: #8F958A;        /* placeholders, disabled, decoration only (never real text) */
+  /* Hairlines */
+  --color-line: #E2E3D8;
+  --color-line-soft: #ECECE3;
+  --color-line-strong: #C9CCBB;
+
+  /* Brand green: the one action colour. white on brand 6.2:1, on brand-hover 8.4:1 */
+  --color-brand: #4A6B17;
+  --color-brand-hover: #3A5512;
+  --color-brand-deep: #2F4510;   /* green as TEXT on paper / pale / leaf (9.9:1 on paper) */
+  --color-brand-tint: #E4EDC9;   /* soft green fill, selection */
+  --color-brand-50: #F3F7E6;
+  --color-brand-100: #E4EDC9;
+  --color-brand-200: #CFE0A3;
+  --color-brand-300: #B9D25A;    /* = leaf: accent on dark bands */
+  --color-brand-400: #8CAB36;
+  --color-brand-500: #4A6B17;    /* = brand */
+  --color-brand-600: #416014;
+  --color-brand-700: #3A5512;    /* = brand-hover */
+  --color-brand-800: #2F4510;    /* = brand-deep */
+  --color-brand-900: #223209;
+
+  /* Leaf: the lime that carries emphasis (stage behind a product window, final call to action, marker highlight) */
+  --color-leaf: #B9D25A;         /* ink on leaf 9.3:1 */
+  --color-leaf-soft: #EAF1C8;
+  /* Pale green: check circles, tinted chips and icon tiles */
+  --color-pale: #E5F0E2;
+
+  /* Forest: dark bands and raised dark surfaces. paper on forest 11.0:1, leaf on forest 7.0:1 */
+  --color-forest: #173F2A;
+  --color-forest-2: #1F5036;
+  --color-forest-3: #112E1F;
+  --color-forest-4: #194A33;
+  --color-forest-50: #E7F0EA;
+  --color-forest-100: #D0E2D6;
+  --color-forest-200: #A5C8B1;
+  --color-forest-300: #6FA687;
+  --color-forest-400: #3C7F58;
+
+  /* Pastel pairs (tags, small labels): -soft is the fill, -deep the text on it */
+  --color-sun: #F2C94C;
+  --color-sun-soft: #FBF1D2;
+  --color-sun-deep: #6F5200;     /* 6.5:1 on sun-soft */
+  --color-lilac: #DCD3F0;
+  --color-lilac-soft: #F1EDFA;
+  --color-lilac-deep: #54398F;
+  --color-sky: #BFDDF2;
+  --color-sky-soft: #E8F3FB;
+  --color-sky-deep: #1D5F8F;
+
+  /* Status: always a -soft fill with a -deep text, and always paired with an icon or words */
+  --color-success: #2F7D32;
+  --color-success-soft: #E4F2E5;
+  --color-success-deep: #1F5E26;
+  --color-warning: #B7791F;      /* graphics only (rings, bars): 3.6:1 on white. Text uses warning-deep */
+  --color-warning-soft: #FBF1D9;
+  --color-warning-deep: #7A5200;
+  --color-danger-soft: #FCE8E6;
+  --color-danger-deep: #B42318;
+  --color-info-soft: #E8F1FB;
+  --color-info-deep: #1D5FA0;
+
+  /* Type */
+  --font-display: "Bricolage Grotesque", "Bricolage Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-sans: "Poppins", "Poppins Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  /* No third family: anything still marked font-mono renders in Poppins (numerals are tabular, see .font-mono below). */
+  --font-mono: "Poppins", "Poppins Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  /* Type scale: ten sizes for ALL interface text (site and app). Use these names, never text-[13.5px]. Plain sizes with no
+     line-height of their own, so a heading or paragraph keeps the line height it inherits or sets with leading-*.
+     Display headings keep the fluid classes below (.text-hero-h1 ...). */
+  --text-caption: 12px;          /* counts, badges, field labels, meta, table headers */
+  --text-small: 13px;            /* secondary text, compact controls, captions */
+  --text-ui: 14px;               /* default interface text: nav, inputs, buttons, table cells */
+  --text-body: 15px;             /* running copy in cards and lists */
+  --text-body-lg: 16px;          /* longer reading text, large buttons */
+  --text-lead: 18px;             /* lead paragraphs, small display titles */
+  --text-title: 20px;            /* card and dialog titles */
+  --text-heading: 24px;          /* section headings inside a page, big figures */
+  --text-figure: 28px;           /* page titles in the app, plan names */
+  --text-display: 40px;          /* prices and one-line statements */
+
+  /* Radius: ONE scale for the site and the app. md = small inner parts, lg = every control (buttons, inputs, selects, tabs),
+     xl = cards, 2xl = dialogs, sheets and the product frame, 3xl = the marketing stage panel only. Pills (9999px / rounded-full)
+     are for status badges, tags, chips, progress bars, switches, dots and avatars, plus the two floating capsules (top nav, mobile bar). */
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 32px;
+
+  /* Elevation: soft and low; depth mostly comes from hairlines */
+  --shadow-subtle: 0 1px 2px rgba(32, 36, 31, 0.04), 0 12px 28px -10px rgba(32, 36, 31, 0.09);
+  --shadow-lift: 0 2px 4px rgba(32, 36, 31, 0.04), 0 24px 48px -16px rgba(32, 36, 31, 0.16);
+}
+
 :root {
-  --bg: #FFFFFF;
-  --bg-secondary: #F7F7F7;
-  --surface: #F2F2F2;
-  --surface-tint: #FAFAFA;
-  --ink: #161616;
-  --ink-2: #626262;
-  --ink-3: #888888;
-  --border: #E8E8E8;
-  --border-light: #F0F0F0;
-  --btn: #141414;
-  --btn-hover: #262626;
-  --subtle-accent: #EDEDED;
-  --status-success: #238636;
-  --status-warning: #D99A22;
-  --status-error: #D94B4B;
-  --status-info: #0969DA;
+  /* Layout */
+  --container: 1200px;           /* max content width */
+  --measure: 66ch;               /* max reading width for paragraphs */
+  --gutter: clamp(20px, 4vw, 40px);
+  --section-y: clamp(72px, 9vw, 120px);
+
+  /* Legacy aliases (older markup reads these); same values as the tokens above */
+  --bg: #F7F7F2;
+  --bg-secondary: #EEEEE5;
+  --surface: #EEEEE5;
+  --surface-tint: #F7F7F2;
+  --ink: #20241F;
+  --ink-2: #5F655B;
+  --ink-3: #5F655B;
+  --border: #E2E3D8;
+  --border-light: #ECECE3;
+  --btn: #4A6B17;
+  --btn-hover: #3A5512;
+  --subtle-accent: #ECECE3;
+  --status-success: #2F7D32;
+  --status-warning: #B7791F;
+  --status-error: #B42318;
+  --status-info: #1D5FA0;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scroll-padding-top: 96px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   overflow-x: clip;
-  background-color: var(--bg);
-  color: var(--ink);
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typography styles */
+/* ---- Typography --------------------------------------------------------------------------------------------------- */
+/* Headings: Bricolage Grotesque, 600, tight tracking, balanced lines. Unlayered on purpose so it wins over any stray
+   font-bold / font-normal that older markup still carries. */
 .font-display {
-  font-family: 'Bricolage Grotesque', sans-serif;
+  font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   text-wrap: balance;
+  font-optical-sizing: auto;
 }
+.font-body { font-family: var(--font-sans); text-wrap: pretty; }
+/* Poppins numerals line up in tables and prices. */
+.font-mono, .tnum { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 
-.font-body {
-  font-family: 'DM Sans', sans-serif;
-  text-wrap: pretty;
+/* Fluid display scale */
+.text-hero-h1    { font-size: clamp(2.5rem, 1.5rem + 3.7vw, 4.5rem);   line-height: 1;    letter-spacing: -0.04em; }
+.text-section-h2 { font-size: clamp(2rem, 1.3rem + 2.8vw, 3.5rem);    line-height: 1.04; letter-spacing: -0.035em; }
+.text-title-h2   { font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem);  line-height: 1.08; letter-spacing: -0.03em; }
+.text-card-h3    { font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.65rem); line-height: 1.12; letter-spacing: -0.025em; }
+.wordmark-nav    { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.04em; }
+.wordmark-footer { font-size: clamp(2rem, 1.5rem + 1.8vw, 2.6rem); font-weight: 700; letter-spacing: -0.04em; }
+
+/* Highlighter: the one emphasis device (public pages and the product). A lime bar sits behind the lower part of the words. */
+.marker {
+  background-image: linear-gradient(transparent 62%, var(--color-leaf) 62% 94%, transparent 94%);
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  padding: 0 0.1em; margin-inline: -0.04em;
 }
+.on-dark .marker, .marker.on-dark { background-image: linear-gradient(transparent 62%, color-mix(in srgb, var(--color-leaf) 38%, transparent) 62% 94%, transparent 94%); }
 
-/* Fluid scale headings */
-.text-hero-h1 {
-  font-size: clamp(2.5rem, 1.8rem + 3.8vw, 4.25rem);
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-}
+/* ---- Elevation ---------------------------------------------------------------------------------------------------- */
+.shadow-app          { box-shadow: var(--shadow-lift), 0 0 0 1px color-mix(in srgb, var(--color-ink) 5%, transparent); }
+.shadow-subtle       { box-shadow: var(--shadow-subtle); }
+.shadow-card-hover   { box-shadow: var(--shadow-lift); }
 
-.text-section-h2 {
-  font-size: clamp(2rem, 1.4rem + 2.2vw, 2.75rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-}
+/* ---- Browser surfaces carry the brand --------------------------------------------------------------------------- */
+::selection { background: var(--color-leaf); color: var(--color-ink); }
+input, textarea { caret-color: var(--color-brand); }
 
-.text-card-h3 {
-  font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.45rem);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
-
-.wordmark-nav {
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.wordmark-footer {
-  font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.4rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-/* Subtle background dot pattern for hero flanks */
-.bg-halftone-left {
-  background-image: radial-gradient(#D5D5D5 1.2px, transparent 1.2px);
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse 55% 55% at 0% 40%, black 15%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse 55% 55% at 0% 40%, black 15%, transparent 70%);
-}
-
-.bg-halftone-right {
-  background-image: radial-gradient(#D5D5D5 1.2px, transparent 1.2px);
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse 55% 55% at 100% 40%, black 15%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse 55% 55% at 100% 40%, black 15%, transparent 70%);
-}
-
-/* Subtle card & dashboard shadows */
-.shadow-app {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 20px 40px -4px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06);
-}
-
-.shadow-subtle {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 10px 24px -3px rgba(0, 0, 0, 0.04);
-}
-
-.shadow-card-hover {
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08);
-}
-
-/* Focus visible */
+/* Focus: 2px brand green, 3px offset. Visible on paper, white, leaf and (via .on-dark) forest. */
 :focus-visible {
-  outline: 2px solid var(--ink) !important;
+  outline: 2px solid var(--color-brand) !important;
   outline-offset: 3px !important;
 }
+.on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--color-leaf) !important; }
 
-/* Progressive enhancement section reveal */
+html { scrollbar-color: var(--color-line-strong) var(--color-cream); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-cream); }
+::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 10px; border: 2px solid var(--color-cream); }
+::-webkit-scrollbar-thumb:hover { background: var(--color-faint); }
+
+/* ---- Motion ------------------------------------------------------------------------------------------------------- */
+/* Progressive-enhancement section reveal: content is visible without JS and under reduced motion. */
 .js .reveal-init {
   opacity: 0;
   transform: translateY(14px);
   transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1), transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: opacity, transform;
 }
-
-.js .reveal-active {
-  opacity: 1 !important;
-  transform: translateY(0px) !important;
-}
+.js .reveal-active { opacity: 1 !important; transform: translateY(0px) !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .js .reveal-init {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
+  html { scroll-behavior: auto; }
+  .js .reveal-init { opacity: 1 !important; transform: none !important; transition: none !important; }
 }
 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

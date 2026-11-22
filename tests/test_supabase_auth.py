@@ -48,8 +48,8 @@ def test_a_valid_token_creates_the_user_once_with_welcome_credits(client, db_ses
     again = me(client, h)
     assert again.json()["id"] == r.json()["id"]
     user = db_session.query(User).one()
-    assert user.auth_user_id == "sb-1" and user.credits_balance == settings.default_signup_credits
-    assert db_session.query(CreditTransaction).filter_by(user_id=user.id, action="welcome_bonus").count() == 1
+    assert user.auth_user_id == "sb-1" and user.credits_balance == settings.welcome_credits
+    assert db_session.query(CreditTransaction).filter_by(user_id=user.id, action="welcome_credits").count() == 1
 
 
 def test_the_display_name_comes_from_the_token(client, db_session, supabase_auth):
@@ -212,7 +212,8 @@ def _prod(**over):
     base = dict(database_url="postgresql://x", multi_tenant_enabled=True, allow_dev_auth_tokens=False, seed_dev_admin=False,
                 supabase_url=None,
                 token_encryption_key="k", cors_origins="https://jingalala.work", frontend_url="https://jingalala.work",
-                auto_send_emails=False, billing_provider="dodo", dodo_payments_webhook_secret="s", inbox_domain=None)
+                auto_send_emails=False, billing_provider="dodo", dodo_payments_webhook_secret="s", inbox_domain=None,
+                dodo_payments_api_key="dodo_live_x.y", dodo_payments_environment="live_mode")
     base.update(over)
     return SimpleNamespace(**base)
 

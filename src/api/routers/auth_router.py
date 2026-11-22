@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from src.config import settings
+from src.core.analytics import capture
 from src.database import get_db
 from src.models import (
     CreditTransaction,
@@ -20,7 +21,7 @@ from src.models import (
 )
 from src.auth.crypto import hash_password, verify_password
 from src.auth.jwt_handler import create_access_token
-from src.auth.dependencies import get_current_user, require_admin
+from src.auth.dependencies import _identify_posthog_user, get_current_user, require_admin
 from src.services.credit_service import add_credits, get_credit_history
 
 log = logging.getLogger(__name__)
@@ -63,6 +64,10 @@ class TopupRequest(BaseModel):
     amount: int = Field(..., gt=0, le=1000, description="Amount of credits to add")
 
 
+class AnalyticsPreferenceRequest(BaseModel):
+    enabled: bool
+
+
 # --- Endpoints ---
 
 def legacy_password_auth_guard() -> None:
@@ -94,7 +99,7 @@ def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
             detail="An account with this email already exists",
         )
     
-    initial_credits = settings.default_signup_credits
+    initial_credits = settings.signup_credits   # 0 in production: no free plan
     new_user = User(
         email=clean_email,
         hashed_password=hash_password(req.password),
@@ -119,6 +124,8 @@ def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
+    _identify_posthog_user(new_user)
+    capture("user_registered")
     token = create_access_token(data={"sub": str(new_user.id), "email": new_user.email})
     return AuthResponse(
         access_token=token,
@@ -159,6 +166,8 @@ def login_user(req: LoginRequest, db: Session = Depends(get_db)):
             detail="Default credentials are disabled. Set a new password for this account.",
         )
 
+    _identify_posthog_user(user)
+    capture("user_logged_in")
     token = create_access_token(data={"sub": str(user.id), "email": user.email})
     return AuthResponse(
         access_token=token,
@@ -173,6 +182,22 @@ def get_current_user_profile(user: User = Depends(get_current_user)):
     Get the authenticated user's current profile, subscription tier, and credit balance.
     """
     return UserResponse.model_validate(user)
+
+
+@router.get("/analytics-preference")
+def get_analytics_preference(user: User = Depends(get_current_user)):
+    return {"enabled": user.analytics_enabled}
+
+
+@router.put("/analytics-preference")
+def update_analytics_preference(
+    req: AnalyticsPreferenceRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user.analytics_enabled = req.enabled
+    db.commit()
+    return {"enabled": user.analytics_enabled}
 
 
 class DeleteAccountRequest(BaseModel):

@@ -36,6 +36,10 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      - key: POSTHOG_PROJECT_TOKEN
+        sync: false
+      - key: POSTHOG_HOST
+        value: https://us.i.posthog.com
       - key: FRONTEND_URL
         value: https://job-finder-api.onrender.com
 
@@ -81,6 +85,10 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: POSTHOG_PROJECT_TOKEN
+        sync: false
+      - key: POSTHOG_HOST
+        value: https://us.i.posthog.com
 
   # ── Celery beat: the scheduler. EXACTLY ONE instance, or every job runs twice ──
   # It only enqueues tasks (no DB or scraping), so the smallest plan is enough. The

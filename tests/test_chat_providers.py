@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from src.config import settings
-from src.jobify.services import chat_providers as cp
+from src.jobify.chat import providers as cp
 
 
 def _sse(*chunks, done=True):
@@ -156,3 +156,39 @@ def test_reasoning_setting(monkeypatch):
     monkeypatch.setattr(settings, "chat_reasoning", True)
     p = cp.get_chat_provider()
     assert "reasoning_effort" not in p.extra_body and p.max_tokens == settings.chat_reasoning_max_tokens
+
+
+# --- AI observability: every streamed call is reported once, and reporting never changes the stream --------------------
+
+@pytest.fixture
+def reported(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cp, "capture_generation", lambda **kw: calls.append(kw))
+    return calls
+
+
+def test_completed_stream_is_reported_with_text_usage_and_timing(reported):
+    body = _sse(_delta("Hel"), _delta("lo"), {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 2}})
+    p = _provider(lambda r: httpx.Response(200, content=body), name="ollama")
+    assert "".join(_collect(p)) == "Hello"
+    (call,) = reported
+    assert call["provider"] == "ollama" and call["model"] == "m" and call["stream"] is True
+    assert call["output"] == "Hello" and call["http_status"] == 200 and call["error"] is None
+    assert call["input_tokens"] == 7 and call["output_tokens"] == 2
+    assert call["time_to_first_token_s"] is not None and call["latency_s"] >= call["time_to_first_token_s"]
+
+
+def test_failed_call_is_reported_with_its_error(reported):
+    p = _provider(lambda r: httpx.Response(429))
+    with pytest.raises(cp.ChatProviderError):
+        _collect(p)
+    (call,) = reported
+    assert call["http_status"] == 429 and call["output"] == "" and call["time_to_first_token_s"] is None
+    assert "busy" in call["error"]
+
+
+def test_hidden_reasoning_is_never_reported_as_output(reported):
+    p = _provider(lambda r: httpx.Response(200, content=_sse(_delta("<think>secret plan</think>Answer"))))
+    assert "".join(_collect(p)) == "Answer"
+    assert reported[0]["output"] == "Answer"
+

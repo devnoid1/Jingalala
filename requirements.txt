@@ -23,10 +23,10 @@ tenacity==8.2.3
 pypdf>=7.1.0
 pypdf==7.1.0  # successor of PyPDF2 (unmaintained, PYSEC-2026-1835)
 pdfplumber==0.11.10
-reportlab==4.0.7
+reportlab==5.1.0
 
 # AI providers
-google-genai==2.34.0
+google-genai==3.2.0
 
 # Google services (Gmail sync, Sheets export)
 google-api-python-client==2.202.0
@@ -66,3 +66,8 @@ svix==2.10.0
 
 # Observability (active when SENTRY_DSN is set; src/observability.py)
 sentry-sdk[fastapi,celery]==2.75.0
+posthog>=7.69.0,<8
+# PostHog Logs OTLP export (active when PostHog is configured)
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp

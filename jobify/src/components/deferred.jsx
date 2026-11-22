@@ -3,9 +3,9 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 /**
  * A page section whose code and render work wait until it matters.
  *
- *   const Pricing = deferred(() => import("./Pricing.jsx"), { id: "pricing", minHeight: 1100, order: 3 });
+ *   const Faq = deferred(() => import("./FAQ.jsx"), { id: "faq", minHeight: 1100, order: 3 });
  *
- * The section is a placeholder of its real height (so nothing shifts and in-page links like /#pricing still land in
+ * The section is a placeholder of its real height (so nothing shifts and in-page links like /#faq still land in
  * the right place, because the placeholder carries the same id) until the FIRST of:
  *   - it is within ~1.5 screens of the viewport (IntersectionObserver),
  *   - the URL hash points at it,
@@ -18,7 +18,9 @@ export function deferred(importer, { id, minHeight, order = 0 }) {
   const Section = lazy(importer);
 
   return function DeferredSection() {
-    const [go, setGo] = useState(false);
+    // import.meta.env.SSR is true only in the build step that pre-renders pages to static HTML (scripts/prerender.mjs):
+    // there every section renders for real so crawlers read it. In the browser it is false and nothing changes.
+    const [go, setGo] = useState(import.meta.env.SSR === true);
     const holder = useRef(null);
 
     useEffect(() => {

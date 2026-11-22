@@ -11,48 +11,46 @@ import hmac
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.config import settings
 from src.models import CreditTransaction, PaymentEvent, User
+from src.services import plan_catalog
 from src.services.credit_service import add_credits
+# The catalog is pure data in plan_catalog.py (mirrors jobify/src/data/plans.js). Re-exported here: tests and routers import
+# these names from billing_service.
+from src.services.plan_catalog import (  # noqa: F401
+    FREE_TIER,
+    INTERVALS,
+    LEGACY_TIERS,
+    PASS_DAYS,
+    PLANS,
+    RETIRED_TARGETS,
+    credits_for,
+    is_intro_payment,
+    normalize_target,
+    plan_price_usd,
+)
 
 log = logging.getLogger(__name__)
 
-# Plan catalog = Jobify's jobify/src/data/plans.js (CLAUDE.md section 9: the frontend is the
-# spec). The server is what charges and grants, so these values are authoritative; keep the
-# two files in sync. "free" is the no-subscription state (signup credits), not a sold plan.
-FREE_TIER = "free"
 
-PLANS: Dict[str, Dict[str, Any]] = {
-    # The only paid plan. "free" (signup credits) is the no-subscription state, not a sold plan.
-    # Basic was retired (2026-11-10): two prices only, Free and Pro.
-    "pro": {
-        "id": "pro",
-        "name": "Pro",
-        "description": "Everything you need to run a focused job search, with room to do more outreach.",
-        "monthly": 4,
-        "yearly": 40,
-        "list_monthly": 20,
-        "badge": "80% off",
-        "credits": 1500,  # per month
-        "features": ["1,500 AI credits every month", "Track every application on one board",
-                     "Resume and portfolio builder", "Company dossiers",
-                     "Cold email drafts to startup founders", "Outreach to HR teams at larger companies"],
-        "limits": [],
-    },
-}
+def _http():
+    """An HTTP client for the payment provider. httpx is imported here, on the first checkout, not at start-up:
+    it costs ~0.5 s and every API cold start (every page after a quiet spell) would pay for it."""
+    import httpx
 
-# Retired tier names that may still sit on old users/links. Display only (get_plans_catalog); they are
-# NOT accepted as a checkout target any more (create_checkout_session rejects them with a 400).
-LEGACY_TIERS = {"starter": "pro", "basic": "pro", "unlimited": "pro"}
-RETIRED_TARGETS = {"starter", "basic"}
+    return httpx.Client(timeout=15.0)
+
+# Plans: src/services/plan_catalog.py. There is no free plan: FREE_TIER is only the "no plan" marker.
+# Recorded with every real checkout (Dodo payment metadata) as proof the customer accepted the no-refund policy.
+# Keep equal to POLICY.policyVersion in jobify/src/data/business.js.
+NO_REFUND_POLICY_VERSION = "no-refunds-v1"
 
 CREDIT_PACKS: Dict[str, Dict[str, Any]] = {
     "pack_100": {
@@ -65,46 +63,42 @@ CREDIT_PACKS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-INTERVALS = ("month", "year")
-
-
-def normalize_target(target: Optional[str]) -> str:
-    t = (target or "").strip().lower()
-    return LEGACY_TIERS.get(t, t)
-
-
-def plan_price_usd(plan_id: str, interval: str) -> int:
-    plan = PLANS[plan_id]
-    return plan["yearly"] if interval == "year" else plan["monthly"]
-
-
-def credits_for(plan_id: str, interval: str = "month") -> int:
-    """Plan credits are monthly; a yearly purchase grants twelve months of credits."""
-    return PLANS[plan_id]["credits"] * (12 if interval == "year" else 1)
-
 
 def dodo_product_id(plan_id: str, interval: str) -> Optional[str]:
     """Dodo product id (dashboard -> Products) for a plan + interval; None when not configured."""
-    if plan_id != "pro":
-        return None
-    return settings.dodo_product_pro_yearly if interval == "year" else settings.dodo_product_pro_monthly
+    return plan_catalog.dodo_product_id(settings, plan_id, interval)
 
 
 def apply_purchase(db: Session, user: User, target: str, kind: str, interval: str = "month",
-                   reference_id: Optional[str] = None, provider: str = "") -> Dict[str, Any]:
+                   reference_id: Optional[str] = None, provider: str = "", intro: bool = False) -> Dict[str, Any]:
     """Grant what a verified payment bought. The one place plans/credits are granted
     (Stripe and Dodo webhooks both call it). Callers must have verified the signature."""
     target = normalize_target(target)
     interval = interval if interval in INTERVALS else "month"
     if kind == "subscription" and target in PLANS:
-        granted = credits_for(target, interval)
+        granted = credits_for(target, interval, intro=intro)
         user.subscription_tier = target
         user.subscription_status = "active"
         add_credits(db=db, user_id=user.id, amount=granted, action="subscription_activated",
                     reference_id=reference_id,
-                    notes=f"{provider} {PLANS[target]['name']} ({interval}) +{granted} credits".strip())
+                    notes=f"{provider} {PLANS[target]['name']} ({'intro, ' if intro else ''}{interval}) +{granted} credits".strip())
         db.commit()
-        return {"status": "success", "action": "subscription_activated", "tier": target, "credits": granted}
+        return {"status": "success", "action": "subscription_activated", "tier": target, "credits": granted, "intro": bool(intro)}
+    if kind == "one_time" and target in PLANS:
+        # One month, no autopay: the monthly allowance and PASS_DAYS of access, extended (never shortened) by another one.
+        # Status "one_time" + current_period_end is what /me/subscription reads; no subscription.* event touches it.
+        now = datetime.utcnow()
+        running = (user.subscription_status or "").lower() == "one_time" and user.current_period_end and user.current_period_end > now
+        user.subscription_tier = target
+        user.subscription_status = "one_time"
+        user.current_period_end = (user.current_period_end if running else now) + timedelta(days=PASS_DAYS)
+        granted = credits_for(target, "once")
+        add_credits(db=db, user_id=user.id, amount=granted, action="one_time_month",
+                    reference_id=reference_id,
+                    notes=f"{provider} {PLANS[target]['name']} (1 month, no autopay) +{granted} credits".strip())
+        db.commit()
+        return {"status": "success", "action": "one_time_month", "tier": target, "credits": granted,
+                "until": user.current_period_end.isoformat()}
     if kind == "topup" and target in CREDIT_PACKS:
         granted = CREDIT_PACKS[target]["credits"]
         add_credits(db=db, user_id=user.id, amount=granted, action="credit_pack_topup",
@@ -116,14 +110,15 @@ def apply_purchase(db: Session, user: User, target: str, kind: str, interval: st
 
 
 def claim_payment_event(db: Session, provider: str, event_key: str, event_type: str,
-                        user_id: Optional[int] = None) -> bool:
+                        user_id: Optional[int] = None, amount_usd_cents: Optional[int] = None) -> bool:
     """Record that `event_key` has been handled. False means it already was (retry or duplicate event).
 
     The row is flushed, not committed: the caller's grant commits it in the same transaction, so a
     grant and its record succeed or fail together. A concurrent duplicate loses on the unique index.
     """
     try:
-        db.add(PaymentEvent(provider=provider, event_key=event_key[:255], event_type=event_type[:100], user_id=user_id))
+        db.add(PaymentEvent(provider=provider, event_key=event_key[:255], event_type=event_type[:100], user_id=user_id,
+                            amount_usd_cents=amount_usd_cents))
         db.flush()
         return True
     except IntegrityError:
@@ -155,12 +150,61 @@ def _find_dodo_user(db: Session, data: Dict[str, Any]) -> Optional[User]:
     return None
 
 
+def _event_product_id(data: Dict[str, Any]) -> Optional[str]:
+    """The Dodo product an event is about: subscription events carry `product_id`, payments a product cart."""
+    product_id = data.get("product_id")
+    if product_id:
+        return str(product_id)
+    cart = data.get("product_cart")
+    if isinstance(cart, list) and cart and isinstance(cart[0], dict) and cart[0].get("product_id"):
+        return str(cart[0]["product_id"])
+    return None
+
+
+def _event_plan(user: User, data: Dict[str, Any]) -> Optional[str]:
+    """Which plan an event is about. In order: the target we put in the checkout metadata, the plan of the Dodo product that was
+    bought, then the plan the user already has (renewals carry no metadata). Never guessed: None means "unknown", and the caller
+    ignores the event instead of granting or changing state."""
+    metadata = data.get("metadata") or {}
+    target = normalize_target(metadata.get("target"))
+    if target in PLANS:
+        return target
+    hit = plan_catalog.plan_for_dodo_product(settings, _event_product_id(data))
+    if hit:
+        return hit[0]
+    tier = normalize_target(user.subscription_tier)
+    return tier if tier in PLANS else None
+
+
+def _total_minor(data: Dict[str, Any]) -> Optional[int]:
+    """The payment total in USD cents, tax included, or None when the payload does not give it in dollars.
+
+    A customer can pay in their own currency (UPI pays in INR), and then `total_amount` is in THAT currency's minor units:
+    the $2 intro week arrived as 22949 (paise) on the first real live payment, which looks like a full month next to a
+    500-cent price. Dodo also reports the USD settlement (236 cents there: $2.00 + $0.36 tax), so that is what is compared.
+    A currency we cannot convert is never guessed: it reads as None, which `is_intro_payment` treats as a full-price payment.
+    """
+    try:
+        if str(data.get("settlement_currency") or "").upper() == "USD" and data.get("settlement_amount") is not None:
+            return int(data["settlement_amount"])
+        if str(data.get("currency") or "USD").upper() == "USD":
+            return int(data["total_amount"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    log.warning("Dodo payment in %s with no USD settlement amount: cannot tell the intro week from a full month, treating it as full price",
+                data.get("currency"))
+    return None
+
+
 def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webhook_id: Optional[str] = None) -> Dict[str, Any]:
     """Apply one verified Dodo webhook event. The caller verified the signature.
 
-    Credits are granted ONLY on payment.succeeded (the first payment and every renewal), at most once
-    per payment id. subscription.* events change state (active / past due / ended) and never grant,
-    so one purchase can't pay out twice. Everything else is acknowledged and ignored.
+    Credits are granted ONLY on payment.succeeded (the intro-week payment, the first full-price payment and every renewal), at
+    most once per payment id. subscription.* events change state (active / past due / ended) and never grant, so one purchase
+    can't pay out twice. Everything else is acknowledged and ignored.
+
+    The paid-trial payment of a monthly plan (total below the plan's monthly price) grants only the introductory allowance, so a
+    $2 payment never buys a full month of credits; the first full-price payment after it grants the full month.
     """
     metadata = data.get("metadata") or {}
     user = _find_dodo_user(db, data)
@@ -172,21 +216,27 @@ def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webho
         return {"status": "ignored", "reason": "no matching user"}
 
     sub_id = data.get("subscription_id") or (data.get("id") if str(data.get("id", "")).startswith("sub_") else None)
+    plan_id = _event_plan(user, data)
 
     if event_type == "payment.succeeded":
-        kind = metadata.get("type") or ("subscription" if sub_id else "")
-        target = (metadata.get("target") or ("pro" if sub_id else "")).lower()
-        interval = metadata.get("interval") or (
+        bought = plan_catalog.plan_for_dodo_product(settings, _event_product_id(data))
+        kind = metadata.get("type") or ("subscription" if sub_id else "one_time" if bought and bought[1] == "once" else "")
+        target = normalize_target(metadata.get("target")) if kind == "topup" else (plan_id or "")
+        interval = metadata.get("interval") or ("once" if kind == "one_time" else
             "year" if str(data.get("payment_frequency_interval", "")).lower().startswith("year") else "month")
         payment_id = data.get("payment_id") or data.get("id") or webhook_id
         if not payment_id:
             return {"status": "ignored", "reason": "payment without an id"}
-        if not claim_payment_event(db, "dodo", f"payment:{payment_id}", event_type, user.id):
+        if not target:
+            log.warning("Dodo payment %s: cannot tell which plan was bought; nothing granted", payment_id)
+            return {"status": "ignored", "reason": "unknown plan", "user_id": user.id}
+        if not claim_payment_event(db, "dodo", f"payment:{payment_id}", event_type, user.id, _total_minor(data)):
             return {"status": "duplicate", "user_id": user.id}
         try:
             if sub_id and not user.dodo_subscription_id:
                 user.dodo_subscription_id = sub_id
-            result = apply_purchase(db, user, target, kind, interval=interval, reference_id=str(payment_id), provider="Dodo")
+            intro = kind != "topup" and bool(sub_id) and is_intro_payment(target, interval, _total_minor(data))
+            result = apply_purchase(db, user, target, kind, interval=interval, reference_id=str(payment_id), provider="Dodo", intro=intro)
             if result["status"] != "success":
                 db.rollback()   # unknown target/kind: don't burn the idempotency key for a grant that didn't happen
                 return {"status": "ignored", "reason": result.get("reason", "nothing to grant"), "user_id": user.id}
@@ -199,7 +249,8 @@ def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webho
     if sub_id and user.dodo_subscription_id != sub_id and event_type in ("subscription.active", "subscription.renewed"):
         user.dodo_subscription_id = sub_id
     if event_type in ("subscription.active", "subscription.renewed"):
-        user.subscription_tier = "pro"
+        if plan_id:
+            user.subscription_tier = plan_id
         user.subscription_status = "active"
         period_end = _parse_provider_time(data.get("next_billing_date"))
         if period_end:
@@ -207,7 +258,7 @@ def process_dodo_event(db: Session, event_type: str, data: Dict[str, Any], webho
     elif event_type == "subscription.on_hold":
         user.subscription_status = "past_due"
     elif event_type in ("subscription.cancelled", "subscription.expired"):
-        user.subscription_tier = FREE_TIER
+        user.subscription_tier = FREE_TIER   # "no plan": the app is closed until they subscribe again
         user.subscription_status = "cancelled"
     db.commit()
     return {"status": "processed", "user_id": user.id, "subscription_status": user.subscription_status}
@@ -238,6 +289,7 @@ def create_checkout_session(
     success_url: Optional[str] = None,
     cancel_url: Optional[str] = None,
     interval: str = "month",
+    accepted_policy: bool = False,
 ) -> Dict[str, str]:
     """
     Create a Checkout Session for either a subscription plan or a credit top-up pack.
@@ -248,29 +300,39 @@ def create_checkout_session(
     if raw_target in RETIRED_TARGETS:
         # Never remap silently: the customer would be charged for a plan they did not pick.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Plan '{raw_target}' is no longer offered. Choose 'pro'.")
+                            detail=f"Plan '{raw_target}' is no longer offered. Choose 'basic' or 'pro'.")
     target_clean = normalize_target(target)
     is_plan = target_clean in PLANS
     is_pack = target_clean in CREDIT_PACKS
     if interval not in INTERVALS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Invalid interval '{interval}'. Use 'month' or 'year'.")
+                            detail=f"Invalid interval '{interval}'. Use 'month', 'year' or 'once'.")
     if not is_plan and not is_pack:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid target '{target}'. Plans: {', '.join(PLANS)}. Packs: {', '.join(CREDIT_PACKS)}.",
         )
     amount_usd = plan_price_usd(target_clean, interval) if is_plan else CREDIT_PACKS[target_clean]["price"]
+    if is_plan and normalize_target(user.subscription_tier) in PLANS \
+            and (user.subscription_status or "").lower() in ("active", "past_due"):
+        # One subscription per account: a second one would bill the customer twice for the same service.
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="You already have a plan. Cancel it first (or contact support) to change plan.")
 
     success_url = success_url or f"{settings.frontend_url}/app/resume?checkout=success"
     cancel_url = cancel_url or f"{settings.frontend_url}/plans?checkout=cancelled"
     
     # ── Dodo Payments (Primary Merchant of Record for India & Global) ──────────
     if settings.billing_provider == "dodo" and settings.dodo_payments_api_key and not settings.dodo_payments_api_key.startswith("mock_"):
-        dodo_base = "https://api.dodopayments.com" if settings.dodo_payments_environment == "live_mode" else "https://test.dodopayments.com"
+        dodo_base = plan_catalog.dodo_base_url(settings.dodo_payments_environment)
         if not is_plan:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                                detail="Credit packs are not available yet. Choose 'pro'.")
+                                detail="Credit packs are not available yet. Choose 'basic' or 'pro'.")
+        if not accepted_policy:
+            # All payments are final: the customer must have confirmed that before we create a payment, and the
+            # confirmation (policy version + time) travels with the payment as Dodo metadata.
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="Please confirm that you have read the Refund & Cancellation Policy and understand that payments are final.")
         product_id = dodo_product_id(target_clean, interval)
         if not product_id:
             log.error("Dodo product id not configured for %s/%s (DODO_PRODUCT_*)", target_clean, interval)
@@ -287,12 +349,13 @@ def create_checkout_session(
             "metadata": {
                 "user_id": str(user.id),
                 "target": target_clean,
-                "type": "subscription",
+                "type": "one_time" if interval == "once" else "subscription",
                 "interval": interval,
+                "accepted_policy": f"{NO_REFUND_POLICY_VERSION}:{datetime.now(timezone.utc).isoformat(timespec='seconds')}",
             },
         }
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with _http() as client:
                 res = client.post(
                     f"{dodo_base}/checkouts",
                     headers={"Authorization": f"Bearer {settings.dodo_payments_api_key}", "Content-Type": "application/json"},
@@ -303,7 +366,7 @@ def create_checkout_session(
                 return {
                     "checkout_url": dodo_data.get("checkout_url") or dodo_data.get("url"),
                     "session_id": dodo_data.get("session_id") or dodo_data.get("id"),
-                    "mode": "subscription",
+                    "mode": "payment" if interval == "once" else "subscription",
                     "provider": "dodo",
                 }
         except Exception as exc:
@@ -315,6 +378,8 @@ def create_checkout_session(
 
     # ── Real Stripe API Call ──────────────────────────────────────────────────
     if settings.billing_provider == "stripe" and settings.stripe_secret_key and not settings.stripe_secret_key.startswith("sk_test_mock"):
+        if interval == "once":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="One-month purchases are only available through Dodo.")
         stripe_mode = "subscription" if is_plan else "payment"
         unit_amount = int(amount_usd * 100)
         item_name = PLANS[target_clean]["name"] if is_plan else CREDIT_PACKS[target_clean]["name"]
@@ -343,7 +408,7 @@ def create_checkout_session(
             data["line_items[0][price_data][recurring][interval]"] = interval
 
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with _http() as client:
                 res = client.post("https://api.stripe.com/v1/checkout/sessions", headers=headers, data=data)
                 res.raise_for_status()
                 session_data = res.json()
@@ -359,6 +424,12 @@ def create_checkout_session(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=f"Stripe billing gateway error: {exc}",
             ) from exc
+
+    if (settings.env or "").lower() == "production":
+        # Never send a customer to a simulated checkout: it takes no payment and grants nothing, which looks like a bug.
+        log.error("checkout requested in production but no payment provider is configured (BILLING_PROVIDER=%s)", settings.billing_provider)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Payments are not available right now. You weren't charged.")
 
     # ── Simulated Mock Checkout Session (Local dev & test environments) ──────
     mock_id = f"cs_mock_{uuid.uuid4().hex[:16]}"
@@ -378,10 +449,17 @@ def create_customer_portal_session(
     return_url: Optional[str] = None,
 ) -> Dict[str, str]:
     """
-    Create a Stripe Customer Portal session to manage payment methods, view invoices, or cancel.
+    Where the customer manages payment methods, views invoices or cancels.
+
+    Dodo (the live provider): their hosted customer portal, where the customer signs in with the email they paid with (it
+    is what the Refund & Cancellation Policy tells them to use). Stripe: a billing-portal session. Anything else outside
+    production gets a simulated URL for development; in production a fake URL is never returned.
     """
     return_url = return_url or f"{settings.frontend_url}/settings"
-    
+
+    if (settings.billing_provider or "").lower() == "dodo":
+        return {"portal_url": settings.dodo_customer_portal_url}
+
     if settings.stripe_secret_key and user.stripe_customer_id:
         headers = {
             "Authorization": f"Bearer {settings.stripe_secret_key}",
@@ -392,7 +470,7 @@ def create_customer_portal_session(
             "return_url": return_url,
         }
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with _http() as client:
                 res = client.post("https://api.stripe.com/v1/billing_portal/sessions", headers=headers, data=data)
                 res.raise_for_status()
                 portal_data = res.json()
@@ -400,7 +478,10 @@ def create_customer_portal_session(
         except Exception as exc:
             log.warning(f"Could not open live Stripe billing portal: {exc}")
     
-    # Fallback simulation
+    if (settings.env or "").lower() == "production":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The billing portal is not available right now. Please email support to manage your plan.")
+    # Fallback simulation (development and tests only)
     mock_portal = f"{settings.frontend_url}/#mock-portal?customer_id={user.stripe_customer_id or 'cust_mock'}"
     return {"portal_url": mock_portal}
 

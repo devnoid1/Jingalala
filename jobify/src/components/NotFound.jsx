@@ -9,33 +9,19 @@ export default function NotFound() {
   }, []);
 
   return (
-    <main
-      id="main-content"
-      className="min-h-[65vh] flex items-center justify-center py-20 px-6 sm:px-8 bg-white"
-    >
-      <div className="max-w-[500px] w-full text-center flex flex-col items-center">
-        <span className="font-display text-[72px] font-bold text-[#161616]/15 select-none leading-none">
-          404
-        </span>
-
-        <h1 className="font-display text-section-h2 text-[#161616] tracking-tight mt-2">
-          Page Not Found
-        </h1>
-
-        <p className="mt-3 font-body text-[15px] sm:text-[16px] text-[#626262] leading-relaxed">
-          The requested page could not be located. It may have been moved, renamed,
-          or is temporarily unavailable.
-        </p>
-
-        <div className="mt-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 h-[44px] px-6 rounded-full bg-[#141414] text-white font-body text-[14px] font-medium transition-all hover:bg-[#2A2A2A] active:scale-95 shadow-sm"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[2]" />
-            <span>Return to home</span>
-          </Link>
-        </div>
+    <main id="main-content" className="wrap min-h-[60vh] py-20 md:py-28">
+      <h1 className="font-display text-[clamp(2.6rem,1.4rem+5vw,5.4rem)] leading-[0.98] tracking-[-0.045em] text-ink max-w-[820px]">
+        This page is <span className="marker">not here.</span>
+      </h1>
+      <p className="mt-6 max-w-[520px] font-body text-body-lg text-ink-2 leading-relaxed">
+        Check the address for typos, or head back to a page that exists.
+      </p>
+      <div className="mt-9 flex flex-col sm:flex-row gap-3">
+        <Link to="/" className="btn">
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Return to home</span>
+        </Link>
+        <Link to="/support" className="btn btn-ghost">Get help</Link>
       </div>
     </main>
   );

@@ -3,61 +3,32 @@ import { Link } from "react-router-dom";
 import { cn } from "../lib/utils.js";
 
 /**
- * Jingalala Brand Logo Component
- * Clean geometric monogram paired with Bricolage Grotesque wordmark.
+ * The Jingalala logo: ONE component for the public site, the sign-in screen and the signed-in app.
+ *
+ * The mark is the canonical brand asset in public/favicon.svg (also the app icons and the social card): a moss tile holding a
+ * white "J" whose hook ends in a lime tick (a checked-off application), beside the wordmark in Bricolage Grotesque. On a dark
+ * surface the tile turns lime and the glyph forest green. Colours come from the design tokens (fill-/stroke- utilities), never
+ * from hex, so keep the path data in step with favicon.svg if the mark is ever redrawn.
+ *
+ * variant "nav" (30 px tile, the default: site header, sign-in, sidebar) or "footer" (36 px tile, larger wordmark);
+ * showWordmark={false} gives the tile alone (the collapsed sidebar).
  */
-export default function Logo({
-  variant = "nav", // "nav" | "footer"
-  className = "",
-  showWordmark = true,
-  onClick,
-}) {
-  const isFooter = variant === "footer";
-  const iconSize = isFooter ? 34 : 26;
-
+export default function Logo({ variant = "nav", className = "", showWordmark = true, onDark = false, onClick }) {
+  const footer = variant === "footer";
+  const size = footer ? 36 : 30;
   return (
     <Link
       to="/"
       onClick={onClick}
-      aria-label="Jingalala Home"
-      className={cn(
-        "inline-flex items-center gap-2.5 select-none text-[#161616] transition-opacity hover:opacity-90 focus-visible:rounded-md",
-        className
-      )}
+      aria-label="Jingalala home"
+      className={cn("inline-flex items-center gap-2.5 min-h-[44px] select-none rounded-lg transition-opacity hover:opacity-90", onDark ? "text-white on-dark" : "text-ink", className)}
     >
-      {/* Sleek Jingalala Geometric Monogram */}
-      <div
-        style={{ width: iconSize, height: iconSize }}
-        className="rounded-lg bg-[#141414] text-white flex items-center justify-center shrink-0 shadow-xs"
-        aria-hidden="true"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          className="w-4 h-4"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {/* Stylized J with upward career arrow */}
-          <path d="M12 4v10a4 4 0 0 1-8 0" />
-          <path d="M12 4l3 3" />
-          <path d="M12 4l-3 3" />
-          <circle cx="18" cy="7" r="1.5" fill="currentColor" stroke="none" />
-        </svg>
-      </div>
-
-      {showWordmark && (
-        <span
-          className={cn(
-            "font-display font-bold text-[#161616] leading-none tracking-tight",
-            isFooter ? "wordmark-footer" : "wordmark-nav"
-          )}
-        >
-          Jingalala
-        </span>
-      )}
+      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+        <rect width="32" height="32" rx="10" className={onDark ? "fill-leaf" : "fill-brand"} />
+        <path d="M18.5 7.5v10.2a4.7 4.7 0 0 1-9.4 0" fill="none" strokeWidth="3" strokeLinecap="round" className={onDark ? "stroke-forest" : "stroke-white"} />
+        <path d="M21.3 8.2l2.4 2.6 4-5" fill="none" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" transform="translate(-4 3)" className={onDark ? "stroke-forest" : "stroke-leaf"} />
+      </svg>
+      {showWordmark && <span className={cn(footer ? "wordmark-footer" : "wordmark-nav", "font-display leading-none")}>Jingalala</span>}
     </Link>
   );
 }

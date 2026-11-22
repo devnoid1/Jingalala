@@ -4,18 +4,18 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from src.database import get_db
-from src.jobify.services import resume_studio as rs
-from src.jobify.services.tailoring import intake, revise
-from src.jobify.services.tailoring import llm as llm_mod
-from src.jobify.services.tailoring import pipeline as pl
-from src.models import Base, CreditTransaction, Job, ResumeProfile, ResumeTask, TailoredResume, User
+from src.jobify.resume import studio as rs
+from src.jobify.resume.tailoring import intake, resume_parse, revise
+from src.jobify.resume.tailoring import llm as llm_mod
+from src.jobify.resume.tailoring import pipeline as pl
+from src.models import Base, CandidateProfile, CreditTransaction, Job, ResumeProfile, ResumeTask, TailoredResume, User
 from src.services import catalog_fetch, task_dispatch
 
 
@@ -96,7 +96,40 @@ def balance(db, u):
     return u.credits_balance
 
 
+class ASGITestClient:
+    def __init__(self, app):
+        self.app = app
+
+    def request(self, method, path, **kwargs):
+        async def send():
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=self.app), base_url="http://test"
+            ) as client:
+                return await client.request(method, path, **kwargs)
+
+        return asyncio.run(send())
+
+    def get(self, path, **kwargs):
+        return self.request("GET", path, **kwargs)
+
+    def post(self, path, **kwargs):
+        return self.request("POST", path, **kwargs)
+
+    def put(self, path, **kwargs):
+        return self.request("PUT", path, **kwargs)
+
+    def patch(self, path, **kwargs):
+        return self.request("PATCH", path, **kwargs)
+
+
 # ---- profile ---------------------------------------------------------------------------------------------
+
+def test_profile_parser_keeps_slash_skills_intact():
+    profile = resume_parse.parse("Skills\nPython, CI/CD, UI/UX, Go / SQL")
+    names = {skill.name for skill in profile.skills}
+    assert {"Python", "CI/CD", "UI/UX", "SQL"} <= names
+    assert not names & {"CI", "CD", "UI", "UX"}
+
 
 def test_save_and_read_back_a_profile(db):
     u = user(db)
@@ -229,6 +262,60 @@ def test_a_stuck_run_is_failed_and_refunded_when_next_read(db, sent):
     assert rs.get_state(db, u, j.id)["status"] == "failed" and balance(db, u) == 100
 
 
+class SlowLLM:
+    """Never answers in time: stands in for a model that is still thinking."""
+
+    async def complete(self, system, user, schema):
+        await asyncio.sleep(30)
+
+
+def test_a_run_past_the_deadline_fails_fast_and_refunds(db, sent, monkeypatch):
+    monkeypatch.setattr(rs.settings, "resume_run_deadline_s", 0.2)
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    tid = rs.start_tailor(db, u, j.id)["task"]["id"]
+    began = datetime.now(UTC)
+    out = run(rs.run_task(db, tid, llm=SlowLLM()))
+    assert (datetime.now(UTC) - began).total_seconds() < 5                     # the user sees a result, not an endless spinner
+    assert out == {"status": "failed", "refunded": True} and balance(db, u) == 100
+    state = rs.get_state(db, u, j.id)
+    assert state["status"] == "failed" and "too slow" in state["task"]["error"]
+
+
+def test_a_failed_refine_reports_its_error_and_keeps_the_resume(db, sent, monkeypatch):
+    monkeypatch.setattr(rs.settings, "resume_run_deadline_s", 0.2)
+    u, j = user(db), job(db)
+    rs.save_profile(db, u, PROFILE)
+    run(rs.run_task(db, rs.start_tailor(db, u, j.id)["task"]["id"], llm=tailor_llm()))
+    tid = rs.start_refine(db, u, j.id, "Lead with my API work")["task"]["id"]
+    run(rs.run_task(db, tid, llm=SlowLLM()))
+    state = rs.get_state(db, u, j.id)
+    assert state["status"] == "done" and state["resume"]                        # the earlier resume stays
+    assert state["task"]["kind"] == "refine" and state["task"]["status"] == "failed" and state["task"]["error"]
+
+
+def test_the_server_reaps_a_stuck_run_before_the_frontend_stops_polling():
+    # ResumePage/AtsReview poll for POLL_MAX x 3 s = 240 s; a run killed by the worker must be resolved before that.
+    stale, deadline, worker_limit = rs.STALE_AFTER.total_seconds(), float(rs.settings.resume_run_deadline_s), 150.0
+    assert stale < 240
+    assert stale > max(deadline, worker_limit)          # never reap a run still allowed to finish (both count from its start)
+
+
+def test_resume_runs_turn_model_reasoning_off(monkeypatch):
+    from src.jobify.chat import providers
+
+    monkeypatch.setattr(providers.settings, "chat_provider", "openrouter,ollama")
+    monkeypatch.setattr(providers.settings, "openrouter_api_key", "k")
+    monkeypatch.setattr(providers.settings, "chat_reasoning", True)               # even when chat may think
+    monkeypatch.setattr(providers.settings, "chat_timeout_s", 60.0)
+    chain = llm_mod._tuned_provider().providers
+    by = {p.name: p for p in chain}
+    assert by["openrouter"].extra_body["reasoning"] == {"enabled": False, "exclude": True}
+    assert by["ollama"].extra_body["reasoning_effort"] == "none"
+    assert all(p.timeout_s <= providers.settings.tailor_chunk_timeout_s for p in chain)
+    assert providers.get_chat_provider().providers[0].extra_body["reasoning"] == {"exclude": True}   # chat itself unchanged
+
+
 def test_too_many_active_runs_is_a_429(db, sent):
     u = user(db)
     rs.save_profile(db, u, PROFILE)
@@ -326,7 +413,29 @@ def test_undo_with_nothing_to_undo_is_a_409(db, sent):
 
 RESUME = ("Jane Doe\nBackend Engineer | Pune, India | jane@example.com\nExperience\n"
           "Northwind Logistics - Backend Engineer, Jan 2020 - Present\n- Cut API latency by 40% across 12 services\n"
-          "Skills: Python, FastAPI\n" + "padding " * 10)
+          "Skills: Python, FastAPI")
+UNREADABLE_RESUME = "An unstructured note describing interests and personal goals without resume sections. " * 4
+
+
+def import_answer(text=RESUME):
+    lines = intake.logical_lines(text)
+    bullet = next(i for i, line in enumerate(lines, start=1) if line.bullet and "Cut API latency" in line.text)
+    return {
+        "name": "Jane Doe",
+        "headline": "Backend Engineer",
+        "email": "jane@example.com",
+        "city": "Pune",
+        "skills": ["Python", "FastAPI"],
+        "experience": [{
+            "role": "Backend Engineer",
+            "company": "Northwind Logistics",
+            "start": "Jan 2020",
+            "end": "Present",
+            "current": True,
+            "lines": [bullet],
+            "skills": ["Python", "FastAPI"],
+        }],
+    }
 
 
 def used_free_import(db, u):
@@ -337,45 +446,109 @@ def used_free_import(db, u):
 def test_the_first_successful_import_is_free_then_it_costs_credits(db, sent):
     u = user(db)
     first = rs.start_import(db, u, RESUME)
-    assert first["creditsCharged"] == 0 and balance(db, u) == 100
-    run(rs.run_task(db, first["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Jane Doe"}, "skills": ["Python"]}})))
-    assert db.get(ResumeTask, first["id"]).status == "done"
+    task = first["task"]
+    assert first["profile"]["basics"]["name"] == "Jane Doe"
+    assert task["creditsCharged"] == 0 and balance(db, u) == 100
+    run(rs.run_task(db, task["id"], llm=FakeLLM({intake.LineProposal: import_answer()})))
+    assert db.get(ResumeTask, task["id"]).status == "done"
     second = rs.start_import(db, u, RESUME)
-    assert second["creditsCharged"] == 5 and balance(db, u) == 95
+    assert second["task"]["creditsCharged"] == 5 and balance(db, u) == 95
 
 
 def test_a_failed_free_import_keeps_the_gift_for_the_next_try(db, sent):
     u = user(db)
-    t = rs.start_import(db, u, RESUME)
-    run(rs.run_task(db, t["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Somebody Else"}}})))     # finds nothing -> not "done"
+    first = rs.start_import(db, u, UNREADABLE_RESUME)
+    t = first["task"]
+    run(rs.run_task(db, t["id"], llm=FakeLLM({intake.LineProposal: {"name": "Somebody Else"}})))
     assert db.get(ResumeTask, t["id"]).status != "done"
-    assert rs.start_import(db, u, RESUME)["creditsCharged"] == 0
+    assert rs.start_import(db, u, UNREADABLE_RESUME)["task"]["creditsCharged"] == 0
 
 
-def test_import_replaces_the_profile_with_what_the_resume_said_and_clears_the_text(db, sent):
+def test_import_persists_the_profile_and_clears_transient_task_text(db, sent):
     u = user(db)
     used_free_import(db, u)
-    task = rs.start_import(db, u, RESUME)
+    result = rs.start_import(db, u, RESUME)
+    task = result["task"]
     assert balance(db, u) == 95 and sent[0][0] == "src.tasks.run_resume_task"
-    answer = {"basics": {"name": "Jane Doe", "email": "jane@example.com"}, "skills": ["Python", "FastAPI", "Kubernetes"],
-              "experience": [{"role": "Backend Engineer", "company": "Northwind Logistics", "start": "Jan 2020", "current": True,
-                              "bullets": ["Cut API latency by 40% across 12 services", "Invented a time machine"]},
-                             {"role": "CTO", "company": "Google"}]}
-    out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.Proposal: answer})))
+    assert db.query(ResumeProfile).count() == 1
+    assert result["profile"]["basics"]["name"] == "Jane Doe"
+    out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.LineProposal: import_answer()})))
     assert out == {"status": "done", "refunded": False}
     p, source = rs.get_profile(db, u)
     assert source == "saved" and [e.company for e in p.experience] == ["Northwind Logistics"]
-    assert p.experience[0].bullets == ["Cut API latency by 40% across 12 services"] and [s.name for s in p.skills] == ["Python", "FastAPI"]
+    assert p.experience[0].bullets == ["Cut API latency by 40% across 12 services"]
+    assert {"Python", "FastAPI"} <= {s.name for s in p.skills}
     done = db.get(ResumeTask, task["id"])
     assert done.payload is None and "1 roles" in done.reply                      # the resume text isn't kept
+    assert "source_text" not in ResumeProfile.__table__.columns
+
+
+def test_quick_read_is_saved_and_synced_without_waiting_for_ai(db, sent, monkeypatch):
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
+    u = user(db)
+
+    result = rs.start_import(db, u, RESUME)
+
+    saved = db.query(ResumeProfile).filter_by(user_id=u.id).one()
+    matching = db.query(CandidateProfile).filter_by(user_identifier=f"user_{u.id}").one()
+    assert result["task"] is None and result["profile"]["basics"]["name"] == "Jane Doe"
+    assert result["notice"].startswith("Your resume was read and saved.")
+    assert "Python" in json.loads(matching.skills) and "FastAPI" in json.loads(matching.skills)
+    assert json.loads(matching.target_roles) == ["Backend Engineer"]
+    assert result["insights"]["numbers"]["roles"] == 1
+    assert result["insights"]["numbers"]["quantified"] >= 1
+    assert result["insights"]["strengths"]
+    assert '"Jane Doe"' in saved.data
+
+
+def test_import_saves_a_skills_only_read_even_when_no_name_or_role_is_recognized(db, sent, monkeypatch):
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
+    u = user(db)
+    text = ("Technical Skills\nPython, FastAPI, PostgreSQL, Docker, AWS and SQL\n"
+            "Experienced in backend engineering and production systems for several years.\n"
+            "Cloud-native services, relational databases, distributed systems and automation.")
+
+    result = rs.start_import(db, u, text, ai=False)
+
+    saved = db.query(ResumeProfile).filter_by(user_id=u.id).one()
+    assert result["task"] is None and result["source"] == "saved"
+    assert {s["name"] for s in result["profile"]["skills"]} >= {"Python", "FastAPI", "PostgreSQL"}
+    assert saved.data
+
+
+def test_a_skills_only_file_never_replaces_a_real_profile(db, sent, monkeypatch):
+    monkeypatch.setattr(llm_mod, "llm_configured", lambda: False)
+    u = user(db)
+    rs.save_profile(db, u, PROFILE)
+    text = ("Technical Skills\nPython, FastAPI, PostgreSQL, Docker, AWS and SQL\n"
+            "Experienced in backend engineering and production systems for several years.\n"
+            "Cloud-native services, relational databases, distributed systems and automation.")
+
+    result = rs.start_import(db, u, text, ai=False)
+
+    kept = rs.get_profile(db, u)[0]
+    assert kept.basics.name == "Jane Doe" and kept.experience and "kept" in result["notice"]
+    assert result["task"] is None and result["sync"]["skillsAdded"] >= 1        # the skills still reach Jobs matching
+
+
+def test_quick_read_still_succeeds_when_ai_credits_are_exhausted(db, sent):
+    u = user(db, credits=1)
+    used_free_import(db, u)
+
+    result = rs.start_import(db, u, RESUME)
+
+    assert result["profile"]["basics"]["name"] == "Jane Doe"
+    assert result["task"] is None and "credits" in result["notice"].lower()
+    assert balance(db, u) == 1
+    assert db.query(ResumeProfile).filter_by(user_id=u.id).count() == 1
 
 
 def test_an_import_that_finds_nothing_is_refunded_and_leaves_the_profile_alone(db, sent):
     u = user(db)
     used_free_import(db, u)
     rs.save_profile(db, u, PROFILE)
-    task = rs.start_import(db, u, RESUME)
-    out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.Proposal: {"basics": {"name": "Somebody Else"}}})))
+    task = rs.start_import(db, u, UNREADABLE_RESUME)["task"]
+    out = run(rs.run_task(db, task["id"], llm=FakeLLM({intake.LineProposal: {"name": "Somebody Else"}})))
     assert out["refunded"] is True and balance(db, u) == 100
     assert rs.get_profile(db, u)[0].basics.name == "Jane Doe"
 
@@ -394,7 +567,7 @@ def client(db, supabase_auth, sent):
     from main import app
 
     app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
+    yield ASGITestClient(app)
     app.dependency_overrides.pop(get_db, None)
 
 
@@ -443,8 +616,10 @@ def test_api_402_when_out_of_credits(client, db, supabase_auth):
 def test_api_import_uploads_a_text_file_and_queues_it(client, db, supabase_auth):
     h = supabase_auth.headers("user_ri", "ri@example.com")
     res = client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", RESUME.encode(), "text/plain")})
-    assert res.status_code == 202 and res.json()["kind"] == "import" and res.json()["creditsCharged"] == 0    # first read is free
-    assert db.query(ResumeProfile).count() == 0                                              # nothing stored until the worker finishes
+    body = res.json()
+    assert res.status_code == 202 and body["profile"]["basics"]["name"] == "Jane Doe"
+    assert body["task"]["kind"] == "import" and body["task"]["creditsCharged"] == 0
+    assert db.query(ResumeProfile).count() == 1                                              # the quick read is persisted immediately
     assert client.post("/api/me/resume-profile/import", headers=h, files={"file": ("cv.txt", b"hi", "text/plain")}).status_code == 422
 
 

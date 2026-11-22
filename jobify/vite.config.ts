@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
 
-export default defineConfig({
+export default defineConfig(({isSsrBuild}) => ({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -14,7 +14,8 @@ export default defineConfig({
   build: {
     sourcemap: false, // never ship source maps publicly; upload to Sentry in CI instead
     target: 'es2022',
-    rolldownOptions: {
+    // The static pre-render build (vite build --ssr) keeps node_modules external, so it needs no vendor chunking.
+    rolldownOptions: isSsrBuild ? undefined : {
       output: {
         // Chunk by how it is loaded, so a first visit downloads only what the page it lands on needs:
         //  - supabase: the auth SDK, only for sign-in / app routes and returning users (components/AuthGate.jsx);
@@ -29,4 +30,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

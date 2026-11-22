@@ -1,0 +1,56 @@
+/*
+ * Product layer ("Workbench"). Loaded by the signed-in app only and scoped to `.app`, the wrapper of the shell
+ * (DashboardLayout) and of the full-screen account pages (sign-in, plans, checkout, welcome).
+ *
+ * Colour is NOT defined here: the product shares the one palette in globals.css with the public site (moss green for
+ * action, warm paper, forest for dark surfaces). What differs is density and shape, because an app is used for hours:
+ *  1. The same radius scale as the marketing pages (globals.css @theme: controls 10, cards 16, dialogs 20); only elevation and density differ.
+ *  2. Lower elevation: depth comes from hairlines, not shadows.
+ *  3. Moss green means "do this" or "done"; nothing decorative is green-filled.
+ *  4. Status colours keep their meaning and always pair a -soft fill with a -deep text (see ui.jsx Badge / Notice).
+ *  5. Numbers that change (credits, counts, scores) are tabular.
+ *
+ * Contrast (measured, WCAG): ink on paper 14.7:1 | ink-2 9.3:1 | muted on paper 5.6:1, on white 6.0:1 | white on brand 6.2:1 |
+ * brand-deep on paper 9.9:1 | white on danger-deep 6.6:1.
+ */
+.app {
+  --shadow-lg: 0 8px 24px -8px color-mix(in srgb, var(--color-ink) 16%, transparent);
+  --shadow-xl: 0 16px 40px -12px color-mix(in srgb, var(--color-ink) 20%, transparent);
+
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+.app .font-display { letter-spacing: -0.03em; line-height: 1.1; }
+
+/* Selected / "your next step" highlight is the lime, never a status colour. */
+.app ::selection { background: var(--color-leaf); color: var(--color-ink); }
+
+/* The active nav item gets a short green bar. */
+.app .nav-active { position: relative; }
+.app .nav-active::before {
+  content: ""; position: absolute; left: -6px; top: 8px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--color-brand);
+}
+
+/* Credit meter */
+.app .meter { height: 4px; border-radius: 2px; background: var(--color-line); overflow: hidden; }
+.app .meter > i { display: block; height: 100%; background: var(--color-brand); border-radius: 2px; }
+.app .meter.low > i { background: var(--color-warning-deep); }
+
+/* The shared plan cards (components/Pricing.jsx) on /plans: same card radius and CTA as the public pricing page. */
+.app .plan-card { border-radius: var(--radius-xl); }
+.app .plan-card > div:first-child > span { border-radius: var(--radius-md); line-height: 1.3; text-align: center; padding-block: 4px; }
+.app .plan-card a[href^="/checkout"] { border-radius: var(--radius-lg); min-height: 48px; font-weight: 500; }
+
+/* Phones: every control in the product is at least 44 px tall (inputs, selects, buttons, tabs, menu items). Dense desktop sizes
+   (36 to 40 px) are kept from the md breakpoint up. Links that sit inside running text are exempt, as is anything marked
+   data-compact (swatches and the like). */
+@media (max-width: 767px) {
+  .app :is(button, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"]):not([data-compact]) { min-height: 44px; }
+  .app :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), textarea):not([data-compact]) { min-height: 44px; }
+  .app :is(button, [role="button"]):not([data-compact]) { min-width: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app *, .app *::before, .app *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

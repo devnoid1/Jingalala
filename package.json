@@ -17,6 +17,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0"
+  },
+  "dependencies": {
+    "posthog-js": "^1.451.2"
   }
 }
-

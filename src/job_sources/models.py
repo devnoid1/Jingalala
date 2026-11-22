@@ -130,7 +130,7 @@ class JobRecord:
         row = {f.name: getattr(self, f.name) for f in fields(self)}
         row["tags"] = json.dumps(list(self.tags)) if self.tags else None
         row["provider_payload"] = json.dumps(self.provider_payload, default=str) if self.provider_payload else None
-        from src.jobify.services.job_facets import skill_keys_json
+        from src.jobify.jobs.facets import skill_keys_json
         from src.models import Job, fit_to_columns
 
         row["skill_keys"] = skill_keys_json(self.title, self.description)   # derived once here, not per ranking request

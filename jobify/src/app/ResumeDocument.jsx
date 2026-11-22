@@ -7,8 +7,8 @@ import { createPortal } from "react-dom";
  * (PrintableResume) shows only this document, so "Save as PDF" in the browser's print dialog gives the file.
  */
 export const THEMES = {
-  classic: { label: "Classic", page: "font-serif text-[#111]", name: "text-[26px] tracking-tight", head: "uppercase tracking-[0.12em] text-[11px] border-b border-[#111] pb-0.5", accent: "#111" },
-  modern: { label: "Modern", page: "font-sans text-[#1b1b1b]", name: "text-[28px] font-semibold tracking-tight", head: "uppercase tracking-[0.14em] text-[10.5px] font-semibold text-[#1B66C0] border-b-2 border-[#1B66C0]/30 pb-0.5", accent: "#1B66C0" },
+  classic: { label: "Classic", page: "font-serif text-[#111]", name: "text-[26px] tracking-tight", head: "uppercase tracking-[0.12em] text-[12px] border-b border-[#111] pb-0.5", accent: "#111" },
+  modern: { label: "Modern", page: "font-sans text-[#1b1b1b]", name: "text-[28px] font-semibold tracking-tight", head: "uppercase tracking-[0.14em] text-[11px] font-semibold text-[#1B66C0] border-b-2 border-[#1B66C0]/30 pb-0.5", accent: "#1B66C0" },
 };
 
 const range = (start, end, current) => [start, current ? "Present" : end].filter(Boolean).join(" – ");
@@ -45,7 +45,7 @@ export default function ResumeDocument({ profile, units, theme = "classic", clas
       <header>
         <h1 className={t.name}>{b.name || "Your name"}</h1>
         {b.headline && <p className="text-[13px] mt-0.5" style={{ color: t.accent }}>{b.headline}</p>}
-        {contact.length > 0 && <p className="text-[11px] mt-1 text-[#444]">{contact.join("  ·  ")}</p>}
+        {contact.length > 0 && <p className="text-[12px] mt-1 text-[#444]">{contact.join("  ·  ")}</p>}
       </header>
 
       {summary && <Section title="Summary" theme={t}><p>{summary}</p></Section>}
@@ -58,9 +58,9 @@ export default function ResumeDocument({ profile, units, theme = "classic", clas
               <div key={u.id} className="mb-2.5">
                 <div className="flex justify-between gap-3">
                   <p className="font-semibold">{[e?.role, e?.company].filter(Boolean).join(", ") || u.label}{e?.volunteering ? " (volunteering)" : ""}</p>
-                  <p className="text-[11px] text-[#555] shrink-0">{e ? range(e.start, e.end, e.current) : ""}</p>
+                  <p className="text-[12px] text-[#555] shrink-0">{e ? range(e.start, e.end, e.current) : ""}</p>
                 </div>
-                {e?.location && <p className="text-[11px] text-[#555]">{e.location}</p>}
+                {e?.location && <p className="text-[12px] text-[#555]">{e.location}</p>}
                 <Bullets text={u.text} />
               </div>
             );
@@ -88,9 +88,9 @@ export default function ResumeDocument({ profile, units, theme = "classic", clas
             <div key={e.id} className="mb-1.5">
               <div className="flex justify-between gap-3">
                 <p className="font-semibold">{[e.degree, e.school].filter(Boolean).join(", ")}</p>
-                <p className="text-[11px] text-[#555] shrink-0">{range(e.start, e.end)}</p>
+                <p className="text-[12px] text-[#555] shrink-0">{range(e.start, e.end)}</p>
               </div>
-              {byId[`education:${e.id}`]?.text?.trim() && <p className="text-[11.5px]">{byId[`education:${e.id}`].text.trim()}</p>}
+              {byId[`education:${e.id}`]?.text?.trim() && <p className="text-[12px]">{byId[`education:${e.id}`].text.trim()}</p>}
             </div>
           ))}
         </Section>

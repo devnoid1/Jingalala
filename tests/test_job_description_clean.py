@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.jobify.services.jobs import clean_description, job_responsibilities
+from src.jobify.jobs.service import clean_description, job_responsibilities
 
 
 def test_double_escaped_html_becomes_plain_text_with_bullets():

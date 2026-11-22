@@ -10,9 +10,9 @@ from sqlalchemy.pool import StaticPool
 
 from src.config import settings
 from src.database import get_db
-from src.jobify.services import job_facets
-from src.jobify.services import jobs as jj
-from src.jobify.services import rank_cache
+from src.jobify.jobs import facets as job_facets
+from src.jobify.jobs import service as jj
+from src.jobify.jobs import rank_cache
 from src.models import Base, CandidateProfile, Job
 
 
