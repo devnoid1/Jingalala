@@ -16,6 +16,7 @@ from src.core.network_titles import FUNCTIONS, LEVELS
 from src.jobify.network import (
     alerts,
     colleagues,
+    export,
     import_sessions,
     manual,
     packet,
@@ -284,6 +285,18 @@ def delete_directory(user: User = CURRENT_USER, db: Session = DB_SESSION) -> Non
 
 # Referral steps live on the application, so they sit under /api/applications; the same switch and no-store header apply.
 referral_router = APIRouter(prefix="/api/applications", tags=["Jobify"], dependencies=[Depends(_require_network)])
+
+
+@router.get("/export/contacts")
+def export_contacts(after: int = Query(0, ge=0, le=MAX_ID), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """One page of the owner's contacts with notes, tags, links and sources, for "Download your data". Read-only."""
+    return export.contacts_page(db, user, after)
+
+
+@router.get("/export/referral-steps")
+def export_referral_steps(after: int = Query(0, ge=0, le=MAX_ID), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """One page of every referral step the owner recorded, history included. Read-only."""
+    return export.referral_steps_page(db, user, after)
 
 
 @router.get("/follow-ups")

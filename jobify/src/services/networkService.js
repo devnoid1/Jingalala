@@ -86,6 +86,12 @@ export const networkService = {
   buildPacket(body, signal) {
     return api("/me/network/packet", { method: "POST", body, signal });
   },
+  exportContacts(after = 0) {
+    return api("/me/network/export/contacts", { query: { after } });
+  },
+  exportReferralSteps(after = 0) {
+    return api("/me/network/export/referral-steps", { query: { after } });
+  },
   getFollowUps(signal) {
     return api("/me/network/follow-ups", { signal });
   },
