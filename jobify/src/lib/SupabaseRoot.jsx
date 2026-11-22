@@ -40,12 +40,14 @@ function Bridge({ children }) {
 
   // The session cannot be used any more (revoked, deleted, refresh token expired): clear it on this device only and
   // go to sign-in, keeping where the person was.
-  const expireSession = useCallback(async () => {
-    // Note where they were BEFORE clearing the session: clearing it makes the route guard move the page to /signin at once.
-    const here = window.location.pathname + window.location.search;
+  const expireSession = useCallback(async (from) => {
+    // `from` is where they were when the server refused the token (the caller notes it BEFORE trying a refresh: a rejected
+    // refresh token makes the SDK drop the session itself, and the route guard then moves the page to /signin at once).
+    let here = from || window.location.pathname + window.location.search;
+    if (here.startsWith("/signin")) here = new URLSearchParams(here.split("?")[1] || "").get("redirect_to") || "";   // already moved: keep the page it was sending them back to
     await supabase().auth.signOut({ scope: "local" }).catch(() => {});
     rememberSignedIn(false);
-    window.location.assign(here.startsWith("/signin") ? "/signin?reason=expired" : signInUrl({ from: here, reason: "expired" }));
+    window.location.assign(signInUrl({ from: here, reason: "expired" }));
   }, []);
 
   const user = state.session?.user ?? null;
