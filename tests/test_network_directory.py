@@ -960,3 +960,29 @@ async def test_the_contact_cap_is_shown_in_the_preview_and_enforced_at_commit(ap
         assert again["overLimit"] is False
         done = await api.post(f"{PREFIX}/imports/{sid}/commit", headers=headers, json={"previewVersion": again["previewVersion"]})
         assert done.status_code == 200 and done.json()["created"] == 2
+
+
+@pytest.mark.parametrize("provider", ["google", "outlook", "vcard"])
+@pytest.mark.asyncio
+async def test_contact_export_presets_use_the_same_checks_commit_and_delete(app, db, seeded, supabase_auth, provider):
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    manifest = {"provider": provider, "file_sha256": "7" * 64, "mapping": {"firstName": 0, "lastName": 1, "company": 2, "email": 3},
+                "delimiter": ",", "row_count": 1}
+    async with client(app) as api:
+        sid = (await api.post(f"{PREFIX}/imports", headers=headers, json=manifest)).json()["id"]
+        bad = await api.put(f"{PREFIX}/imports/{sid}/batches/0", headers=headers, json={"rows": [{"firstName": "A", "phone": "1"}]})
+        assert bad.status_code == 422                                          # unmapped or unknown fields refused as before
+        await api.put(f"{PREFIX}/imports/{sid}/batches/0", headers=headers,
+                      json={"rows": [{"firstName": "Preset", "lastName": "Person", "company": "Acme", "email": "p@example.test"}]})
+        version = (await api.post(f"{PREFIX}/imports/{sid}/preview", headers=headers)).json()["previewVersion"]
+        result = (await api.post(f"{PREFIX}/imports/{sid}/commit", headers=headers, json={"previewVersion": version})).json()
+        assert result["created"] == 1
+        source = next(s for s in (await api.get(f"{PREFIX}/sources", headers=headers)).json()["items"] if s["id"] == result["sourceId"])
+        assert source["provider"] == provider and source["contacts"] == 1
+        found = (await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"source": provider})).json()
+        assert [p["name"] for p in found["items"]] == ["Preset Person"]
+        evidence = db.query(NetworkEvidence).filter_by(source_id=result["sourceId"]).one()
+        assert evidence.kind == "imported" and not hasattr(evidence, "email")    # the email column is still never saved
+        assert (await api.delete(f"{PREFIX}/sources/{result['sourceId']}", headers=headers)).status_code == 204
+        assert (await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"search": "Preset"})).json()["total"] == 0
+        assert (await api.post(f"{PREFIX}/imports", headers=headers, json={**manifest, "provider": "facebook"})).status_code == 422

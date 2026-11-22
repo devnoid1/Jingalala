@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { BlobReader, ZipReader } from "@zip.js/zip.js/index-native.js";
 import { normalizeHeader } from "./networkContactMapping.js";
+import { VcardError, parseVcards } from "./networkVcard.js";
 
 const MIB = 1024 * 1024;
 export const PREVIEW_LIMITS = { zipMiB: 64, csvMiB: 16, rows: 30_000 };
@@ -10,6 +11,17 @@ const MAX_HEADER_LENGTH = 160;
 const MAX_CELL_LENGTH = 4096;
 const SAMPLE_SIZE = 8;
 const LINKEDIN_EXPORT_HEADERS = ["first name", "last name", "email address", "company", "position", "connected on"];
+// Contact exports recognised by their own headings (synthetic copies of each layout are in the tests).
+const GOOGLE_NAME = [["first name", "given name"], ["organization name", "organization 1 - name"], ["e-mail 1 - value"]];
+const OUTLOOK_NAME = [["first name"], ["e-mail address"], ["job title"], ["middle name"]];
+const WEBSITE_COLUMN = /^(url|web page|personal web page|business web page|website \d+ - value|website)$/;
+
+function exportFormat(headers) {
+  const has = (options) => options.some((option) => headers.includes(option));
+  if (GOOGLE_NAME.every(has)) return "google";
+  if (OUTLOOK_NAME.every(has) && headers.includes("company")) return "outlook";
+  return null;
+}
 
 class PreviewError extends Error {}
 
@@ -47,6 +59,8 @@ function parseCsv(text, fromZip, delimiter, fileName) {
   const { separator, start, hasNotes } = csvLayout(text, fromZip, delimiter);
   let columns;
   let urlColumn = -1;
+  let websiteColumns = [];
+  const websiteEvidence = new Map();
   let hasProfile = false;
   let hasOtherUrl = false;
   let detectedDelimiter;
@@ -68,6 +82,7 @@ function parseCsv(text, fromZip, delimiter, fileName) {
           columns = row.map((label) => label.trim());
           detectedDelimiter = meta.delimiter;
           urlColumn = columns.map(normalizeHeader).indexOf("url");
+          websiteColumns = columns.map(normalizeHeader).flatMap((name, index) => (WEBSITE_COLUMN.test(name) ? [index] : []));
           const named = columns.map(normalizeHeader).filter(Boolean);
           if (!named.length || new Set(named).size !== named.length) {
             failure = "The CSV needs a heading row with unique column names.";
@@ -75,6 +90,14 @@ function parseCsv(text, fromZip, delimiter, fileName) {
         }
       } else {
         rowCount += 1;
+        for (const index of websiteColumns) {
+          const value = row[index]?.trim();
+          if (!value) continue;
+          const seen = websiteEvidence.get(index) || { profile: false, other: false };
+          // exports often drop the scheme ("linkedin.com/in/..."); the server adds it back the same way
+          if (isLinkedInProfile(/^https?:\/\//i.test(value) ? value : `https://${value}`)) seen.profile = true; else seen.other = true;
+          websiteEvidence.set(index, seen);
+        }
         const url = row[urlColumn]?.trim();
         if (url && !hasOtherUrl) {
           if (isLinkedInProfile(url)) hasProfile = true;
@@ -100,8 +123,12 @@ function parseCsv(text, fromZip, delimiter, fileName) {
   const standardHeaders = LINKEDIN_EXPORT_HEADERS.every((header) => headers.includes(header));
   const exportMarker = hasNotes || /^connections\.csv$/i.test(fileName);
   const linkedinExport = !hasOtherUrl && (fromZip || (standardHeaders && exportMarker));
-  return { columns, rowCount, sample, format: linkedinExport ? "linkedin" : "csv",
-    delimiter: detectedDelimiter, mapProfileUrl };
+  const vcard = /\.vcf$/i.test(fileName);
+  const format = linkedinExport ? "linkedin" : vcard ? "vcard" : exportFormat(headers) || "csv";
+  // A website column counts as the LinkedIn profile only when every filled value in it is a LinkedIn profile.
+  const profileColumn = format === "csv" || format === "linkedin" ? -1
+    : websiteColumns.find((index) => websiteEvidence.get(index)?.profile && !websiteEvidence.get(index)?.other) ?? -1;
+  return { columns, rowCount, sample, format, delimiter: detectedDelimiter, mapProfileUrl, profileColumn };
 }
 
 async function extractConnections(file) {
@@ -161,12 +188,14 @@ async function extractConnections(file) {
 }
 
 export function previewErrorMessage(error) {
-  return error instanceof PreviewError ? error.message : "This file could not be read. Choose a CSV or LinkedIn ZIP and try again.";
+  if (error instanceof PreviewError || error instanceof VcardError) return error.message;
+  return "This file could not be read. Choose a CSV, a vCard (.vcf) file or a LinkedIn ZIP and try again.";
 }
 
 export async function extractCsvText(file) {
   const fromZip = /\.zip$/i.test(file.name);
-  if (!fromZip && !/\.csv$/i.test(file.name)) throw new PreviewError("Choose a .csv file or a LinkedIn .zip export.");
+  const vcard = /\.vcf$/i.test(file.name);
+  if (!fromZip && !vcard && !/\.csv$/i.test(file.name)) throw new PreviewError("Choose a .csv file, a .vcf contacts file or a LinkedIn .zip export.");
   const csv = fromZip ? await extractConnections(file) : file;
   if (csv.size > PREVIEW_LIMITS.csvMiB * MIB) throw new PreviewError("This CSV is larger than 16 MiB. Split it and choose one part.");
   let text;
@@ -176,6 +205,11 @@ export async function extractCsvText(file) {
     throw new PreviewError("The CSV encoding is unsupported. Save it as UTF-8 and try again.");
   }
   if (text.includes("\0")) throw new PreviewError("This file contains binary data. Choose a UTF-8 CSV.");
+  if (vcard) {
+    // The same table a CSV would give, so mapping, batching and the server's checks don't change.
+    const { columns, rows } = parseVcards(text);
+    return { text: Papa.unparse({ fields: columns, data: rows }, { newline: "\r\n" }), fromZip: false };
+  }
   return { text, fromZip };
 }
 

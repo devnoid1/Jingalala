@@ -6,7 +6,7 @@ import { AddContactForm, ContactNotes } from "./NetworkContactDetails.jsx";
 import { FUNCTION_LABELS, LEVEL_LABELS, inferredText } from "../../lib/networkPeople.js";
 
 const PAGE_SIZE = 10;
-const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"], ["manual", "Added by you"]]);
+const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"], ["google", "Google Contacts"], ["outlook", "Outlook contacts"], ["vcard", "vCard file"], ["manual", "Added by you"]]);
 const SOURCE_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 

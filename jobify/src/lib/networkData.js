@@ -13,7 +13,7 @@
  */
 import { POLICY } from "../data/business.js";
 
-export const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"], ["manual", "Added by you"]]);
+export const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"], ["google", "Google Contacts"], ["outlook", "Outlook contacts"], ["vcard", "vCard file"], ["manual", "Added by you"]]);
 
 export const sourceLabel = (provider) => SOURCE_LABELS.get(provider) || "Contact import";
 

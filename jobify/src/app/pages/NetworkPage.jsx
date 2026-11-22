@@ -49,7 +49,7 @@ function downloadImportReport(issues) {
 }
 
 function MappingPreview({ preview, file, onClear, onImported }) {
-  const [mapping, setMapping] = useState(() => suggestContactMapping(preview.columns, preview.mapProfileUrl));
+  const [mapping, setMapping] = useState(() => suggestContactMapping(preview.columns, preview.mapProfileUrl, preview.profileColumn));
   const [uploadState, setUploadState] = useState(null);
   const upload = useRef(null);
   useEffect(() => () => upload.current?.abort(), []);
@@ -526,10 +526,10 @@ function LocalImportPreview({ userId, referral, onClearReferral }) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 id="network-file-title" className="font-display text-[20px]">Preview contacts</h2>
-            <p className="mt-1 text-sm text-muted">Choose a CSV or a LinkedIn ZIP that contains Connections.csv.</p>
+            <p className="mt-1 text-sm text-muted">Choose a CSV (including a Google Contacts or Outlook export), a vCard (.vcf) file, or a LinkedIn ZIP that contains Connections.csv.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={input} className="sr-only" tabIndex={-1} type="file" accept=".csv,.zip"
+            <input ref={input} className="sr-only" tabIndex={-1} type="file" accept=".csv,.zip,.vcf"
               aria-label="Contact file" onChange={choose} />
             <Button ref={picker} onClick={() => input.current?.click()}>
               <FileSpreadsheet aria-hidden="true" className="size-4" />{file ? "Choose another file" : "Choose contacts file"}

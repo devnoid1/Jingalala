@@ -112,7 +112,7 @@ def remove_company_alias(alias_id: int, user: User = CURRENT_USER, db: Session =
 
 class ContactSearch(BaseModel):
     include_aliases: bool = Field(default=False, alias="includeAliases", strict=True)
-    source: Literal["csv", "linkedin", "manual"] | None = None
+    source: Literal["csv", "linkedin", "google", "outlook", "vcard", "manual"] | None = None
     search: str = Field(default="", max_length=120)
     company: str = Field(default="", max_length=255)
     tag: str = Field(default="", max_length=manual.MAX_TAG_CHARS)

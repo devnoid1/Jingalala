@@ -38,7 +38,7 @@ WRITE_CHUNK = 1000          # rows decided before one batched write; keeps a 30,
 class ImportManifest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    provider: Literal["csv", "linkedin"]
+    provider: Literal["csv", "linkedin", "google", "outlook", "vcard"]   # the same checks and delete rules for every one
     file_sha256: str = Field(pattern=r"^[0-9a-f]{64}$", max_length=64)
     delimiter: Literal[",", ";", "\t", "|"]
     mapping: dict[ContactField, Annotated[int, Field(ge=0, lt=64)]]
