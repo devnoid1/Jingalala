@@ -266,3 +266,18 @@ def test_nothing_in_the_referral_module_can_send_or_charge():
         assert word not in imports, word
     for word in ("sendmail", "deduct_credits", ".send(", "kanban_stage", "capture("):
         assert word not in source, word
+
+
+@pytest.mark.asyncio
+async def test_with_the_server_switch_off_every_referral_route_is_a_404_even_for_the_owner(app, db, board, supabase_auth, monkeypatch):  # noqa: F811
+    from src.core.config import settings
+    _, _, mine, _, _ = board
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    monkeypatch.setattr(settings, "network_enabled", False)
+    async with client(app) as api:
+        calls = (api.get(url(mine), headers=headers),
+                 api.post(url(mine), headers=headers, json={"kind": "requested", "idempotencyKey": key()}),
+                 api.post(url(mine, "/dismiss-reminder"), headers=headers, json={"idempotencyKey": key(), "requestId": 1}))
+        for call in calls:
+            assert (await call).status_code == 404
+        assert db.query(ApplicationReferralEvent).count() == 0
