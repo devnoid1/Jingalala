@@ -21,6 +21,7 @@ from src.jobify.network import (
     import_sessions,
     manual,
     packet,
+    progress,
     referrals,
     service,
 )
@@ -316,6 +317,12 @@ def export_contacts(after: int = Query(0, ge=0, le=MAX_ID), user: User = CURRENT
 def export_referral_steps(after: int = Query(0, ge=0, le=MAX_ID), user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     """One page of every referral step the owner recorded, history included. Read-only."""
     return export.referral_steps_page(db, user, after)
+
+
+@router.get("/progress")
+def referral_progress(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """The owner's own referral counts, per application. Read-only; no other user's data."""
+    return progress.progress(db, user)
 
 
 @router.get("/follow-ups")

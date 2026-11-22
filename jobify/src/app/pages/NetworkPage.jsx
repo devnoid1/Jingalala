@@ -10,6 +10,7 @@ import NetworkContacts from "./NetworkContacts.jsx";
 import NetworkData from "./NetworkData.jsx";
 import NetworkPastEmployers from "./NetworkPastEmployers.jsx";
 import NetworkAlerts from "./NetworkAlerts.jsx";
+import NetworkProgress from "./NetworkProgress.jsx";
 import { ReferralBanner, useReferralContext } from "./NetworkReferral.jsx";
 import { contextFromSearch } from "../../lib/networkReferral.js";
 import { Badge, Button, Field, Notice, PageHeader, Select } from "../ui.jsx";
@@ -578,6 +579,7 @@ function LocalImportPreview({ userId, referral, onClearReferral }) {
       )}
       {isLive() && <NetworkContacts revision={directoryRevision} onChanged={() => setContactRevision((value) => value + 1)}
         referral={referral.status === "ready" ? referral.context : null} />}
+      {isLive() && <NetworkProgress revision={panelRevision} />}
       {isLive() && <NetworkAlerts revision={panelRevision} />}
       {isLive() && <NetworkPastEmployers revision={panelRevision} />}
       <NetworkData live={isLive()} revision={panelRevision} onChanged={() => setDirectoryRevision((value) => value + 1)} />
