@@ -213,6 +213,11 @@ def _check_time(value: datetime | None) -> datetime | None:
 
 def record(db: Session, user: User, application_id: int, action: ReferralAction) -> tuple[dict, bool]:
     """Add one user-confirmed step. Returns (timeline, created); a repeated key returns the first result unchanged."""
+    if action.corrects is not None:
+        # Serialize corrections and undo before checking whether the target still stands.
+        from src.jobify.network.service import lock_directory
+
+        lock_directory(db, user)
     _owned_application(db, user, application_id)
     rows = _events(db, user, application_id)
     if action.messageId is not None or action.kind == "ignored":

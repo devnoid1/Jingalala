@@ -28,10 +28,11 @@ test("deleting one import says what happens to people who are also in another im
 
 test("deleting everything names what goes and what is untouched", () => {
   const text = deleteAllMessage(3);
-  assert.match(text, /3 imports/);
+  assert.match(text, /3 contact sources/);
+  assert.match(text, /turns off Network job alerts/);
   assert.match(text, /private company aliases/);
   assert.match(text, /resume, jobs and applications aren’t affected/);
-  assert.match(deleteAllMessage(1), /1 import,/);
+  assert.match(deleteAllMessage(1), /1 contact source,/);
 });
 
 test("the import note never claims a live connection", () => {

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, load_only
 
 from src.core.models import Job, NetworkPreference, User
 from src.core.models.network import fold_contact_search
-from src.jobify.network.service import employer_counts
+from src.jobify.network.service import employer_counts, lock_directory
 
 WINDOW_DAYS = 14
 SCAN_ROWS = 3000
@@ -29,14 +29,16 @@ def _preference(db: Session, user: User, create: bool = False) -> NetworkPrefere
 
 
 def set_enabled(db: Session, user: User, enabled: bool) -> None:
+    lock_directory(db, user)
     row = _preference(db, user, create=True)
-    row.job_alerts = enabled
-    if enabled and row.alerts_seen_at is None:
+    if enabled and not row.job_alerts:
         row.alerts_seen_at = datetime.utcnow()          # turning alerts on starts the "new" count from now
+    row.job_alerts = enabled
     db.commit()
 
 
 def mark_seen(db: Session, user: User) -> None:
+    lock_directory(db, user)
     row = _preference(db, user)
     if row is not None and row.job_alerts:
         row.alerts_seen_at = datetime.utcnow()

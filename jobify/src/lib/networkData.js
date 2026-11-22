@@ -27,6 +27,9 @@ export const IMPORT_NOTE =
   + "update by itself. Import a newer file to refresh it.";
 
 export function deleteSourceMessage(source, importedOn) {
+  if (source.provider === "manual") {
+    return "This removes your manual entries. Contacts also found in an import keep their imported details. This can’t be undone.";
+  }
   const when = importedOn ? ` imported on ${importedOn}` : "";
   return `This removes the ${sourceLabel(source.provider)}${when}, which holds ${plural(source.contacts ?? 0, "contact")}. `
     + "People who appear only in this import are removed. People who also appear in another import stay, with the "
@@ -34,8 +37,8 @@ export function deleteSourceMessage(source, importedOn) {
 }
 
 export function deleteAllMessage(importCount) {
-  return `This permanently removes ${plural(importCount, "import")}, every saved contact and your private company `
-    + "aliases. Your resume, jobs and applications aren’t affected. This can’t be undone.";
+  return `This permanently removes ${plural(importCount, "contact source")}, every saved contact and your private company `
+    + "aliases. It also turns off Network job alerts. Your resume, jobs and applications aren’t affected. This can’t be undone.";
 }
 
 export const WHAT_WE_STORE = [

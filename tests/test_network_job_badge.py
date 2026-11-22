@@ -85,8 +85,14 @@ async def test_sorting_jobs_by_people_you_know_keeps_match_scores_and_follows_th
         assert {job_id for job_id, _ in by_network[:3]} == known_first
         # adding a contact at "Nobody Inc" moves it up straight away (the cached ranking follows the directory)
         await api.post(f"{PREFIX}/contacts", headers=headers, json={"name": "New Friend One", "company": "Nobody Inc"})
-        await api.post(f"{PREFIX}/contacts", headers=headers, json={"name": "New Friend Two", "company": "Nobody Inc"})
+        created = await api.post(f"{PREFIX}/contacts", headers=headers, json={"name": "New Friend Two", "company": "Nobody Inc"})
         assert (await listing("network"))[0][0] == str(rows[3].id)
+        from src.jobify.network.service import directory_version
+        before_edit = directory_version(db, alice)
+        edit = await api.patch(f"{PREFIX}/contacts/{created.json()['id']}", headers=headers, json={"company": "IBM"})
+        assert edit.status_code == 200
+        assert directory_version(db, alice) != before_edit
+        assert (await listing("network"))[0][0] == str(rows[2].id)
         from src.core.config import settings
         monkeypatch.setattr(settings, "network_enabled", False)
         assert (await api.get("/api/jobs", headers=headers, params={"sort": "network"})).status_code == 422
