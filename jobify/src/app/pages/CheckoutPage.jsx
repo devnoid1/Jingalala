@@ -4,6 +4,7 @@ import { useAuthState } from "../../lib/auth.jsx";
 import { ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { CURRENCIES, DISCOUNT_CODES, GST_RATE, ONE_TIME_DAYS, featureText, formatMoney, getPlan, introPeriod, yearlyListPrice } from "../../data/plans.js";
 import { env, hasApi } from "../../config/env.js";
+import { SIGNUP_PATH } from "../../data/routes.js";
 import { billingService } from "../../services/billingService.js";
 import { useApp } from "../AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../../lib/welcomeGate.js";
@@ -36,7 +37,9 @@ function LiveCheckout() {
   // Someone who picked a plan and then signed up answers the welcome questions first, then lands back here (lib/welcomeGate.js).
   const welcome = useWelcomeGate({ enabled: isLoaded && isSignedIn, userId: appUser?.id });
 
-  if (isLoaded && !isSignedIn) return <Navigate to={`/signin?redirect_to=${encodeURIComponent(pathname + search)}`} replace />;
+  // Sign up first, decide about paying afterwards: someone who isn't signed in is sent to create an account and lands in the
+  // app (on their welcome credits). They are NOT carried on to this payment page; the plans page is one click away there.
+  if (isLoaded && !isSignedIn) return <Navigate to={SIGNUP_PATH} replace />;
   if (!plan) return <Navigate to="/plans" replace />;
   if (!isLoaded || welcome === "checking") return <div className="app min-h-screen flex items-center justify-center bg-cream"><Skeleton className="w-40 h-6" /></div>;
   if (welcome === "needed") return <Navigate to={welcomeUrl(pathname + search)} replace />;
