@@ -5,6 +5,7 @@ import {
   IMPORT_NOTE, WHAT_WE_STORE, deleteAllMessage, deleteSourceMessage, sourceSummary,
 } from "../../lib/networkData.js";
 import { Badge, Button, ConfirmDialog, Notice } from "../ui.jsx";
+import NetworkDownload from "./NetworkDownload.jsx";
 
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const importedOn = (iso) => (iso ? IMPORT_DATE.format(new Date(iso)) : "");
@@ -123,6 +124,7 @@ export default function NetworkData({ live, revision = 0, onChanged = () => {} }
           )}
         </>
       )}
+      {live && data && <NetworkDownload />}
       {live && data && (
         <div className="mt-3">
           <Button variant="danger" disabled={busy} onClick={() => setConfirm({ type: "all" })}>

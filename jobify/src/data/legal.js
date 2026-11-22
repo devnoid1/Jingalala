@@ -130,7 +130,7 @@ export const PRIVACY = {
     {
       heading: "Your choices and rights",
       items: [
-        "Access, correct or export your data: edit most of it in the app, or email us for the rest.",
+        "Access, correct or export your data: edit most of it in the app, download your Network contacts and referral steps as CSV files from the Network page, or email us for the rest.",
         "Delete your account or any Google connection at any time.",
         "Turn PostHog product analytics off or on in Privacy settings. For signed-in accounts, the preference is also saved to your account and applied to server-side product events.",
         "Depending on where you live, you may have further rights, such as objecting to processing or complaining to a data-protection authority. Email us and we will respond.",
