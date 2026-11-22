@@ -12,7 +12,7 @@ from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.analytics import capture
 from src.core.config import settings
 from src.core.models import User
-from src.jobify.network import import_sessions, referrals, service
+from src.jobify.network import import_sessions, packet, referrals, service
 
 log = logging.getLogger(__name__)
 
@@ -141,6 +141,12 @@ def contact(person_id: int, page: int = Query(1, ge=1), page_size: int = Query(2
 
 
 MAX_ID = 2_147_483_647     # the database integer range: a larger id could only ever be a 500
+
+
+@router.post("/packet")
+def referral_packet(request: packet.PacketRequest, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Assemble (and re-check) a referral packet for one job. Read-only: stores, sends and charges nothing."""
+    return packet.build(db, user, request)
 
 
 @router.get("/context")

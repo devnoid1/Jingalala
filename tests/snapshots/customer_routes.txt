@@ -86,6 +86,7 @@ GET /api/me/network/imports/{session_id}
 PUT /api/me/network/imports/{session_id}/batches/{index:int}
 POST /api/me/network/imports/{session_id}/commit
 POST /api/me/network/imports/{session_id}/preview
+POST /api/me/network/packet
 GET /api/me/network/sources
 DELETE /api/me/network/sources/{source_id:int}
 GET /api/me/onboarding

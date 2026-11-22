@@ -5,6 +5,7 @@ import {
   KIND_LABEL, failureMessage, newKey, occurredAtFromDate, reminderText, summaryLine, todayInputValue,
 } from "../../lib/referralTimeline.js";
 import { Button, Notice } from "../ui.jsx";
+import ReferralPacket from "./ReferralPacket.jsx";
 
 /**
  * Referral steps on one application. The user records what really happened ("Referral requested", "They replied", "I was
@@ -26,6 +27,7 @@ export default function ReferralTimeline({ applicationId }) {
   const inFlight = useRef(false);                 // set synchronously: state would let two quick clicks both through
   const heading = useRef(null);
   const [saved, setSaved] = useState(0);
+  const [packetOpen, setPacketOpen] = useState(false);
 
   useEffect(() => {
     alive.current = true;
@@ -137,6 +139,12 @@ export default function ReferralTimeline({ applicationId }) {
             <Button size="sm" variant="outline" aria-disabled={!!busy || undefined} onClick={() => record("referred")}>I was referred</Button>
           </div>
           <span role="status" className={message.tone === "danger" ? "text-[12.5px] text-danger-deep" : "text-[12.5px] text-muted"}>{message.text}</span>
+          <div>
+            <Button size="sm" variant="outline" aria-expanded={packetOpen} onClick={() => setPacketOpen((open) => !open)}>
+              {packetOpen ? "Hide referral packet" : "Prepare referral packet"}
+            </Button>
+            {packetOpen && <ReferralPacket applicationId={applicationId} />}
+          </div>
           <p className="text-[12px] text-muted">
             You record these yourself, after you do them. Nothing is sent, charged or changed on your application.
           </p>

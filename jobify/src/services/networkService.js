@@ -59,6 +59,9 @@ export const networkService = {
   async deleteContact(personId) {
     return api(`/me/network/contacts/${personId}`, { method: "DELETE" });
   },
+  buildPacket(body, signal) {
+    return api("/me/network/packet", { method: "POST", body, signal });
+  },
   getReferrals(applicationId, signal) {
     return api(`/applications/${applicationId}/referrals`, { signal });
   },
