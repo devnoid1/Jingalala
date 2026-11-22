@@ -2,13 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { networkService } from "../../services/networkService.js";
 import { Badge, Button, Notice } from "../ui.jsx";
 import { RequestDraft } from "./NetworkReferral.jsx";
+import { AddContactForm, ContactNotes } from "./NetworkContactDetails.jsx";
+import { FUNCTION_LABELS, LEVEL_LABELS, inferredText } from "../../lib/networkPeople.js";
 
 const PAGE_SIZE = 10;
-const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"]]);
+const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"], ["manual", "Added by you"]]);
 const SOURCE_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const EMPTY_FILTERS = { search: "", company: "", source: null };
+const EMPTY_FILTERS = { search: "", company: "", source: null, tag: "", function: null, level: null };
 
 function useContactPage(page, revision, personId = null, filters = EMPTY_FILTERS) {
   const [state, setState] = useState(null);
@@ -164,7 +166,23 @@ export default function NetworkContacts({ revision, referral = null }) {
   const hadReferral = useRef(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [manageAliases, setManageAliases] = useState(false);
-  const { result, retry } = useContactPage(page, revision, null, filters);
+  const [adding, setAdding] = useState(false);
+  const [localRevision, setLocalRevision] = useState(0);
+  const [tagList, setTagList] = useState([]);
+  const [tagRevision, setTagRevision] = useState(0);
+  // A saved note or tag updates its row in place, so the open panel (and its "Saved." message and focus) stays put.
+  const [edits, setEdits] = useState({});
+  const { result, retry } = useContactPage(page, `${revision}:${localRevision}`, null, filters);
+  useEffect(() => {
+    const controller = new AbortController();
+    networkService.listTags(controller.signal).then((data) => { if (!controller.signal.aborted) setTagList(data.items || []); }).catch(() => {});
+    return () => controller.abort();
+  }, [revision, localRevision, tagRevision]);
+  const changed = () => { setEdits({}); setLocalRevision((value) => value + 1); };
+  const edited = (saved) => {
+    setEdits((current) => ({ ...current, [saved.id]: saved }));
+    setTagRevision((value) => value + 1);
+  };
   // A job or application was opened from Jobs/Applications: start with its employer (and its aliases) in the company
   // filter. The form is uncontrolled, so its fields are set directly; "Clear" still resets them to empty.
   const referralKey = referral ? `${referral.jobId ?? ""}:${referral.applicationId ?? ""}` : "";
@@ -179,14 +197,15 @@ export default function NetworkContacts({ revision, referral = null }) {
       fields.aliases.checked = Boolean(company);
       fields.source.value = "";
     }
-    setFilters(company ? { search: "", company, source: null, includeAliases: true } : EMPTY_FILTERS);
+    setFilters(company ? { ...EMPTY_FILTERS, company, includeAliases: true } : EMPTY_FILTERS);
     setPage(1);
     setExpanded(null);
     setDraftFor(null);
   }, [referralKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function apply(search, company, source, includeAliases = false) {
-    setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases });
+  function apply(search, company, source, includeAliases = false, extra = {}) {
+    setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases,
+      tag: extra.tag || "", function: extra.function || null, level: extra.level || null });
     setPage(1);
     setExpanded(null);
   }
@@ -195,8 +214,8 @@ export default function NetworkContacts({ revision, referral = null }) {
   if (!result) {
     status = "Loading saved contacts…";
   } else if (data?.total === 0) {
-    status = filters.search || filters.company || filters.source
-      ? "No saved contacts match these filters." : "Imported contacts will appear here.";
+    status = filters.search || filters.company || filters.source || filters.tag || filters.function || filters.level
+      ? "No saved contacts match these filters." : "Imported contacts and contacts you add will appear here.";
   } else if (data) {
     status = data.total.toLocaleString() + (data.total === 1 ? " contact found." : " contacts found.");
   }
@@ -208,7 +227,8 @@ export default function NetworkContacts({ revision, referral = null }) {
         onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
-          apply(values.get("search"), values.get("company"), values.get("source"), values.has("aliases"));
+          apply(values.get("search"), values.get("company"), values.get("source"), values.has("aliases"),
+            { tag: values.get("tag"), function: values.get("function"), level: values.get("level") });
         }}
         onReset={() => apply("", "", null)}>
         <label className="grid gap-1 text-sm">Name, company or title
@@ -226,9 +246,29 @@ export default function NetworkContacts({ revision, referral = null }) {
             {Array.from(SOURCE_LABELS, ([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label className="grid gap-1 text-sm">Tag
+          <select name="tag" className="rounded-lg border border-line px-3 py-2">
+            <option value="">Any tag</option>
+            {tagList.map((tag) => <option key={tag.key} value={tag.key}>{tag.label} ({tag.contacts})</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">Function (inferred from title)
+          <select name="function" className="rounded-lg border border-line px-3 py-2">
+            <option value="">Any</option>
+            {Object.entries(FUNCTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">Level (inferred from title)
+          <select name="level" className="rounded-lg border border-line px-3 py-2">
+            <option value="">Any</option>
+            {Object.entries(LEVEL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
         <Button type="submit">Search</Button>
         <Button type="reset" variant="ghost">Clear</Button>
       </form>
+      <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add a contact"}</Button>
+      {adding && <AddContactForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); setPage(1); changed(); }} />}
       <Button variant="ghost" aria-expanded={manageAliases} onClick={() => setManageAliases(!manageAliases)}>
         Manage private aliases
       </Button>
@@ -237,7 +277,8 @@ export default function NetworkContacts({ revision, referral = null }) {
       {result?.error && <Notice className="mt-3" tone="danger">Couldn’t load saved contacts. <Button variant="outline" onClick={retry}>Retry</Button></Notice>}
       {data?.items.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
-          {data.items.map((contact) => {
+          {data.items.map((row) => {
+            const contact = edits[row.id] ? { ...row, ...edits[row.id] } : row;
             const open = contact.id === expanded;
             const panelId = `network-contact-sources-${contact.id}`;
             return (
@@ -246,6 +287,13 @@ export default function NetworkContacts({ revision, referral = null }) {
                   <div className="min-w-0 break-words">
                     <h3 className="text-sm font-semibold">{contact.name}</h3>
                     {(contact.title || contact.company) && <p className="text-sm text-muted">{[contact.title, contact.company].filter(Boolean).join(" at ")}</p>}
+                    {inferredText(contact.inferred) && <p className="text-xs text-muted">{inferredText(contact.inferred)}</p>}
+                    {contact.tags?.length > 0 && (
+                      <ul aria-label={`Tags for ${contact.name}`} className="mt-1 flex flex-wrap gap-1">
+                        {contact.tags.map((tag) => <li key={tag}><Badge>{tag}</Badge></li>)}
+                      </ul>
+                    )}
+                    {contact.hasNote && <p className="mt-1 text-xs text-muted">Has a private note</p>}
                     {contact.companyDomain && (
                       <p className="mt-1 text-xs text-muted">
                         Possible employer match. A <a className="underline" href={`/app/jobs?job=${encodeURIComponent(contact.companyDomain.jobId)}`}>job listing</a>
@@ -269,15 +317,16 @@ export default function NetworkContacts({ revision, referral = null }) {
                         {draftFor === contact.id ? "Close request" : "Write a request"}
                       </Button>
                     )}
-                    <Button variant="outline" aria-label={`${open ? "Hide" : "View"} sources for ${contact.name}`}
+                    <Button variant="outline" aria-label={`${open ? "Hide details for" : "Notes and sources for"} ${contact.name}`}
                       aria-expanded={open} aria-controls={panelId} onClick={() => setExpanded(open ? null : contact.id)}>
-                      {open ? "Hide sources" : "View sources"}
+                      {open ? "Hide details" : "Notes and sources"}
                     </Button>
                   </div>
                 </div>
                 {referral && draftFor === contact.id && <RequestDraft key={`${contact.id}:${referralKey}`} contact={contact} context={referral} />}
                 <div id={panelId} hidden={!open} className="mt-3 rounded-lg bg-cream-2 p-3">
-                  {open && <ContactSources personId={contact.id} revision={revision} />}
+                  {open && <ContactNotes personId={contact.id} onChanged={edited} />}
+                  {open && <ContactSources personId={contact.id} revision={`${revision}:${localRevision}`} />}
                 </div>
               </li>
             );

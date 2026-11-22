@@ -12,7 +12,8 @@ from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.analytics import capture
 from src.core.config import settings
 from src.core.models import User
-from src.jobify.network import import_sessions, packet, referrals, service
+from src.core.network_titles import FUNCTIONS, LEVELS
+from src.jobify.network import import_sessions, manual, packet, referrals, service
 
 log = logging.getLogger(__name__)
 
@@ -111,10 +112,34 @@ def remove_company_alias(alias_id: int, user: User = CURRENT_USER, db: Session =
 
 class ContactSearch(BaseModel):
     include_aliases: bool = Field(default=False, alias="includeAliases", strict=True)
-    source: Literal["csv", "linkedin"] | None = None
+    source: Literal["csv", "linkedin", "manual"] | None = None
     search: str = Field(default="", max_length=120)
     company: str = Field(default="", max_length=255)
-    validate_filters = field_validator("search", "company")(validate_text)
+    tag: str = Field(default="", max_length=manual.MAX_TAG_CHARS)
+    function: Literal[FUNCTIONS] | None = None     # type: ignore[valid-type]
+    level: Literal[LEVELS] | None = None           # type: ignore[valid-type]
+    validate_filters = field_validator("search", "company", "tag")(validate_text)
+
+
+class NewContact(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    company: str | None = Field(default=None, max_length=255)
+    title: str | None = Field(default=None, max_length=255)
+    profileUrl: str | None = Field(default=None, max_length=512)
+    note: str | None = Field(default=None, max_length=manual.MAX_NOTE_CHARS + 200)
+    tags: list[str] = Field(default_factory=list, max_length=manual.MAX_TAGS * 2)
+    validate_fields = field_validator("name", "company", "title", "profileUrl", "note")(
+        lambda v: validate_text(v) if v is not None else v)
+
+
+class ContactChanges(BaseModel):
+    """Only the fields sent are changed. name/company/title work only on contacts added by hand."""
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    company: str | None = Field(default=None, max_length=255)
+    title: str | None = Field(default=None, max_length=255)
+    note: str | None = Field(default=None, max_length=manual.MAX_NOTE_CHARS + 200)
+    tags: list[str] | None = Field(default=None, max_length=manual.MAX_TAGS * 2)
+    validate_fields = field_validator("name", "company", "title", "note")(lambda v: validate_text(v) if v is not None else v)
 
 
 @router.post("/contacts/search")
@@ -123,15 +148,46 @@ def search_contacts(filters: ContactSearch, page: int = Query(1, ge=1),
                     user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     try:
         result = service.list_people(db, user, page, page_size, filters.search, filters.company, filters.source,
-                                     filters.include_aliases)
+                                     filters.include_aliases, manual.tag_key(filters.tag), filters.function, filters.level)
         # Which filters were used, never what was typed: no names, employers, terms or result counts.
         capture("network_search", {"has_text": bool(filters.search), "has_company": bool(filters.company),
-                                   "has_source": filters.source is not None, "aliases": filters.include_aliases})
+                                   "has_source": filters.source is not None, "aliases": filters.include_aliases,
+                                   "has_tag": bool(filters.tag), "has_function": filters.function is not None,
+                                   "has_level": filters.level is not None})
         return result
     except SQLAlchemyError as error:
         # Driver errors can contain the rendered SQL, including private search terms.
         log.error("Saved contact search failed (%s)", type(error).__name__)
         raise HTTPException(500, "Could not search saved contacts", headers={"Cache-Control": "no-store"}) from None
+
+
+@router.post("/contacts", status_code=201)
+def add_contact(body: NewContact, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Save a contact the user knows, written by hand. Private, free, and labelled "Added by you"."""
+    try:
+        person_id = manual.create(db, user, name=body.name, company=body.company, title=body.title,
+                                  profile_url=body.profileUrl, note=body.note, tags=body.tags)
+    except SQLAlchemyError as error:
+        log.error("Manual contact save failed (%s)", type(error).__name__)   # never the submitted text
+        raise HTTPException(500, "Could not save the contact", headers={"Cache-Control": "no-store"}) from None
+    capture("network_contact_added", {"has_note": bool(body.note), "tags": min(len(body.tags), manual.MAX_TAGS)})
+    return service.person_detail(db, user, person_id, 1, 20)
+
+
+@router.patch("/contacts/{person_id:int}")
+def change_contact(person_id: int, body: ContactChanges, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    changes = body.model_dump(exclude_unset=True)
+    try:
+        manual.update(db, user, person_id, changes)
+    except SQLAlchemyError as error:
+        log.error("Contact update failed (%s)", type(error).__name__)
+        raise HTTPException(500, "Could not save the change", headers={"Cache-Control": "no-store"}) from None
+    return service.person_detail(db, user, person_id, 1, 20)
+
+
+@router.get("/tags")
+def tags(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return {"items": manual.tag_counts(db, user)}
 
 
 @router.get("/contacts/{person_id:int}")

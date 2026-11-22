@@ -13,7 +13,7 @@
  */
 import { POLICY } from "../data/business.js";
 
-export const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"]]);
+export const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn export"], ["manual", "Added by you"]]);
 
 export const sourceLabel = (provider) => SOURCE_LABELS.get(provider) || "Contact import";
 
@@ -49,6 +49,11 @@ export const WHAT_WE_STORE = [
     text: "The file itself, the ZIP and its other files. Email addresses, X handles and Instagram handles are not saved "
       + "either, even if you map those columns: they are held only while an import is in progress and are deleted when "
       + "it finishes or you cancel it.",
+  },
+  {
+    title: "What you write yourself",
+    text: "Contacts you add by hand (labelled “Added by you”), and the private notes and tags you put on any contact. "
+      + "The job function and level shown for a contact are our reading of their title, not something they told you.",
   },
   {
     title: "Who can see it",

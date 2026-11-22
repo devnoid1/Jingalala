@@ -39,10 +39,19 @@ export const networkService = {
     return api(`/me/network/imports/${sessionId}`, { method: "DELETE" });
   },
   async listContacts(query = {}, signal, filters = {}) {
-    if (filters.search || filters.company || filters.source) {
+    if (filters.search || filters.company || filters.source || filters.tag || filters.function || filters.level) {
       return api("/me/network/contacts/search", { method: "POST", body: filters, query, signal });
     }
     return api("/me/network/contacts", { query, signal });
+  },
+  addContact(body) {
+    return api("/me/network/contacts", { method: "POST", body });
+  },
+  updateContact(personId, body) {
+    return api(`/me/network/contacts/${personId}`, { method: "PATCH", body });
+  },
+  listTags(signal) {
+    return api("/me/network/tags", { signal });
   },
   async getContact(personId, query = {}, signal) {
     return api(`/me/network/contacts/${personId}`, { query, signal });

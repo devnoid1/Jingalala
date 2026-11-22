@@ -5,6 +5,8 @@ from unicodedata import normalize
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import validates
 
+from src.core.network_titles import infer as infer_title
+
 from .base import Base
 
 
@@ -56,11 +58,35 @@ class NetworkPerson(Base):
     search_name = Column(Text, nullable=False, server_default="")
     search_company = Column(Text, nullable=False, server_default="")
     search_title = Column(Text, nullable=False, server_default="")
+    # Inferred from `title` (src/core/network_titles.py), never shown as a claim: kept apart from what the source says.
+    title_function = Column(String(24))
+    title_level = Column(String(16))
+    note = Column(Text)                       # the owner's private note (user-authored, never imported)
 
     @validates("name", "company", "title")
     def _sync_search_text(self, field: str, value: str | None) -> str | None:
         setattr(self, f"search_{field}", fold_contact_search(value))
+        if field == "title":
+            self.title_function, self.title_level = infer_title(value)
         return value
+
+
+class NetworkTag(Base):
+    """A private label the owner put on one contact, such as "college friend". User-authored; deleted with the contact."""
+
+    __tablename__ = "network_tags"
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id", "person_id"], ["network_people.user_id", "network_people.id"],
+                             name="fk_network_tag_person", ondelete="CASCADE"),
+        UniqueConstraint("user_id", "person_id", "key", name="uq_network_tag"),
+        Index("ix_network_tag_key", "user_id", "key"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    person_id = Column(Integer, nullable=False)
+    label = Column(String(40), nullable=False)
+    key = Column(String(40), nullable=False)
 
 
 class NetworkSource(Base):

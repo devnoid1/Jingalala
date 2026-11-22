@@ -7,15 +7,41 @@ from sqlalchemy import false, func, or_, update
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, paginate, scoped
-from src.core.models import Application, Job, NetworkEvidence, NetworkPerson, NetworkSource, User
+from src.core.models import (
+    Application,
+    Job,
+    NetworkEvidence,
+    NetworkPerson,
+    NetworkSource,
+    NetworkTag,
+    User,
+)
 from src.core.models.network import NetworkCompanyAlias, NetworkImportSession, fold_contact_search
+from src.core.network_titles import FUNCTION_LABELS, LEVEL_LABELS
 from src.jobify.network import referrals
 from src.jobify.network.company_aliases import BY_NAME
 from src.jobify.network.company_domains import catalog_employer
 
 
-def _person_payload(person: NetworkPerson) -> dict:
-    return {"id": person.id, "name": person.name, "company": person.company, "title": person.title}
+def _person_payload(person: NetworkPerson, tags: list[str] | None = None) -> dict:
+    inferred = None
+    if person.title_function or person.title_level:
+        # Our reading of the title, labelled as such on the page; never presented as the person's own claim.
+        inferred = {"function": person.title_function, "level": person.title_level,
+                    "label": " · ".join(x for x in (FUNCTION_LABELS.get(person.title_function or ""),
+                                                    LEVEL_LABELS.get(person.title_level or "")) if x)}
+    return {"id": person.id, "name": person.name, "company": person.company, "title": person.title,
+            "inferred": inferred, "tags": tags or [], "hasNote": bool(person.note)}
+
+
+def tags_for(db: Session, user: User, person_ids: list[int]) -> dict[int, list[str]]:
+    if not person_ids:
+        return {}
+    out: dict[int, list[str]] = {}
+    for pid, label in (scoped(db.query(NetworkTag.person_id, NetworkTag.label), NetworkTag, user)
+                       .filter(NetworkTag.person_id.in_(person_ids)).order_by(NetworkTag.key)):
+        out.setdefault(pid, []).append(label)
+    return out
 
 
 def _evidence_payload(row: NetworkEvidence, provider: str) -> dict:
@@ -41,7 +67,8 @@ def _require_record(db: Session, model, user: User, record_id: int):
 
 
 def list_people(db: Session, user: User, page: int, page_size: int, search: str = "", company: str = "",
-                source: str | None = None, include_aliases: bool = False) -> dict:
+                source: str | None = None, include_aliases: bool = False, tag: str = "", function: str | None = None,
+                level: str | None = None) -> dict:
     rows = scoped(db.query(NetworkPerson), NetworkPerson, user).order_by(NetworkPerson.name, NetworkPerson.id)
     fields = (NetworkPerson.search_name, NetworkPerson.search_company, NetworkPerson.search_title)
     for word in fold_contact_search(search).split():
@@ -60,6 +87,14 @@ def list_people(db: Session, user: User, page: int, page_size: int, search: str 
         if employer:
             names.add(employer[0])
         rows = rows.filter(NetworkPerson.search_company.in_(names))
+    if tag:
+        tagged = (db.query(NetworkTag.id).filter(NetworkTag.user_id == user.id, NetworkTag.person_id == NetworkPerson.id,
+                                                 NetworkTag.key == tag).exists())
+        rows = rows.filter(tagged)
+    if function:
+        rows = rows.filter(NetworkPerson.title_function == function)
+    if level:
+        rows = rows.filter(NetworkPerson.title_level == level)
     if source:
         matching_source = (
             db.query(NetworkEvidence.id)
@@ -70,8 +105,10 @@ def list_people(db: Session, user: User, page: int, page_size: int, search: str 
             .exists()
         )
         rows = rows.filter(matching_source)
+    tag_map: dict[int, list[str]] = {}
+
     def result(person):
-        item = _person_payload(person)
+        item = _person_payload(person, tag_map.get(person.id))
         if employer and person.search_company == employer[0] and person.search_company != company_filter:
             item["companyDomain"] = employer[1]
         elif person.search_company in private_names:
@@ -81,7 +118,10 @@ def list_people(db: Session, user: User, page: int, page_size: int, search: str 
                                     "sourceUrl": group.source_url}
         return item
 
-    return paginate(rows, page, page_size, result)
+    out = paginate(rows, page, page_size, lambda person: person)
+    tag_map.update(tags_for(db, user, [person.id for person in out["items"]]))
+    out["items"] = [result(person) for person in out["items"]]
+    return out
 
 
 def alias_payload(row):
@@ -126,7 +166,11 @@ def person_detail(db: Session, user: User, person_id: int, page: int, page_size:
         .add_columns(NetworkSource.provider)
     )
     page_data = paginate(evidence, page, page_size, lambda item: _evidence_payload(*item))
-    return {**_person_payload(person), "evidence": page_data}
+    providers = {p for (p,) in scoped(db.query(NetworkSource.provider), NetworkSource, user)
+                 .join(NetworkEvidence, (NetworkEvidence.source_id == NetworkSource.id) & (NetworkEvidence.user_id == NetworkSource.user_id))
+                 .filter(NetworkEvidence.person_id == person_id).distinct()}
+    return {**_person_payload(person, tags_for(db, user, [person_id]).get(person_id)), "note": person.note or "",
+            "addedByYou": providers == {"manual"}, "evidence": page_data}
 
 
 def referral_context(db: Session, user: User, job_id: int | None, application_id: int | None) -> dict:

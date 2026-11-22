@@ -190,9 +190,11 @@ GET /api/me/network/company-aliases
 POST /api/me/network/company-aliases
 DELETE /api/me/network/company-aliases/{alias_id:int}
 GET /api/me/network/contacts
+POST /api/me/network/contacts
 POST /api/me/network/contacts/search
 DELETE /api/me/network/contacts/{person_id:int}
 GET /api/me/network/contacts/{person_id:int}
+PATCH /api/me/network/contacts/{person_id:int}
 GET /api/me/network/context
 GET /api/me/network/imports
 POST /api/me/network/imports
@@ -204,6 +206,7 @@ POST /api/me/network/imports/{session_id}/preview
 POST /api/me/network/packet
 GET /api/me/network/sources
 DELETE /api/me/network/sources/{source_id:int}
+GET /api/me/network/tags
 GET /api/me/onboarding
 PUT /api/me/onboarding
 GET /api/me/profile

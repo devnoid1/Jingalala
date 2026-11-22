@@ -65,7 +65,8 @@ async def test_events_say_what_was_used_and_never_what_it_was_about(app, db, boa
     assert product == [
         ("network_import_started", None),
         ("network_import_committed", None),
-        ("network_search", {"has_text": True, "has_company": True, "has_source": False, "aliases": False}),
+        ("network_search", {"has_text": True, "has_company": True, "has_source": False, "aliases": False,
+                            "has_tag": False, "has_function": False, "has_level": False}),
         ("network_referral_step", {"kind": "requested"}),
     ]
     blob = repr(sent).lower()                                       # every event, including the generic request ones
