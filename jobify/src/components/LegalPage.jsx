@@ -35,10 +35,6 @@ function LegalPage({ path, doc, others }) {
           ))}
         </nav>
       </div>
-      <Link to="/" className="btn btn-ghost !min-h-[44px] !px-5 !text-ui">
-        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        Back to home
-      </Link>
 
       <header className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-end pb-10 border-b border-line">
         <h1 className="lg:col-span-8 font-display text-[clamp(2.3rem,1.5rem+3.2vw,4rem)] leading-[1] tracking-[-0.04em] text-ink">{doc.title}</h1>

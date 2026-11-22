@@ -59,9 +59,6 @@ export default function PricingPage() {
                 <div className="contents sm:block">
                   <h3 className="self-center font-display text-title leading-tight text-ink sm:self-auto">{title}</h3>
                   <p className="col-span-2 font-body text-body leading-relaxed text-ink-2 sm:col-span-1 sm:mt-2 max-w-[640px]">{body}</p>
-                <div>
-                  <h3 className="font-display text-title leading-tight text-ink">{title}</h3>
-                  <p className="mt-2 font-body text-body text-ink-2 leading-relaxed max-w-[640px]">{body}</p>
                 </div>
               </li>
             ))}

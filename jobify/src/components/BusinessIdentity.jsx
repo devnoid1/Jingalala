@@ -36,7 +36,6 @@ export default function IdentityList({ className = "" }) {
     <dl className={className}>
       {identityRows().map((r) => (
         <div key={r.label} className="flex flex-col sm:flex-row sm:items-baseline sm:gap-4 py-2.5 border-b border-line-soft last:border-0">
-        <div key={r.label} className="flex flex-col sm:flex-row sm:gap-4 py-2.5 border-b border-line-soft last:border-0">
           <dt className="sm:w-[170px] shrink-0 text-small text-muted font-body">{r.label}</dt>
           <dd className="text-ui text-ink font-body">
             {r.href ? <a href={r.href} className="underline hover:no-underline inline-flex items-center min-h-[44px]">{r.value}</a> : r.value}

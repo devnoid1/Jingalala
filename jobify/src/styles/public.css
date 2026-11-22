@@ -103,8 +103,6 @@
 @media (max-width: 639px) {
   .pub .stage { border-radius: var(--radius-2xl); }
   .pub .shot-crop { border-radius: var(--radius-xl); }
-  .pub .shot-crop { position: relative; width: 100%; aspect-ratio: 4 / 3.2; border-radius: var(--radius-xl); }
-  .pub .shot-crop img { position: absolute; left: 0; top: 0; width: 190%; max-width: none; }
 }
 
 /* Product tour (components/HowItWorks.jsx): six stages, one real capture each. Without JavaScript every panel shows,
