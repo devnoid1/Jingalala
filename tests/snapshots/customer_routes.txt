@@ -84,6 +84,8 @@ DELETE /api/me/network/contacts/{person_id:int}
 GET /api/me/network/contacts/{person_id:int}
 PATCH /api/me/network/contacts/{person_id:int}
 GET /api/me/network/context
+GET /api/me/network/duplicates
+POST /api/me/network/duplicates/merge
 GET /api/me/network/export/contacts
 GET /api/me/network/export/referral-steps
 GET /api/me/network/follow-ups

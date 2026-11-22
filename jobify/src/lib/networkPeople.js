@@ -43,6 +43,12 @@ export function historyLine(item) {
   return role ? `${what} · ${role}` : what;
 }
 
+/** The confirmation sentence for a merge: who stays, how many move into them, and that it can't be undone. */
+export function mergeSummary(kept, count) {
+  const others = count === 1 ? "1 other contact" : `${count} other contacts`;
+  return `Merge ${others} into ${kept?.name || "this contact"}? Their sources, tags, notes and referral steps move to it, and they are removed. This can’t be undone.`;
+}
+
 /** "Inferred from the title: Engineering · Manager or lead", or "" when the title shows neither. */
 export function inferredText(inferred) {
   return inferred?.label ? `Inferred from the title: ${inferred.label}` : "";

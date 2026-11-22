@@ -86,6 +86,12 @@ export const networkService = {
   buildPacket(body, signal) {
     return api("/me/network/packet", { method: "POST", body, signal });
   },
+  listDuplicates(signal) {
+    return api("/me/network/duplicates", { signal });
+  },
+  mergeContacts(keep, merge) {
+    return api("/me/network/duplicates/merge", { method: "POST", body: { keep, merge } });
+  },
   exportContacts(after = 0) {
     return api("/me/network/export/contacts", { query: { after } });
   },

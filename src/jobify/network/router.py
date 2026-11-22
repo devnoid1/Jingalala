@@ -16,6 +16,7 @@ from src.core.network_titles import FUNCTIONS, LEVELS
 from src.jobify.network import (
     alerts,
     colleagues,
+    duplicates,
     export,
     import_sessions,
     manual,
@@ -285,6 +286,24 @@ def delete_directory(user: User = CURRENT_USER, db: Session = DB_SESSION) -> Non
 
 # Referral steps live on the application, so they sit under /api/applications; the same switch and no-store header apply.
 referral_router = APIRouter(prefix="/api/applications", tags=["Jobify"], dependencies=[Depends(_require_network)])
+
+
+@router.get("/duplicates")
+def possible_duplicates(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Groups of contacts with the same name and employer and no conflicting LinkedIn profile. Read-only."""
+    return duplicates.suggestions(db, user)
+
+
+@router.post("/duplicates/merge")
+def merge_duplicates(body: duplicates.MergeRequest, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Merge contacts the owner chose into one. Moves every record, tag, note and referral step; removes nothing else."""
+    try:
+        keep = duplicates.merge(db, user, body)
+    except SQLAlchemyError as error:
+        log.error("Contact merge failed (%s)", type(error).__name__)
+        raise HTTPException(500, "Could not merge the contacts", headers={"Cache-Control": "no-store"}) from None
+    capture("network_contacts_merged", {"merged": len(body.merge)})
+    return service.person_detail(db, user, keep, 1, 20)
 
 
 @router.get("/export/contacts")
