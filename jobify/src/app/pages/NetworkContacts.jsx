@@ -13,7 +13,7 @@ const SOURCE_LABELS = new Map([["csv", "CSV import"], ["linkedin", "LinkedIn exp
 const SOURCE_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const IMPORT_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const EMPTY_FILTERS = { search: "", company: "", source: null, tag: "", function: null, level: null };
+const EMPTY_FILTERS = { search: "", company: "", source: null, tag: "", function: null, level: null, sort: "name" };
 
 function useContactPage(page, revision, personId = null, filters = EMPTY_FILTERS) {
   const [state, setState] = useState(null);
@@ -208,6 +208,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
       fields.company.value = company;
       fields.aliases.checked = Boolean(company);
       fields.source.value = "";
+      if (fields.sort) fields.sort.value = "name";
     }
     setFilters(company ? { ...EMPTY_FILTERS, company, includeAliases: true } : EMPTY_FILTERS);
     setPage(1);
@@ -218,7 +219,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
   function apply(search, company, source, includeAliases = false, extra = {}) {
     setSelected(new Set());
     setFilters({ search: search.trim(), company: company.trim(), source: source || null, includeAliases,
-      tag: extra.tag || "", function: extra.function || null, level: extra.level || null });
+      tag: extra.tag || "", function: extra.function || null, level: extra.level || null, sort: extra.sort || "name" });
     setPage(1);
     setExpanded(null);
   }
@@ -241,7 +242,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
           event.preventDefault();
           const values = new FormData(event.currentTarget);
           apply(values.get("search"), values.get("company"), values.get("source"), values.has("aliases"),
-            { tag: values.get("tag"), function: values.get("function"), level: values.get("level") });
+            { tag: values.get("tag"), function: values.get("function"), level: values.get("level"), sort: values.get("sort") });
         }}
         onReset={() => apply("", "", null)}>
         <label className="grid gap-1 text-sm">Name, company or title
@@ -275,6 +276,13 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
           <select name="level" className="rounded-lg border border-line px-3 py-2">
             <option value="">Any</option>
             {Object.entries(LEVEL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">Sort
+          <select name="sort" defaultValue="name" className="rounded-lg border border-line px-3 py-2">
+            <option value="name">Name, A to Z</option>
+            <option value="recent">Recently added</option>
+            <option value="company">Employer</option>
           </select>
         </label>
         <Button type="submit">Search</Button>

@@ -81,8 +81,9 @@ def cancel_import(session_id: str, user: User = CURRENT_USER, db: Session = DB_S
 
 @router.get("/contacts")
 def contacts(page: int = Query(1, ge=1), page_size: int = Query(20, alias="pageSize", ge=1, le=100),
+             sort: Literal["name", "recent", "company"] = "name",
              user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
-    return service.list_people(db, user, page, page_size)
+    return service.list_people(db, user, page, page_size, sort=sort)
 
 
 def validate_text(value: str) -> str:
@@ -129,6 +130,7 @@ class ContactSearch(BaseModel):
     tag: str = Field(default="", max_length=manual.MAX_TAG_CHARS)
     function: Literal[FUNCTIONS] | None = None     # type: ignore[valid-type]
     level: Literal[LEVELS] | None = None           # type: ignore[valid-type]
+    sort: Literal["name", "recent", "company"] = "name"
     validate_filters = field_validator("search", "company", "tag")(validate_text)
 
 
@@ -159,7 +161,8 @@ def search_contacts(filters: ContactSearch, page: int = Query(1, ge=1),
                     user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     try:
         result = service.list_people(db, user, page, page_size, filters.search, filters.company, filters.source,
-                                     filters.include_aliases, manual.tag_key(filters.tag), filters.function, filters.level)
+                                     filters.include_aliases, manual.tag_key(filters.tag), filters.function, filters.level,
+                                     sort=filters.sort)
         # Which filters were used, never what was typed: no names, employers, terms or result counts.
         capture("network_search", {"has_text": bool(filters.search), "has_company": bool(filters.company),
                                    "has_source": filters.source is not None, "aliases": filters.include_aliases,

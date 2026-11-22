@@ -159,3 +159,30 @@ async def test_tags_can_be_renamed_merged_and_deleted_everywhere_for_the_owner_o
         assert (await api.post(f"{PREFIX}/tags/rename", headers=headers, json={"key": "nope", "label": "x"})).status_code == 404
         assert (await api.post(f"{PREFIX}/tags/rename", headers=headers, json={"key": "x", "label": "y" * 41})).status_code == 422
     assert db.query(NetworkTag).filter_by(user_id=bob.id, key="college").count() == 1     # Bob's tag untouched
+
+
+@pytest.mark.asyncio
+async def test_contacts_can_be_sorted_by_name_newest_or_employer(app, db, seeded, supabase_auth):  # noqa: F811
+    alice, _ = seeded
+    db.add_all([NetworkPerson(user_id=alice.id, name="zoë Adams", company="Beta"),
+                NetworkPerson(user_id=alice.id, name="Ann Lee", company=None),
+                NetworkPerson(user_id=alice.id, name="Bob Ray", company="Acme")])
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        async def names(sort, search=False):
+            if search:
+                r = await api.post(f"{PREFIX}/contacts/search?pageSize=50", headers=headers, json={"search": "", "tag": "", "sort": sort, "source": None})
+            else:
+                r = await api.get(f"{PREFIX}/contacts", headers=headers, params={"pageSize": 50, "sort": sort})
+            assert r.status_code == 200, r.text[:200]
+            return [p["name"] for p in r.json()["items"]]
+        assert await names("name") == ["Ann Lee", "Bob Ray", "Current Name", "One-source Person", "zoë Adams"]   # case-insensitive
+        # Newest saved first. Compare only the contacts added here: the seeded ones use fixed ids, which on PostgreSQL don't
+        # advance the id sequence, so they can sort ahead of rows added later. In real use every id comes from the sequence.
+        added = ["zoë Adams", "Ann Lee", "Bob Ray"]
+        assert [n for n in await names("recent") if n in added] == ["Bob Ray", "Ann Lee", "zoë Adams"]
+        by_company = await names("company")
+        assert by_company[:3] == ["Bob Ray", "zoë Adams", "Current Name"] and set(by_company[3:]) == {"Ann Lee", "One-source Person"}
+        assert await names("recent", search=True) == await names("recent")
+        assert (await api.get(f"{PREFIX}/contacts", headers=headers, params={"sort": "salary"})).status_code == 422

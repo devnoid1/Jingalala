@@ -69,10 +69,18 @@ def _require_record(db: Session, model, user: User, record_id: int):
     return row
 
 
+# Contact list orders. "recent" is newest saved first (ids only grow); "company" puts people without an employer last.
+SORTS = {
+    "name": (NetworkPerson.search_name, NetworkPerson.id),
+    "recent": (NetworkPerson.id.desc(),),
+    "company": (NetworkPerson.search_company == "", NetworkPerson.search_company, NetworkPerson.search_name, NetworkPerson.id),
+}
+
+
 def list_people(db: Session, user: User, page: int, page_size: int, search: str = "", company: str = "",
                 source: str | None = None, include_aliases: bool = False, tag: str = "", function: str | None = None,
-                level: str | None = None) -> dict:
-    rows = scoped(db.query(NetworkPerson), NetworkPerson, user).order_by(NetworkPerson.name, NetworkPerson.id)
+                level: str | None = None, sort: str = "name") -> dict:
+    rows = scoped(db.query(NetworkPerson), NetworkPerson, user).order_by(*SORTS.get(sort, SORTS["name"]))
     fields = (NetworkPerson.search_name, NetworkPerson.search_company, NetworkPerson.search_title)
     for word in fold_contact_search(search).split():
         rows = rows.filter(or_(*(field.contains(word, autoescape=True) for field in fields)))
