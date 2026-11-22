@@ -47,8 +47,12 @@ export default function AboutPage() {
           <h2 className="lg:col-span-4 font-display text-title-h2 text-ink lg:sticky lg:top-28 self-start">What Jingalala does</h2>
           <ol className="lg:col-span-8 rows card px-6 sm:px-9">
             {WHAT_IT_DOES.map(([title, body], i) => (
-              <li key={title} className="grid grid-cols-[48px_1fr] gap-x-3 py-7">
+              <li key={title} className="grid grid-cols-[36px_1fr] sm:grid-cols-[48px_1fr] gap-x-3 gap-y-3 py-6 sm:gap-y-0 sm:py-7">
                 <span className="step-n">{String(i + 1).padStart(2, "0")}</span>
+                {/* Phones: numeral and title share a row and the text runs the full width; from sm up it is the two-column list. */}
+                <div className="contents sm:block">
+                  <h3 className="self-center font-display text-title leading-tight text-ink sm:self-auto">{title}</h3>
+                  <p className="col-span-2 font-body text-body leading-relaxed text-ink-2 sm:col-span-1 sm:mt-2 max-w-[640px]">{body}</p>
                 <div>
                   <h3 className="font-display text-title leading-tight text-ink">{title}</h3>
                   <p className="mt-2 font-body text-body leading-relaxed text-ink-2 max-w-[640px]">{body}</p>

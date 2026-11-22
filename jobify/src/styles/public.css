@@ -98,9 +98,11 @@
 .pub .hero-stage::after { content: ""; position: absolute; inset: auto 0 0; height: 72px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--color-leaf)); }
 @media (max-width: 639px) { .pub .hero-stage { margin-top: 40px; } .pub .hero-stage::after { display: none; } }
 
-/* Phones: show the top-left of the capture zoomed in, so the UI stays recognisable instead of shrinking to specks. */
+/* Phones: the capture is a real phone layout of the same screen (components/ProductShot.jsx, public/assets/product/*-m.webp), shown whole at
+   its own proportions. It used to be the desktop capture cropped and zoomed to 190%, which left its text at about 6 px. */
 @media (max-width: 639px) {
   .pub .stage { border-radius: var(--radius-2xl); }
+  .pub .shot-crop { border-radius: var(--radius-xl); }
   .pub .shot-crop { position: relative; width: 100%; aspect-ratio: 4 / 3.2; border-radius: var(--radius-xl); }
   .pub .shot-crop img { position: absolute; left: 0; top: 0; width: 190%; max-width: none; }
 }
@@ -120,6 +122,10 @@
   background: none; border: 0; cursor: pointer; font-family: var(--font-display); font-size: var(--text-title); font-weight: 600; letter-spacing: -0.02em;
   color: var(--color-muted); transition: color .15s;
 }
+/* Below lg the six tabs are tighter so all of them fit at 768 px; on phones the strip still scrolls, with the next tab cut as the cue. */
+@media (max-width: 1023px) {
+  .pub .tour-tab { gap: 8px; padding: 0 12px; font-size: var(--text-lead); }
+}
 .pub .tour-tab > span { font-family: var(--font-sans); font-size: var(--text-small); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .pub .tour-tab:hover, .pub .tour-tab[aria-selected="true"] { color: var(--color-ink); }
 .pub .tour-tab::after {
@@ -127,6 +133,13 @@
   transform: scaleX(0); transform-origin: left; transition: transform .25s cubic-bezier(.16, 1, .3, 1);
 }
 .pub .tour-tab[aria-selected="true"]::after { transform: scaleX(1); }
+@media (max-width: 1023px) { .pub .tour-tab::after { left: 12px; right: 12px; } }
+/* Phones: the six stages sit in a 3 x 2 grid, all visible at once. A sideways scroller hid half of them with no cue at this width. */
+@media (max-width: 639px) {
+  .pub .tour-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; border-bottom: 0; gap: 0; }
+  .pub .tour-tab { justify-content: center; gap: 6px; padding: 0 4px; min-height: 52px; border-bottom: 1px solid var(--color-line); }
+  .pub .tour-tab::after { left: 0; right: 0; }
+}
 html:not(.js) .pub .tour-tabs { display: none; }
 .js .pub .tour-panels { display: grid; }
 .js .pub .tour-panel { grid-area: 1 / 1; min-width: 0; }
@@ -161,6 +174,9 @@ html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
 .pub .plan-card { border-radius: var(--radius-xl); border-color: var(--color-line); background: var(--color-paper); box-shadow: none; }
 .pub .plan-card:last-child { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand), var(--shadow-lift); }
 .pub .plan-card [role="switch"] { outline-offset: 2px; }
+/* "2 months free with yearly billing" wraps on narrow cards (its nowrap class loses to .font-body's text-wrap): as two lines it is a small
+   rounded chip, not a stretched pill. Same rule for /plans in app.css. */
+.pub .plan-card > div:first-child > span { border-radius: var(--radius-md); line-height: 1.3; text-align: center; padding-block: 4px; }
 .pub .plan-card s { color: var(--color-muted); }
 .pub .plan-card a[href^="/checkout"] { border-radius: var(--radius-lg); min-height: 48px; font-weight: 500; }
 

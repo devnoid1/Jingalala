@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { SITE_CONTENT } from "../data/siteContent.js";
 import { PLANS } from "../data/plans.js";
 import { trackEvent } from "../lib/analytics.js";
+import ProductShot from "./ProductShot.jsx";
 
 /**
  * First screen: the headline, one sentence, both ways in, and the price in the same breath. The real product (a capture of
@@ -44,10 +45,9 @@ export default function Hero() {
         <div className="hero-stage stage">
           <figure className="shot mx-auto w-full max-w-[1040px]">
             <div className="shot-crop">
-              <img
-                src="/assets/product/jobs.webp" width="1208" height="790"
+              <ProductShot
+                name="jobs" size={[1208, 790]} phone={[720, 1280]} priority
                 alt="The Jingalala job board in the demo workspace: roles listed with location, experience, skills, a match percentage and work mode."
-                fetchPriority="high" decoding="async"
               />
             </div>
           </figure>

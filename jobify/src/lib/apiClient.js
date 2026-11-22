@@ -29,6 +29,12 @@ const retryAfterOf = (res, data) => {
 let getToken = async () => null;
 export const setTokenGetter = (fn) => { getToken = fn; };
 
+// What to do when the server refuses the session token (401). Registered once by AppProvider. Called with attempt 1 to ask for a
+// fresh session (return true to retry the request once) and with attempt 2 when the retry was refused too (the session is
+// over: it signs out and goes to sign-in). Without a handler a 401 is just an ApiError, as before.
+let onUnauthorized = null;
+export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
+
 // Services call the backend only in the signed-in workspace (/app) with VITE_API_BASE_URL set.
 // /demo must never call the API. AppProvider sets this on every render, so it is
 // current before any page effect runs.
@@ -38,7 +44,7 @@ export const isLive = () => liveMode && Boolean(env.apiBaseUrl);
 
 const DEFAULT_TIMEOUT_MS = 15000;
 
-export async function api(path, { method = "GET", query, body, signal, timeout = DEFAULT_TIMEOUT_MS, headers = {} } = {}) {
+export async function api(path, { method = "GET", query, body, signal, timeout = DEFAULT_TIMEOUT_MS, headers = {}, retried = false } = {}) {
   if (!env.apiBaseUrl) throw new ApiError(0, "api_not_configured", "VITE_API_BASE_URL is not set");
 
   const url = new URL(env.apiBaseUrl + path);
@@ -67,6 +73,10 @@ export async function api(path, { method = "GET", query, body, signal, timeout =
     });
     if (res.status === 204) return null;
     const data = await res.json().catch(() => null);
+    if (res.status === 401 && token && onUnauthorized) {
+      const again = await onUnauthorized(retried ? 2 : 1);
+      if (again && !retried) return api(path, { method, query, body, signal, timeout, headers, retried: true });
+    }
     if (!res.ok) {
       throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText, retryAfterOf(res, data));
     }
@@ -97,6 +107,7 @@ export async function apiStream(path, { method = "POST", body, signal, onEvent }
   });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
+    if (res.status === 401 && token && onUnauthorized) await onUnauthorized(2);   // a stream can't be replayed: end the session, the person starts again
     throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText, retryAfterOf(res, data));
   }
   const reader = res.body.getReader();

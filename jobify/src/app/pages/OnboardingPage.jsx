@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, X } from "lucide-react";
 import { onboardingService, EMPTY_ANSWERS } from "../../services/onboardingService.js";
@@ -6,7 +6,8 @@ import { resumeService } from "../../services/resumeService.js";
 import { profileService } from "../../services/profileService.js";
 import { useApp } from "../AppProvider.jsx";
 import { markWelcomeDone, safeNext } from "../../lib/welcomeGate.js";
-import { Skeleton } from "../ui.jsx";
+import { returnedAuthError, signInUrl } from "../../lib/authFlow.js";
+import { Button, Skeleton } from "../ui.jsx";
 import { Footer, PAPER, ProgressBar, Question } from "../onboarding/OnboardingShell.jsx";
 import { isValidE164, normalizeUrl } from "../onboarding/fields.js";
 import { cn } from "../../lib/utils.js";
@@ -26,7 +27,6 @@ import { cn } from "../../lib/utils.js";
 const MODES = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]];
 
 const STEPS = ["roles", "where"];
-const SECTIONS = [{ id: "search", label: "Your search" }];
 
 function Choice({ selected, onClick, children, sub }) {
   return (
@@ -59,6 +59,7 @@ function Chips({ items, onChange, placeholder, max = 5, label }) {
       )}
       <input aria-label={label} data-autofocus="" value={text} placeholder={items.length >= max ? `That’s ${max}, nice` : placeholder} disabled={items.length >= max} maxLength={60}
         onChange={(e) => setText(e.target.value)} onBlur={add}
+        onKeyDown={(e) => { if (e.key === "Enter" && !text.trim()) return; if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}   /* Enter adds what is typed; on an empty field it submits the step, so the keyboard alone gets through */
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
         className={cn("w-full h-11 rounded-lg border border-muted px-3.5 text-ui outline-none placeholder:text-muted", PAPER)} />
       <p className="mt-1.5 text-caption text-muted">Press Enter to add. Up to {max}.</p>
@@ -85,7 +86,10 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [a, setA] = useState(EMPTY_ANSWERS);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);   // the saved answers could not be read: never go on with blank ones, or the first save would overwrite them
   const [saving, setSaving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const warned = useRef(false);
   const formRef = useRef(null);
   const headingRef = useRef(null);
   const alive = useRef(true);
@@ -93,15 +97,17 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     document.title = "Welcome · Jingalala";
+    setLoadError(false);
     onboardingService.get().then((r) => {
       if (!alive.current) return;
-      setA({ ...EMPTY_ANSWERS, ...r.answers });
+      const saved = { ...EMPTY_ANSWERS, ...r.answers };
+      setA(saved);
+      if (saved.roles.length > 0) setStep(1);   // resume: the first question is already answered, so open the next one (Back is there)
       setLoaded(true);
-    }).catch(() => alive.current && setLoaded(true));
-  }, []);
+    }).catch(() => alive.current && setLoadError(true));
+  }, [attempt]);
 
   const id = STEPS[step];
-  const first = useMemo(() => (user?.name || "").split(/\s+/)[0].replace(/@.*/, ""), [user?.name]);
 
   // Move focus with the question so keyboard and screen-reader users land on it: first field, else the heading.
   useEffect(() => {
@@ -111,10 +117,24 @@ export default function OnboardingPage() {
   }, [id, loaded]);
 
   const set = (patch) => setA((x) => ({ ...x, ...patch }));
-  const persist = (next) => onboardingService.save(clean(next)).catch(() => {});       // saved per step; a failure never blocks the flow
+  // Saved per step. A failure never blocks the flow (the answers are sent again when they finish), but it is said once, not hidden.
+  const persist = (next) => onboardingService.save(clean(next)).catch(() => {
+    if (!warned.current) { warned.current = true; toast("Couldn’t save this step yet. We’ll try again when you finish.", "error"); }
+  });
   const go = (delta) => { persist(a); setStep((s) => Math.min(STEPS.length - 1, Math.max(0, s + delta))); };
 
-  if (mode === "app" && authLoaded && !isSignedIn) return <Navigate to="/signin?redirect_to=%2Fapp%2Fwelcome" replace />;
+  if (mode === "app" && authLoaded && !isSignedIn) return <Navigate to={signInUrl({ from: `/app/welcome${window.location.search}`, error: returnedAuthError(window.location.search) })} replace />;
+  if (loadError) {
+    return (
+      <div className={cn("app min-h-screen flex items-center justify-center px-5", PAPER)}>
+        <div role="alert" className="w-full max-w-[400px]">
+          <h1 className="text-title font-medium">We couldn’t load your answers</h1>
+          <p className="mt-2 text-ui text-muted">Check your connection and try again. Nothing you saved has been changed.</p>
+          <Button className="mt-5" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+        </div>
+      </div>
+    );
+  }
   if (!authLoaded || !loaded) return <div className={cn("min-h-screen flex items-center justify-center", PAPER)}><Skeleton className="w-48 h-6" /></div>;
 
   const finish = async () => {
@@ -153,20 +173,20 @@ export default function OnboardingPage() {
 
   return (
     <div className={cn("app min-h-screen text-ink font-body flex flex-col", PAPER)}>
-      <ProgressBar sections={SECTIONS} current={0} fraction={(step + 1) / STEPS.length} overall={((step + 1) / STEPS.length) * 100} />
+      <header><ProgressBar sections={[{ id: "step", label: `Step ${step + 1} of ${STEPS.length}` }]} current={0} fraction={(step + 1) / STEPS.length} overall={((step + 1) / STEPS.length) * 100} /></header>
 
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex-1 flex flex-col">
         <main className="flex-1 flex items-center justify-center px-5 pt-8 pb-32">
           <section key={id} className="w-full max-w-[400px] animate-[fadeIn_.25s_ease-out]" aria-live="polite">
             {id === "roles" && (
-              <Question headingRef={headingRef} title={first ? `Hey ${first}, what roles are you after?` : "What roles are you after?"}
-                hint="Two quick questions and we’ll show you jobs that fit. Add the job titles you’d say yes to.">
+              <Question headingRef={headingRef} title="What roles are you after?"
+                hint="Two quick questions, then jobs scored for you. Add the job titles you’d say yes to. Required: at least one.">
                 <Chips label="Target roles" items={a.roles} onChange={(roles) => set({ roles })} placeholder="e.g. Backend Engineer" />
               </Question>
             )}
 
             {id === "where" && (
-              <Question headingRef={headingRef} title="Where do you want to work?" hint="Pick whatever applies. You can leave this blank and change it any time.">
+              <Question headingRef={headingRef} title="Where do you want to work?" hint="Work style and places are optional and you can change them any time. The agreement below is required.">
                 <div className="mt-5 grid grid-cols-3 gap-2.5">{MODES.map(([k, l]) => <Choice key={k} selected={a.workModes.includes(k)} onClick={() => set({ workModes: toggle(a.workModes, k) })}>{l}</Choice>)}</div>
                 <p className="mt-5 text-small font-medium">Cities or countries you’d work in</p>
                 <Chips label="Locations" items={a.locations} onChange={(locations) => set({ locations })} placeholder="e.g. Bengaluru, Remote - India" />

@@ -21,6 +21,20 @@ function LegalPage({ path, doc, others }) {
 
   return (
     <main id="main-content" className="wrap pt-8 md:pt-14 pb-20 md:pb-28">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <Link to="/" className="btn btn-ghost !min-h-[44px] !px-5 !text-ui">
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          Back to home
+        </Link>
+        {/* The four policies side by side, so moving between them never needs the footer. */}
+        <nav aria-label="Policies" className="flex flex-wrap items-center gap-1 -mx-3">
+          {POLICY_NAV.map((p) => (
+            <Link key={p.to} to={p.to} aria-current={p.to === path ? "page" : undefined} className="nav-link max-sm:!min-h-[44px] max-sm:!px-3">
+              <span className="sm:hidden">{p.short}</span><span className="max-sm:hidden">{p.label}</span>
+            </Link>
+          ))}
+        </nav>
+      </div>
       <Link to="/" className="btn btn-ghost !min-h-[44px] !px-5 !text-ui">
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to home
@@ -106,6 +120,9 @@ const LINKS = {
   "/delivery": { to: "/delivery", label: "Delivery Policy" },
   "/pricing": { to: "/pricing", label: "Pricing" },
 };
+// Short names on phones keep the switcher on one row; the full names show from sm up.
+const SHORT = { "/terms": "Terms", "/privacy": "Privacy", "/refund": "Refund", "/delivery": "Delivery" };
+const POLICY_NAV = ["/terms", "/privacy", "/refund", "/delivery"].map((p) => ({ ...LINKS[p], short: SHORT[p] }));
 const without = (...paths) => Object.keys(LINKS).filter((p) => !paths.includes(p)).map((p) => LINKS[p]);
 
 export const PrivacyPage = () => <LegalPage path="/privacy" doc={PRIVACY} others={without("/privacy", "/pricing")} />;
