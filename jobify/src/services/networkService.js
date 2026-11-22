@@ -86,6 +86,9 @@ export const networkService = {
   buildPacket(body, signal) {
     return api("/me/network/packet", { method: "POST", body, signal });
   },
+  getFollowUps(signal) {
+    return api("/me/network/follow-ups", { signal });
+  },
   getReferrals(applicationId, signal) {
     return api(`/applications/${applicationId}/referrals`, { signal });
   },

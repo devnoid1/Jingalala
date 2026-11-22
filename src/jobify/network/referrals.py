@@ -130,6 +130,36 @@ def _step(row: ApplicationReferralEvent, people: dict, replaced: dict) -> dict:
 
 
 MAX_HISTORY = 20
+MAX_FOLLOW_UPS = 50
+
+
+def follow_ups(db: Session, user: User, now: datetime | None = None) -> dict:
+    """Applications whose referral request has waited REMINDER_AFTER_DAYS or more with no recorded answer, longest wait
+    first. The same rule as each application's own reminder (dismissals, replies and undone requests included), gathered
+    in one place so a request is not missed just because its drawer was never opened. Nothing is scheduled or sent."""
+    now = now or _now()
+    app_ids = [aid for (aid,) in scoped(db.query(ApplicationReferralEvent.application_id), ApplicationReferralEvent, user)
+               .filter(ApplicationReferralEvent.kind == "requested").distinct().limit(500)]
+    if not app_ids:
+        return {"items": [], "total": 0, "afterDays": REMINDER_AFTER_DAYS}
+    by_app: dict[int, list[ApplicationReferralEvent]] = {}
+    for row in (scoped(db.query(ApplicationReferralEvent), ApplicationReferralEvent, user)
+                .filter(ApplicationReferralEvent.application_id.in_(app_ids))
+                .order_by(ApplicationReferralEvent.occurred_at, ApplicationReferralEvent.id)):
+        by_app.setdefault(row.application_id, []).append(row)
+    owned = {a.id: a for a in scoped(db.query(Application), Application, user).filter(Application.id.in_(app_ids))}
+    items = []
+    for app_id, rows in by_app.items():
+        application = owned.get(app_id)
+        if application is None:
+            continue
+        standing, _ = _view(rows)
+        reminder = _reminder(rows, standing, now)
+        if reminder:
+            items.append({"applicationId": app_id, "company": application.company or "", "position": application.position or "",
+                          "daysWaiting": reminder["daysWaiting"], "requestedAt": reminder["requestedAt"]})
+    items.sort(key=lambda item: (-item["daysWaiting"], item["applicationId"]))
+    return {"items": items[:MAX_FOLLOW_UPS], "total": len(items), "afterDays": REMINDER_AFTER_DAYS}
 
 
 def history_for_person(db: Session, user: User, person_id: int) -> list[dict]:
