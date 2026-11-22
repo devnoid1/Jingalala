@@ -191,6 +191,38 @@ def bulk_tag(db: Session, user: User, person_ids: list[int], add: str | None, re
     return {"changed": changed, "skipped": skipped}
 
 
+def rename_tag(db: Session, user: User, key: str, new_label: str) -> dict:
+    """Rename a tag on every contact. Renaming to a tag a contact already has merges the two on that contact."""
+    old_key = tag_key(key)
+    [(label, new_key)] = clean_tags([new_label]) or [(None, None)]
+    if label is None:
+        raise HTTPException(422, "Enter a tag")
+    lock_directory(db, user)
+    rows = scoped(db.query(NetworkTag), NetworkTag, user).filter(NetworkTag.key == old_key).all()
+    if not rows:
+        raise HTTPException(404, "Tag not found")
+    holders = {pid for (pid,) in scoped(db.query(NetworkTag.person_id), NetworkTag, user).filter(NetworkTag.key == new_key)} if new_key != old_key else set()
+    for row in rows:
+        if row.person_id in holders:
+            db.delete(row)                                     # that contact already has the target tag: keep one
+        else:
+            row.label, row.key = label, new_key
+    if new_key != old_key:                                    # keep the target's spelling consistent everywhere
+        scoped(db.query(NetworkTag), NetworkTag, user).filter(NetworkTag.key == new_key).update({NetworkTag.label: label},
+                                                                                                synchronize_session=False)
+    db.commit()
+    return {"key": new_key, "label": label, "contacts": len(rows)}
+
+
+def delete_tag(db: Session, user: User, key: str) -> int:
+    lock_directory(db, user)
+    removed = scoped(db.query(NetworkTag), NetworkTag, user).filter(NetworkTag.key == tag_key(key)).delete(synchronize_session=False)
+    db.commit()
+    if not removed:
+        raise HTTPException(404, "Tag not found")
+    return removed
+
+
 def tag_counts(db: Session, user: User) -> list[dict]:
     rows = (scoped(db.query(NetworkTag.key, func.min(NetworkTag.label), func.count(NetworkTag.id)), NetworkTag, user)
             .group_by(NetworkTag.key).order_by(func.count(NetworkTag.id).desc(), NetworkTag.key).limit(100).all())

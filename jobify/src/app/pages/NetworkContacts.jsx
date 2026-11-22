@@ -5,6 +5,7 @@ import { RequestDraft } from "./NetworkReferral.jsx";
 import { AddContactForm, ContactNotes } from "./NetworkContactDetails.jsx";
 import NetworkDuplicates from "./NetworkDuplicates.jsx";
 import NetworkBulkTag from "./NetworkBulkTag.jsx";
+import NetworkTagManager from "./NetworkTagManager.jsx";
 import { FUNCTION_LABELS, LEVEL_LABELS, inferredText } from "../../lib/networkPeople.js";
 
 const PAGE_SIZE = 10;
@@ -170,6 +171,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
   const [manageAliases, setManageAliases] = useState(false);
   const [adding, setAdding] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [managingTags, setManagingTags] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const toggle = (id) => setSelected((current) => {
     const next = new Set(current);
@@ -281,6 +283,8 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
       <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add a contact"}</Button>
       {adding && <AddContactForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); setPage(1); changed(); }} />}
       <Button variant="ghost" aria-expanded={reviewing} onClick={() => setReviewing(!reviewing)}>{reviewing ? "Close duplicates" : "Possible duplicates"}</Button>
+      <Button variant="ghost" aria-expanded={managingTags} onClick={() => setManagingTags(!managingTags)}>{managingTags ? "Close tags" : "Manage tags"}</Button>
+      {managingTags && <NetworkTagManager revision={`${revision}:${localRevision}`} onChanged={changed} />}
       {reviewing && <NetworkDuplicates onChanged={() => { setPage(1); changed(); }} />}
       <Button variant="ghost" aria-expanded={manageAliases} onClick={() => setManageAliases(!manageAliases)}>
         Manage private aliases
