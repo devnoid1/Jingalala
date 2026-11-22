@@ -68,7 +68,7 @@ const robots = existsSync(path.join(dist, "robots.txt")) ? await readFile(path.j
 check(/Sitemap:\s*https:\/\/jingalala\.work\/sitemap\.xml/.test(robots) && !/Disallow:\s*\/(about|pricing|contact|support|terms|privacy|refund|delivery)/.test(robots), "Pages", "robots.txt points to the sitemap and does not block any policy page");
 
 // ---- 1b. images and social assets (traffic and click-through, without layout shift or licensing surprises) ------
-check(["og-image.png", "favicon.svg", "manifest.webmanifest", "apple-touch-icon.png"].every((f) => existsSync(path.join(dist, f))), "Assets", "Social image, favicon, app icon and web manifest exist");
+check(["og-image.png", "favicon.png", "manifest.webmanifest", "apple-touch-icon.png"].every((f) => existsSync(path.join(dist, f))), "Assets", "Social image, favicon, app icon and web manifest exist");
 check(Object.values(pages).every(({ html }) => html.includes('property="og:image"') && html.includes("summary_large_image") && html.includes('rel="canonical"')), "Assets", "Every page has a large social card (og:image) and a canonical link");
 {
   const problems = [];

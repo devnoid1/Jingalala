@@ -249,7 +249,7 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, a legal row listing all four policies, decorative wordmark (`aria-hidden`) |
 | **Policy switcher** | `LegalPage.jsx` (`<nav aria-label="Policies">`, reuses `.nav-link`) | The four policies side by side beside "Back to home"; the current one is `aria-current="page"` |
 | **Mobile CTA** | `MobileCta.jsx` | Capsule bar with price and a green 10 px button; appears after the first screen, steps aside near the footer |
-| **Logo** | `components/Logo.jsx` (the one logo: site, sign-in, sidebar, footer) | The mark from `public/favicon.svg`: moss tile, white J, lime tick; Bricolage wordmark with no trailing dot; lime tile on dark. Variants `nav` (30 px tile) and `footer` (36 px) |
+| **Logo** | `components/Logo.jsx` (the one logo: site, sign-in, sidebar, footer) | The mark from `public/logo-mark.png` (leafy J with a rocket, transparent PNG, also the favicon); Bricolage wordmark with no trailing dot; cream tile behind the mark on dark. Variants `nav` (34 px) and `footer` (40 px) |
 | **Letter avatar** | `ui.jsx` `Avatar` | Six quiet tints from the palette (letter contrast 8.6 to 12.2 : 1) chosen by a stable hash of the company name, with an inset hairline; a real logo replaces it. No rainbow |
 | **Product shell** | `src/app/DashboardLayout.jsx`, `ui.jsx` | Sidebar, `Button`, `Badge`, `Notice`, credit `.meter`, `.nav-active` bar. Each screen sets its tab title from its sidebar label ("Jobs · Jingalala") |
 
@@ -305,8 +305,8 @@ video. Everything is off under reduced motion and content is visible without Jav
   `HowItWorks.jsx` and `Hero.jsx` and served by `components/ProductShot.jsx` (`<picture>`, so a phone downloads only the phone image).
 - **Photography:** Pexels only (free for commercial use), self-hosted in `public/assets/images/` with credits in `src/data/images.js`;
   never hotlinked, never Pinterest. The redesigned pages currently use product captures only.
-- **Generated brand assets** (not stock): `public/favicon.svg`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` (full-bleed moss
-  square, glyph inside the maskable safe zone) and the 1200 x 630 social card `og-image.png` (headline, logo, a hero capture on a lime stage).
+- **Generated brand assets** (not stock): `public/favicon.png`/`favicon.ico`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` (the mark on a cream
+  square, inside the maskable safe zone) and the 1200 x 630 social card `og-image.png` (headline, logo, a hero capture on a lime stage).
   They contain hex values because an image cannot read CSS tokens: `#4A6B17` (brand), `#B9D25A` (leaf), `#F7F7F2` (cream), `#20241F` (ink).
 - Every `<img>` has `alt`, intrinsic `width`/`height`, `decoding="async"`, and `loading="lazy"` below the first screen (the hero capture is `fetchpriority="high"`).
 
