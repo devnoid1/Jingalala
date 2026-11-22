@@ -107,3 +107,29 @@ def test_deleting_contacts_takes_their_notes_and_tags_with_them(db, seeded):  # 
     delete_directory(db, alice)
     assert {(t.user_id, t.key) for t in db.query(NetworkTag)} == {(bob.id, "mentor")}
     assert db.query(NetworkPerson).filter_by(user_id=alice.id).count() == 0
+
+
+@pytest.mark.asyncio
+async def test_bulk_tagging_adds_and_removes_one_tag_across_many_contacts(app, db, seeded, supabase_auth):  # noqa: F811
+    alice, bob = seeded
+    full = NetworkPerson(user_id=alice.id, name="Full Tags", company="X")
+    db.add(full)
+    db.flush()
+    db.add_all([NetworkTag(user_id=alice.id, person_id=full.id, label=f"t{n}", key=f"t{n}") for n in range(10)])
+    db.add(NetworkTag(user_id=alice.id, person_id=810002, label="College friend", key="college friend"))
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    url = f"{PREFIX}/contacts/tags"
+    async with client(app) as api:
+        added = await api.post(url, headers=headers, json={"personIds": [810002, 810003, full.id], "add": "  college   FRIEND "})
+        assert added.status_code == 200 and added.json() == {"changed": 1, "skipped": 1}     # 810002 had it; the full one is skipped
+        tagged = (await api.post(f"{PREFIX}/contacts/search", headers=headers, json={"tag": "college friend"})).json()
+        assert sorted(p["id"] for p in tagged["items"]) == [810002, 810003]
+        assert db.query(NetworkTag).filter_by(person_id=full.id).count() == 10                 # never trimmed
+        removed = await api.post(url, headers=headers, json={"personIds": [810002, 810003], "remove": "College Friend"})
+        assert removed.json() == {"changed": 2, "skipped": 0}
+        assert (await api.post(url, headers=headers, json={"personIds": [810002, 810004], "add": "x"})).status_code == 404   # Bob's contact
+        for body in ({"personIds": [810002], "add": "a", "remove": "b"}, {"personIds": [810002]}, {"personIds": [], "add": "a"},
+                     {"personIds": list(range(1, 102)), "add": "a"}, {"personIds": [810002], "add": "   "}, {"personIds": [810002], "add": "x" * 41}):
+            assert (await api.post(url, headers=headers, json=body)).status_code == 422, body
+    assert db.query(NetworkTag).filter_by(user_id=bob.id).count() == 0

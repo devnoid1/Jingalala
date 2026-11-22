@@ -86,6 +86,9 @@ export const networkService = {
   buildPacket(body, signal) {
     return api("/me/network/packet", { method: "POST", body, signal });
   },
+  bulkTag(personIds, change) {
+    return api("/me/network/contacts/tags", { method: "POST", body: { personIds, ...change } });
+  },
   listDuplicates(signal) {
     return api("/me/network/duplicates", { signal });
   },

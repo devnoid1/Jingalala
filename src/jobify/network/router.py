@@ -196,6 +196,19 @@ def change_contact(person_id: int, body: ContactChanges, user: User = CURRENT_US
     return service.person_detail(db, user, person_id, 1, 20)
 
 
+class BulkTag(BaseModel):
+    personIds: list[Annotated[int, Field(ge=1, le=2_147_483_647)]] = Field(min_length=1, max_length=manual.MAX_BULK)
+    add: str | None = Field(default=None, max_length=manual.MAX_TAG_CHARS)
+    remove: str | None = Field(default=None, max_length=manual.MAX_TAG_CHARS)
+    validate_tags = field_validator("add", "remove")(lambda v: validate_text(v) if v is not None else v)
+
+
+@router.post("/contacts/tags")
+def bulk_tag_contacts(body: BulkTag, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Add or remove one tag on many of the owner's contacts at once."""
+    return manual.bulk_tag(db, user, body.personIds, body.add, body.remove)
+
+
 @router.get("/tags")
 def tags(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     return {"items": manual.tag_counts(db, user)}

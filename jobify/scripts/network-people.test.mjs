@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FUNCTION_LABELS, LEVEL_LABELS, historyLine, mergeSummary, inferredText, parseTags, tagProblem } from "../src/lib/networkPeople.js";
+import { FUNCTION_LABELS, LEVEL_LABELS, bulkTagResult, historyLine, mergeSummary, inferredText, parseTags, tagProblem } from "../src/lib/networkPeople.js";
 
 test("tags: trimmed, empty parts dropped, duplicates ignoring case dropped", () => {
   assert.deepEqual(parseTags(" College friend, college FRIEND ,, Mentor  "), ["College friend", "Mentor"]);
@@ -39,4 +39,10 @@ test("the merge confirmation says who stays, how many move and that it can't be 
   assert.match(mergeSummary({ name: "Meera Iyer" }, 3), /3 other contacts/);
   assert.match(mergeSummary(null, 1), /into this contact/);
   assert.match(mergeSummary({ name: "A" }, 1), /can’t be undone/);
+});
+
+test("a bulk tag result says what happened, including contacts left alone at the tag limit", () => {
+  assert.equal(bulkTagResult("add", "Mentor", { changed: 3, skipped: 0 }), "Added “Mentor” to 3 contacts.");
+  assert.equal(bulkTagResult("remove", "Mentor", { changed: 1 }), "Removed “Mentor” from 1 contact.");
+  assert.equal(bulkTagResult("add", "Mentor", { changed: 2, skipped: 1 }), "Added “Mentor” to 2 contacts. 1 contact already had 10 tags and was left unchanged.");
 });

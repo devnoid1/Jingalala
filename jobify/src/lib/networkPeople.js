@@ -43,6 +43,13 @@ export function historyLine(item) {
   return role ? `${what} · ${role}` : what;
 }
 
+/** What a bulk tag change did, in one sentence. */
+export function bulkTagResult(kind, tag, { changed = 0, skipped = 0 } = {}) {
+  const people = (n) => (n === 1 ? "1 contact" : `${n} contacts`);
+  const done = kind === "add" ? `Added “${tag}” to ${people(changed)}.` : `Removed “${tag}” from ${people(changed)}.`;
+  return skipped ? `${done} ${people(skipped)} already had ${MAX_TAGS} tags and ${skipped === 1 ? "was" : "were"} left unchanged.` : done;
+}
+
 /** The confirmation sentence for a merge: who stays, how many move into them, and that it can't be undone. */
 export function mergeSummary(kept, count) {
   const others = count === 1 ? "1 other contact" : `${count} other contacts`;
