@@ -286,6 +286,12 @@ def delete_directory(user: User = CURRENT_USER, db: Session = DB_SESSION) -> Non
 referral_router = APIRouter(prefix="/api/applications", tags=["Jobify"], dependencies=[Depends(_require_network)])
 
 
+@router.get("/follow-ups")
+def referral_follow_ups(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Applications whose referral request is waiting for a reply. In-app only: nothing is sent."""
+    return referrals.follow_ups(db, user)
+
+
 @referral_router.get("/{application_id:int}/referrals")
 def referral_timeline(application_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     return referrals.timeline(db, user, application_id)

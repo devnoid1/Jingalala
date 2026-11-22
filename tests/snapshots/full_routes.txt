@@ -199,6 +199,7 @@ DELETE /api/me/network/contacts/{person_id:int}
 GET /api/me/network/contacts/{person_id:int}
 PATCH /api/me/network/contacts/{person_id:int}
 GET /api/me/network/context
+GET /api/me/network/follow-ups
 GET /api/me/network/imports
 POST /api/me/network/imports
 DELETE /api/me/network/imports/{session_id}

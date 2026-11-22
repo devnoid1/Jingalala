@@ -1,7 +1,7 @@
 // Referral steps on an application (src/lib/referralTimeline.js): keys, wording and the date sent to the server.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { failureMessage, newKey, suggestionLead, occurredAtFromDate, reminderText, standingSteps, summaryLine, todayInputValue } from "../src/lib/referralTimeline.js";
+import { failureMessage, followUpLine, newKey, suggestionLead, occurredAtFromDate, reminderText, standingSteps, summaryLine, todayInputValue } from "../src/lib/referralTimeline.js";
 
 test("keys fit what the server accepts and are not reused", () => {
   const keys = new Set(Array.from({ length: 50 }, newKey));
@@ -56,4 +56,12 @@ test("a suggested reply says how sure we are, and never calls it a referral", ()
   assert.match(suggestionLead({ from: "Team", evidence: "review" }), /may be about this application\. Check it in your Inbox/);
   assert.match(suggestionLead({ evidence: "review" }), /from someone/);
   for (const s of [{ from: "A", evidence: "linked" }, { from: "B", evidence: "review" }]) assert.doesNotMatch(suggestionLead(s), /referr/i);
+});
+
+test("the follow-up line names the application and the wait, and the limit gets its own sentence", () => {
+  assert.equal(followUpLine({ position: "Engineer", company: "Acme", daysWaiting: 9 }), "Engineer at Acme: asked 9 days ago, no reply recorded");
+  assert.equal(followUpLine({ company: "Acme", daysWaiting: 1 }), "Acme: asked 1 day ago, no reply recorded");
+  assert.equal(followUpLine({}), "An application: asked 0 days ago, no reply recorded");
+  assert.match(failureMessage({ status: 409, message: "This application has reached its limit of referral entries" }), /reached its limit/);
+  assert.match(failureMessage({ status: 409, message: "That key was already used" }), /already recorded or changed/);
 });

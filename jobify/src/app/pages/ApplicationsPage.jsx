@@ -6,6 +6,7 @@ import { inboxService } from "../../services/inboxService.js";
 import InboxPanel from "../InboxPanel.jsx";
 import ComposeEmail from "../ComposeEmail.jsx";
 import ReferralTimeline from "./ReferralTimeline.jsx";
+import ReferralFollowUps from "./ReferralFollowUps.jsx";
 import { STAGES } from "../../mocks/applications.js";
 import { uid } from "../../lib/storage.js";
 import { env } from "../../config/env.js";
@@ -200,6 +201,8 @@ export default function ApplicationsPage() {
             : <MenuItem icon={Plug} disabled={conn.status === "pending"} onClick={connect}>{live ? "Connect Gmail" : "Connect Gmail (demo)"}</MenuItem>)}
         </MoreMenu>
       </PageHeader>
+
+      {env.networkImportPreview && live && mode !== "demo" && <ReferralFollowUps onOpen={setDetailId} revision={detailId} />}
 
       {/* Mobile stage tabs */}
       <div role="tablist" aria-label="Stages" className="md:hidden flex gap-1 overflow-x-auto px-4 pt-3">
