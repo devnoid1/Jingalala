@@ -13,7 +13,15 @@ from src.core.analytics import capture
 from src.core.config import settings
 from src.core.models import User
 from src.core.network_titles import FUNCTIONS, LEVELS
-from src.jobify.network import colleagues, import_sessions, manual, packet, referrals, service
+from src.jobify.network import (
+    alerts,
+    colleagues,
+    import_sessions,
+    manual,
+    packet,
+    referrals,
+    service,
+)
 
 log = logging.getLogger(__name__)
 
@@ -207,6 +215,28 @@ class KnownAtJobs(BaseModel):
 def known_at_jobs(body: KnownAtJobs, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     """{"counts": {job id: number of saved contacts at that employer}}. Counts only; read-only."""
     return {"counts": {str(job_id): count for job_id, count in service.known_at_jobs(db, user, body.jobIds).items()}}
+
+
+class AlertSetting(BaseModel):
+    enabled: bool = Field(strict=True)
+
+
+@router.get("/alerts")
+def job_alerts(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """Recent jobs at employers where the user has saved contacts. Empty unless the user turned alerts on. In-app only."""
+    return alerts.alerts(db, user)
+
+
+@router.put("/alerts")
+def set_job_alerts(body: AlertSetting, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    alerts.set_enabled(db, user, body.enabled)
+    capture("network_alerts_changed", {"enabled": body.enabled})
+    return alerts.alerts(db, user)
+
+
+@router.post("/alerts/seen", status_code=204, response_class=Response)
+def job_alerts_seen(user: User = CURRENT_USER, db: Session = DB_SESSION) -> None:
+    alerts.mark_seen(db, user)
 
 
 @router.get("/past-employers")

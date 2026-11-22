@@ -2,7 +2,7 @@
 
 from unicodedata import normalize
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, false, func
 from sqlalchemy.orm import validates
 
 from src.core.network_titles import infer as infer_title
@@ -182,3 +182,14 @@ class ApplicationReferralEvent(Base):
     idempotency_key = Column(String(64), nullable=False)
     occurred_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class NetworkPreference(Base):
+    """One row per account: in-app job alerts for employers where the user has saved contacts. Off until the user turns
+    them on; never email. `alerts_seen_at` is when they last looked, so the page can mark what is new since then."""
+
+    __tablename__ = "network_preferences"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    job_alerts = Column(Boolean, nullable=False, default=False, server_default=false())
+    alerts_seen_at = Column(DateTime)
