@@ -960,8 +960,9 @@ app.include_router(jobify_referrals_router)
 from src.jobify.interview.router import router as jobify_interview_router
 app.include_router(jobify_interview_router)
 
-from src.jobify.network.router import router as jobify_network_router
+from src.jobify.network.router import referral_router as jobify_referral_router, router as jobify_network_router
 app.include_router(jobify_network_router)
+app.include_router(jobify_referral_router)
 from src.jobify.chat.router import router as jobify_chat_router
 app.include_router(jobify_chat_router)
 from src.jobify.resume.profile_import_router import router as jobify_resume_router

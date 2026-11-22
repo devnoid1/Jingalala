@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from src.api.contract import iso_utc, paginate, scoped
 from src.core.models import Application, Job, NetworkEvidence, NetworkPerson, NetworkSource, User
 from src.core.models.network import NetworkCompanyAlias, NetworkImportSession, fold_contact_search
+from src.jobify.network import referrals
 from src.jobify.network.company_aliases import BY_NAME
 from src.jobify.network.company_domains import catalog_employer
 
@@ -185,6 +186,8 @@ def lock_directory(db: Session, user: User) -> None:
 def delete_person(db: Session, user: User, person_id: int) -> None:
     lock_directory(db, user)
     db.delete(_require_record(db, NetworkPerson, user, person_id))
+    db.flush()
+    referrals.forget_deleted_people(db, user)
     invalidate_import(db, user)
     db.commit()
 
@@ -218,6 +221,8 @@ def delete_source(db: Session, user: User, source_id: int) -> None:
             row.title.strip() for row in rows
             if row.title and row.title.strip() and (row.company or "").strip().casefold() == employer
         ), None)
+    db.flush()
+    referrals.forget_deleted_people(db, user)
     db.commit()
 
 
@@ -227,6 +232,7 @@ def delete_directory(db: Session, user: User) -> None:
     invalidate_import(db, user)
     scoped(db.query(NetworkPerson), NetworkPerson, user).delete(synchronize_session=False)
     scoped(db.query(NetworkSource), NetworkSource, user).delete(synchronize_session=False)
+    referrals.forget_deleted_people(db, user)
     db.commit()
 
 

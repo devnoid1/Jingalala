@@ -13,7 +13,7 @@
   rag           RagChunk, RagQuery
   referrals     ReferralCode, Referral
   interview     InterviewPrep, InterviewAnswer
-  network       NetworkPerson, NetworkSource, NetworkEvidence, NetworkIdentity
+  network       NetworkPerson, NetworkSource, NetworkEvidence, NetworkIdentity, ApplicationReferralEvent
   legacy        OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 Importing this package imports every module, so all tables are on Base.metadata. A new table goes in the
@@ -33,7 +33,7 @@ from .chat import ChatConversation, ChatMessage
 from .rag import RagChunk, RagQuery
 from .referrals import ReferralCode, Referral
 from .interview import InterviewPrep, InterviewAnswer
-from .network import NetworkPerson, NetworkSource, NetworkEvidence, NetworkIdentity
+from .network import NetworkPerson, NetworkSource, NetworkEvidence, NetworkIdentity, ApplicationReferralEvent
 from .legacy import OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 __all__ = [
@@ -83,6 +83,7 @@ __all__ = [
     "NetworkSource",
     "NetworkEvidence",
     "NetworkIdentity",
+    "ApplicationReferralEvent",
     "OutreachRecord",
     "ProcessingResult",
     "PipelineMetric",

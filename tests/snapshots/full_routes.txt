@@ -30,6 +30,9 @@ GET /api/applications
 POST /api/applications
 DELETE /api/applications/{app_id:int}
 PATCH /api/applications/{app_id:int}
+GET /api/applications/{application_id:int}/referrals
+POST /api/applications/{application_id:int}/referrals
+POST /api/applications/{application_id:int}/referrals/dismiss-reminder
 POST /api/applications/{application_id}/proof
 POST /api/applications/{application_id}/transition
 POST /api/attention/match

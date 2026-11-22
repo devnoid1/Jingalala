@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.config import settings
 from src.core.models import User
-from src.jobify.network import import_sessions, service
+from src.jobify.network import import_sessions, referrals, service
 
 log = logging.getLogger(__name__)
 
@@ -167,3 +167,28 @@ def delete_source(source_id: int, user: User = CURRENT_USER, db: Session = DB_SE
 @router.delete("", status_code=204, response_class=Response)
 def delete_directory(user: User = CURRENT_USER, db: Session = DB_SESSION) -> None:
     service.delete_directory(db, user)
+
+
+# Referral steps live on the application, so they sit under /api/applications; the same switch and no-store header apply.
+referral_router = APIRouter(prefix="/api/applications", tags=["Jobify"], dependencies=[Depends(_require_network)])
+
+
+@referral_router.get("/{application_id:int}/referrals")
+def referral_timeline(application_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    return referrals.timeline(db, user, application_id)
+
+
+@referral_router.post("/{application_id:int}/referrals")
+def add_referral_step(application_id: int, action: referrals.ReferralAction, response: Response,
+                      user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    result, created = referrals.record(db, user, application_id, action)
+    response.status_code = 201 if created else 200
+    return result
+
+
+@referral_router.post("/{application_id:int}/referrals/dismiss-reminder")
+def dismiss_referral_reminder(application_id: int, payload: referrals.ReminderDismissal, response: Response,
+                              user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    result, created = referrals.dismiss_reminder(db, user, application_id, payload)
+    response.status_code = 201 if created else 200
+    return result

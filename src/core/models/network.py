@@ -129,3 +129,29 @@ class NetworkIdentity(Base):
     evidence_id = Column(Integer, nullable=False)
     kind = Column(String(32), nullable=False)
     value = Column(String(512), nullable=False)
+
+
+class ApplicationReferralEvent(Base):
+    """One user-confirmed step of asking for a referral on an application. Append-only; never changes the application stage.
+
+    kind: requested | replied | referred (what the user did), retracted (undoes the event in `target_id`), dismissed (hides
+    the follow-up reminder for the request in `target_id`). A correction is a new row whose `target_id` names the row it
+    replaces, so the first entry and its timestamp are kept. `person_id` is a plain reference to a saved contact (cleared
+    when that contact is deleted), not a foreign key, so deleting a contact never deletes the application's history.
+    """
+
+    __tablename__ = "application_referral_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "application_id", "idempotency_key", name="uq_referral_event_key"),
+        Index("ix_referral_event_application", "application_id", "occurred_at", "id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    application_id = Column(Integer, ForeignKey("applications.id", ondelete="CASCADE"), nullable=False)
+    kind = Column(String(16), nullable=False)
+    person_id = Column(Integer)
+    target_id = Column(Integer)
+    idempotency_key = Column(String(64), nullable=False)
+    occurred_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())

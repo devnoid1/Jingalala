@@ -5,6 +5,7 @@ import { applicationService } from "../../services/applicationService.js";
 import { inboxService } from "../../services/inboxService.js";
 import InboxPanel from "../InboxPanel.jsx";
 import ComposeEmail from "../ComposeEmail.jsx";
+import ReferralTimeline from "./ReferralTimeline.jsx";
 import { STAGES } from "../../mocks/applications.js";
 import { uid } from "../../lib/storage.js";
 import { env } from "../../config/env.js";
@@ -262,6 +263,7 @@ export default function ApplicationsPage() {
                 <Button size="sm" variant="outline" onClick={() => navigate(`${base}/network?application=${detail.id}`)}>Find people</Button>
               </div>
             )}
+            {env.networkImportPreview && mode !== "demo" && <ReferralTimeline key={detail.id} applicationId={detail.id} />}
             <section><h3 className="text-[12.5px] font-semibold mb-2">Communication timeline</h3>
               <ol className="border-l border-line pl-4 space-y-3">
                 <li><div className="font-medium">{detail.subject}</div><div className="text-[12px] text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
