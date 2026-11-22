@@ -150,7 +150,6 @@ export default function SignInPage() {
       <aside className="on-dark hidden lg:flex flex-col p-10 pb-32 bg-forest text-white">
         <Logo variant="nav" onDark />
         <div className="max-w-[460px] my-auto">
-        <div className="max-w-[460px]">
           <h2 className="font-display text-display leading-[1.02] tracking-[-0.035em]">Find the role. Tailor the resume. <span className="text-leaf">Track every reply.</span></h2>
           <ul className="mt-8 border-t border-white/20 text-body text-white/85">
             {["Jobs scored against your profile", "A resume improved for each posting", "An application board that follows your replies", "You press Send. Nothing goes out on its own"].map((t) => (
@@ -166,7 +165,6 @@ export default function SignInPage() {
         <div className="text-center">
           <h1 className="font-display text-figure">
             {mode === "signup" ? (picked ? `Create your account to start ${picked.name}` : "Create your account") : "Sign in"}
-            {mode === "signup" ? (picked ? `Create your account to start ${picked.name}` : "Create your account") : "Welcome back"}
           </h1>
           <p className="mt-1 text-small text-muted">
             {mode === "signup"
