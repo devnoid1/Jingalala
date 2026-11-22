@@ -245,7 +245,7 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
             { tag: values.get("tag"), function: values.get("function"), level: values.get("level"), sort: values.get("sort") });
         }}
         onReset={() => apply("", "", null)}>
-        <label className="grid gap-1 text-sm">Name, company or title
+        <label className="grid gap-1 text-sm">Name, company, title or note
           <input name="search" type="search" maxLength={120} className="rounded-lg border border-line px-3 py-2" />
         </label>
         <label className="grid gap-1 text-sm">Company name or website domain
@@ -323,7 +323,8 @@ export default function NetworkContacts({ revision, referral = null, onChanged =
                         {contact.tags.map((tag) => <li key={tag}><Badge>{tag}</Badge></li>)}
                       </ul>
                     )}
-                    {contact.hasNote && <p className="mt-1 text-xs text-muted">Has a private note</p>}
+                    {contact.matchedNote ? <p className="mt-1 text-xs text-muted">Matched your private note</p>
+                      : contact.hasNote && <p className="mt-1 text-xs text-muted">Has a private note</p>}
                     {contact.companyDomain && (
                       <p className="mt-1 text-xs text-muted">
                         Possible employer match. A <a className="underline" href={`/app/jobs?job=${encodeURIComponent(contact.companyDomain.jobId)}`}>job listing</a>
