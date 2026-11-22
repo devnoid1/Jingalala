@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { AppWindow, Eye, Monitor, Smartphone, Tablet, Copy, ExternalLink, EyeOff, FileText, Github, User, Code2, Briefcase, GraduationCap, Trophy, FlaskConical, Globe, Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Loader2, RefreshCw, Clock } from "lucide-react";
 import { AppWindow, Eye, Copy, ExternalLink, EyeOff, FileText, Github, User, Code2, Briefcase, GraduationCap, Trophy, FlaskConical, Globe, Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Loader2, RefreshCw, Clock } from "lucide-react";
 import { portfolioService } from "../../services/portfolioService.js";
 import PortfolioView from "../../components/PortfolioView.jsx";
@@ -65,6 +66,63 @@ function ListEditor({ kind, items, onChange }) {
   );
 }
 
+const DEVICES = [
+  { id: "desktop", label: "Desktop", icon: Monitor, width: null },
+  { id: "tablet", label: "Tablet", icon: Tablet, width: 768 },
+  { id: "phone", label: "Phone", icon: Smartphone, width: 390 },
+];
+
+/**
+ * What a visitor would see, at a chosen device width (components/PortfolioView.jsx lays out by its own width, so the frame
+ * is a real layout, not a scaled screenshot). "draft" shows what is being edited, which only the owner can see. "visitor" shows
+ * the published snapshot: live it is fetched from the public endpoint, the same one /p/<username> reads, so it can differ from
+ * the draft until the owner publishes again. In /demo nothing is hosted, so there it shows the sample.
+ */
+function PreviewBody({ mode, draft, isLive }) {
+  const [device, setDevice] = useState("desktop");
+  const [shown, setShown] = useState(mode === "visitor" && isLive ? { status: "loading" } : { status: "ok", data: draft });
+  useEffect(() => {
+    if (mode !== "visitor" || !isLive) return setShown({ status: "ok", data: draft });
+    let off = false;
+    setShown({ status: "loading" });
+    portfolioService.getPublic(draft.username)
+      .then((data) => { if (!off) setShown(data ? { status: "ok", data } : { status: "missing" }); })
+      .catch(() => { if (!off) setShown({ status: "error" }); });
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, isLive, draft.username]);
+  const width = DEVICES.find((d) => d.id === device).width;
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <p className="text-caption text-muted mr-auto">
+          {mode === "visitor"
+            ? (isLive ? "The published version, as a visitor sees it. Edits you haven’t published are not in it." : "A sample: nothing is hosted in the demo.")
+            : "Your draft, including edits that aren’t published. Only you can see this."}
+        </p>
+        <div role="group" aria-label="Preview width" className="inline-flex rounded-lg border border-line p-0.5">
+          {DEVICES.map(({ id: did, label, icon: Icon, width: w }) => (
+            <button key={did} type="button" aria-pressed={device === did} onClick={() => setDevice(did)}
+              className={cn("inline-flex items-center gap-1.5 h-8 max-md:min-h-11 px-3 rounded-md text-small", device === did ? "bg-line-soft font-medium" : "text-muted hover:bg-cream-2")}>
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />{label}{w ? <span className="sr-only"> ({w} pixels)</span> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-lg border border-line bg-cream-2 overflow-y-auto max-h-[68vh] p-0 md:p-2">
+        {shown.status === "loading" && <p role="status" className="p-10 text-center text-small text-muted"><Loader2 className="inline w-4 h-4 mr-2 motion-safe:animate-spin" />Loading the published page…</p>}
+        {shown.status === "missing" && <p role="status" className="p-10 text-center text-small text-muted">No published page was found at this address. Publish to create one.</p>}
+        {shown.status === "error" && <p role="alert" className="p-10 text-center text-small text-danger-deep">Couldn’t load the published page. Close this and try again.</p>}
+        {shown.status === "ok" && (
+          <div className="mx-auto overflow-hidden rounded-md" style={{ width: width ? `min(100%, ${width}px)` : "100%" }}>
+            <PortfolioView data={shown.data} embedded />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function PortfolioPage() {
   const { toast } = useApp();
   const [p, setP] = useState(null);
@@ -79,17 +137,19 @@ export default function PortfolioPage() {
   const [busy, setBusy] = useState(null);
   const [errors, setErrors] = useState({});
   const [confirmRegen, setConfirmRegen] = useState(false);
+  const [unpublished, setUnpublished] = useState(false);   // edits made since the published snapshot was taken
   const isLive = portfolioService.isLive();
 
   const load = async () => {
     setLoadError(false);
-    try { const x = await portfolioService.get(); setP(x); setUname(x.username || ""); }
+    try { const x = await portfolioService.get(); setP(x); setUname(x.username || "");
+      setUnpublished(x.status === "published" && Boolean(x.updatedAt && x.publishedAt) && new Date(x.updatedAt) - new Date(x.publishedAt) > 0); }
     catch { setLoadError(true); }
   };
   useEffect(() => { load(); }, []);
 
   const [retry, setRetry] = useState(0);
-  const update = (fn) => { setP((cur) => fn(cur)); setSaved(false); };
+  const update = (fn) => { setP((cur) => fn(cur)); setSaved(false); setUnpublished(true); };
   useEffect(() => {
     if (saved || !p) return; // only autosave real edits, not loads or server responses
     const t = setTimeout(async () => {
@@ -139,7 +199,8 @@ export default function PortfolioPage() {
     try {
       setP(await portfolioService.publish(p, uname));
       setSaved(true);
-      toast(isLive ? "Published. Your public page goes live once portfolio hosting is set up." : "Published in demo mode. No public site is actually hosted.");
+      setUnpublished(false);
+      toast(isLive ? "Published. Your page is live." : "Published in demo mode. No public site is actually hosted.");
     } catch (e) {
       toast(e?.message || "Publishing failed.", "error");
     }
@@ -180,7 +241,7 @@ export default function PortfolioPage() {
     <div className="min-h-full">
       <PageHeader icon={AppWindow} title="Portfolio" sub={<Badge tone={saveFailed ? "danger" : saved ? "success" : "warning"}>{saveFailed ? "Not saved" : saved ? "Saved" : "Saving…"}</Badge>}>
         <Button variant="outline" onClick={() => setPreview("draft")}><Eye className="w-3.5 h-3.5" />Preview draft</Button>
-        <Button variant="outline" disabled={!live} onClick={() => setPreview("visitor")}><Eye className="w-3.5 h-3.5" />Preview</Button>
+        <Button variant="outline" disabled={!live} onClick={() => setPreview("visitor")}><Eye className="w-3.5 h-3.5" />Visitor view</Button>
       </PageHeader>
 
       <div className="max-w-[830px] mx-auto p-4 md:p-6 flex flex-col gap-5">
@@ -192,7 +253,7 @@ export default function PortfolioPage() {
 
         {live && (
           <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 flex flex-wrap items-center gap-3">
-            <div className="mr-auto"><div className="text-ui font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-caption font-mono text-ink-2 break-all">{url}</div>{isLive && <div className="text-caption text-muted mt-0.5">This address returns your published portfolio as data. A designed web page for it isn’t available yet.</div>}</div>
+            <div className="mr-auto"><div className="text-ui font-medium">{isLive ? "Portfolio is published" : "Portfolio is live (demo)"}</div><div className="text-caption font-mono text-ink-2 break-all">{url}</div>{unpublished && <div role="status" className="text-caption text-warning-deep mt-0.5">You have edits that aren’t public yet. Update &amp; Publish to share them.</div>}</div>
             <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch { toast("Copy failed.", "error"); } }}><Copy className="w-3.5 h-3.5" />Copy</Button>
             <Button variant="outline" size="sm" onClick={() => (isLive ? window.open(url, "_blank", "noopener,noreferrer") : setPreview("visitor"))}><ExternalLink className="w-3.5 h-3.5" />Open</Button>
             <Button variant="danger" size="sm" onClick={unpublish}><EyeOff className="w-3.5 h-3.5" />Unpublish</Button>
@@ -273,7 +334,7 @@ export default function PortfolioPage() {
 
         <section className={card} aria-label="Publish">
           <h2 className="text-ui font-semibold flex items-center gap-1.5"><Eye className="w-4 h-4" />Publish</h2>
-          <p className="text-caption text-muted mb-3">{isLive ? "Publishing claims your username and snapshots this draft for your public page. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
+          <p className="text-caption text-muted mb-3">{isLive ? "Publishing claims your username and makes this draft public: anyone with the link can read it, including the email address and links you added. Later edits stay private until you publish again." : `Publishing claims yourname.${baseHost} (demo only).`}</p>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-caption text-muted break-all">{isLive ? portfolioService.publicUrl("") : "https://"}</span>
             <Input aria-label="Username" className="w-[180px]" value={uname} onChange={(e) => setUname(e.target.value.toLowerCase())} placeholder="username" />
@@ -286,8 +347,8 @@ export default function PortfolioPage() {
         </section>
       </div>
 
-      <Dialog open={!!preview} onClose={() => setPreview(null)} title={preview === "visitor" ? `Visitor view · ${url}` : "Draft preview"} width={1000}>
-        <div className="rounded-lg border border-line overflow-hidden max-h-[72vh] overflow-y-auto"><PortfolioView data={p} embedded /></div>
+      <Dialog open={!!preview} onClose={() => setPreview(null)} title={preview === "visitor" ? "Visitor view" : "Draft preview"} width={1000}>
+        {preview && <PreviewBody key={preview} mode={preview} draft={p} isLive={isLive} />}
       </Dialog>
       <ConfirmDialog open={confirmRegen} onClose={() => setConfirmRegen(false)} title="Regenerate portfolio?" confirmLabel="Regenerate" message="This refreshes the generated snapshot. Your manual edits stay in place." onConfirm={regenerate} />
     </div>
