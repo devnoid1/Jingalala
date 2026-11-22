@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Copy, FileText } from "lucide-react";
+import { Copy, FileText, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { networkService } from "../../services/networkService.js";
-import { canCopy, defaultResume, fullText, messageText, normalise, packetFailure } from "../../lib/referralPacket.js";
+import { canCopy, defaultResume, fullText, messageText, normalise, packetEmail, packetFailure } from "../../lib/referralPacket.js";
 import { useApp } from "../AppProvider.jsx";
 import { Button, Notice } from "../ui.jsx";
 
@@ -14,7 +14,7 @@ import { Button, Notice } from "../ui.jsx";
 
 const CHECK_DELAY_MS = 600;
 
-export default function ReferralPacket({ applicationId }) {
+export default function ReferralPacket({ applicationId, onEmail }) {
   const { base } = useApp() || {};
   const [packet, setPacket] = useState(null);
   const [resume, setResume] = useState(null);
@@ -136,6 +136,16 @@ export default function ReferralPacket({ applicationId }) {
             <Button size="sm" variant="outline" aria-disabled={!ready || undefined} onClick={() => ready && copy(fullText(packet), "Message and résumé")}>
               Copy message and résumé
             </Button>
+            {onEmail && (
+              <Button size="sm" variant="outline" aria-disabled={!ready || undefined} onClick={() => {
+                if (!ready) return;
+                const draft = packetEmail(packet);
+                if (draft.trimmed) setCopied("Your résumé is too long for one email, so the draft has the message only. Attach your résumé or paste it in.");
+                onEmail({ to: draft.to, subject: draft.subject, body: draft.body });
+              }}>
+                <Mail className="h-3.5 w-3.5" aria-hidden="true" />Email this packet
+              </Button>
+            )}
             {edited && <Button size="sm" variant="ghost" onClick={reset}>Reset summary</Button>}
             {resume === "tailored" && packet.context.jobId && (
               <Link to={`${base || "/app"}/resume/${packet.context.jobId}`} className="text-small font-medium text-brand underline-offset-2 hover:underline">
@@ -144,7 +154,8 @@ export default function ReferralPacket({ applicationId }) {
             )}
           </div>
           <span role="status" className="text-caption text-muted">{copied}</span>
-          <p className="text-caption text-muted">Copying doesn’t send anything, charge credits or record a referral step. Record what happened above when you’ve sent it.</p>
+          <p className="text-caption text-muted">Copying doesn’t send anything, charge credits or record a referral step. “Email this packet” opens a draft
+            you check and send yourself, tagged so their reply comes back to this application. Record what happened above when you’ve sent it.</p>
         </div>
       )}
     </section>

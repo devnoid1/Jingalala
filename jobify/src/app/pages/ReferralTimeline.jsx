@@ -122,7 +122,7 @@ function CorrectReferralStep({ event, busy, onSave, onCancel }) {
   );
 }
 
-export default function ReferralTimeline({ applicationId }) {
+export default function ReferralTimeline({ applicationId, onEmailPacket }) {
   const [state, setState] = useState({ status: "loading", data: null });
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState({ tone: "", text: "" });
@@ -291,7 +291,7 @@ export default function ReferralTimeline({ applicationId }) {
             <Button size="sm" variant="outline" aria-expanded={packetOpen} onClick={() => setPacketOpen((open) => !open)}>
               {packetOpen ? "Hide referral packet" : "Prepare referral packet"}
             </Button>
-            {packetOpen && <ReferralPacket applicationId={applicationId} />}
+            {packetOpen && <ReferralPacket applicationId={applicationId} onEmail={onEmailPacket} />}
           </div>
           <p className="text-[12px] text-muted">
             You record these yourself, after you do them. Nothing is sent, charged or changed on your application.
