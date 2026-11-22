@@ -52,3 +52,5 @@ def test_the_workflow_runs_only_after_a_successful_worker_deploy_and_keeps_the_t
     assert "RUNNER_TEMP" in wf and "git archive HEAD" in wf                       # staged outside the repo: no commit author
     assert "--prod" in wf and "readyz" in wf
     assert "VERCEL_TOKEN is not set: skipping" in wf                              # a missing token skips instead of failing
+    # The CLI reads VERCEL_ORG_ID from the environment and then insists on VERCEL_PROJECT_ID (the first live run failed on it).
+    assert "VERCEL_PROJECT_ID: ${{ env.VERCEL_API_PROJECT_ID }}" in wf and "VERCEL_PROJECT_ID: ${{ env.VERCEL_WEB_PROJECT_ID }}" in wf

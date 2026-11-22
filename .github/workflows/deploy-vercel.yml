@@ -65,6 +65,7 @@ jobs:
         if: steps.token.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ env.VERCEL_API_PROJECT_ID }}   # with VERCEL_ORG_ID set, the CLI needs this too
         run: |
           stage="$RUNNER_TEMP/jobify-api"
           bash infra/vercel-api/stage.sh "$stage"
@@ -85,6 +86,7 @@ jobs:
         if: steps.token.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ env.VERCEL_WEB_PROJECT_ID }}
         run: |
           stage="$RUNNER_TEMP/jingalala-web"
           rm -rf "$stage" && mkdir -p "$stage/.vercel"
