@@ -72,7 +72,7 @@ function KeywordsCard({ keywords }) {
   ];
   return (
     <section aria-label="Keywords" className="rounded-xl border border-line bg-white p-4">
-      <h3 className="text-small font-semibold">Keywords from the posting</h3>
+      <h2 className="text-small font-semibold">Keywords from the posting</h2>
       {groups.map(([status, label, tone, hint]) => {
         const items = keywords.filter((k) => k.status === status);
         if (!items.length) return null;
@@ -98,7 +98,7 @@ function ProofCard({ requirements }) {
   if (!requirements?.length) return null;
   return (
     <section aria-label="Where you meet the posting" className="rounded-xl border border-line bg-white p-4">
-      <h3 className="text-small font-semibold">Your proof for each requirement</h3>
+      <h2 className="text-small font-semibold">Your proof for each requirement</h2>
       <ul className="mt-2.5 space-y-2.5">
         {requirements.map((r) => (
           <li key={r.requirement} className="text-caption">
