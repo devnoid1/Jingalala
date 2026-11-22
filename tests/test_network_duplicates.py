@@ -15,7 +15,7 @@ from src.jobify.network.referrals import _now
 from tests.test_network_directory import PREFIX, app, client, db, seeded  # noqa: F401  (shared fixtures)
 
 
-def person(db, user, name, company, *, note=None, profile=None, source=None):
+def person(db, user, name, company, *, note=None, profile=None, source=None):  # noqa: F811
     p = NetworkPerson(user_id=user.id, name=name, company=company, note=note)
     db.add(p)
     db.flush()
