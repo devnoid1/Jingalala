@@ -42,7 +42,8 @@ export const networkService = {
     if (filters.search || filters.company || filters.source || filters.tag || filters.function || filters.level) {
       return api("/me/network/contacts/search", { method: "POST", body: filters, query, signal });
     }
-    return api("/me/network/contacts", { query, signal });
+    // The plain list takes the sort as a query value; a search carries it in the body with the other filters.
+    return api("/me/network/contacts", { query: filters.sort && filters.sort !== "name" ? { ...query, sort: filters.sort } : query, signal });
   },
   addContact(body) {
     return api("/me/network/contacts", { method: "POST", body });
