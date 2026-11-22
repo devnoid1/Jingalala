@@ -98,6 +98,9 @@ export const networkService = {
   exportReferralSteps(after = 0) {
     return api("/me/network/export/referral-steps", { query: { after } });
   },
+  getProgress(signal) {
+    return api("/me/network/progress", { signal });
+  },
   getFollowUps(signal) {
     return api("/me/network/follow-ups", { signal });
   },

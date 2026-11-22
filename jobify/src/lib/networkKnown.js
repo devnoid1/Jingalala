@@ -13,6 +13,17 @@ export function knownLabel(count) {
   return n === 1 ? "1 person you know" : `${n.toLocaleString("en-US")} people you know`;
 }
 
+/** The four progress numbers with their labels, or null when nothing has been asked yet (the panel then stays hidden). */
+export function progressStats(data) {
+  if (!data || !(Number(data.asked) > 0)) return null;
+  return [
+    { label: "Asked for a referral", value: Number(data.asked) || 0 },
+    { label: "Got a reply", value: Number(data.replied) || 0 },
+    { label: "Were referred", value: Number(data.referred) || 0 },
+    { label: "Now at interview or offer", value: Number(data.reachedInterview) || 0 },
+  ];
+}
+
 /** How a past-employer match was found, in words that don't claim more than a shared employer name. */
 export function pastEmployerNote(seenAt, company) {
   return seenAt === "current"

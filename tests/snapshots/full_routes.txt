@@ -214,6 +214,7 @@ POST /api/me/network/imports/{session_id}/preview
 POST /api/me/network/jobs/known
 POST /api/me/network/packet
 GET /api/me/network/past-employers
+GET /api/me/network/progress
 GET /api/me/network/sources
 DELETE /api/me/network/sources/{source_id:int}
 GET /api/me/network/tags

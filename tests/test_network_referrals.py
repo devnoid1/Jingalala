@@ -344,3 +344,25 @@ def test_follow_up_list_is_one_pass_and_sends_nothing(db, board):  # noqa: F811
     assert referrals.follow_ups(db, alice)["total"] == 2
     own = [s for s in statements if s.lstrip().upper().startswith("SELECT") and "FROM users" not in s]
     assert len(own) <= 3                                                          # not one query per application
+
+
+@pytest.mark.asyncio
+async def test_progress_counts_the_owners_standing_steps_per_application(app, db, board, supabase_auth):  # noqa: F811
+    alice, bob, mine, other, theirs = board
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        assert (await api.get("/api/me/network/progress", headers=headers)).json() == {"asked": 0, "replied": 0, "referred": 0, "reachedInterview": 0}
+        post = lambda a, h=headers, **b: api.post(url(a), headers=h, json={"idempotencyKey": key(), **b})  # noqa: E731
+        await post(mine, kind="requested")
+        await post(mine, kind="requested")                                      # a second request on the same application counts once
+        await post(mine, kind="replied")
+        undone = (await post(other, kind="requested")).json()["events"][0]["id"]
+        await post(other, kind="retracted", corrects=undone)                    # an undone request doesn't count
+        await post(other, kind="referred")
+        await post(theirs, supabase_auth.headers("bob", "bob@example.test"), kind="requested")
+        db.query(Application).filter_by(id=mine.id).update({"kanban_stage": "interview"})
+        db.commit()
+        response = await api.get("/api/me/network/progress", headers=headers)
+        assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+        assert response.json() == {"asked": 1, "replied": 1, "referred": 1, "reachedInterview": 1}
+        assert (await api.get("/api/me/network/progress", headers=supabase_auth.headers("bob", "bob@example.test"))).json()["asked"] == 1
