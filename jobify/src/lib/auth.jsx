@@ -14,7 +14,7 @@ export const ANON = Object.freeze({
   signOut: async () => {},
   getToken: async () => null,
   refreshSession: async () => null,   // asks the provider for a fresh session; null when there is none
-  expireSession: async () => {},      // the session is no longer valid: clear it here and go to sign-in
+  expireSession: async (from) => {}, // the session is no longer valid: clear it here and go to sign-in (`from` = where they were)
 });
 
 export const AuthCtx = createContext(ANON);

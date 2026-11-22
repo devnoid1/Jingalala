@@ -52,7 +52,7 @@ function Mark() {
 }
 
 function UserBubble({ children }) {
-  return <div className="flex justify-end"><div className="max-w-[85%] rounded-[22px] bg-cream px-4 py-2.5 text-body leading-relaxed whitespace-pre-wrap break-words">{children}</div></div>;
+  return <div className="flex justify-end"><div className="max-w-[85%] rounded-2xl bg-cream px-4 py-2.5 text-body leading-relaxed whitespace-pre-wrap break-words">{children}</div></div>;
 }
 
 function FileBubble({ name, size }) {
@@ -437,7 +437,7 @@ export default function ResumeChat() {
       {!profile.loaded ? (
         <div className="flex-1 flex flex-col items-center justify-center px-4 pb-20" aria-busy="true">
           <Skeleton className="h-9 w-72 max-w-full mb-8" />
-          <Skeleton className="h-[54px] w-full max-w-[720px] !rounded-[26px]" />
+          <Skeleton className="h-[54px] w-full max-w-[720px] !rounded-2xl" />
         </div>
       ) : hero ? (
         <div className="flex-1 min-h-0 overflow-y-auto">

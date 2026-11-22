@@ -213,7 +213,7 @@ export function PageHeader({ icon: Icon, title, children, sub }) {
       {Icon && <Icon className="w-4 h-4 text-ink-2" aria-hidden="true" />}
       <h1 className="font-display text-lead">{title}</h1>
       {sub}
-      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+      <div className="ml-auto max-sm:ml-0 max-sm:w-full flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }

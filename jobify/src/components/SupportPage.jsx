@@ -35,32 +35,24 @@ export default function SupportPage() {
         <a href={`mailto:${SUPPORT_EMAIL}`} className={`${card} ${hover}`}>
           <span className="icon-tile row-span-2 sm:row-span-1"><Mail className="w-5 h-5" aria-hidden="true" /></span>
           <div className="sm:mt-5 font-display text-title text-ink">Email</div>
-          <span className="icon-tile"><Mail className="w-5 h-5" aria-hidden="true" /></span>
-          <div className="mt-5 font-display text-title text-ink">Email</div>
           <div className="mt-1 font-body text-ui text-muted break-all">{SUPPORT_EMAIL}</div>
         </a>
         {IDENTITY.phone ? (
           <a href={phoneHref()} className={`${card} ${hover}`}>
             <span className="icon-tile row-span-2 sm:row-span-1"><Phone className="w-5 h-5" aria-hidden="true" /></span>
             <div className="sm:mt-5 font-display text-title text-ink">Phone</div>
-            <span className="icon-tile"><Phone className="w-5 h-5" aria-hidden="true" /></span>
-            <div className="mt-5 font-display text-title text-ink">Phone</div>
             <div className="mt-1 font-body text-ui text-muted">{IDENTITY.phone}</div>
           </a>
         ) : (
           <Link to="/contact" className={`${card} ${hover}`}>
             <span className="icon-tile row-span-2 sm:row-span-1"><Mail className="w-5 h-5" aria-hidden="true" /></span>
             <div className="sm:mt-5 font-display text-title text-ink">Contact form</div>
-            <span className="icon-tile"><Mail className="w-5 h-5" aria-hidden="true" /></span>
-            <div className="mt-5 font-display text-title text-ink">Contact form</div>
             <div className="mt-1 font-body text-ui text-muted">Send us a message</div>
           </Link>
         )}
         <div className={card}>
           <span className="icon-tile row-span-2 sm:row-span-1"><Clock className="w-5 h-5" aria-hidden="true" /></span>
           <div className="sm:mt-5 font-display text-title text-ink">Response time</div>
-          <span className="icon-tile"><Clock className="w-5 h-5" aria-hidden="true" /></span>
-          <div className="mt-5 font-display text-title text-ink">Response time</div>
           <div className="mt-1 font-body text-ui text-muted">
             {POLICY.supportResponse.replace(/^./, (c) => c.toUpperCase())}
             {IDENTITY.supportHours && <span className="block">{IDENTITY.supportHours}</span>}

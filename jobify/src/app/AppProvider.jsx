@@ -31,8 +31,9 @@ export function AppProvider({ children }) {
   // session is over (revoked, deleted or expired): clear it on this device and go to sign-in, keeping the page they were on.
   setUnauthorizedHandler(async (attempt) => {
     if (mode !== "app") return false;
+    const here = window.location.pathname + window.location.search;   // noted first: see expireSession
     if (attempt === 1) { const s = await refreshSession(); if (s?.access_token) return true; }
-    await expireSession();
+    await expireSession(here);
     return false;
   });
   const live = isLive();

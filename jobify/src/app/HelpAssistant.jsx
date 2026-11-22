@@ -127,7 +127,7 @@ export default function HelpAssistant() {
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
           className="fixed z-[55] inset-x-3 bottom-[4.75rem] md:inset-x-auto md:right-4 md:w-[400px] flex flex-col max-h-[min(36rem,calc(100dvh-7rem))] bg-cream border border-line rounded-[20px] shadow-app overflow-hidden"
         >
-          <header className="flex items-start gap-2 px-4 pt-3.5 pb-2.5 border-b border-line bg-white">
+          <div className="flex items-start gap-2 px-4 pt-3.5 pb-2.5 border-b border-line bg-white">
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-title leading-tight text-ink">Help</h2>
               <p className="mt-0.5 text-caption text-muted leading-snug">
@@ -144,7 +144,7 @@ export default function HelpAssistant() {
             <button type="button" onClick={close} aria-label="Close help" className="w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-lg hover:bg-cream-2 flex items-center justify-center text-muted hover:text-ink">
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
-          </header>
+          </div>
 
           <div role="log" aria-live="polite" aria-relevant="additions" aria-busy={pending} className="flex-1 min-h-[9rem] overflow-y-auto px-4 py-3 flex flex-col gap-2.5">
             {messages.length === 0 && (
@@ -203,9 +203,10 @@ export default function HelpAssistant() {
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="fixed z-40 bottom-4 right-4 h-11 px-4 inline-flex items-center gap-2 rounded-lg bg-brand text-white text-ui font-medium shadow-app hover:bg-brand-hover transition-colors"
+        aria-label="Help"
+        className="fixed z-40 bottom-4 right-4 h-11 px-4 max-sm:w-11 max-sm:px-0 max-sm:justify-center inline-flex items-center gap-2 rounded-lg bg-brand text-white text-ui font-medium shadow-app hover:bg-brand-hover transition-colors"
       >
-        <LifeBuoy className="w-4 h-4" aria-hidden="true" />Help
+        <LifeBuoy className="w-4 h-4" aria-hidden="true" /><span className="max-sm:sr-only">Help</span>
       </button>
     </div>
   );

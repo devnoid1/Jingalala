@@ -238,8 +238,6 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Highlighter** | `.marker` | Lime bar behind the lower part of a phrase; one per heading at most |
 | **Shot** | `components/ProductShot.jsx`, `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow. Below 640 px it swaps to a real phone layout of the same screen (`<name>-m.webp`), shown whole; the desktop capture is never cropped or zoomed |
 | **Stage** | `.stage` (`-quiet`, `-forest`) | The panel a shot sits on. Lime is reserved for the two moments: the hero and the closing call to action. The six-stage tour uses `stage-quiet` so lime stays a moment, not a pattern |
-| **Shot** | `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow; on phones it shows the top-left zoomed in |
-| **Stage** | `.stage` (`-quiet`, `-forest`) | The coloured panel a shot sits on |
 | **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 16 px radius, 1 px hairline; hover lifts 2 px |
 | **Icon tile** | `.icon-tile` | 44 px square, 10 px radius, `pale` fill, green glyph |
 | **Step numeral** | `.step-n` | 36 px moss disc, white numeral (real text) |
@@ -250,7 +248,6 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Form field** | `Contact.jsx` | 48 px inputs, 10 px radius, visible label above, errors in a `danger` notice with an icon |
 | **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, a legal row listing all four policies, decorative wordmark (`aria-hidden`) |
 | **Policy switcher** | `LegalPage.jsx` (`<nav aria-label="Policies">`, reuses `.nav-link`) | The four policies side by side beside "Back to home"; the current one is `aria-current="page"` |
-| **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, legal row, decorative wordmark (`aria-hidden`) |
 | **Mobile CTA** | `MobileCta.jsx` | Capsule bar with price and a green 10 px button; appears after the first screen, steps aside near the footer |
 | **Logo** | `components/Logo.jsx` (the one logo: site, sign-in, sidebar, footer) | The mark from `public/favicon.svg`: moss tile, white J, lime tick; Bricolage wordmark with no trailing dot; lime tile on dark. Variants `nav` (30 px tile) and `footer` (36 px) |
 | **Letter avatar** | `ui.jsx` `Avatar` | Six quiet tints from the palette (letter contrast 8.6 to 12.2 : 1) chosen by a stable hash of the company name, with an inset hairline; a real logo replaces it. No rainbow |
