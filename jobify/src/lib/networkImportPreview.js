@@ -10,7 +10,9 @@ const MAX_COLUMNS = 64;
 const MAX_HEADER_LENGTH = 160;
 const MAX_CELL_LENGTH = 4096;
 const SAMPLE_SIZE = 8;
-const LINKEDIN_EXPORT_HEADERS = ["first name", "last name", "email address", "company", "position", "connected on"];
+// The columns every LinkedIn Connections.csv has. Since December 2026 the export no longer has Email Address, Company or
+// Position, so those can't be required (a file without them was read as a generic CSV and labelled "CSV import").
+const LINKEDIN_EXPORT_HEADERS = ["first name", "last name", "connected on"];
 // Contact exports recognised by their own headings (synthetic copies of each layout are in the tests).
 const GOOGLE_NAME = [["first name", "given name"], ["organization name", "organization 1 - name"], ["e-mail 1 - value"]];
 const OUTLOOK_NAME = [["first name"], ["e-mail address"], ["job title"], ["middle name"]];
@@ -141,10 +143,12 @@ async function extractConnections(file) {
   try {
     let csvEntry;
     let entries = 0;
+    let linkedInProfile = false;
     for await (const entry of reader.getEntriesGenerator()) {
       entries += 1;
       if (entries > MAX_ENTRIES) throw new PreviewError("This ZIP has too many entries. Choose Connections.csv directly.");
       const path = entry.filename.replaceAll("\\", "/");
+      if (/^(?:profile|positions)\.csv$/i.test(path.split("/").at(-1))) linkedInProfile = true;
       if (path.split("/").at(-1).toLowerCase() !== "connections.csv") continue;
       const fileType = (entry.unixMode ?? 0) & 0o170000;
       if (entry.directory || entry.symlink || entry.encrypted || (fileType && fileType !== 0o100000)
@@ -153,6 +157,11 @@ async function extractConnections(file) {
       }
       if (csvEntry) throw new PreviewError("This ZIP contains more than one Connections.csv. Choose the file you want to preview.");
       csvEntry = entry;
+    }
+    if (!csvEntry && (linkedInProfile || /^basic_linkedindataexport/i.test(file.name || ""))) {
+      // LinkedIn first emails a quick "Basic" archive (profile, positions, skills) that has no connections in it.
+      throw new PreviewError("This is LinkedIn’s first, basic archive, which has no connections in it. LinkedIn emails a second "
+        + "link to the complete archive, usually within 24 hours: choose that ZIP (or its Connections.csv).");
     }
     if (!csvEntry) throw new PreviewError("This ZIP has no Connections.csv. Choose a LinkedIn connections export.");
     if (csvEntry.uncompressedSize > PREVIEW_LIMITS.csvMiB * MIB) {

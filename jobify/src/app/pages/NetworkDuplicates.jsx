@@ -4,9 +4,10 @@ import { mergeSummary } from "../../lib/networkPeople.js";
 import { Badge, Button, Notice } from "../ui.jsx";
 
 /**
- * Possible duplicate contacts: same name and employer, no conflicting LinkedIn profile. The owner picks the contact to keep
+ * Possible duplicate contacts: same name and employer (a contact with no employer joins when only one employer is known for
+ * that name), no conflicting LinkedIn profile. The owner picks the contact to keep
  * and which others to merge into it, and confirms. Merging moves every source record, tag, note and referral step to the
- * kept contact; the kept contact's name, employer and title stay. Nothing is merged without that confirmation.
+ * kept contact; the kept contact's name, employer and title stay (a blank employer is filled from a merged contact). Nothing is merged without that confirmation.
  */
 function Group({ group, onMerged }) {
   const people = group.people;
@@ -95,7 +96,7 @@ export default function NetworkDuplicates({ onChanged }) {
 
   return (
     <div className="mt-3 rounded-lg border border-line p-3">
-      <p className="text-sm text-muted">Contacts with the same name and employer, and no LinkedIn profiles that disagree. Choose which to keep; the
+      <p className="text-sm text-muted">Contacts with the same name and employer (or no employer, when only one employer is known for that name), and no LinkedIn profiles that disagree. Choose which to keep; the
         others’ sources, tags, notes and referral steps move to it.</p>
       {state.status === "loading" && <p className="mt-2 text-sm text-muted">Looking for duplicates…</p>}
       {state.status === "error" && <Notice className="mt-2" tone="warning">Couldn’t load possible duplicates.</Notice>}

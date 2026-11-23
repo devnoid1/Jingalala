@@ -102,3 +102,38 @@ async def test_a_merge_is_refused_unless_the_contacts_really_match_and_belong_to
         assert (await merge(a.id, [a.id])).status_code == 422                    # nothing to merge
         assert (await merge(a.id, [])).status_code == 422
     assert db.query(NetworkPerson).filter_by(user_id=alice.id, name="Meera Iyer").count() == 5   # nothing changed
+
+
+@pytest.mark.asyncio
+async def test_a_contact_without_an_employer_pairs_only_with_one_known_employer_and_keeps_it(app, db, seeded, supabase_auth):  # noqa: F811
+    """LinkedIn exports since Dec 2026 have no employer: the same person from Google can supply it, never by guessing."""
+    alice, _ = seeded
+    linkedin = NetworkSource(user_id=alice.id, provider="linkedin")
+    db.add(linkedin)
+    db.flush()
+    bare = person(db, alice, "Asha Rao", "", profile="https://www.linkedin.com/in/asha", source=linkedin)
+    known = person(db, alice, "Asha Rao", "Globex")
+    known.title = "Staff Engineer"
+    person(db, alice, "Kiran Das", "", source=linkedin)                       # same name, two employers: ambiguous
+    k1 = person(db, alice, "Kiran Das", "Initech")
+    k2 = person(db, alice, "Kiran Das", "Initech")
+    person(db, alice, "Kiran Das", "Umbrella")
+    db.commit()
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        groups = (await api.get(f"{PREFIX}/duplicates", headers=headers)).json()["groups"]
+        assert sorted(sorted(p["id"] for p in g["people"]) for g in groups) == sorted([sorted([bare.id, known.id]), sorted([k1.id, k2.id])])
+        # Keep the LinkedIn contact: it takes the employer and title the other file knew.
+        response = await api.post(f"{PREFIX}/duplicates/merge", headers=headers, json={"keep": bare.id, "merge": [known.id]})
+        assert response.status_code == 200, response.text
+        # Two employer-less contacts can't be merged (a name alone is too weak).
+        a = person(db, alice, "Lone Name", "")
+        b = person(db, alice, "Lone Name", "")
+        db.commit()
+        refused = await api.post(f"{PREFIX}/duplicates/merge", headers=headers, json={"keep": a.id, "merge": [b.id]})
+        assert refused.status_code == 409
+    db.expire_all()
+    kept = db.get(NetworkPerson, bare.id)
+    assert (kept.company, kept.title) == ("Globex", "Staff Engineer")
+    assert db.get(NetworkPerson, known.id) is None
+    assert db.query(NetworkEvidence).filter_by(person_id=bare.id).count() == 2
