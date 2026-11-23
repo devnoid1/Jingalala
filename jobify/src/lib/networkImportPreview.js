@@ -143,10 +143,12 @@ async function extractConnections(file) {
   try {
     let csvEntry;
     let entries = 0;
+    let linkedInProfile = false;
     for await (const entry of reader.getEntriesGenerator()) {
       entries += 1;
       if (entries > MAX_ENTRIES) throw new PreviewError("This ZIP has too many entries. Choose Connections.csv directly.");
       const path = entry.filename.replaceAll("\\", "/");
+      if (/^(?:profile|positions)\.csv$/i.test(path.split("/").at(-1))) linkedInProfile = true;
       if (path.split("/").at(-1).toLowerCase() !== "connections.csv") continue;
       const fileType = (entry.unixMode ?? 0) & 0o170000;
       if (entry.directory || entry.symlink || entry.encrypted || (fileType && fileType !== 0o100000)
@@ -155,6 +157,11 @@ async function extractConnections(file) {
       }
       if (csvEntry) throw new PreviewError("This ZIP contains more than one Connections.csv. Choose the file you want to preview.");
       csvEntry = entry;
+    }
+    if (!csvEntry && (linkedInProfile || /^basic_linkedindataexport/i.test(file.name || ""))) {
+      // LinkedIn first emails a quick "Basic" archive (profile, positions, skills) that has no connections in it.
+      throw new PreviewError("This is LinkedIn’s first, basic archive, which has no connections in it. LinkedIn emails a second "
+        + "link to the complete archive, usually within 24 hours: choose that ZIP (or its Connections.csv).");
     }
     if (!csvEntry) throw new PreviewError("This ZIP has no Connections.csv. Choose a LinkedIn connections export.");
     if (csvEntry.uncompressedSize > PREVIEW_LIMITS.csvMiB * MIB) {

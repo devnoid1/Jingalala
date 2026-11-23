@@ -100,7 +100,7 @@ test("uses explicit indices for remapping and combines names only if full name i
 });
 
 test("rejects ZIPs with missing, duplicate, unsafe, or non-regular connections entries", async () => {
-  await assert.rejects(readNetworkImportPreview(await archive([["Profile.csv", "Name\nSample"]])), /no Connections.csv/);
+  await assert.rejects(readNetworkImportPreview(await archive([["Invitations.csv", "From,To\nA,B"]])), /no Connections.csv/);
   await assert.rejects(readNetworkImportPreview(await archive([
     ["Connections.csv", linkedin], ["other/connections.CSV", linkedin],
   ])), /more than one/);
@@ -144,4 +144,11 @@ test("reads a December 2026 LinkedIn export (no email, company or position) as L
   assert.equal(lacksEmployers(preview, { ...mapping, company: 1 }), false);
   assert.equal(lacksEmployers({ format: "google" }, mapping), false);
   assert.equal((await readNetworkImportPreview(csv(layout, "crm-contacts.csv"))).format, "csv");   // no export marker
+});
+
+test("explains LinkedIn's first, basic archive (no connections in it) instead of a bare 'no Connections.csv'", async () => {
+  const basic = await archive([["Profile.csv", "First Name,Last Name\r\nAmita,Sample\r\n"], ["Skills.csv", "Name\r\nSQL\r\n"]]);
+  await assert.rejects(readNetworkImportPreview(basic), /first, basic archive.*complete archive/);
+  const other = await archive([["notes.txt", "hello"]]);
+  await assert.rejects(readNetworkImportPreview(other), /has no Connections\.csv/);
 });
