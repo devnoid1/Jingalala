@@ -280,3 +280,11 @@ def test_first_request_of_a_new_user_triggers_the_signup_fetch_exactly_once(clie
     assert client.get("/api/me", headers=h).status_code == 200
     assert client.get("/api/me", headers=h).status_code == 200
     assert [c["reason"] for c in calls] == ["signup"]            # provisioned once, not on every request
+
+
+@pytest.mark.parametrize("raw,ok", [
+    ("jnhvm", False), ("vjmhbj", False), ("vjhkhb", False), ("jhbm", False),       # keyboard mash saved as roles in production
+    ("SRE", True), ("HTML Developer", True), ("Rhythm Analyst", True), ("CTO", True), ("C++ Developer", True),
+])
+def test_clean_role_drops_keyboard_mash_but_keeps_acronyms(raw, ok):
+    assert (catalog_fetch.clean_role(raw) is not None) is ok

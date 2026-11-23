@@ -219,6 +219,9 @@ class Settings(BaseSettings):
     # Job niches beyond software engineering (src/job_sources/niches.py): each scheduled refresh also searches this many
     # niche titles, rotating, without the pay-per-use sources. 0 = off. 24 of 95 titles = each one every ~2 days.
     catalog_niche_queries_per_run: int = 24
+    # Daily employer-board sweep (src/job_sources/ats_sweep.py): every role on the configured Greenhouse/Lever/Ashby
+    # boards, closed ones expired. Hours (UTC, crontab syntax) at minute 0; "" turns it off. 1 = 06:30 IST.
+    ats_sweep_hours_utc: str = "1"
     # One-time fresh-jobs fetch for a new user (and again when their target roles change). Runs on the worker,
     # never in the request, only on free-tier sources, and is bounded by the cooldowns/caps here.
     ondemand_fetch_enabled: bool = True

@@ -899,6 +899,23 @@ def cmd_job_logos(args):
         db.close()
 
 
+def cmd_ats_sweep(args):
+    """Every open role on the configured Greenhouse/Lever/Ashby boards, and the roles a board no longer lists expired.
+    Dry run unless --apply. Rules: src/job_sources/ats_sweep.py (only boards that answered 200 change anything)."""
+    from src.database import SessionLocal
+    from src.job_sources import ats_sweep
+
+    db = SessionLocal()
+    try:
+        report = ats_sweep.sweep(db, args.platform or ats_sweep.PLATFORMS, apply=args.apply)
+        for platform, c in report.items():
+            print(f"{platform:10} boards={c['boards']} answered={c['answered']} failed={c['failed']} guarded={c['guarded']} "
+                  f"listed={c['listed']} new={c['new']} expired={c['expired']} reopened={c['reopened']}")
+        print("Saved." if args.apply else "Dry run: nothing saved. Re-run with --apply to save.")
+    finally:
+        db.close()
+
+
 def cmd_vc_seed_100(args):
     """Seed all 100 global VC firms into the database."""
     from src.database import SessionLocal
@@ -1040,6 +1057,7 @@ COMMANDS = {
     "welcome-backfill": cmd_welcome_backfill,
     "catalog-niches": cmd_catalog_niches,
     "job-logos": cmd_job_logos,
+    "ats-sweep": cmd_ats_sweep,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
     "vc-scrape-batch": cmd_vc_scrape_batch,
@@ -1157,6 +1175,9 @@ def main():
     p_logos.add_argument("--retry-days", type=int, default=30, help="Don't retry an employer with no logo for this many days (default: 30)")
     p_logos.add_argument("--concurrency", type=int, default=3, help="Employers fetched at once (default: 3)")
     p_logos.add_argument("--delay", type=float, default=0.5, help="Seconds a worker waits between employers (default: 0.5)")
+    p_sweep = subparsers.add_parser("ats-sweep", help="Every role on the configured Greenhouse/Lever/Ashby boards; closed ones expired (dry run unless --apply)")
+    p_sweep.add_argument("--platform", nargs="+", choices=["greenhouse", "lever", "ashby"], help="Only these platforms (default: all)")
+    p_sweep.add_argument("--apply", action="store_true", help="Store new roles and expire/reopen")
     subparsers.add_parser("backfill-skill-keys", help="Derive jobs.skill_keys from posting text for rows that have none")
 
     p_vc_single = subparsers.add_parser("vc-scrape-single", help="Scrape portfolio companies and founders for a specific VC")

@@ -1,5 +1,5 @@
 # Companies queried on each ATS platform's public job-board API (src/job_sources/sources/ats.py).
-# slug: Display Name. Slugs verified live on 2026-11-08. Add companies freely; a wrong slug
+# slug: Display Name. Slugs verified live on 2026-11-08 and 2026-11-23. Add companies freely; a wrong slug
 # just returns nothing. Greenhouse and Lever lists live in src/scrapers/ats_scraper.py.
 ashby:
   openai: OpenAI
@@ -20,6 +20,22 @@ ashby:
   vanta: Vanta
   cursor: Cursor
   watershed: Watershed
+  # Verified live on 2026-11-23, each with open roles in India.
+  Tekion: Tekion
+  sarvam: Sarvam
+  ema: Ema
+  kong: Kong
+  plane: Plane
+  SigNoz: SigNoz
+  aiprise: AiPrise
+  hinge-health: Hinge Health
+  reo-dev: Reo.Dev
+  apollo: Apollo.io
+  pravah: Pravah
+  composio: Composio
+  atlan: Atlan
+  tolken: Tolken
+  temporal: Temporal
 workable:
   huggingface: Hugging Face
 smartrecruiters:

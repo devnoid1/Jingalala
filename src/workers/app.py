@@ -181,6 +181,19 @@ def schedule_job_logos(cfg=settings) -> None:
 schedule_job_logos()
 
 
+def schedule_ats_sweep(cfg=settings) -> None:
+    """Daily employer-board sweep at minute 0 of ATS_SWEEP_HOURS_UTC; an empty value removes the entry."""
+    name = "jobify-ats-board-sweep"
+    if (cfg.ats_sweep_hours_utc or "").strip():
+        app.conf.beat_schedule[name] = {"task": "src.tasks.sweep_ats_boards",
+                                        "schedule": crontab(minute="0", hour=cfg.ats_sweep_hours_utc.strip())}
+    else:
+        app.conf.beat_schedule.pop(name, None)
+
+
+schedule_ats_sweep()
+
+
 def run_async(coro):
     """Run an async coroutine from a sync Celery task."""
     return asyncio.run(coro)
