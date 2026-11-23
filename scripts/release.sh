@@ -58,7 +58,8 @@ echo "   releasing ${sha:0:7}: $(git log -1 --format=%s "$sha")"
 
 if [ "$CHECKS" = 1 ]; then
   step "checks (what backend-ci.yml runs, minus Docker and the PostgreSQL job)"
-  run "$PY" -m ruff check src/jobify
+  run "$PY" -m ruff check src main.py scripts --select E9,F63,F7,F82
+  run "$PY" -m ruff check src/jobify src/job_sources src/api/deps.py src/api/contract.py src/api/hardening.py
   heads="$("$PY" -m alembic heads 2>/dev/null | grep -c '(head)' || true)"
   [ "$heads" = 1 ] || { echo "!! expected one Alembic head, found $heads" >&2; exit 1; }
   echo "   one Alembic head"

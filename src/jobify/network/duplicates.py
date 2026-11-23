@@ -90,8 +90,8 @@ def suggestions(db: Session, user: User) -> dict:
     for (name,) in names:
         same_name = (scoped(db.query(NetworkPerson), NetworkPerson, user)
                      .filter(NetworkPerson.search_name == name).order_by(NetworkPerson.id).limit(MAX_GROUP_SIZE * 5).all())
-        for people in _groups_for_name(same_name):
-            people = people[:MAX_GROUP_SIZE]
+        for group in _groups_for_name(same_name):
+            people = group[:MAX_GROUP_SIZE]
             if len(people) < 2 or not _compatible(people, _profiles(db, user, [p.id for p in people])):
                 continue
             tags = tags_for(db, user, [p.id for p in people])
