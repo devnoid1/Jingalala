@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js/index-native.js";
 import { PREVIEW_LIMITS, readNetworkImportPreview } from "../src/lib/networkImportPreview.js";
-import { mapContactPreview, suggestContactMapping } from "../src/lib/networkContactMapping.js";
+import { lacksEmployers, mapContactPreview, suggestContactMapping } from "../src/lib/networkContactMapping.js";
 
 const csv = (text, name = "contacts.csv") => new File([text], name);
 const linkedin = "First Name,Last Name,URL,Email Address,Company,Position,Connected On\r\n"
@@ -132,4 +132,16 @@ test("counts 30,000 contacts with a bounded sample and rejects a longer file", a
   assert.equal(preview.rowCount, 30_000);
   assert.equal(preview.sample.length, 8);
   await assert.rejects(readNetworkImportPreview(csv(text + rows[0])), /up to 30,000 rows/);
+});
+
+test("reads a December 2026 LinkedIn export (no email, company or position) as LinkedIn and flags the missing employers", async () => {
+  const layout = "First Name,Last Name,URL,Connected On\r\nAmita,Sample,https://www.linkedin.com/in/sample-amita,12 Nov 2026\r\n";
+  const preview = await readNetworkImportPreview(csv(layout, "Connections.csv"));
+  assert.equal(preview.format, "linkedin");
+  const mapping = suggestContactMapping(preview.columns, preview.mapProfileUrl, preview.profileColumn);
+  assert.equal(mapping.linkedin, 2);
+  assert.equal(lacksEmployers(preview, mapping), true);
+  assert.equal(lacksEmployers(preview, { ...mapping, company: 1 }), false);
+  assert.equal(lacksEmployers({ format: "google" }, mapping), false);
+  assert.equal((await readNetworkImportPreview(csv(layout, "crm-contacts.csv"))).format, "csv");   // no export marker
 });

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Check, FileSpreadsheet, Network, ShieldCheck, Upload } from "lucide-react";
-import { CONTACT_FIELDS, mapContactPreview, suggestContactMapping } from "../../lib/networkContactMapping.js";
+import { CONTACT_FIELDS, lacksEmployers, mapContactPreview, suggestContactMapping } from "../../lib/networkContactMapping.js";
 import { computeFileSha256, extractMappedBatches } from "../../lib/networkImportPreview.js";
 import { networkService } from "../../services/networkService.js";
 import { isLive } from "../../lib/apiClient.js";
@@ -215,6 +215,14 @@ function MappingPreview({ preview, file, onClear, onImported }) {
       <section aria-labelledby="network-mapping-title" className="min-w-0 rounded-xl border border-line bg-white p-4 md:p-5">
         <h2 id="network-mapping-title" className="font-display text-[19px]">Map columns</h2>
         <p className="mt-1 text-sm text-muted">Choose a full name column or map the first and last names. Other fields are optional.</p>
+        {lacksEmployers(preview, mapping) && (
+          <Notice tone="warning" className="mt-3 rounded-lg text-left">
+            This LinkedIn file has no employers or job titles: LinkedIn stopped including them in its export in December 2026.
+            Your contacts will be saved with their names and profile links, so they won’t count as people you know at a
+            company yet. To add employers, edit a contact, or also import your Google or Outlook contacts: Possible
+            duplicates then offers to combine the same person and keeps the employer.
+          </Notice>
+        )}
         <div className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2">
           {CONTACT_FIELDS.map(({ key, label }) => (
             <Field key={key} label={label} htmlFor={`network-column-${key}`} className="min-w-0">
@@ -456,6 +464,9 @@ function LinkedInExportGuide({ userId }) {
         <li>Under Data privacy, open Get a copy of your data. Choose the larger archive that includes connections, then request it.</li>
         <li>When LinkedIn emails your download link, save the ZIP. Return here and choose the ZIP or its Connections.csv file to preview your contacts.</li>
       </ol>
+      <p className="mb-3 text-muted">Since December 2026 LinkedIn’s export has names, profile links and connection dates, but no employers, job
+        titles or emails. Google and Outlook contact exports usually include employers, so importing one of those as well helps
+        Jingalala show who you know at a company.</p>
       <a className="underline" href="https://www.linkedin.com/help/linkedin/answer/a566336" target="_blank" rel="noopener noreferrer">LinkedIn’s export guide</a>
       {storageKey && (
         <label className="mt-3 flex min-h-11 items-center gap-2">

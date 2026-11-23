@@ -10,7 +10,9 @@ const MAX_COLUMNS = 64;
 const MAX_HEADER_LENGTH = 160;
 const MAX_CELL_LENGTH = 4096;
 const SAMPLE_SIZE = 8;
-const LINKEDIN_EXPORT_HEADERS = ["first name", "last name", "email address", "company", "position", "connected on"];
+// The columns every LinkedIn Connections.csv has. Since December 2026 the export no longer has Email Address, Company or
+// Position, so those can't be required (a file without them was read as a generic CSV and labelled "CSV import").
+const LINKEDIN_EXPORT_HEADERS = ["first name", "last name", "connected on"];
 // Contact exports recognised by their own headings (synthetic copies of each layout are in the tests).
 const GOOGLE_NAME = [["first name", "given name"], ["organization name", "organization 1 - name"], ["e-mail 1 - value"]];
 const OUTLOOK_NAME = [["first name"], ["e-mail address"], ["job title"], ["middle name"]];

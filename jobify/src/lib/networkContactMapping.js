@@ -39,3 +39,8 @@ export function mapContactPreview(row, mapping) {
     connectedOn: read("connectedOn"),
   };
 }
+
+/** A LinkedIn export with no employer column mapped: LinkedIn dropped employers and titles from it in December 2026. */
+export function lacksEmployers(preview, mapping) {
+  return preview?.format === "linkedin" && !(mapping?.company >= 0);
+}
