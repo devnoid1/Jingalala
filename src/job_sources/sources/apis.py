@@ -104,13 +104,23 @@ async def _reed(q: SearchQuery) -> Rows:
 # --- Jooble (jooble.org/api/about) : key in the path ---------------------------------------------
 
 async def _jooble(q: SearchQuery) -> Rows:
+    return await _jooble_site(q, settings.jooble_host, settings.jooble_api_key, "jooble")
+
+
+async def _jooble_india(q: SearchQuery) -> Rows:
+    """Jooble's India site (in.jooble.org). Keys are per country site, so it has its own key (JOOBLE_IN_API_KEY);
+    the global source keeps running alongside it."""
+    return await _jooble_site(q, "in.jooble.org", settings.jooble_in_api_key, "jooble_in")
+
+
+async def _jooble_site(q: SearchQuery, host: str, key: str | None, source: str) -> Rows:
     body = {"keywords": q.text, "location": q.location, "page": "1", "ResultOnPage": str(min(q.limit, 50))}
-    res = await request("POST", f"https://{settings.jooble_host}/api/{settings.jooble_api_key}", json=body)
+    res = await request("POST", f"https://{host}/api/{key}", json=body)
     return [normalize_job({
         "id": j.get("id"), "title": j.get("title"), "company": j.get("company"), "location": j.get("location"),
         "description": html_to_text(j.get("snippet")), "url": j.get("link"), "posted": j.get("updated"),
         "tags": [j["type"]] if j.get("type") else [],
-    }, "jooble") for j in res.json().get("jobs", [])]
+    }, source) for j in res.json().get("jobs", [])]
 
 
 # --- Findwork (findwork.dev/developers) : Token auth ------------------------------------------------
@@ -225,6 +235,7 @@ SOURCES: tuple[CallableSource, ...] = (
     CallableSource("adzuna", Tier.OFFICIAL_API, _adzuna, _has("adzuna_app_id", "adzuna_app_key"), "Adzuna (16 countries)"),
     CallableSource("reed", Tier.OFFICIAL_API, _reed, _has("reed_api_key"), "Reed.co.uk (UK)"),
     CallableSource("jooble", Tier.OFFICIAL_API, _jooble, _has("jooble_api_key"), "Jooble aggregator (70 countries)"),
+    CallableSource("jooble_in", Tier.OFFICIAL_API, _jooble_india, _has("jooble_in_api_key"), "Jooble India (in.jooble.org)"),
     CallableSource("findwork", Tier.OFFICIAL_API, _findwork, _has("findwork_api_key"), "Findwork.dev tech jobs"),
     CallableSource("careeronestop", Tier.OFFICIAL_API, _careeronestop,
                    _has("careeronestop_user_id", "careeronestop_api_token"), "CareerOneStop (US DOL)"),
