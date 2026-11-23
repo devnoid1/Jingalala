@@ -2,8 +2,8 @@
 -r requirements.txt
 pytest==9.2.0
 pytest-asyncio==1.5.0
-hypothesis==6.170.15
-ruff==0.17.5
+hypothesis==6.170.17
+ruff==0.17.6
 mypy==2.4.1
 radon==6.0.1
 pip-audit==2.10.1
