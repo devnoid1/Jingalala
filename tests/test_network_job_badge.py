@@ -117,3 +117,26 @@ async def test_a_contact_lists_the_owners_applications_at_their_employer(app, db
         assert [a["position"] for a in newest] == ["Analyst"]
         assert (await api.get(f"{PREFIX}/contacts/810003", headers=headers)).json()["applicationsHere"] == []   # no employer
         assert "Bob Secret" not in (await api.get(f"{PREFIX}/contacts/{ibm_person.id}", headers=headers)).text
+
+
+@pytest.mark.asyncio
+async def test_founders_companies_show_counts_of_saved_contacts_for_the_owner_only(app, db, jobs, supabase_auth):  # noqa: F811
+    from src.core.models import PortfolioCompany, VCFirm
+    alice, bob, _ = jobs
+    firm = VCFirm(name="Example Ventures", slug="example-ventures")
+    db.add(firm)
+    db.flush()
+    ibm = PortfolioCompany(vc_firm_id=firm.id, name="IBM", slug="ibm")
+    nobody = PortfolioCompany(vc_firm_id=firm.id, name="Nobody Inc", slug="nobody")
+    unknown = PortfolioCompany(vc_firm_id=firm.id, name="Fresh Startup", slug="fresh")
+    db.add_all([ibm, nobody, unknown])
+    db.commit()
+    url = f"{PREFIX}/companies/known"
+    async with client(app) as api:
+        alice_view = await api.post(url, headers=supabase_auth.headers("alice", "alice@example.test"), json={"companyIds": [ibm.id, nobody.id, unknown.id]})
+        assert alice_view.status_code == 200 and alice_view.headers["Cache-Control"] == "no-store"
+        assert alice_view.json() == {"counts": {str(ibm.id): 1}}                  # via the published IBM alias; Bob's contact excluded
+        bob_view = await api.post(url, headers=supabase_auth.headers("bob", "bob@example.test"), json={"companyIds": [ibm.id, nobody.id]})
+        assert bob_view.json() == {"counts": {str(nobody.id): 1}}
+        assert (await api.post(url, headers=supabase_auth.headers("alice", "alice@example.test"), json={"companyIds": list(range(1, 102))})).status_code == 422
+        assert (await api.post(url, json={"companyIds": [ibm.id]})).status_code == 401

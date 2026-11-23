@@ -81,6 +81,9 @@ export const networkService = {
   pastEmployers(signal) {
     return api("/me/network/past-employers", { signal });
   },
+  knownAtCompanies(companyIds) {
+    return api("/me/network/companies/known", { method: "POST", body: { companyIds } });
+  },
   knownAtJobs(jobIds) {
     return api("/me/network/jobs/known", { method: "POST", body: { jobIds } });
   },
