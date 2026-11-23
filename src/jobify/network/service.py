@@ -17,6 +17,7 @@ from src.core.models import (
     NetworkPreference,
     NetworkSource,
     NetworkTag,
+    PortfolioCompany,
     User,
 )
 from src.core.models.network import NetworkCompanyAlias, NetworkImportSession, fold_contact_search
@@ -206,6 +207,17 @@ def directory_version(db: Session, user: User) -> str:
     pairs = aliases.order_by(NetworkCompanyAlias.first_key, NetworkCompanyAlias.second_key)
     payload = [[tuple(row) for row in query] for query in (counts, pairs)]
     return sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+
+
+def known_at_companies(db: Session, user: User, company_ids: list[int]) -> dict[int, int]:
+    """Like known_at_jobs, for Founders companies: {company id: saved contacts there}, from the name the server reads.
+    Counts only; the founders' own data is untouched."""
+    ids = list(dict.fromkeys(company_ids))[:MAX_JOB_IDS]
+    if not ids:
+        return {}
+    companies = dict(db.query(PortfolioCompany.id, PortfolioCompany.name).filter(PortfolioCompany.id.in_(ids)))
+    counts = employer_counts(db, user, set(companies.values()))
+    return {cid: counts[key] for cid, name in companies.items() if (key := fold_contact_search(name)) in counts}
 
 
 def known_at_jobs(db: Session, user: User, job_ids: list[int]) -> dict[int, int]:

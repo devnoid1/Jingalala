@@ -253,6 +253,16 @@ class KnownAtJobs(BaseModel):
     jobIds: list[Annotated[int, Field(ge=1, le=MAX_ID)]] = Field(max_length=service.MAX_JOB_IDS)
 
 
+class KnownAtCompanies(BaseModel):
+    companyIds: list[Annotated[int, Field(ge=1, le=2_147_483_647)]] = Field(max_length=service.MAX_JOB_IDS)
+
+
+@router.post("/companies/known")
+def known_at_companies(body: KnownAtCompanies, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
+    """{"counts": {company id: saved contacts at that Founders company}}. Counts only; read-only."""
+    return {"counts": {str(cid): n for cid, n in service.known_at_companies(db, user, body.companyIds).items()}}
+
+
 @router.post("/jobs/known")
 def known_at_jobs(body: KnownAtJobs, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict:
     """{"counts": {job id: number of saved contacts at that employer}}. Counts only; read-only."""
