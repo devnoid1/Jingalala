@@ -63,7 +63,9 @@ if [ "$CHECKS" = 1 ]; then
   heads="$("$PY" -m alembic heads 2>/dev/null | grep -c '(head)' || true)"
   [ "$heads" = 1 ] || { echo "!! expected one Alembic head, found $heads" >&2; exit 1; }
   echo "   one Alembic head"
-  # Release gate (same list as CI) + every Network test + the architecture and customer-app guards.
+  # Two pytest runs, as CI has separate steps: when these lists share one process some tests leak settings into later
+  # ones (an inbox SMTP test and the full-app route snapshot failed only when combined; each passes on its own).
+  # 1) the release gate, the same list as CI
   run "$PY" -m pytest -q -p no:cacheprovider -W ignore \
     tests/test_jobify_phase1.py tests/test_jobify_phase2.py tests/test_jobify_phase3.py \
     tests/test_jobify_phase4.py tests/test_jobify_phase5.py tests/test_jobify_phase6.py \
@@ -71,7 +73,9 @@ if [ "$CHECKS" = 1 ]; then
     tests/test_job_sources.py tests/test_job_sources_adapters.py tests/test_provider_endpoints.py \
     tests/test_groundwork_contract_auth.py tests/test_multi_tenant_auth_and_credits.py tests/test_tenant_isolation.py \
     tests/test_catalog_refresh.py tests/test_production_hardening.py \
-    tests/test_models.py tests/test_database.py tests/test_database_schema.py \
+    tests/test_models.py tests/test_database.py tests/test_database_schema.py
+  # 2) every Network test + the architecture and customer-app guards
+  run "$PY" -m pytest -q -p no:cacheprovider -W ignore \
     tests/test_network_*.py tests/test_architecture.py tests/test_customer_app.py tests/test_release_script.py
   (cd jobify && run npm run check)
 fi
