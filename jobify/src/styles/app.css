@@ -39,6 +39,7 @@
 
 /* The shared plan cards (components/Pricing.jsx) on /plans: same card radius and CTA as the public pricing page. */
 .app .plan-card { border-radius: var(--radius-xl); }
+.app .plan-card:last-child { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand), var(--shadow-lift); }
 
 /* Phones: every control in the product is at least 44 px tall (inputs, selects, buttons, tabs, menu items). Dense desktop sizes
    (36 to 40 px) are kept from the md breakpoint up. Links that sit inside running text are exempt, as is anything marked

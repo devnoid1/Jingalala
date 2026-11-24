@@ -143,7 +143,7 @@ export function PlanCards({ defaultYearly = false, NameTag = "h3" }) {
       <div className="plan-grid mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
         {PLANS.map((plan) => <PlanCard key={plan.id} plan={plan} yearly={yearly} reserveBanner={reserveBanner} NameTag={NameTag} />)}
       </div>
-      <div className="mt-4 rounded-2xl border border-line bg-paper p-6 sm:p-7">
+      <div className="mt-4 rounded-2xl border border-line bg-paper p-6 text-left sm:p-7">
         <p className="font-display text-title text-ink">Included in both plans</p>
         <ul className="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 font-body text-ui leading-snug text-ink sm:grid-cols-2">
           {includedInBoth().map((f, i) => <Feature key={i} feature={f} />)}
