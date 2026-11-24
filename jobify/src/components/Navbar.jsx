@@ -7,11 +7,12 @@ const AccountButton = lazy(() => import("./AccountButton.jsx"));   // account me
 import Logo from "./Logo.jsx";
 import { NAV_LINKS, SIGNUP_PATH } from "../data/routes.js";
 import { SITE_CONTENT } from "../data/siteContent.js";
+import { scrollToSection } from "../lib/scrollToSection.js";
 
 /**
- * Floating pill navigation (the whole bar is one rounded white capsule 12 px from the top edge), the only chrome on the
- * public pages. Desktop: logo, five links, sign-in and one green call to action. Phones: logo and a 44 px menu button; the
- * menu is a sheet that overlays the page (it never pushes content down). Behaviour is unchanged: anchor links scroll on
+ * Flat navigation header (paper background, one hairline under it), the only chrome on the public pages. Desktop: logo at the
+ * left, the five links centred, sign-in and one green call to action at the right. Phones: logo and a 44 px menu button; the
+ * menu is a full-width sheet that overlays the page (it never pushes content down). Behaviour is unchanged: anchor links scroll on
  * the home page and navigate from other pages, Escape closes the sheet and returns focus to its button, body scroll is
  * locked while it is open, and the account actions wait for auth to mount (anonymous until then).
  */
@@ -48,10 +49,7 @@ export default function Navbar() {
     if (link.isAnchor) {
       if (isHome) {
         e.preventDefault();
-        const el = document.getElementById(link.targetId);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth" });
-        }
+        scrollToSection(link.targetId);
       } else {
         navigate(link.href);
       }
@@ -72,7 +70,7 @@ export default function Navbar() {
         <div className="nav-pill">
           <Logo variant="nav" />
 
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-1">
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-1 justify-self-center">
             {NAV_LINKS.map((link) =>
               link.isAnchor ? (
                 <a key={link.label} href={link.href} onClick={(e) => handleLinkClick(e, link)} className="nav-link">
@@ -91,12 +89,12 @@ export default function Navbar() {
             )}
           </nav>
 
-          <div className="hidden lg:flex items-center gap-1.5">
+          <div className="nav-actions hidden lg:flex items-center gap-2">
             {authReady && !signedIn && (<>
-              <Link to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth} className="nav-link">
+              <Link to="/signin" onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn btn-sm btn-ghost">
                 {SITE_CONTENT.brand.navSignIn}
               </Link>
-              <Link to={SIGNUP_PATH} onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn !min-h-[44px] !px-6 !text-ui">
+              <Link to={SIGNUP_PATH} onPointerEnter={preloadAuth} onFocus={preloadAuth} className="btn btn-sm">
                 {SITE_CONTENT.brand.navCta}
               </Link>
             </>)}
