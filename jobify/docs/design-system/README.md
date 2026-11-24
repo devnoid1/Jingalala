@@ -22,17 +22,18 @@ identity (a job-search workspace, its logo, its words, its structure); no Granol
 
 | Granola reference | What was taken | Where it lives in Jingalala |
 |---|---|---|
-| Floating navigation capsule | White pill, 12 px from the top, one green call to action | `components/Navbar.jsx`, `.nav-shell` `.nav-pill` |
+| Navigation | Flat paper header with one hairline (2026-11-24 editorial pass; it was a floating pill): logo left, links centred, outlined Sign In and one green call to action | `components/Navbar.jsx`, `.nav-shell` `.nav-pill` (home.css) |
 | Hero | Oversized headline, centred, product underneath | `components/Hero.jsx` |
-| Product on a lime stage | Real capture on a coloured panel (no drawn window chrome since the 2026-11-20 Hallmark pass) | `.stage` `.shot` (hero, tour, final call to action) |
-| How it works | One path (Discover, Prepare, Apply, Track, Connect, Present): a tab strip, the stage's words and a real capture | `components/HowItWorks.jsx`, `.tour-*` |
-| Feature grids | Folded into the tour above (EverythingYouNeed was removed) | `components/HowItWorks.jsx` |
-| Dark band | One deep band for the trust statements | `components/Controls.jsx` (`.band-dark`, forest green) |
+| Product on a lime stage | Real capture on a coloured panel with engineering-paper hairlines (`.lined`); no drawn window chrome | `.stage` `.shot` (hero, final call to action) |
+| Product chapters | One rounded panel per stage (Discover, Prepare, Apply, Track, Connect, Present): the reviewed wording beside the real capture shown large on a lined pane; panels alternate side and tone | `components/Chapters.jsx`, `data/tour.js`, `.chapter*` |
+| How it works | The same six stages as one numbered path of hairline rows, each opening its screen in the demo | `components/HowItWorks.jsx`, `.path*` |
+| Statement, workspace index, audience | One two-tone sentence; "Roles, resumes, replies. One workspace." with every screen as a chip into the demo; three situations tied to real screens | `Problem.jsx`, `WorkspaceIndex.jsx`, `Audience.jsx` |
+| Dark panel | One inset forest panel on a hairline grid with corner linework, for the trust statements; Gmail and data sit under it on `cream-2` | `components/Controls.jsx` (`.manifesto`), `components/Trust.jsx` |
 | Pricing | Centred header, two plan cards, check lists | `components/Pricing.jsx`, `.plan-card` |
 | FAQ | Hairline accordion, round plus control | `components/FAQ.jsx` (native `<details>`) |
 | Contact | Two calm cards | `components/Contact.jsx` |
 | Closing call to action | White window on a lime stage | `components/FinalCTA.jsx` |
-| Footer | Link columns and a very large wordmark | `components/Footer.jsx`, `.giant-mark` |
+| Footer | Forest surface, link columns and a very large wordmark that fades out | `components/Footer.jsx`, `.site-footer` `.giant-mark` |
 
 **Adopted:** palette logic, pill controls, window-and-stage product framing, soft cards, big wordmark footer.
 **Adapted:** Granola's serif display face becomes Bricolage Grotesque (the brief's primary font); its black "Download" buttons
@@ -46,7 +47,7 @@ Principles
 1. **One action colour.** Moss green means "do this". If something is moss and not clickable, it is wrong.
 2. **Warm, not white.** Pages sit on paper; white is for cards that lift off it.
 3. **Display for voice, Poppins for work.** Bricolage Grotesque for headlines; Poppins for everything you read, click or type.
-4. **Dark is a band, not a mode.** Forest green appears as full-width bands and in the sign-in panel. There is no dark theme.
+4. **Dark is a surface, not a mode.** Forest green appears as one inset panel on the home page, the footer and the sign-in panel. There is no dark theme.
 5. **Lime is emphasis, never status.** It highlights a phrase, frames a product shot, fills one band. Status uses its own pairs.
 6. **Tokens, never hex.** Components use token class names. A raw `#hex` in a component is a bug (exceptions in section 13).
 
@@ -65,7 +66,7 @@ palette: `.pub` (public pages) and `.app` (product) share these values and diffe
 |---|---|---|
 | `cream` | `#F7F7F2` | Warm paper: page background |
 | `cream-2` | `#EEEEE5` | Inputs, chips, hover fills, quiet bands |
-| `paper` / `white` | `#FFFFFF` | Cards, the navigation capsule, windows |
+| `paper` / `white` | `#FFFFFF` | Cards, the mobile call-to-action capsule, windows |
 | `ink` | `#20241F` | Headings and primary text |
 | `ink-2` | `#3E443B` | Body text |
 | `muted` | `#5F655B` | Secondary text, captions, hints |
@@ -214,7 +215,7 @@ re-crop), not just scaled. Tested widths: 320, 360, 375, 390, 393, 414, 430, 768
 | Cards (`.card`, plan cards, app panels) | `xl`, 16 px |
 | Dialogs, sheets, the product frame | `2xl`, 20 px |
 | Marketing stage panel | `3xl`, 32 px (`2xl` on phones); the capture inside it is `2xl` |
-| Pills (`rounded-full` / 9999 px) | Only status badges, tags, chips, filter chips, progress bars, switches, dots, number discs and avatars, plus the two floating capsules: the top navigation and the mobile call-to-action bar (a recognisable part of the site's identity; the buttons inside them still use `lg`) |
+| Pills (`rounded-full` / 9999 px) | Only status badges, tags, chips, filter chips, progress bars, switches, dots, number discs and avatars, plus the floating mobile call-to-action capsule (the top navigation stopped being a pill in the 2026-11-24 editorial pass; the buttons inside the capsule still use `lg`) |
 | Inputs | 10 px radius, 1 px `line-strong` border (`faint` in the app), `brand` border on focus |
 | Borders | 1 px hairlines in `line`; strong outlines `line-strong`; the featured plan card uses `brand` |
 | Elevation | `--shadow-subtle` (cards on hover, nav), `--shadow-lift` (windows, menus). No blur filters, no glass |
@@ -233,11 +234,11 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Outline button** | `.btn .btn-ghost` | Transparent, `line-strong` border; hover white with an ink border |
 | **On a dark band** | `.btn-on-dark`, `.btn-line-on-dark` | Lime fill with ink text; white outline |
 | **Text link** | `.link` | Ink with a hairline underline that turns moss on hover |
-| **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` | White capsule, 60 px high; links and the current page (`brand-100`) use the 10 px control radius; mobile menu is a 20 px overlay sheet |
+| **Navigation** | `Navbar.jsx`, `.nav-pill` `.nav-link` `.nav-sheet` (home.css) | Flat header, 68 px, one hairline; links and the current page (`brand-100`) use the 10 px control radius; Sign In is an outlined small button; the mobile menu is a full-width overlay sheet |
 | **Chip** | `.tag-chip` | Small `leaf-soft` tag |
 | **Highlighter** | `.marker` | Lime bar behind the lower part of a phrase; one per heading at most |
 | **Shot** | `components/ProductShot.jsx`, `.shot`, `.shot-crop` | A real capture in a hairline frame with a shadow. Below 640 px it swaps to a real phone layout of the same screen (`<name>-m.webp`), shown whole; the desktop capture is never cropped or zoomed |
-| **Stage** | `.stage` (`-quiet`, `-forest`) | The panel a shot sits on. Lime is reserved for the two moments: the hero and the closing call to action. The six-stage tour uses `stage-quiet` so lime stays a moment, not a pattern |
+| **Stage** | `.stage` (`-quiet`, `-forest`) | The panel a shot sits on. Lime is reserved for the two moments: the hero and the closing call to action. The product chapters use tonal panes (`leaf-soft` on `cream-2`, `cream-2` on `paper`) so lime stays a moment, not a pattern |
 | **Card** | `.card`, `.card-quiet`, `.card-hover` | White or `cream-2` card, 16 px radius, 1 px hairline; hover lifts 2 px |
 | **Icon tile** | `.icon-tile` | 44 px square, 10 px radius, `pale` fill, green glyph |
 | **Step numeral** | `.step-n` | 36 px moss disc, white numeral (real text) |
@@ -246,7 +247,7 @@ All shared shapes live in `src/styles/public.css` (scoped to `.pub`, the wrapper
 | **Plan card** | `.plan-card` (`components/Pricing.jsx`, shared with `/plans`) | 16 px radius, billing switch, featured card has a moss outline; CTA uses the 10 px control radius |
 | **FAQ** | `components/FAQ.jsx` | Native `<details name="faq">`; 64 px rows; a round plus control that rotates |
 | **Form field** | `Contact.jsx` | 48 px inputs, 10 px radius, visible label above, errors in a `danger` notice with an icon |
-| **Footer** | `Footer.jsx`, `.giant-mark` | Link columns, operator line, a legal row listing all four policies, decorative wordmark (`aria-hidden`) |
+| **Footer** | `Footer.jsx`, `.site-footer` `.giant-mark` | Forest; link columns, operator line (readable on dark), a legal row listing all four policies, decorative wordmark (`aria-hidden`, a solid lime tint at 3.3:1 faded with a mask) |
 | **Policy switcher** | `LegalPage.jsx` (`<nav aria-label="Policies">`, reuses `.nav-link`) | The four policies side by side beside "Back to home"; the current one is `aria-current="page"` |
 | **Mobile CTA** | `MobileCta.jsx` | Capsule bar with price and a green 10 px button; appears after the first screen, steps aside near the footer |
 | **Logo** | `components/Logo.jsx` (the one logo: site, sign-in, sidebar, footer) | The mark from `public/logo-mark.png` (leafy J with a rocket, transparent PNG, also the favicon); Bricolage wordmark with no trailing dot; cream tile behind the mark on dark. Variants `nav` (34 px) and `footer` (40 px) |
@@ -275,17 +276,27 @@ States: every control defines default, hover, focus-visible, active and disabled
 
 ## 8. Motion
 
-Restrained: one gentle fade-up per section (`reveal-init`/`reveal-active`, 500 ms), a 2 px hover lift on linked cards, a 150 to 200 ms
-colour step on buttons, a rotating plus on the FAQ. No parallax, no continuous background animation, no scroll-jacking, no shaders or
-video. Everything is off under reduced motion and content is visible without JavaScript.
+Restrained, opacity and transform only: one scroll entrance per block (`components/Appear.jsx`: one shared IntersectionObserver for the whole page,
+opacity plus a 26 px rise, 0.7 s; product captures rise 40 px and settle). The server HTML and the first client render never hide anything:
+the "pending" state is set from an effect and only on elements that start below the fold, a 6 s timer reveals anything left, and under
+reduced motion nothing is ever marked. The hero carries no entrance state (its headline and capture are the first paint); its highlighter
+sweeps in once with a CSS animation. The two-tone statement settles from `muted` to `ink` as it scrolls, only where `animation-timeline: view()` exists.
+A 3 px lift on a hovered capture, a 150 to 200 ms colour step on buttons, a rotating plus on the FAQ. No parallax, no continuous background
+animation, no scroll-jacking, no shaders or video. Everything is off under reduced motion and content is visible without JavaScript.
+
+Lazy sections (`components/deferred.jsx`) reserve their measured height per width range (`heights: [<640, 640-767, 768-1023, 1024+]`, CSS variables
+in home.css), and `ProductShot` hands the browser both capture proportions (`--ar`, `--ar-m`), so nothing below the fold moves while
+images load. Re-measure the `heights` in `PublicRoutes.jsx` whenever a home section changes height (the measuring scripts are in
+`shots/unslop/tools`: `heights.mjs`, `h2.mjs`, which must show zero drift between unscrolled and scrolled). In-page links go through
+`lib/scrollToSection.js`, which re-checks the landing position after the lazy content settles.
 
 ---
 
 ## 9. Responsive behaviour
 
-- **Navigation:** the capsule stays on every size; below `md` the links move into an overlay sheet opened by a 44 px button.
+- **Navigation:** the flat header stays on every size; below `lg` the links move into a full-width overlay sheet opened by a 44 px button.
 - **Hero:** centred and stacked at every width; exactly one screen from 640 px up (`.hero` has a definite height, `clamp(720px, 100svh - 72px, 960px)`), with the job-board capture on a lime stage running off the fold; natural height on phones, where the stage shows the real phone layout of the job board (job cards, readable at 1:1) instead of a shrunken table.
-- **How it works (the tour):** a six-tab strip (tighter below `lg` so all six fit at 768 px; scrolls sideways on phones, the next tab cut off as the cue, and the chosen tab scrolls into view), then a 19 rem text column beside a stage at `lg`, stacked below; every capture sits in the same frame shape (1208 : 790), so switching tabs never moves the page.
+- **Product chapters:** text beside the capture at `lg` (4 : 7 columns, sides swap on even chapters), stacked below with the phone capture of the same screen under 640 px; the pane centres the capture when the text is taller. **How it works:** numbered rows of number, name, summary and link from 900 px; the summary and link stack under the name below that.
 - **Pricing:** two plan cards from `md`, stacked below; the banner spacer is hidden when stacked.
 - **Footer:** four link columns, two across on phones; the wordmark scales with the viewport (`20.5vw`, capped at 280 px).
 - **Legal pages:** a sticky "On this page" list at `lg`, a single column below; the policy switcher wraps under "Back to home" on phones.
@@ -305,7 +316,7 @@ video. Everything is off under reduced motion and content is visible without Jav
   `/demo/jobs?job=job_1` (the open job), `/demo/applications`, `/demo/founders` and `/demo/portfolio` with "Preview draft" open, with the Help launcher
   hidden; clip, then save as webp (quality about 0.88 desktop, 0.8 phone). A phone frame may start below a screen's sticky header or tab row when that part
   is not presentable on phones, but it is never edited or composed; the caption under every shot says "Demo workspace, sample data." Sizes are set in
-  `HowItWorks.jsx` and `Hero.jsx` and served by `components/ProductShot.jsx` (`<picture>`, so a phone downloads only the phone image).
+  `Chapters.jsx`, `Audience.jsx`, `Trust.jsx` and `Hero.jsx` and served by `components/ProductShot.jsx` (`<picture>`, so a phone downloads only the phone image).
 - **Photography:** Pexels only (free for commercial use), self-hosted in `public/assets/images/` with credits in `src/data/images.js`;
   never hotlinked, never Pinterest. The redesigned pages currently use product captures only.
 - **Generated brand assets** (not stock): `public/favicon.png`/`favicon.ico`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` (the mark on a cream
@@ -357,9 +368,11 @@ jobify/
   public/fonts/                    self-hosted Bricolage Grotesque + Poppins (latin woff2)
   public/assets/product/           /demo captures used by the public pages
   src/styles/globals.css           @font-face, @theme tokens, type scale, focus, selection, scrollbars, reveal
-  src/styles/public.css            public layer (.pub): layout, nav pill, buttons, windows, stages, cards, plan cards, footer mark
+  src/styles/public.css            public layer (.pub): layout, buttons, stages, shots, cards, plan cards, footer mark
+  src/styles/home.css              home page layer (.pub): editorial type, flat header, hero, statement, chapters, path, dark panel, footer, entrance
   src/styles/app.css               product layer (.app): radius scale, nav bar, meter, plan card CTA
-  src/components/                  public pages and sections (Navbar, Hero, HowItWorks, ... Footer, LegalPage)
+  src/components/                  public pages and sections (Navbar, Hero, Problem, WorkspaceIndex, Chapters, Audience, HowItWorks, Controls, Trust, FAQ ... Footer, LegalPage)
+  src/data/tour.js                 the six stages (reviewed wording) shared by Chapters and HowItWorks, and the workspace chips
   src/app/                         signed-in product and the /demo workspace
   docs/design-system/README.md     this file
 ```
