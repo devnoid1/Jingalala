@@ -8,7 +8,7 @@ uvicorn==0.54.0
 pydantic==2.14.4
 pydantic-settings==2.16.3
 python-dotenv==1.2.4
-pyyaml==6.0.3
+pyyaml==6.0.4
 python-multipart==0.0.34
 
 # HTTP & parsing
@@ -22,7 +22,7 @@ tenacity==9.2.1
 # PDF
 pypdf>=7.1.1
 pypdf==7.1.1  # successor of PyPDF2 (unmaintained, PYSEC-2026-1835)
-pdfplumber==0.11.10
+pdfplumber==0.11.11
 reportlab==5.1.0
 
 # AI providers
@@ -48,7 +48,7 @@ redis==8.1.0  # kombu 5.7 (Celery 5.6.3) refuses redis-py < 6.1; its redis extra
 # Email
 secure-smtplib==0.1.1
 sendgrid==6.12.5
-boto3==1.44.7
+boto3==1.44.9
 
 # DNS
 dnspython==2.9.2
