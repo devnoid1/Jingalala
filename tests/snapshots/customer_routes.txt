@@ -60,6 +60,7 @@ POST /api/jobs/{job_id:int}/resume
 GET /api/jobs/{job_id:int}/resume-review
 POST /api/jobs/{job_id:int}/resume-review
 PATCH /api/jobs/{job_id:int}/resume-review/pointers/{pointer_id:path}
+POST /api/jobs/{job_id:int}/resume/auto
 POST /api/jobs/{job_id:int}/resume/refine
 POST /api/jobs/{job_id:int}/resume/undo
 PATCH /api/jobs/{job_id:int}/resume/units/{unit_id:path}
@@ -120,6 +121,7 @@ POST /api/me/resume-profile/import
 POST /api/me/resume-profile/import-linkedin
 POST /api/me/resume-profile/import-text
 GET /api/me/resume-tasks/{task_id:int}
+GET /api/me/resumes
 GET /api/me/subscription
 GET /api/portfolio
 PUT /api/portfolio
