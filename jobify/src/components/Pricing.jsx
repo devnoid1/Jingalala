@@ -68,7 +68,7 @@ function PlanCard({ plan, yearly, reserveBanner, NameTag = "h3" }) {
         <p className="mt-2 font-body text-body text-ink-2">{plan.description}</p>
 
         {/* Price */}
-        <div className="mt-6 min-h-[132px]">
+        <div className="mt-6 min-h-[112px]">
           {yearly ? (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">

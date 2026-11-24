@@ -18,6 +18,8 @@ export const STAGES = [
     short: "See open roles, each with a match score against the profile you save.",
     body: "Browse roles from public job feeds and employer career pages. Each one is scored against the profile you save, and you can filter by work mode, country, skills and salary.",
     demo: ["Open Jobs", "/demo/jobs"],
+    // The small card on the how-it-works section shows the plain job board (the filters capture is dimmed behind its panel).
+    thumb: ["jobs", [1208, 790], [720, 1280]],
     img: ["jobs-filters", [1208, 790], [720, 1280], "The job board in the demo workspace with the Filters panel open: work mode, employment type, country, skills, years of experience and minimum salary."],
   },
   {

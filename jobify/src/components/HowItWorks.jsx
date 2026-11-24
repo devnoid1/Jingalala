@@ -31,7 +31,7 @@ export default function HowItWorks() {
             <Appear as="li" key={s.id} delay={(i % 3) * 80}>
               <Link to={s.demo[1]} className="step-card" aria-label={`${s.name}: ${s.demo[0]} in the demo workspace`}>
                 <span className="step-card-shot crop" aria-hidden="true">
-                  <ProductShot name={s.img[0]} size={s.img[1]} phone={s.img[2]} alt="" />
+                  <ProductShot name={(s.thumb ?? s.img)[0]} size={(s.thumb ?? s.img)[1]} phone={(s.thumb ?? s.img)[2]} alt="" />
                   <span className="step-card-n">{i + 1}</span>
                 </span>
                 <span className="step-card-body">
