@@ -86,7 +86,7 @@
 .pub .chapter { --tone: var(--color-cream-2); --pane: var(--color-leaf-soft); display: grid; gap: 12px; padding: 12px; border-radius: var(--radius-3xl); background: var(--tone); }
 .pub .chapter[data-tone="paper"] { --tone: var(--color-paper); --pane: var(--color-cream-2); box-shadow: 0 0 0 1px var(--color-line); }
 .pub .chapter-copy { align-self: center; padding: clamp(20px, 4vw, 48px) clamp(12px, 3vw, 40px); }
-.pub .chapter-pane { position: relative; isolation: isolate; border-radius: var(--radius-2xl); background: var(--pane); padding: clamp(14px, 2.6vw, 36px); }
+.pub .chapter-pane { position: relative; isolation: isolate; display: grid; align-content: center; border-radius: var(--radius-2xl); background: var(--pane); padding: clamp(14px, 2.6vw, 36px); }
 .pub .chapter-pane::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background-image: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--color-forest) 9%, transparent) 0 1px, transparent 1px 14px);
