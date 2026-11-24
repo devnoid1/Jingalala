@@ -18,17 +18,17 @@ export default function Hero() {
   const basic = PLANS[0];
 
   return (
-    <section id="top" aria-label="Introduction" className="hero pt-8 sm:pt-10 lg:pt-12 pb-12 sm:pb-0">
+    <section id="top" aria-label="Introduction" className="hero pt-8 sm:pt-9 lg:pt-10 pb-12 sm:pb-0">
       <div className="wrap hero-wrap">
         <div className="mx-auto max-w-[960px] flex flex-col items-center text-center">
           <p className="hero-chip">{brand.tagline}</p>
-          <h1 className="mt-5 font-display display-xl text-ink">
+          <h1 className="mt-4 font-display display-xl text-ink">
             <span className="block">{hero.headline.lead}</span>{" "}
             <span className="block"><span className="marker">{hero.headline.mark}</span></span>
           </h1>
-          <p className="mt-5 max-w-[40rem] lede">{hero.description}</p>
+          <p className="mt-4 max-w-[40rem] lede">{hero.description}</p>
 
-          <div className="mt-7 flex flex-col sm:flex-row justify-center gap-3 w-full sm:w-auto">
+          <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3 w-full sm:w-auto">
             <Link to={hero.primaryCta.href} className="btn btn-lg whitespace-nowrap" onClick={() => void trackEvent("homepage_cta_clicked", { destination: "demo" })}>
               {hero.primaryCta.label} <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
@@ -39,7 +39,7 @@ export default function Hero() {
           <p className="mt-3 text-small text-muted">{hero.demoNote}</p>
 
           {/* Cost and terms sit right under the buttons: nothing about price is behind the click. */}
-          <p className="mt-3 max-w-[32rem] text-small leading-relaxed text-muted">
+          <p className="mt-2 max-w-[44rem] text-small leading-relaxed text-muted">
             Basic is ${basic.intro.amount} for the first week, then ${basic.monthly}/month. All payments are final and non-refundable.{" "}
             <Link to="/pricing" className="link whitespace-nowrap">See plans</Link>
           </p>
