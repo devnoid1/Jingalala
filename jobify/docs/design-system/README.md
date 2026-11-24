@@ -26,10 +26,10 @@ identity (a job-search workspace, its logo, its words, its structure); no Granol
 | Hero | Oversized headline, centred, product underneath | `components/Hero.jsx` |
 | Product on a lime stage | Real capture on a coloured panel with engineering-paper hairlines (`.lined`); no drawn window chrome | `.stage` `.shot` (hero, final call to action) |
 | Product chapters | One rounded panel per stage (Discover, Prepare, Apply, Track, Connect, Present): the reviewed wording beside the real capture shown large on a lined pane; panels alternate side and tone | `components/Chapters.jsx`, `data/tour.js`, `.chapter*` |
-| How it works | The same six stages as one numbered path of hairline rows, each opening its screen in the demo | `components/HowItWorks.jsx`, `.path*` |
+| How it works | The same six stages as six step cards: the real screen as a thumbnail, a number, a name, one plain sentence, and the whole card opens that screen in the demo; the two ways in sit under the grid | `components/HowItWorks.jsx`, `.step-card*` |
 | Statement, workspace index, audience | One two-tone sentence; "Roles, resumes, replies. One workspace." with every screen as a chip into the demo; three situations tied to real screens | `Problem.jsx`, `WorkspaceIndex.jsx`, `Audience.jsx` |
-| Dark panel | One inset forest panel on a hairline grid with corner linework, for the trust statements; Gmail and data sit under it on `cream-2` | `components/Controls.jsx` (`.manifesto`), `components/Trust.jsx` |
-| Pricing | Centred header, two plan cards, check lists | `components/Pricing.jsx`, `.plan-card` |
+| Dark panel | One inset forest panel on a hairline grid: the headline, then five promises (icon, plain heading, the reviewed sentence) and a card to the policies in a 3 x 2 grid; Gmail and data sit under it on `cream-2` | `components/Controls.jsx` (`.manifesto` `.promise`), `components/Trust.jsx` |
+| Pricing | Plain headline, one shared Monthly / Annually switch with the "2 months free" badge, two cards in buying order (who it is for, price and what the first payment is, button, the monthly credits), then one "Included in both plans" panel | `components/Pricing.jsx` (also `/plans`), `.plan-card` |
 | FAQ | Hairline accordion, round plus control | `components/FAQ.jsx` (native `<details>`) |
 | Contact | Two calm cards | `components/Contact.jsx` |
 | Closing call to action | White window on a lime stage | `components/FinalCTA.jsx` |
@@ -296,7 +296,7 @@ images load. Re-measure the `heights` in `PublicRoutes.jsx` whenever a home sect
 
 - **Navigation:** the flat header stays on every size; below `lg` the links move into a full-width overlay sheet opened by a 44 px button.
 - **Hero:** centred and stacked at every width; exactly one screen from 640 px up (`.hero` has a definite height, `clamp(720px, 100svh - 72px, 960px)`), with the job-board capture on a lime stage running off the fold; natural height on phones, where the stage shows the real phone layout of the job board (job cards, readable at 1:1) instead of a shrunken table.
-- **Product chapters:** text beside the capture at `lg` (4 : 7 columns, sides swap on even chapters), stacked below with the phone capture of the same screen under 640 px; the pane centres the capture when the text is taller. **How it works:** numbered rows of number, name, summary and link from 900 px; the summary and link stack under the name below that.
+- **Product chapters:** text beside the capture at `lg` (4 : 7 columns, sides swap on even chapters), stacked below with the phone capture of the same screen under 640 px; the pane centres the capture when the text is taller. **How it works:** three step cards across from `lg`, two from `sm`, one on phones. **Pricing:** two plan cards from `md`, stacked below; the banner spacer is hidden when stacked.
 - **Pricing:** two plan cards from `md`, stacked below; the banner spacer is hidden when stacked.
 - **Footer:** four link columns, two across on phones; the wordmark scales with the viewport (`20.5vw`, capped at 280 px).
 - **Legal pages:** a sticky "On this page" list at `lg`, a single column below; the policy switcher wraps under "Back to home" on phones.

@@ -60,8 +60,8 @@ const Problem = deferred(() => import("./components/Problem.jsx"), { heights: [5
 const WorkspaceIndex = deferred(() => import("./components/WorkspaceIndex.jsx"), { id: "workspace", heights: [800, 570, 570, 534], order: 2 });
 const Chapters = deferred(() => import("./components/Chapters.jsx"), { id: "product", heights: [6477, 5037, 5700, 3686], order: 3 });
 const Audience = deferred(() => import("./components/Audience.jsx"), { id: "who", heights: [1678, 2052, 780, 958], order: 4 });
-const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", heights: [1648, 1374, 1200, 952], order: 5 });
-const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", heights: [1322, 1115, 1050, 1070], order: 6 });
+const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", heights: [2900, 1580, 1700, 1302], order: 5 });
+const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", heights: [1976, 1680, 1170, 1108], order: 6 });
 const Trust = deferred(() => import("./components/Trust.jsx"), { id: "privacy-data", heights: [1204, 1465, 1650, 841], order: 7 });
 const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", heights: [1853, 1643, 1660, 1550], order: 8 });
 const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", heights: [1216, 1204, 1208, 860], order: 9 });
