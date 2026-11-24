@@ -87,7 +87,8 @@ def paginate(
     page = max(1, int(page or 1))
     page_size = min(MAX_PAGE_SIZE, max(1, int(page_size or 20)))
     total = query.order_by(None).count()
-    rows = query.offset((page - 1) * page_size).limit(page_size).all()
+    offset = (page - 1) * page_size
+    rows = query.offset(offset).limit(page_size).all() if offset < total else []
     return {"items": [mapper(r) for r in rows], "total": total, "page": page, "pageSize": page_size}
 
 

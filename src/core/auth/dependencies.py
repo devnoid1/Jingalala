@@ -12,11 +12,13 @@ from __future__ import annotations
 import base64
 import json
 import logging
+from datetime import datetime, timedelta
 from typing import Any, Dict, Optional, Set
 
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
+from sqlalchemy import update
+from sqlalchemy.orm import Session, object_session
 
 from src.core import analytics
 from src.core.config import settings
@@ -30,8 +32,33 @@ log = logging.getLogger(__name__)
 security_bearer = HTTPBearer(auto_error=False)
 
 
+ACTIVITY_STAMP_EVERY = timedelta(hours=24)
+
+
+def _stamp_activity(user: User) -> None:
+    """Remember the day the account was last used (at most one write a day). Retention rules read it: an account unused
+    for `settings.network_inactive_days` loses its imported Network contacts. Never blocks sign-in."""
+    now = datetime.utcnow()
+    last = getattr(user, "last_active_at", None)
+    if last is not None and now - last < ACTIVITY_STAMP_EVERY:
+        return
+    try:
+        session = object_session(user)
+    except Exception:          # not a database row (tests pass stand-ins)
+        return
+    if session is None:
+        return
+    try:
+        session.execute(update(User).where(User.id == user.id).values(last_active_at=now))
+        session.commit()
+    except Exception:
+        session.rollback()
+        log.debug("Could not record account activity", exc_info=True)
+
+
 def _identify_posthog_user(user: User) -> User:
     """Bind the authenticated user to the PostHog request context."""
+    _stamp_activity(user)
     analytics.apply_user_preference(getattr(user, "analytics_enabled", True))
     if not analytics.is_configured() or analytics.is_opted_out():
         return user

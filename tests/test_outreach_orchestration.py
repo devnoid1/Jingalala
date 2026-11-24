@@ -12,6 +12,7 @@ Validates:
 """
 
 import asyncio
+import gc
 import time
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -184,11 +185,17 @@ class TestEmailTriePerformance:
         for i in range(1000):
             trie.insert(f"user{i}@company{i}.com")
         
-        # Measure time for additional insert
-        start = time.monotonic()
-        for i in range(100):
-            trie.insert(f"newuser{i}@newcompany{i}.com")
-        elapsed = time.monotonic() - start
+        # Measure time for additional insert. Garbage collection is paused while timing: a full collection triggered by
+        # objects other tests left behind can take most of a second on a CI runner and says nothing about the trie.
+        gc.collect()
+        gc.disable()
+        try:
+            start = time.monotonic()
+            for i in range(100):
+                trie.insert(f"newuser{i}@newcompany{i}.com")
+            elapsed = time.monotonic() - start
+        finally:
+            gc.enable()
         
         # Should be very fast - less than 100ms for 100 inserts
         assert elapsed < 0.1

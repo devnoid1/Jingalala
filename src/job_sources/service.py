@@ -83,24 +83,37 @@ async def fetch_jobs(
 
 
 def store_jobs(db: Session, records: Sequence[JobRecord]) -> int:
-    """Insert records whose job_id isn't stored yet, with every field the source provided.
-    Existing rows are left untouched (first writer wins, as before). Returns rows inserted."""
+    """Insert new jobs and record explicit expirations from the source that listed them.
+
+    Existing listing details stay as first written. Returns the number of new rows.
+    """
     stored = 0
     for start in range(0, len(records), STORE_CHUNK):
         chunk = records[start:start + STORE_CHUNK]
         ids = [r.job_id for r in chunk]
         existing = {jid for (jid,) in db.query(Job.job_id).filter(Job.job_id.in_(ids))}
-        new = [Job(**r.to_row()) for r in chunk if r.job_id not in existing]
-        if not new:
+        new = [record for record in chunk if record.job_id not in existing]
+        expirations = [record for record in chunk if record.expired_at is not None]
+        if not new and not expirations:
             continue
-        db.add_all(new)
+        db.add_all(Job(**record.to_row()) for record in new)
         try:
+            _record_expirations(db, (record for record in expirations if record.job_id in existing))
             db.commit()
             stored += len(new)
         except IntegrityError:  # a concurrent refresh inserted some of these: fall back per row
             db.rollback()
-            stored += _store_one_by_one(db, [r for r in chunk if r.job_id not in existing])
+            stored += _store_one_by_one(db, new)
+            _record_expirations(db, expirations)
+            db.commit()
     return stored
+
+
+def _record_expirations(db: Session, records: Iterable[JobRecord]) -> None:
+    for record in records:
+        db.query(Job).filter(
+            Job.job_id == record.job_id, Job.source == record.source, Job.expired_at.is_(None),
+        ).update({Job.expired_at: record.expired_at}, synchronize_session="fetch")
 
 
 def _store_one_by_one(db: Session, records: Iterable[JobRecord]) -> int:

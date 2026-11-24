@@ -7,6 +7,8 @@ dedupe, storage of rich fields, registry gating, and the LinkedIn hard rule.
 import asyncio
 import json
 import time
+from dataclasses import replace
+from datetime import datetime
 
 import pytest
 from sqlalchemy import create_engine
@@ -114,6 +116,23 @@ def test_store_keeps_rich_fields_and_skips_existing(db):
     assert json.loads(job.tags) == ["python", "aws"]
     assert db.query(Job).filter_by(job_id="fake:1").one().title == "Old"  # first writer wins
     assert store_jobs(db, records) == 0
+
+
+def test_store_records_expiration_from_original_source_and_keeps_listing_details(db):
+    record = JobRecord(
+        job_id="jobdataapi:123", title="Engineer", company="Example",
+        company_website="https://www.example.test:443/", source="jobdataapi",
+    )
+    assert store_jobs(db, [record]) == 1
+    job = db.query(Job).filter_by(job_id=record.job_id).one()
+    assert job.company_domain == "example.test"
+
+    expired = replace(record, expired_at=datetime(2025, 2, 1), title="Updated", company_website=None)
+    assert store_jobs(db, [replace(expired, source="aidevboard")]) == 0
+    assert job.expired_at is None
+    assert store_jobs(db, [expired, record]) == 0
+    assert job.expired_at == expired.expired_at
+    assert job.title == record.title and job.company_website == record.company_website
 
 
 def test_fetch_and_store_end_to_end(db):

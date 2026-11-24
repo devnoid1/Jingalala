@@ -2,6 +2,8 @@ src.tasks.backfill_catalog_niches
 src.tasks.catalog_refresh_done
 src.tasks.enrich_founders
 src.tasks.enrich_job_logos
+src.tasks.expire_inactive_network_data
+src.tasks.expire_network_imports
 src.tasks.keep_api_warm
 src.tasks.refresh_job_catalog
 src.tasks.regenerate_tracker
