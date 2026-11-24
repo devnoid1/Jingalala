@@ -3,13 +3,13 @@
 # (The previous file pinned pydantic==2.5.0 against svix>=2.10 and could not be installed.)
 
 # Core
-fastapi==0.162.6
+fastapi==0.165.0
 uvicorn==0.54.0
-pydantic==2.14.3
+pydantic==2.14.4
 pydantic-settings==2.16.3
 python-dotenv==1.2.4
 pyyaml==6.0.3
-python-multipart==0.0.33
+python-multipart==0.0.34
 
 # HTTP & parsing
 httpx==0.28.1
@@ -20,13 +20,13 @@ feedparser==6.0.14  # RSS/Atom job feeds (src/job_sources)
 tenacity==9.2.1
 
 # PDF
-pypdf>=7.1.0
-pypdf==7.1.0  # successor of PyPDF2 (unmaintained, PYSEC-2026-1835)
+pypdf>=7.1.1
+pypdf==7.1.1  # successor of PyPDF2 (unmaintained, PYSEC-2026-1835)
 pdfplumber==0.11.10
 reportlab==5.1.0
 
 # AI providers
-google-genai==3.2.0
+google-genai==3.6.1
 
 # Google services (Gmail sync, Sheets export)
 google-api-python-client==2.202.0
@@ -35,7 +35,7 @@ google-auth-oauthlib==1.5.0
 gspread==6.2.1
 
 # Database
-sqlalchemy==2.0.57
+sqlalchemy==2.0.58
 alembic==1.20.1
 psycopg2-binary==2.9.13
 aiosqlite==0.22.1
@@ -48,7 +48,7 @@ redis==8.1.0  # kombu 5.7 (Celery 5.6.3) refuses redis-py < 6.1; its redis extra
 # Email
 secure-smtplib==0.1.1
 sendgrid==6.12.5
-boto3==1.44.2
+boto3==1.44.7
 
 # DNS
 dnspython==2.9.2
