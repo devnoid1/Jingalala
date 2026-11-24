@@ -2,14 +2,14 @@ import React from "react";
 import { IDENTITY, SUPPORT_EMAIL, formatAddress, operatorName, phoneHref } from "../data/business.js";
 
 /** One line naming who operates the service, for the footer. Renders nothing until the legal name is set. */
-export function OperatorLine({ className = "" }) {
+export function OperatorLine({ className = "", strongClassName = "text-ink" }) {
   const name = operatorName();
   if (!name) return null;
   const address = formatAddress();
   const ids = [IDENTITY.gstin && `GSTIN ${IDENTITY.gstin}`, IDENTITY.cin && `CIN ${IDENTITY.cin}`].filter(Boolean);
   return (
     <p className={className}>
-      Jingalala is operated by <span className="font-medium text-ink">{name}</span>
+      Jingalala is operated by <span className={`font-medium ${strongClassName}`}>{name}</span>
       {address ? `, ${address}` : ""}
       {ids.length ? `. ${ids.join(" · ")}` : ""}.
     </p>

@@ -12,9 +12,13 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
  *   - a staggered timer, so the whole page is real content soon after load for crawlers, Ctrl-F and slow scrollers
  *     (staggered by `order` so the sections never all render in the same frame).
  * Only then is its chunk downloaded and rendered. The hero paints and becomes interactive without paying for the
- * eight screens of content below it.
+ * screens of content below it.
+ *
+ * `heights` is [under 640 px, 640-767, 768-1023, 1024 and up] in px: the measured height of the real section at those widths
+ * (set through CSS variables, styles/home.css .deferred-ph), so the swap from placeholder to section moves nothing. `minHeight`
+ * is the single-number form for a section that is the same height everywhere.
  */
-export function deferred(importer, { id, minHeight, order = 0 }) {
+export function deferred(importer, { id, minHeight, heights, order = 0 }) {
   const Section = lazy(importer);
 
   return function DeferredSection() {
@@ -36,7 +40,10 @@ export function deferred(importer, { id, minHeight, order = 0 }) {
       return () => { observer?.disconnect(); clearTimeout(timer); };
     }, [go]);
 
-    const placeholder = <section ref={holder} id={id} aria-hidden="true" style={{ minHeight }} />;
+    const style = heights
+      ? { "--h0": `${heights[0]}px`, "--h1": `${heights[1]}px`, "--h2": `${heights[2]}px`, "--h3": `${heights[3]}px` }
+      : { minHeight };
+    const placeholder = <section ref={holder} id={id} aria-hidden="true" className={heights ? "deferred-ph" : undefined} style={style} />;
     return go ? <Suspense fallback={placeholder}><Section /></Suspense> : placeholder;
   };
 }
