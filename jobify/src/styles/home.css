@@ -130,20 +130,6 @@
 
 /* ---- manifesto: the page's one dark panel ------------------------------------------------------------------------ */
 .pub .manifesto { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-3xl); background: var(--color-forest); color: var(--color-cream); padding: clamp(28px, 6vw, 80px); }
-/* ---- the path: six numbered rows --------------------------------------------------------------------------------- */
-.pub .path { border-top: 1px solid var(--color-line-strong); }
-.pub .path-row { display: grid; align-items: baseline; gap: 4px 20px; padding: 24px 0; border-bottom: 1px solid var(--color-line); grid-template-columns: 56px minmax(0, 1fr); }
-.pub .path-n { font-family: var(--font-display); font-weight: 600; font-size: var(--text-heading); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--color-muted); }
-.pub .path-row > p { grid-column: 2; }
-.pub .path-row > .more-link { grid-column: 2; justify-self: start; }
-@media (min-width: 900px) {
-  .pub .path-row { grid-template-columns: 72px minmax(0, 220px) minmax(0, 1fr) auto; gap: 8px 32px; padding: 28px 0; }
-  .pub .path-row > p, .pub .path-row > .more-link { grid-column: auto; }
-  .pub .path-row > .more-link { justify-self: end; }
-}
-
-/* ---- manifesto: the page's one dark panel ------------------------------------------------------------------------ */
-.pub .manifesto { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-3xl); background: var(--color-forest); color: var(--color-cream); padding: clamp(28px, 6vw, 88px) clamp(28px, 6vw, 88px) clamp(120px, 15vw, 220px); }
 .pub .manifesto::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image:
@@ -157,9 +143,6 @@
 .pub .promise:hover { border-color: color-mix(in srgb, var(--color-leaf) 55%, transparent); background: color-mix(in srgb, var(--color-paper) 9%, transparent); }
 .pub .promise-links { display: flex; flex-direction: column; justify-content: center; border-style: dashed; background: transparent; }
 .pub .step-card-shot { display: block; }
-.pub .manifesto-art { position: absolute; z-index: -1; right: -16px; bottom: -8px; width: min(60%, 520px); color: color-mix(in srgb, var(--color-leaf) 30%, transparent); pointer-events: none; }
-.pub .control-row { display: grid; gap: 8px 32px; padding: 24px 0; border-bottom: 1px solid color-mix(in srgb, var(--color-paper) 20%, transparent); }
-@media (min-width: 640px) { .pub .control-row { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); } }
 
 /* ---- trust / privacy --------------------------------------------------------------------------------------------- */
 .pub .trust-shot { overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-2xl); background: var(--color-paper); box-shadow: var(--shadow-subtle); }
