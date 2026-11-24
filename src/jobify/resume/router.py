@@ -127,6 +127,22 @@ def write_resume(job_id: int, regenerate: bool = False, user: User = CURRENT_USE
     return task
 
 
+@router.post("/jobs/{job_id:int}/resume/auto")
+def auto_resume(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """One click: a complete resume for this job built by rules from the user's own profile. Free, instant, no model."""
+    state = resume_studio.auto_tailor(db, user, job_id)
+    report = (state.get("resume") or {}).get("report") or {}
+    capture("resume_auto_tailored", {"changes": len(report.get("changes", [])),
+                                     "score_gain": (report.get("after") or {}).get("total", 0) - (report.get("before") or {}).get("total", 0)})
+    return state
+
+
+@router.get("/me/resumes")
+def list_resumes(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
+    """The user's resume versions (one per job), newest first."""
+    return resume_studio.versions(db, user)
+
+
 @router.post("/jobs/{job_id:int}/resume/refine", status_code=202)
 def refine_resume(job_id: int, body: RefineBody, user: User = CURRENT_USER, db: Session = DB_SESSION) -> dict[str, Any]:
     task = resume_studio.start_refine(db, user, job_id, body.request)

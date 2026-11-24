@@ -9,9 +9,11 @@ import { cn } from "../lib/utils.js";
 import Dial, { scoreColor as color } from "./resume/ScoreDial.jsx";
 
 /**
- * ATS pointers: make the user's OWN resume land for one job, without writing a new one or touching its format.
+ * The resume check for one job.
  *   - free and instant: the ATS estimate, keyword coverage and rule-based pointers (GET /jobs/:id/ats, no model)
- *   - paid: stronger versions of the lines that matter most, one line at a time, each checked on the server so it
+ *   - the main action, `onAutoTailor`: one click builds the whole resume for this job by rules (POST /jobs/:id/resume/auto,
+ *     free, no model; docs/resume-auto-tailor-status.md). The page then shows the finished resume.
+ *   - optional, paid: AI suggestions for stronger versions of the lines that matter most, one line at a time, each checked on the server so it
  *     adds no fact the resume doesn't already hold. Numbers only the user knows come back as [X%] placeholders.
  * The user copies a line and pastes it into their own resume; "Copy" and "Dismiss" are recorded (that's how we
  * measure suggestion quality). Nothing is sent to the employer.
@@ -197,14 +199,14 @@ export function AtsTeaser({ jobId, base }) {
             </div>
           )}
           <Link to={go} className="inline-flex mt-3 h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg bg-brand text-white text-small font-medium hover:bg-brand-hover"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Improve my resume for this job</Link>
-          <p className="mt-2 text-caption text-muted">Free check. Pointers improve the lines you already have; your resume’s format never changes.</p>
+          <p className="mt-2 text-caption text-muted">Free. One click builds a resume for this job from your own resume.</p>
         </>
       )}
     </div>
   );
 }
 
-export default function AtsReview({ jobId, job, usable, onEditProfile, profileVersion = 0 }) {
+export default function AtsReview({ jobId, job, usable, onEditProfile, profileVersion = 0, onAutoTailor, autoBusy = false }) {
   const { plan, credits, toast, spendCredits } = useApp();
   const [preview, setPreview] = useState(null);
   const [state, setState] = useState(null);
@@ -304,18 +306,21 @@ export default function AtsReview({ jobId, job, usable, onEditProfile, profileVe
         <KeywordsCard keywords={keywords} />
         <BusyNotice busy={busyNotice} onClear={clearBusy} />
         {stalled && <p role="alert" className="text-small text-warning-deep rounded-xl border border-line bg-white p-4">{STALLED}</p>}
-        {!review && !working && (
+        {!review && !working && onAutoTailor && (
           <section className="rounded-xl border border-line bg-white p-5">
-            <h2 className="text-body font-semibold">Make your resume land for {job ? job.title : "this job"}</h2>
+            <h2 className="text-body font-semibold">Get a resume made for {job ? job.title : "this job"}</h2>
             <p className="mt-1.5 text-small text-muted leading-relaxed">
-              We read every line of your resume against this posting and rewrite the ones that matter most: stronger openings, the posting’s keywords where your work really shows them, and a slot for each number only you know. Nothing gets added that your resume doesn’t already say, and your format stays yours.
+              One click applies every improvement for you: the lines this job cares about go first, weak openings become the action you took, your skills are spelled the way the posting spells them, and your headline, summary and skills lead with what it asks for. You get a finished resume to download, saved for this job. Nothing is added that your resume doesn’t already say.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button onClick={onAutoTailor} disabled={autoBusy}>{autoBusy ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}Create my resume for this job</Button>
+              <span className="text-caption text-muted">Free. Ready in a second.</span>
+            </div>
+            <p className="mt-3 text-caption text-muted">
+              Built from your own resume on our servers; no AI model is used and nothing is sent to {company}.{" "}
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => start(false)}>Or get line-by-line AI suggestions · {costs.review} credits</button>
             </p>
             {state?.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-small text-danger-deep">{state.task.error}</p>}
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Button onClick={() => start(false)}><Sparkles className="w-3.5 h-3.5" />Get my pointers · {costs.review} credits</Button>
-              <span className="text-caption text-muted">Credits are restored if no line can be improved.</span>
-            </div>
-            <p className="mt-3 text-caption text-muted">Your resume lines and this posting are sent to an AI model to write the suggestions. Nothing is sent to {company}.</p>
           </section>
         )}
 

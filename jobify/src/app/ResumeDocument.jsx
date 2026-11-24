@@ -36,6 +36,7 @@ export default function ResumeDocument({ profile, units, theme = "classic", clas
   const place = [b.city, b.country].filter(Boolean).join(", ");
   const contact = [b.email, b.phone, place, b.linkedin, b.website].filter(Boolean);
   const pick = (prefix) => (units || []).filter((u) => u.id.startsWith(prefix) && (u.text || "").trim());
+  const headline = byId.headline ? byId.headline.text?.trim() : b.headline; // the job's headline when it has one
   const summary = byId.summary?.text?.trim();
   const skills = byId.skills?.text?.trim();
   const langs = byId.languages?.text?.trim();
@@ -44,7 +45,7 @@ export default function ResumeDocument({ profile, units, theme = "classic", clas
     <article className={`bg-white px-9 py-8 text-[12px] leading-snug ${t.page} ${className}`} aria-label="Resume preview">
       <header>
         <h1 className={t.name}>{b.name || "Your name"}</h1>
-        {b.headline && <p className="text-[13px] mt-0.5" style={{ color: t.accent }}>{b.headline}</p>}
+        {headline && <p className="text-[13px] mt-0.5" style={{ color: t.accent }}>{headline}</p>}
         {contact.length > 0 && <p className="text-[12px] mt-1 text-[#444]">{contact.join("  ·  ")}</p>}
       </header>
 
@@ -108,6 +109,23 @@ export default function ResumeDocument({ profile, units, theme = "classic", clas
       {langs && <Section title="Languages" theme={t}><p>{langs}</p></Section>}
     </article>
   );
+}
+
+/** The user's own resume (their profile, unchanged) as units, so it can be shown and printed like any version. */
+export function profileUnits(profile) {
+  const p = profile || {};
+  const bullets = (xs) => (xs || []).map((x) => String(x).replace(/\*\*(.+?)\*\*/g, "$1").trim()).filter(Boolean).join("\n");
+  const skills = (p.skills || []).map((s) => s.name).filter(Boolean).join(" · ");
+  return [
+    { id: "headline", label: "Headline", text: p.basics?.headline || "" },
+    { id: "summary", label: "Summary", text: p.basics?.summary || "" },
+    ...(p.experience || []).map((e) => ({ id: `experience:${e.id}`, label: e.company || e.role, text: bullets(e.bullets) })),
+    ...(p.projects || []).map((x) => ({ id: `project:${x.id}`, label: x.name, text: bullets(x.bullets) })),
+    { id: "skills", label: "Skills", text: skills },
+    ...(p.education || []).map((e) => ({ id: `education:${e.id}`, label: e.degree || e.school, text: e.notes || "" })),
+    ...(p.certifications || []).filter((c) => c.name?.trim()).map((c) => ({ id: `certification:${c.id}`, label: c.name, text: c.name.trim() })),
+    ...((p.languages || []).length ? [{ id: "languages", label: "Languages", text: p.languages.map((x) => (x.level ? `${x.name} (${x.level})` : x.name)).join(" · ") }] : []),
+  ];
 }
 
 /** Renders the document at the end of <body>, visible only when printing (see styles in index.css). */

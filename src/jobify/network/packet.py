@@ -104,7 +104,7 @@ def tailored_text(row: TailoredResume, profile: Profile) -> str:
         if not lines:
             continue
         out += ["", str(unit.get("label") or "").strip()]
-        out += lines if unit.get("id") in ("summary", "skills", "languages") else [f"- {line}" for line in lines]
+        out += lines if unit.get("id") in ("headline", "summary", "skills", "languages") else [f"- {line}" for line in lines]
     return "\n".join(out).strip()
 
 
