@@ -6,6 +6,12 @@ Why the rules are strict: every credit is real AI usage, and a free balance invi
     the account and signing up again with the same address gives nothing. The email sign-up provider stays disabled.
   * The free start ends when the credits are spent, or as soon as the account pays for anything: from then on access
     follows the paid plan (`has_free_start`, read by GET /api/me/subscription).
+  * Any account that has credits left and has never paid can use the app, wherever the credits came from. An account
+    can only hold credits without paying if they were free ones (welcome credits, the old sign-up credits, an admin
+    top-up), so there is nothing to check beyond "has credits, never paid". Accounts created before the welcome credits
+    existed therefore are not locked out.
+  * `backfill()` gives the welcome credits, once, to accounts that were created before they existed and so were sent
+    straight to the plans page with nothing to spend.
 This is a one-time starting balance, not a free plan.
 """
 
@@ -41,10 +47,50 @@ def record(db: Session, user: User, email: str, credits: int) -> None:
 
 
 def has_free_start(db: Session, user: User) -> bool:
-    """The account may use the app without a plan: it received the welcome credits, still has credits, and has never
-    paid (once it pays, access follows the plan it bought)."""
+    """The account may use the app without a plan: it still has credits and has never paid. (Once it pays, access follows
+    the plan it bought; once the credits are spent, it is asked to choose a plan.)"""
     if (user.credits_balance or 0) <= 0:
         return False
-    if db.query(CreditTransaction.id).filter_by(user_id=user.id, action=ACTION).first() is None:
-        return False
     return db.query(PaymentEvent.id).filter_by(user_id=user.id).first() is None
+
+
+def mask(email: str) -> str:
+    """ab***@example.com: enough to recognise an account in a report without printing the address."""
+    name, _, domain = (email or "").partition("@")
+    return f"{name[:2]}***@{domain}"
+
+
+def backfill_candidates(db: Session, limit: int = 0) -> list[User]:
+    """Accounts that should get the welcome credits and haven't: active, not an admin, a real (verified) email address
+    that has never received them, no welcome credits already logged, and never paid. Oldest first."""
+    from src.core.auth.supabase_auth import is_placeholder_email
+
+    granted = {row[0] for row in db.query(WelcomeGrant.email_hash).all()}
+    already = {row[0] for row in db.query(CreditTransaction.user_id).filter_by(action=ACTION).all()}
+    paid = {row[0] for row in db.query(PaymentEvent.user_id).filter(PaymentEvent.user_id.isnot(None)).distinct().all()}
+    out: list[User] = []
+    for u in db.query(User).filter(User.is_active.isnot(False), User.is_superuser.isnot(True)).order_by(User.id).all():
+        email = (u.email or "").strip().lower()
+        if not email or is_placeholder_email(email) or u.id in already or u.id in paid or email_hash(email) in granted:
+            continue
+        out.append(u)
+        if limit and len(out) >= limit:
+            break
+    return out
+
+
+def backfill(db: Session, *, apply: bool = False, limit: int = 0) -> dict:
+    """Give the welcome credits to older accounts (see backfill_candidates). A dry run unless `apply`. Idempotent: an
+    account is granted once (its welcome-credits transaction and the email hash are both recorded), so running it again
+    finds nothing new. Returns {"count", "credits", "applied", "accounts": [masked emails]}."""
+    amount = settings.welcome_credits
+    users = backfill_candidates(db, limit) if amount > 0 else []
+    if apply:
+        for u in users:
+            locked = db.query(User).filter(User.id == u.id).with_for_update().one()   # the balance is read and written under a row lock
+            locked.credits_balance = (locked.credits_balance or 0) + amount
+            db.add(WelcomeGrant(email_hash=email_hash(locked.email), credits=amount))
+            db.add(CreditTransaction(user_id=locked.id, amount=amount, balance_after=locked.credits_balance, action=ACTION,
+                                     notes="Welcome credits for an account created before they existed"))
+            db.commit()                                                           # one account per transaction: a failure keeps the earlier ones
+    return {"count": len(users), "credits": amount, "applied": bool(apply), "accounts": [mask(u.email) for u in users]}

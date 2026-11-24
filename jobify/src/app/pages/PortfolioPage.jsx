@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {Monitor, Smartphone, Tablet} from "lucide-react";
+import { AppWindow, Eye, Monitor, Smartphone, Tablet, Copy, ExternalLink, EyeOff, FileText, Github, User, Code2, Briefcase, GraduationCap, Trophy, FlaskConical, Globe, Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Loader2, RefreshCw, Clock } from "lucide-react";
 import { portfolioService } from "../../services/portfolioService.js";
 import PortfolioView from "../../components/PortfolioView.jsx";
 import { uid } from "../../lib/storage.js";
