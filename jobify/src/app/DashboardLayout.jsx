@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
-import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSquareQuote, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
+import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSquareQuote, Network, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { plansReasonFor } from "../lib/checkoutReturn.js";
@@ -14,6 +14,7 @@ import Logo from "../components/Logo.jsx";
 import { SIGNUP_PATH } from "../data/routes.js";
 import { openAnalyticsSettings } from "../components/AnalyticsControls.jsx";
 import { isAnalyticsConfigured } from "../lib/analytics.js";
+import { env } from "../config/env.js";
 
 // The help assistant is a small chat panel in the corner. Lazy, so the dashboard shell stays as light as before.
 const HelpAssistant = lazy(() => import("./HelpAssistant.jsx"));
@@ -26,8 +27,9 @@ const CAREER = [
   { to: "founders", label: "Founders", icon: Users },
 ];
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }, { to: "referrals", label: "Invite friends", icon: Gift }];
+const NETWORK = { to: "network", label: "Network", icon: Network };
 // Every workspace screen names itself in the tab title ("Jobs · Jingalala"), from the same labels as the sidebar so they never drift.
-const SCREEN_TITLES = Object.fromEntries([...CAREER, ...TOOLS].map((i) => [i.to, i.label]));
+const SCREEN_TITLES = Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label]));
 
 // Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
 // button, so the pill used to run underneath the toggle.
@@ -141,6 +143,7 @@ function PlanCard({ onNavigate }) {
 }
 
 function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true }) {
+  const career = base === "/app" && env.networkImportPreview ? [...CAREER, NETWORK] : CAREER;
   return (
     <div className="flex flex-col h-full">
       <div className={cn("flex items-center h-[64px] px-3 shrink-0", collapsed ? "justify-center" : "justify-between")}>
@@ -159,7 +162,7 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
       )}
       <nav aria-label="Application" className="flex-1 overflow-y-auto px-2 pt-2">
         {!collapsed && <p className="px-2.5 pb-1.5 text-caption font-medium text-muted">Career</p>}
-        <div className="flex flex-col gap-0.5">{CAREER.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
+        <div className="flex flex-col gap-0.5">{career.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
         {!collapsed && <p className="px-2.5 pt-5 pb-1.5 text-caption font-medium text-muted">Tools</p>}
         {collapsed && <div className="h-4" />}
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>

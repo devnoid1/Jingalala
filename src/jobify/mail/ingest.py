@@ -92,7 +92,17 @@ def ingest_message(db: Session, mb: MailboxAccount, msg: ParsedMessage, apps: li
                    force_app: Application | None = None) -> InboundRecruiterMessage | None:
     """Record one inbound message. Returns the stored row, or None if it was discarded."""
     # force_app: the application the recipient address was tagged with (name+a123@): more reliable than guessing.
-    app = force_app or thread_application(db, mb, msg) or match_application(apps, msg)
+    # How the message was tied to an application, kept so later features can tell evidence from a guess:
+    # "tag" (sent to the application's tagged address), "thread" (a reply in a thread already on it), "guess" (sender
+    # address or company name). Referral reply suggestions trust only tag and thread (src/jobify/network/referrals.py).
+    method = None
+    app = force_app
+    if app is not None:
+        method = "tag"
+    elif (app := thread_application(db, mb, msg)) is not None:
+        method = "thread"
+    elif (app := match_application(apps, msg)) is not None:
+        method = "guess"
     if app is None and not store_unmatched:
         return None
     result = classifier.classify(msg.subject, msg.body)
@@ -117,6 +127,6 @@ def ingest_message(db: Session, mb: MailboxAccount, msg: ParsedMessage, apps: li
         new_kanban_stage=(target if moved else prev), auto_advanced=moved,
         message_id=(msg.id or "")[:255] or None, thread_id=(msg.thread_id or "")[:255] or None,
         received_at=msg.received_at, direction="in", is_read=False,
-        in_reply_to=(msg.in_reply_to or "")[:500] or None, sender_verified=msg.sender_verified)
+        in_reply_to=(msg.in_reply_to or "")[:500] or None, sender_verified=msg.sender_verified, match_method=method)
     db.add(row)
     return row

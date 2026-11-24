@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, MessageSquareQuote, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
+import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, MessageSquareQuote, UsersRound, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { applicationService } from "../../services/applicationService.js";
 import { inboxService } from "../../services/inboxService.js";
 import InboxPanel from "../InboxPanel.jsx";
 import ComposeEmail from "../ComposeEmail.jsx";
+import ReferralTimeline from "./ReferralTimeline.jsx";
+import ReferralFollowUps from "./ReferralFollowUps.jsx";
 import { STAGES } from "../../mocks/applications.js";
 import { uid } from "../../lib/storage.js";
+import { env } from "../../config/env.js";
 import { isLive } from "../../lib/apiClient.js";
 import { useApp } from "../AppProvider.jsx";
 import { Avatar, Badge, Button, ConfirmDialog, Dialog, EmptyState, Field, Input, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
@@ -199,6 +202,8 @@ export default function ApplicationsPage() {
         </MoreMenu>
       </PageHeader>
 
+      {env.networkImportPreview && live && mode !== "demo" && <ReferralFollowUps onOpen={setDetailId} revision={detailId} />}
+
       {/* Mobile stage tabs */}
       <div role="tablist" aria-label="Stages" className="md:hidden flex gap-1 overflow-x-auto px-4 pt-3">
         {STAGES.map((s) => (
@@ -252,6 +257,15 @@ export default function ApplicationsPage() {
                 <Button size="sm" onClick={() => navigate(`${base}/interview/${detail.jobId || "demo-1"}`)}>Prepare</Button>
               </div>
             )}
+            {env.networkImportPreview && mode !== "demo" && (
+              <div className="rounded-lg border border-line p-3 flex items-center gap-3">
+                <UsersRound className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />
+                <p className="flex-1 text-small text-ink-2">See whether anyone in your saved contacts works at {detail.company || "this employer"}.</p>
+                <Button size="sm" variant="outline" onClick={() => navigate(`${base}/network?application=${detail.id}`)}>Find people</Button>
+              </div>
+            )}
+            {env.networkImportPreview && mode !== "demo" && <ReferralTimeline key={detail.id} applicationId={detail.id}
+              onEmailPacket={(initial) => { const application = detail; setDetailId(null); setCompose({ application, initial }); }} />}
             <section><h3 className="text-small font-semibold mb-2">Communication timeline</h3>
               <ol className="border-l border-line pl-4 space-y-3">
                 <li><div className="font-medium">{detail.subject}</div><div className="text-caption text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
@@ -281,7 +295,7 @@ export default function ApplicationsPage() {
         )}
       </Dialog>
 
-      <ComposeEmail open={!!compose} onClose={() => setCompose(null)} application={compose?.application}
+      <ComposeEmail open={!!compose} onClose={() => setCompose(null)} application={compose?.application} initial={compose?.initial}
         onSent={() => { refreshInbox(); load(); }} />
       <InboxPanel open={inboxOpen} onClose={() => setInboxOpen(false)} sending={!!inbox?.sending} onChanged={() => { refreshInbox(); load(); }} />
       <ConfirmDialog open={!!deleting} onClose={() => setDeleting(null)} title="Delete application?" message={`${deleting?.position} at ${deleting?.company} will be removed.`}

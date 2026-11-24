@@ -102,6 +102,7 @@ class InboundRecruiterMessage(Base):
     is_read = Column(Boolean, default=False, nullable=True)
     in_reply_to = Column(String(500), nullable=True)
     sender_verified = Column(Boolean, nullable=True)
+    match_method = Column(String(16), nullable=True)   # tag | thread | guess | NULL (unmatched, or stored before this column)
     message_id = Column(String(255), nullable=True)
     thread_id = Column(String(255), nullable=True)
     received_at = Column(DateTime, default=datetime.utcnow)

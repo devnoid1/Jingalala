@@ -2,7 +2,8 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine, event, inspect, text as _text  # type: ignore # pyrefly: ignore [missing-import]
 from sqlalchemy.orm import sessionmaker, Session  # type: ignore # pyrefly: ignore [missing-import]
 from src.core.config import settings
-from src.core.models import Base
+from src.core.employer_domains import backfill_company_domains
+from src.core.models import Base, Job
 from src.core.model_registry import load_all_models
 
 load_all_models()  # every table on Base.metadata (same set Alembic sees)
@@ -31,12 +32,17 @@ else:
 
 engine = create_engine(db_url, **engine_kwargs)
 
-if db_url.startswith("sqlite"):
-    @event.listens_for(engine, "connect")
-    def set_sqlite_pragma(dbapi_connection, connection_record):
-        cursor = dbapi_connection.cursor()
+def set_sqlite_pragma(dbapi_connection, _connection_record):
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
+    finally:
         cursor.close()
+
+
+if db_url.startswith("sqlite"):
+    event.listen(engine, "connect", set_sqlite_pragma)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -70,6 +76,7 @@ def init_db():
             job_additions = {
                 "provider_id": "VARCHAR(255)",
                 "company_website": "TEXT",
+                "company_domain": "VARCHAR(253)",
                 "salary_min": "FLOAT",
                 "salary_max": "FLOAT",
                 "salary_currency": "VARCHAR(10)",
@@ -85,6 +92,10 @@ def init_db():
                 for name, ddl in job_additions.items():
                     if name not in existing_jobs:
                         conn.execute(_text(f"ALTER TABLE jobs ADD COLUMN {name} {ddl}"))
+                if "company_domain" not in existing_jobs:
+                    backfill_company_domains(conn)
+                    index = next(i for i in Job.__table__.indexes if i.name == "ix_jobs_active_company_domain")
+                    index.create(conn, checkfirst=True)
 
         if "applications" in tables:
             existing_apps = {c["name"] for c in inspector.get_columns("applications")}
@@ -118,6 +129,7 @@ def init_db():
         if "users" in tables:
             existing_users = {c["name"] for c in inspector.get_columns("users")}
             user_additions = {
+                "network_import_generation": "INTEGER NOT NULL DEFAULT 0",
                 "stripe_subscription_id": "VARCHAR(255)",
                 "subscription_status": "VARCHAR(50)",
                 "current_period_end": "DATETIME",
@@ -126,6 +138,11 @@ def init_db():
                 for name, ddl in user_additions.items():
                     if name not in existing_users:
                         conn.execute(_text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+                if "network_import_generation" not in existing_users and "network_import_sessions" in tables:
+                    conn.execute(_text(
+                        "UPDATE users SET network_import_generation = 1 "
+                        "WHERE id IN (SELECT user_id FROM network_import_sessions)"
+                    ))
 
         if "contacts" in tables:
             existing_contacts = {c["name"] for c in inspector.get_columns("contacts")}
