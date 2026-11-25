@@ -223,6 +223,10 @@ class Settings(BaseSettings):
     # Daily employer-board sweep (src/job_sources/ats_sweep.py): every role on the configured Greenhouse/Lever/Ashby
     # boards, closed ones expired. Hours (UTC, crontab syntax) at minute 0; "" turns it off. 1 = 06:30 IST.
     ats_sweep_hours_utc: str = "1"
+    # Hacker News "Who is hiring?" sweep (src/job_sources/hn_hiring.py): every post of the last HN_HIRING_MONTHS threads,
+    # gone ones expired. Hours (UTC) at minute 20; "" turns it off. Posts arrive all month, so twice a day.
+    hn_sweep_hours_utc: str = "3,15"
+    hn_hiring_months: int = 3
     # One-time fresh-jobs fetch for a new user (and again when their target roles change). Runs on the worker,
     # never in the request, only on free-tier sources, and is bounded by the cooldowns/caps here.
     ondemand_fetch_enabled: bool = True

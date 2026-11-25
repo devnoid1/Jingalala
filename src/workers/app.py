@@ -194,6 +194,19 @@ def schedule_ats_sweep(cfg=settings) -> None:
 schedule_ats_sweep()
 
 
+def schedule_hn_sweep(cfg=settings) -> None:
+    """Hacker News "Who is hiring?" sweep at minute 20 of HN_SWEEP_HOURS_UTC; an empty value removes the entry."""
+    name = "jobify-hn-hiring-sweep"
+    if (cfg.hn_sweep_hours_utc or "").strip():
+        app.conf.beat_schedule[name] = {"task": "src.tasks.sweep_hn_hiring",
+                                        "schedule": crontab(minute="20", hour=cfg.hn_sweep_hours_utc.strip())}
+    else:
+        app.conf.beat_schedule.pop(name, None)
+
+
+schedule_hn_sweep()
+
+
 def run_async(coro):
     """Run an async coroutine from a sync Celery task."""
     return asyncio.run(coro)

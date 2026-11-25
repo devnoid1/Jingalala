@@ -916,6 +916,20 @@ def cmd_ats_sweep(args):
         db.close()
 
 
+def cmd_hn_sweep(args):
+    """Every job post of the last N Hacker News "Who is hiring?" threads; gone ones expired. Dry run unless --apply."""
+    from src.database import SessionLocal
+    from src.job_sources import hn_hiring
+
+    db = SessionLocal()
+    try:
+        c = hn_hiring.sweep(db, args.months, apply=args.apply)
+        print(" ".join(f"{k}={v}" for k, v in c.items()))
+        print("Saved." if args.apply else "Dry run: nothing saved. Re-run with --apply to save.")
+    finally:
+        db.close()
+
+
 def cmd_vc_seed_100(args):
     """Seed all 100 global VC firms into the database."""
     from src.database import SessionLocal
@@ -1058,6 +1072,7 @@ COMMANDS = {
     "catalog-niches": cmd_catalog_niches,
     "job-logos": cmd_job_logos,
     "ats-sweep": cmd_ats_sweep,
+    "hn-sweep": cmd_hn_sweep,
     "backfill-skill-keys": cmd_backfill_skill_keys,
     "vc-scrape-single": cmd_vc_scrape_single,
     "vc-scrape-batch": cmd_vc_scrape_batch,
@@ -1178,6 +1193,9 @@ def main():
     p_sweep = subparsers.add_parser("ats-sweep", help="Every role on the configured Greenhouse/Lever/Ashby boards; closed ones expired (dry run unless --apply)")
     p_sweep.add_argument("--platform", nargs="+", choices=["greenhouse", "lever", "ashby"], help="Only these platforms (default: all)")
     p_sweep.add_argument("--apply", action="store_true", help="Store new roles and expire/reopen")
+    p_hn = subparsers.add_parser("hn-sweep", help="Every job post of the last Hacker News 'Who is hiring?' threads (dry run unless --apply)")
+    p_hn.add_argument("--months", type=int, default=3, help="Monthly threads to read (default: 3)")
+    p_hn.add_argument("--apply", action="store_true", help="Store new posts and expire/reopen")
     subparsers.add_parser("backfill-skill-keys", help="Derive jobs.skill_keys from posting text for rows that have none")
 
     p_vc_single = subparsers.add_parser("vc-scrape-single", help="Scrape portfolio companies and founders for a specific VC")
