@@ -137,30 +137,13 @@ async def _hn_jobs(q: SearchQuery) -> Rows:
 
 
 async def _hn_whoishiring(q: SearchQuery) -> Rows:
-    """Top-level comments of the latest 'Ask HN: Who is hiring?' thread ("Company | Role | Location | ...")."""
-    stories = await get_json("https://hn.algolia.com/api/v1/search_by_date",
-                             params={"tags": "story,author_whoishiring", "hitsPerPage": 5})
-    story = next((s for s in stories.get("hits", []) if "who is hiring" in (s.get("title") or "").lower()), None)
-    if story is None:
-        return []
-    sid = story["objectID"]
-    data = await get_json("https://hn.algolia.com/api/v1/search",
-                          params={"tags": f"comment,story_{sid}", "query": q.text, "hitsPerPage": 200})
-    rows = []
-    for c in data.get("hits", []):
-        if str(c.get("parent_id")) != str(sid):
-            continue
-        text = html_to_text(c.get("comment_text"))
-        parts = [p.strip() for p in text.split("\n", 1)[0].split("|")]
-        if len(parts) < 2 or not parts[0] or not parts[1]:
-            continue
-        rows.append(normalize_job({
-            "id": c.get("objectID"), "company": parts[0][:200], "title": parts[1][:200],
-            "location": parts[2][:200] if len(parts) > 2 else "", "description": text,
-            "url": f"https://news.ycombinator.com/item?id={c.get('objectID')}", "created_at": c.get("created_at"),
-            "remote": True if "remote" in text.split("\n", 1)[0].lower() else None,
-        }, "hn_whoishiring"))
-    return rows[: q.limit]
+    """Posts of the latest 'Ask HN: Who is hiring?' thread that match the search. Same parser and ids as the daily
+    sweep (src/job_sources/hn_hiring.py), which stores every post of the last few threads."""
+    from src.job_sources import hn_hiring
+
+    found = await hn_hiring.threads(1)
+    rows = await hn_hiring.thread_posts(found[0]) if found else []
+    return [r for r in rows if matches(q.text, r["title"], r["description"])][: q.limit]
 
 
 async def _jobtech_se(q: SearchQuery) -> Rows:

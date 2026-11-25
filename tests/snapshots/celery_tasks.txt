@@ -14,5 +14,7 @@ src.tasks.score_new_jobs
 src.tasks.scrape_catalog_query
 src.tasks.scrape_query
 src.tasks.send_outreach
+src.tasks.sweep_ats_boards
 src.tasks.sweep_ghosted_applications
+src.tasks.sweep_hn_hiring
 src.tasks.sync_gmail_mailboxes

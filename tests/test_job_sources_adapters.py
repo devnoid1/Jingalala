@@ -110,10 +110,10 @@ def test_hn_whoishiring_parses_top_level_comments(mock_http):
     def algolia(request):
         if "search_by_date" in str(request.url):
             return httpx.Response(200, json={"hits": [{"objectID": "100", "title": "Ask HN: Who is hiring? (November 2026)"}]})
-        return httpx.Response(200, json={"hits": [
-            {"objectID": "1", "parent_id": 100, "comment_text": "Acme | Backend Engineer | Remote (EU)<p>Python, Go"},
-            {"objectID": "2", "parent_id": 1, "comment_text": "a reply | not a job"},
-            {"objectID": "3", "parent_id": 100, "comment_text": "No pipes here, just chatter"},
+        return httpx.Response(200, json={"id": 100, "children": [                     # /items/100: the whole thread
+            {"id": 1, "created_at": "2026-11-02T16:00:00Z", "text": "Acme | Backend Engineer | Remote (EU)<p>Python, Go"},
+            {"id": 3, "text": "No pipes here, just chatter"},
+            {"id": 4, "text": None},                                                     # deleted
         ]})
     routes["https://hn.algolia.com/"] = algolia
     [rec] = run(next(s for s in feeds.SOURCES if s.name == "hn_whoishiring").fetch(SearchQuery("engineer")))

@@ -71,9 +71,17 @@ def mark_fresh(queries: Iterable[str]) -> None:
 # ── role handling ────────────────────────────────────────────────────────────
 
 def clean_role(raw: Any) -> str | None:
-    """A saved target role as a safe search string, or None. Letters/digits and . + # / & - only."""
+    """A saved target role as a safe search string, or None. Letters/digits and . + # / & - only, and it must read like
+    words (see `_reads_like_words`): every refresh searched keyboard mash saved as roles ("jnhvm", "vjmhbj") and got 0."""
     text = " ".join(str(raw or "").split())
-    return text if _ROLE_RE.fullmatch(text) and re.search(r"[A-Za-z]", text) else None
+    return text if _ROLE_RE.fullmatch(text) and re.search(r"[A-Za-z]", text) and _reads_like_words(text) else None
+
+
+def _reads_like_words(text: str) -> bool:
+    """False only when no word has a vowel and the role isn't written in capitals: "jnhvm" is out, while acronyms
+    ("QA", "SRE", "HTML") and real titles ("C++ Developer", "Rhythm Analyst") stay."""
+    words = re.findall(r"[A-Za-z]+", text)
+    return any(re.search(r"[aeiouy]", w, re.I) for w in words) or text.upper() == text
 
 
 def _roles_of(raw_json: str | None) -> list[str]:
