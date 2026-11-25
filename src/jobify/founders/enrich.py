@@ -200,7 +200,8 @@ def apply_outcomes(db: Session, outcomes: list[Outcome]) -> dict[str, int]:
             if lead.name.lower() in have:
                 continue
             db.add(CompanyFounder(company_id=co.id, full_name=lead.name[:255], title=lead.title[:255], email=lead.email,
-                                  email_verified=False, linkedin_url=lead.linkedin, source=f"site:{o.result.domain or ''}"[:50]))
+                                  email_verified=False, linkedin_url=lead.linkedin,
+                                  source=("wikidata" if lead.via == "wikidata" else f"site:{o.result.domain or ''}")[:50]))
             added += 1
             stats["emails_published"] += bool(lead.email)
             stats["linkedin"] += bool(lead.linkedin)
