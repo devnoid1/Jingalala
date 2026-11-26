@@ -22,7 +22,9 @@ and the Founders UI has nowhere to show a shared careers inbox.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
+import logging
 import os
 import re
 import tempfile
@@ -31,6 +33,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -87,6 +90,65 @@ def save_state(state: dict[str, dict[str, Any]], path: Path = DEFAULT_STATE) -> 
 
 # ── choosing the next chunk ─────────────────────────────────────────────────────────────────────────────────
 
+@functools.lru_cache(maxsize=1)
+def _load_registry_domains() -> dict[str, str]:
+    m: dict[str, str] = {}
+    sg_path = Path("data/startups_gallery_companies.json")
+    if sg_path.exists():
+        try:
+            for item in json.loads(sg_path.read_text(encoding="utf-8")):
+                nm, dom = item.get("name"), item.get("domain")
+                if nm and dom:
+                    clean = dom.lower().removeprefix("www.")
+                    m[_squash(_core_name(nm))] = clean
+                    m[_squash(nm)] = clean
+        except (OSError, ValueError):
+            logging.getLogger(__name__).debug("Failed to read startups gallery")
+    cd_path = Path("data/careers_discovery.json")
+    if cd_path.exists():
+        try:
+            for dom, info in json.loads(cd_path.read_text(encoding="utf-8")).items():
+                nm = info.get("name") if isinstance(info, dict) else None
+                if nm and dom:
+                    clean = dom.lower().removeprefix("www.")
+                    m.setdefault(_squash(_core_name(nm)), clean)
+                    m.setdefault(_squash(nm), clean)
+        except (OSError, ValueError):
+            logging.getLogger(__name__).debug("Failed to read careers discovery")
+    try:
+        from src.company_sources.registries.tier1_companies import TIER1_REGISTRY
+        for t in TIER1_REGISTRY:
+            if t.domain:
+                clean = t.domain.lower().removeprefix("www.")
+                m.setdefault(_squash(_core_name(t.name)), clean)
+                m.setdefault(_squash(t.name), clean)
+    except (ImportError, AttributeError):
+        logging.getLogger(__name__).debug("Tier1 registry not available")
+    return m
+
+
+def _resolve_target_domain(db: Session, target: Target) -> str | None:
+    if "." in target.name and re.search(r"\.[a-z]{2,8}$", target.name.strip(), re.I):
+        return target.name.strip().lower()
+    reg = _load_registry_domains()
+    if target.key in reg:
+        return reg[target.key]
+    stripped_key = re.sub(r"\b(group|inc|llc|ltd|limited|technologies|technology|solutions|services|software|systems|labs|holdings|international|global)\b", "", target.name.lower())
+    stripped_key = re.sub(r"[^a-z0-9]", "", stripped_key)
+    if stripped_key and stripped_key in reg:
+        return reg[stripped_key]
+    job_site = (db.query(Job.company_website)
+                .filter(func.lower(Job.company) == target.name.lower(),
+                        Job.company_website.isnot(None),
+                        Job.expired_at.is_(None))
+                .first())
+    if job_site and job_site[0]:
+        host = urlparse(job_site[0] if "//" in job_site[0] else f"https://{job_site[0]}").hostname
+        if host:
+            return host.lower().removeprefix("www.")
+    return None
+
+
 def _usable(name: str) -> bool:
     key = _squash(_core_name(name))
     return 4 <= len(key) <= 30 and key not in _GENERIC and bool(re.search(r"[a-z]", key))
@@ -129,6 +191,8 @@ def pick_targets(db: Session, limit: int, state: dict[str, dict[str, Any]], retr
         if known:
             t.company_id = known.id
             t.domain = known.domain or known.website
+        if not t.domain:
+            t.domain = _resolve_target_domain(db, t)
         out.append(t)
         if len(out) >= limit:
             break

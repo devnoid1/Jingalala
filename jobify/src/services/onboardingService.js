@@ -10,7 +10,7 @@ import { api, isLive } from "../lib/apiClient.js";
  * freeImport = the user's first AI resume read costs nothing.
  * /demo or no API: kept in this browser only; the API is never called.
  */
-export const EMPTY_ANSWERS = { stage: null, level: null, roles: [], workModes: [], locations: [], priorities: [], blockers: [], hoursPerWeek: null, heardFrom: null,
+export const EMPTY_ANSWERS = { sector: null, stage: null, level: null, roles: [], workModes: [], locations: [], priorities: [], blockers: [], hoursPerWeek: null, heardFrom: null,
   whatsapp: null, acceptedTerms: false, marketingEmails: false, termsAcceptedAt: null, portfolioUrl: null, companyPrefs: null };
 
 const mock = {

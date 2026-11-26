@@ -10,6 +10,7 @@ const chunks = {
   resume: () => import("./pages/ResumePage.jsx"),
   applications: () => import("./pages/ApplicationsPage.jsx"),
   founders: () => import("./pages/FoundersPage.jsx"),
+  contacts: () => import("./pages/ContactsPage.jsx"),
   portfolio: () => import("./pages/PortfolioPage.jsx"),
   referrals: () => import("./pages/ReferralsPage.jsx"),
   interview: () => import("./pages/InterviewPage.jsx"),

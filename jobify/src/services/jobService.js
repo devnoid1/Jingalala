@@ -17,7 +17,7 @@ import { invalidate, peek, stableKey, swr } from "../lib/requestCache.js";
  * The list leaves out description/responsibilities; get(id) returns them (loaded when a job is opened).
  */
 export const CHUNK = 40; // jobs fetched per request while scrolling
-const EMPTY_FILTERS = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
+const EMPTY_FILTERS = { sector: "", workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const enc = encodeURIComponent;
 const listKey = (query) => `jobs:list:${stableKey(query)}`;
 const parseSalary = (s) => {
@@ -28,12 +28,23 @@ const parseSalary = (s) => {
 };
 const minYears = (s) => Number((s.match(/\d+/) || [0])[0]);
 
+const SECTOR_MOCK_KEYWORDS = {
+  construction_testing: ["civil", "soil", "concrete", "ndt", "sgs", "bureau veritas", "tüv", "tuv", "qa/qc"],
+  bfsi_audit: ["ca", "audit", "indas", "gst", "tax", "deloitte", "hdfc", "sox", "risk", "finance", "bank"],
+  manufacturing_heavy: ["six sigma", "lean", "kaizen", "tata steel", "plant", "iso 9001"],
+  fmcg_quickcommerce: ["dark store", "wms", "inventory", "last mile", "dispatch", "zepto", "blinkit", "supply chain"],
+  ai_governance: ["ai governance", "eu ai act", "gdpr", "ethics"],
+};
+
 const mock = {
-  async list({ q = "", workModes = [], types = [], countries = [], skills = [], matchOnly = false, minSalaryUsd = 0, maxYears = null, sort = "match", page = 1, pageSize = 20 } = {}) {
+  async list({ q = "", sector = "", workModes = [], types = [], countries = [], skills = [], matchOnly = false, minSalaryUsd = 0, maxYears = null, sort = "match", page = 1, pageSize = 20 } = {}) {
     await wait(250);
     const needle = q.trim().toLowerCase();
+    const secTokens = sector ? SECTOR_MOCK_KEYWORDS[sector] || [sector] : [];
     let items = JOBS.filter((j) => {
-      if (needle && !`${j.title} ${j.company} ${j.location} ${j.skills.join(" ")}`.toLowerCase().includes(needle)) return false;
+      const hay = `${j.title} ${j.company} ${j.location} ${j.skills.join(" ")}`.toLowerCase();
+      if (needle && !hay.includes(needle)) return false;
+      if (secTokens.length && !secTokens.some((tok) => hay.includes(tok.toLowerCase()))) return false;
       if (workModes.length && !workModes.includes(j.workMode)) return false;
       if (types.length && !types.includes(j.type)) return false;
       if (countries.length && !countries.includes(j.country)) return false;

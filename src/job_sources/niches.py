@@ -67,8 +67,50 @@ NICHES: dict[str, tuple[str, ...]] = {
         "Call Center Representative", "Customer Service Representative", "Telecaller", "Voice Process Executive",
         "Telesales Executive",
     ),
-    "People and finance": (
-        "Recruiter", "Talent Acquisition Specialist", "HR Business Partner", "Financial Analyst", "Accountant",
+    "People and HR": (
+        "Recruiter", "Talent Acquisition Specialist", "Talent Acquisition Lead", "HR Business Partner",
+        "HR Manager", "Head of Human Resources", "People Operations Manager", "Campus Recruiter",
+    ),
+    "Finance, accounting and audit": (
+        "Chartered Accountant", "Internal Auditor", "Statutory Auditor", "Tax Consultant",
+        "Financial Controller", "FP&A Manager", "Finance Manager", "Cost Accountant",
+        "Treasury Manager", "Accounts Manager", "Financial Analyst", "Accountant",
+    ),
+    "Banking and financial services": (
+        "Branch Manager", "Relationship Manager", "Credit Analyst", "Credit Manager",
+        "Loan Officer", "Underwriter", "Claims Manager", "Wealth Manager",
+        "Risk Manager", "Compliance Officer", "Forex Manager", "Investment Banking Associate",
+    ),
+    "FMCG and consumer goods": (
+        "Brand Manager", "Category Manager", "Trade Marketing Manager", "Modern Trade Executive",
+        "Area Sales Manager", "Regional Sales Manager", "Zonal Sales Head", "Key Account Manager",
+        "Territory Sales Executive", "Channel Sales Manager", "General Trade Manager",
+    ),
+    "Quick commerce and fast ecommerce": (
+        "Dark Store Manager", "Hub Incharge", "Last Mile Operations Lead", "City Operations Manager",
+        "Fulfilment Executive", "Inventory Specialist", "Supply Chain Executive", "Procurement Specialist",
+        "Returns Management Executive", "Fleet Operations Manager", "Rider Operations Lead",
+    ),
+    "Manufacturing and industrial": (
+        "Plant Manager", "Production Manager", "Quality Assurance Engineer", "Process Engineer",
+        "Maintenance Engineer", "Reliability Engineer", "EHS Safety Manager", "Industrial Engineer",
+        "Lean Manufacturing Specialist", "Tool Room Engineer", "Production Shift Supervisor",
+    ),
+    "Construction and site engineering": (
+        "Site Engineer", "Civil Engineer", "Project Manager Construction", "Quantity Surveyor",
+        "Estimation Engineer", "Safety Officer Construction", "MEP Engineer", "Structural Engineer",
+        "Billing Engineer", "Execution Engineer", "Planning Engineer Construction",
+    ),
+    "Building materials, components and testing": (
+        "Lab Technician", "Soil Testing Specialist", "Material Testing Engineer", "Geotechnical Engineer",
+        "Quality Control Chemist", "Concrete Technologist", "NDT Inspector", "Specification Manager",
+        "Technical Sales Executive Building Materials", "Architectural Hardware Consultant",
+        "Building Systems Engineer", "HVAC Project Engineer",
+    ),
+    "AI governance, safety and adoption": (
+        "AI Governance Lead", "Responsible AI Program Manager", "AI Risk Specialist", "AI Policy Manager",
+        "AI Adoption Lead", "Model Evaluator", "AI Ethics Specialist", "Human Data Operations Specialist",
+        "AI Transformation Lead", "AI Audit Specialist",
     ),
 }
 

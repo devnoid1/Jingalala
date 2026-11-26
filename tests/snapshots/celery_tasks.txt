@@ -1,5 +1,6 @@
 src.tasks.backfill_catalog_niches
 src.tasks.catalog_refresh_done
+src.tasks.crawl_nontech_catalog
 src.tasks.enrich_founders
 src.tasks.enrich_job_logos
 src.tasks.keep_api_warm

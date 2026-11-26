@@ -38,6 +38,35 @@ COUNTRY_ALIASES = {"us": "USA", "usa": "USA", "united states": "USA", "uk": "UK"
 USD_PER = {"USD": 1.0, "INR": 1 / 83, "GBP": 1.25, "EUR": 1.08, "SGD": 0.74, "CAD": 0.73, "AUD": 0.66}
 SYMBOL = {"USD": "$", "INR": "₹", "GBP": "£", "EUR": "€"}
 
+SECTOR_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "construction_testing": (
+        "construction", "civil", "site engineer", "materials testing", "soil", "geotechnical",
+        "concrete", "ndt", "surveyor", "structural", "mep", "estimation", "billing engineer",
+        "sgs", "bureau veritas", "tuv", "tüv", "saint-gobain", "schneider", "ultratech", "pidilite",
+        "asian paints", "hilti", "larson", "l&t",
+    ),
+    "bfsi_audit": (
+        "finance", "banking", "audit", "accountant", "ca", "cpa", "cfa", "tax", "gst", "tds",
+        "treasury", "credit", "underwriter", "wealth", "f&a", "fp&a", "hdfc", "icici", "sbi",
+        "axis", "kotak", "deloitte", "pwc", "ey", "kpmg", "bajaj", "muthoot",
+    ),
+    "manufacturing_heavy": (
+        "manufacturing", "production", "plant", "maintenance", "quality", "qa/qc", "lean",
+        "six sigma", "kaizen", "5s", "oee", "ehs", "safety", "process engineer", "industrial",
+        "tata steel", "jsw", "maruti", "mahindra", "hyundai", "bharat forge", "bhel", "thermax",
+    ),
+    "fmcg_quickcommerce": (
+        "fmcg", "quick commerce", "supply chain", "logistics", "dark store", "warehouse", "wms",
+        "fleet", "dispatch", "inventory", "fulfilment", "brand manager", "trade marketing",
+        "area sales", "category manager", "blinkit", "zepto", "instamart", "swiggy", "zomato",
+        "hul", "itc", "nestle", "dabur", "marico", "britannia",
+    ),
+    "ai_governance": (
+        "ai governance", "responsible ai", "ai policy", "ai ethics", "ai risk", "model risk",
+        "dpdp", "gdpr", "compliance", "ai audit", "ai adoption",
+    ),
+}
+
 _BULLET = re.compile(r"^\s*(?:[-*•▪◦]|\d+[.)])\s+(.{8,240})$")
 
 
@@ -388,13 +417,19 @@ def _candidates(
     min_salary_usd: float,
     max_years: int | None,
     sort: str,
+    sector: str = "",
 ) -> list[_Candidate]:
     """Filter + sort rows on derived facts, cheapest checks first. One pass, O(rows)."""
     mp = MatchProfile.of(profile)
     want_skills = [s.lower() for s in skills]
     now = datetime.utcnow()
     out: list[_Candidate] = []
+    sec_tokens = SECTOR_KEYWORDS.get(sector, ()) if sector else ()
     for job in rows:
+        if sec_tokens:
+            haystack = f"{job.title or ''} {job.company or ''} {job.tags or ''} {job.location or ''}".lower()
+            if not any(t in haystack for t in sec_tokens):
+                continue
         mode = job_work_mode(job)
         if work_modes and mode not in work_modes:
             continue

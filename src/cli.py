@@ -828,28 +828,64 @@ def cmd_founders_dedupe(args):
 def cmd_founders_enrich(args):
     """Add founders/leaders to employers with open jobs, from each company's OWN public site, one small chunk at a time.
     Dry run unless --apply. See src/jobify/founders/enrich.py for the rules (no LinkedIn/X/search scraping, no guessed emails)."""
+    import time
     from pathlib import Path
 
     from src.database import SessionLocal
-    from src.jobify.founders import enrich
+    from src.jobify.founders import enrich, service as founders_service
 
-    db = SessionLocal()
-    try:
-        out = enrich.run_chunk(db, limit=args.limit, apply=args.apply, retry_days=args.retry_days,
-                               state_path=Path(args.state), concurrency=args.concurrency, delay=args.delay)
-        for o in out["outcomes"]:
-            people = ", ".join(f"{p.name} ({p.title}{', email' if p.email else ''}{', linkedin' if p.linkedin else ''})"
-                               for p in o.result.leaders[:enrich.MAX_PER_COMPANY])
-            where = o.result.domain or "no verified site"
-            print(f"  {o.target.name} [{o.target.jobs} jobs] {where}: {people or o.result.note or 'nobody found'}")
-        print(f"Tried {out['tried']} employers: {out['with_people']} with people, {out['no_site']} without a verified site.")
-        if out["applied"]:
-            print(f"Saved: {out.get('founders_added', 0)} founders at {out.get('companies_with_people', 0)} companies "
-                  f"({out.get('emails_published', 0)} published emails, {out.get('linkedin', 0)} LinkedIn links).")
-        else:
-            print("Dry run: nothing saved and nothing marked as tried. Re-run with --apply to save.")
-    finally:
-        db.close()
+    loop = getattr(args, "loop", False)
+    max_chunks = getattr(args, "max_chunks", None)
+    interval = getattr(args, "interval", 2.0)
+
+    chunk_num = 0
+    total_tried = 0
+    total_founders = 0
+    total_cos_with_people = 0
+
+    while True:
+        chunk_num += 1
+        db = SessionLocal()
+        try:
+            out = enrich.run_chunk(db, limit=args.limit, apply=args.apply, retry_days=args.retry_days,
+                                   state_path=Path(args.state), concurrency=args.concurrency, delay=args.delay)
+            tried = out.get("tried", 0)
+            if tried == 0:
+                print("No more pending employers to enrich! All open-job employers have been processed.")
+                break
+
+            print(f"\n--- Chunk #{chunk_num} ({tried} employers) ---")
+            for o in out["outcomes"]:
+                people = ", ".join(f"{p.name} ({p.title}{', email' if p.email else ''}{', linkedin' if p.linkedin else ''})"
+                                   for p in o.result.leaders[:enrich.MAX_PER_COMPANY])
+                where = o.result.domain or "no verified site"
+                print(f"  {o.target.name} [{o.target.jobs} jobs] {where}: {people or o.result.note or 'nobody found'}")
+
+            total_tried += tried
+            added = out.get("founders_added", 0)
+            cos = out.get("companies_with_people", 0)
+            total_founders += added
+            total_cos_with_people += cos
+
+            print(f"Chunk summary: {out['with_people']} with people, {out['no_site']} without a verified site.")
+            if out["applied"]:
+                print(f"Saved: {added} founders at {cos} companies. (Cumulative: {total_founders} founders at {total_cos_with_people} companies across {total_tried} employers tried).")
+                founders_service.reset_catalog()
+            else:
+                print("Dry run: nothing saved and nothing marked as tried. Re-run with --apply to save.")
+
+            if not loop or (max_chunks and chunk_num >= max_chunks):
+                break
+
+            print(f"Waiting {interval}s before next chunk...")
+            time.sleep(interval)
+        except Exception as exc:  # noqa: BLE001
+            if not loop:
+                raise
+            print(f"Transient error in chunk #{chunk_num}: {exc}. Retrying in 5s...")
+            time.sleep(5.0)
+        finally:
+            db.close()
 
 
 def cmd_job_logos(args):
@@ -985,6 +1021,23 @@ def cmd_vc_cron(args):
 # ---------------------------------------------------------------------------
 
 
+def cmd_crawl_nontech(args):
+    """Crawl non-tech enterprise career portals and ingest jobs."""
+    from src.scrapers.nontech_career_crawler import nontech_crawler
+    
+    if args.continuous:
+        print(f"Starting continuous non-tech crawler daemon (Sector: {args.sector or 'All'}, Interval: {args.interval}s)...")
+        asyncio.run(nontech_crawler.run_continuous(
+            sector=args.sector,
+            limit_companies=args.limit,
+            interval_seconds=args.interval,
+        ))
+    else:
+        print(f"Starting non-tech crawl pass (Sector: {args.sector or 'All'}, Limit: {args.limit} companies)...")
+        res = asyncio.run(nontech_crawler.run_crawl(sector=args.sector, limit_companies=args.limit))
+        print(f"\nDone! Companies scanned: {res['companies_scanned']} | Jobs Discovered: {res['jobs_discovered']} | New Jobs Saved: {res['jobs_saved']}")
+
+
 def cmd_help(_args):
     print(__doc__)
 
@@ -997,6 +1050,7 @@ COMMANDS = {
     "tracker":   cmd_tracker,
     "status":    cmd_status,
     "scan":      cmd_scan,
+    "crawl-nontech": cmd_crawl_nontech,
     "process-async": cmd_process_async,
     "pipeline":  cmd_pipeline,
     "verify":    cmd_verify,
@@ -1031,6 +1085,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="\n".join(f"  {k}" for k in COMMANDS),
     )
+    parser.add_argument("--env-file", default=None, help="Path to env file to load (e.g. .env.vercel.local)")
     subparsers = parser.add_subparsers(dest="command")
 
     subparsers.add_parser("tracker", help="Regenerate data/applications.md")
@@ -1119,6 +1174,9 @@ def main():
     p_enrich.add_argument("--state", default="data/.founder_enrich_state.json", help="Where attempts are remembered")
     p_enrich.add_argument("--concurrency", type=int, default=3, help="Companies fetched at once (default: 3)")
     p_enrich.add_argument("--delay", type=float, default=1.0, help="Seconds a worker waits between companies (default: 1)")
+    p_enrich.add_argument("--loop", action="store_true", help="Run continuously chunk-after-chunk until all open-job employers are processed")
+    p_enrich.add_argument("--max-chunks", type=int, default=None, help="Maximum number of chunks to run when --loop is set")
+    p_enrich.add_argument("--interval", type=float, default=2.0, help="Seconds to sleep between chunks in loop mode (default: 2.0)")
     p_logos = subparsers.add_parser("job-logos", help="Find company logos for the Jobs page from employers' own Ashby/Lever boards (dry run unless --apply)")
     p_logos.add_argument("--limit", type=int, default=25, help="Employers per chunk (default: 25)")
     p_logos.add_argument("--apply", action="store_true", help="Save what was found")
@@ -1149,7 +1207,24 @@ def main():
     p_vc_cron.add_argument("--max-batches", type=int, default=None, help="Stop after N batches (default: None, infinite daemon)")
     p_vc_cron.add_argument("--once", action="store_true", help="Harvest exactly one batch of 50 founders and exit")
 
+    p_crawl_nontech = subparsers.add_parser("crawl-nontech", help="Crawl non-tech enterprise career portals and ingest jobs")
+    p_crawl_nontech.add_argument("--sector", default=None, help="Target sector filter (e.g. FMCG, BFSI, Manufacturing, Construction)")
+    p_crawl_nontech.add_argument("--limit", type=int, default=50, help="Number of companies to crawl (default: 50)")
+    p_crawl_nontech.add_argument("--concurrency", type=int, default=10, help="Concurrent HTTP requests (default: 10)")
+    p_crawl_nontech.add_argument("--continuous", action="store_true", help="Run continuously as background daemon")
+    p_crawl_nontech.add_argument("--interval", type=int, default=21600, help="Interval in seconds for continuous mode (default: 21600s = 6h)")
+
     args = parser.parse_args()
+
+    if getattr(args, "env_file", None):
+        import dotenv
+        dotenv.load_dotenv(args.env_file, override=True)
+        if "src.core.config" in sys.modules:
+            import src.core.config
+            src.core.config.settings = src.core.config.Settings()
+        if "src.database" in sys.modules or "src.core.database" in sys.modules:
+            import src.core.database
+            src.core.database.db_url = src.core.database.normalize_database_url(src.core.config.settings.database_url)
 
     if not args.command:
         cmd_help(args)

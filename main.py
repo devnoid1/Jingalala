@@ -969,6 +969,8 @@ from src.jobify.rag.router import router as jobify_rag_router
 app.include_router(jobify_rag_router)
 from src.jobify.help.router import router as jobify_help_router
 app.include_router(jobify_help_router)
+from src.jobify.contacts.router import router as jobify_contacts_router
+app.include_router(jobify_contacts_router)
 from src.api.routers.ops_router import router as ops_router
 app.include_router(ops_router)
 

@@ -134,6 +134,65 @@ _SKILLS: dict[str, tuple[str, ...]] = {
     "Product Management": ("product management",), "UI/UX": ("ui/ux", "ux design", "ui design"),
     "Cybersecurity": ("cybersecurity", "application security", "appsec"), "Celery": ("celery",), "SQLAlchemy": ("sqlalchemy",),
     "Prometheus": ("prometheus",), "Grafana": ("grafana",), "Nginx": ("nginx",), "Bash": ("bash", "shell scripting"),
+    # --- BFSI, Audit & Finance ---
+    "Chartered Accountant": ("chartered accountant", "icai"), "CPA": ("cpa", "certified public accountant"),
+    "CFA": ("cfa", "chartered financial analyst"), "ACCA": ("acca",), "CMA": ("cma", "cost accountant"),
+    "SAP FICO": ("sap fico", "fico", "sap fi", "sap co"), "Tally": ("tally", "tallyprime", "tally erp"),
+    "IndAS": ("indas", "ind-as", "indian accounting standards"), "IFRS": ("ifrs",), "GST": ("gst", "goods and services tax"),
+    "TDS": ("tds", "tax deducted at source"), "Statutory Audit": ("statutory audit", "statutory auditing"),
+    "Internal Audit": ("internal audit", "internal auditing"), "Forensic Audit": ("forensic audit",),
+    "Financial Modeling": ("financial model(?:l)?ing",), "FP&A": ("fp&a", "financial planning and analysis"),
+    "AML/KYC": ("aml", "kyc", "anti-money laundering"), "Credit Analysis": ("credit analysis", "credit underwriting"),
+    "Treasury": ("treasury management", "cash management"),
+    # --- Construction, Civil & Soil/Materials Testing ---
+    "NDT": ("ndt", "non-destructive testing", "nondestructive testing"),
+    "NDT Level II": ("ndt level 2", "ndt level ii", "asnt level ii", "asnt level 2"),
+    "ISO 17025": ("iso 17025", "iso/iec 17025", "nabl", "nabl accreditation"),
+    "Soil Testing": ("soil testing", "geotechnical testing", "soil investigation"),
+    "Soil Compaction": ("soil compaction", "proctor test", "modified proctor", "core cutter"),
+    "CBR Testing": ("cbr", "california bearing ratio"),
+    "Atterberg Limits": ("atterberg limits?", "liquid limit", "plastic limit"),
+    "Concrete Technology": ("concrete mix design", "concrete testing", "slump test", "cube testing"),
+    "Sieve Analysis": ("sieve analysis", "aggregate testing"),
+    "Plate Load Test": ("plate load test", "standard penetration test", "spt"),
+    "AutoCAD Civil": ("autocad", "autocad civil 3d", "civil 3d"),
+    "BIM": ("bim", "building information modeling", "revit", "revit structure"),
+    "Primavera P6": ("primavera", "primavera p6"), "Quantity Surveying": ("quantity surveying", "boq"),
+    "Total Station": ("total station", "topographical survey"),
+    "IS Codes": ("is codes?", "is 456", "is 2720", "astm standards?", "bs standards?"),
+    # --- Manufacturing & Industrial Engineering ---
+    "Six Sigma": ("six sigma", "lean six sigma", "green belt", "black belt"),
+    "Lean Manufacturing": ("lean manufacturing", "5s", "kaizen", "tpm", "total productive maintenance"),
+    "Root Cause Analysis": ("root cause analysis", "rca", "5-why", "fishbone"),
+    "OEE": ("oee", "overall equipment effectiveness"),
+    "CAPA": ("capa", "corrective and preventive action", "non-conformance", "ncr"),
+    "PPAP/APQP": ("ppap", "apqp", "fmea"),
+    "ISO 9001": ("iso 9001", "iso 9001:2015", "quality management system", "qms"),
+    "ISO 14001": ("iso 14001", "environmental management system", "ems"),
+    "ISO 45001": ("iso 45001", "ohsas 18001", "occupational health and safety"),
+    "EHS": ("ehs", "hse", "safety management", "industrial safety"),
+    "PLC/SCADA": ("plc", "scada", "programmable logic controller"),
+    "CNC": ("cnc", "cnc machining", "cnc programming"), "SAP PP/QM": ("sap pp", "sap qm"),
+    # --- FMCG, Logistics & Quick Commerce ---
+    "Supply Chain Management": ("supply chain management", "scm", "supply chain"),
+    "SAP MM": ("sap mm", "materials management"), "WMS": ("wms", "warehouse management system"),
+    "Dark Store Operations": ("dark store", "dark stores", "micro-fulfillment"),
+    "Last Mile Delivery": ("last mile delivery", "last-mile", "rider operations"),
+    "Fleet Management": ("fleet management", "fleet operations", "dispatch management"),
+    "Demand Forecasting": ("demand forecasting", "inventory replenishment", "inventory control"),
+    "Vendor Management": ("vendor management", "procurement", "sourcing"),
+    "Modern Trade": ("modern trade", "key account management"),
+    "General Trade": ("general trade", "channel sales", "distribution management"),
+    # --- AI Governance & Compliance ---
+    "AI Governance": ("ai governance", "ai policy", "ai compliance"),
+    "Responsible AI": ("responsible ai", "ai ethics", "trustworthy ai"),
+    "EU AI Act": ("eu ai act", "ai regulatory compliance"),
+    "Model Risk Management": ("model risk management", "mrm", "algorithmic bias"),
+    "DPDP/GDPR": ("dpdp", "dpdp act", "gdpr", "data privacy"),
+    # --- Human Resources ---
+    "HRBP": ("hrbp", "hr business partner"), "Talent Acquisition": ("talent acquisition", "headhunting"),
+    "HRIS": ("hris", "workday hcm", "darwinbox", "keka hrms"), "SHRM/CIPD": ("shrm", "cipd"),
+    "Payroll Compliance": ("payroll", "provident fund", "gratuity", "labor laws", "labour laws"),
 }
 _SKILL_RES = {
     name: re.compile(r"(?<![\w+#.])(?:" + "|".join(alts) + r")(?![\w+#]|\.\w)", re.I) for name, alts in _SKILLS.items()
@@ -141,8 +200,12 @@ _SKILL_RES = {
 # Names that are also everyday English words ("express interest", "a swift reply", "go to market", "spring
 # cleaning", "node", "rest", "spark of joy"). They count ONLY when they stand alone in a list ("Skills: Python,
 # Express, Go"), never inside a sentence, so a skill is never read into ordinary prose.
-_SKILLS_LISTED = {"Express": "Express", "Rust": "Rust", "Swift": "Swift", "Spring Boot": "Spring", "Node.js": "Node",
-                  "Spark": "Spark", "REST APIs": "REST", "Machine Learning": "ML", "Go": "Go"}
+_SKILLS_LISTED = {
+    "Express": "Express", "Rust": "Rust", "Swift": "Swift", "Spring Boot": "Spring", "Node.js": "Node",
+    "Spark": "Spark", "REST APIs": "REST", "Machine Learning": "ML", "Go": "Go",
+    "GST": "GST", "TDS": "TDS", "CBR Testing": "CBR", "BIM": "BIM", "WMS": "WMS", "OEE": "OEE",
+    "EHS": "EHS", "PLC/SCADA": "PLC", "CNC": "CNC", "CAPA": "CAPA", "HRBP": "HRBP", "HRIS": "HRIS",
+}
 _SKILL_LISTED_RES = {
     name: re.compile(r"(?:^|[,;|/•·(:])[ \t]*" + re.escape(word) + r"[ \t]*(?=[,;|/•·)]|$)", re.M)
     for name, word in _SKILLS_LISTED.items()
@@ -161,6 +224,16 @@ _TITLES = (
     "Product Manager", "Product Designer", "UI/UX Designer", "UX Designer", "Mobile Developer", "Android Developer",
     "iOS Developer", "Security Engineer", "Engineering Manager", "Solutions Architect", "Business Analyst",
     "Project Manager", "Technical Writer", "Embedded Engineer",
+    # Non-Tech Titles
+    "Chartered Accountant", "Internal Auditor", "Statutory Auditor", "Tax Consultant", "Financial Controller",
+    "FP&A Manager", "Finance Manager", "Credit Analyst", "Relationship Manager", "Branch Manager", "Wealth Manager",
+    "Civil Engineer", "Site Engineer", "Geotechnical Engineer", "Materials Testing Engineer", "Soil Testing Specialist",
+    "Quality Control Engineer", "Quality Assurance Engineer", "QA/QC Engineer", "Safety Officer", "Billing Engineer",
+    "Quantity Surveyor", "Structural Engineer", "Plant Manager", "Production Manager", "Operations Manager",
+    "Process Engineer", "Maintenance Engineer", "Supply Chain Manager", "Dark Store Manager", "Logistics Manager",
+    "Fleet Manager", "Area Sales Manager", "Territory Manager", "Key Account Manager", "Category Manager",
+    "Brand Manager", "HR Manager", "HR Business Partner", "Talent Acquisition Specialist", "AI Governance Manager",
+    "AI Risk Specialist",
 )
 _TITLE_RES = [(t, re.compile(r"(?<![\w])(?:(?:senior|sr\.?|lead|staff|principal|junior|jr\.?|associate)\s+)?"
                              + re.escape(t).replace("\\ ", r"[\s-]+") + r"(?![\w])", re.I)) for t in _TITLES]
