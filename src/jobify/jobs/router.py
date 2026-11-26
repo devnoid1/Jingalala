@@ -89,6 +89,7 @@ def get_subscription(user: User = CURRENT_USER, db: Session = DB_SESSION) -> dic
         # admins. A payment that failed (past_due) pauses access until it succeeds, as the Terms say. The frontend sends
         # everyone else to /plans.
         "access": bool(user.is_superuser or paid_access or free_start),
+        "isAdmin": bool(user.is_superuser),
         "freeStart": free_start,
         "creditsRemaining": user.credits_balance or 0,
         "renewsAt": None if one_time else iso_utc(user.current_period_end),

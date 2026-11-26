@@ -76,6 +76,17 @@ def test_me_and_default_subscription(client, supabase_auth):
     sub = client.get("/api/me/subscription", headers=_auth(supabase_auth)).json()
     assert sub["plan"] is None and sub["status"] == "none"
     assert sub["creditsRemaining"] == settings.welcome_credits and sub["freeStart"] is True and sub["access"] is True
+    assert sub["isAdmin"] is False
+
+
+def test_subscription_reports_admin_access_from_server_user(client, supabase_auth, db_session):
+    client.get("/api/me", headers=_auth(supabase_auth))
+    user = db_session.query(User).filter(User.auth_user_id == "user_a").one()
+    user.is_superuser = True
+    db_session.commit()
+
+    sub = client.get("/api/me/subscription", headers=_auth(supabase_auth)).json()
+    assert sub["isAdmin"] is True
 
 
 def test_subscription_maps_paid_tier(client, supabase_auth, db_session):

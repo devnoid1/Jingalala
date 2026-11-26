@@ -22,6 +22,7 @@ const SignInPage = lazy(() => import("./app/pages/SignInPage.jsx"));
 const PlansPage = lazy(() => import("./app/pages/PlansPage.jsx"));
 const OnboardingPage = lazy(() => import("./app/pages/OnboardingPage.jsx"));
 const CheckoutPage = lazy(() => import("./app/pages/CheckoutPage.jsx"));
+const AdminCatalogPage = lazy(() => import("./app/pages/AdminCatalogPage.jsx"));
 
 /** Old /signup links (emails, bookmarks) land on the account screen in sign-up mode. Plans come after the account. */
 function SignupRedirect() {
@@ -85,6 +86,7 @@ function AppContent() {
           <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>
           <Route path="/app" element={<DashboardLayout />}>
             {workspace}
+            <Route path="admin/catalog" element={<AdminCatalogPage />} />
             {env.networkImportPreview && <Route path="network" element={<NetworkPage />} />}
           </Route>
 

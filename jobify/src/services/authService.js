@@ -4,7 +4,7 @@
  * DEMO user used by the open /demo/* workspace (which performs no authentication).
  *
  * User:         { id, name, email, avatar?, source: "account" | "demo" }
- * Subscription: { plan: "pro" | null, interval: "monthly" | "yearly", status: "none" | "demo" | "pending_backend", credits }
+ * Subscription: { plan, interval, status, creditsRemaining, isAdmin } comes from the backend in live mode.
  *   Subscription is stored locally until the backend exposes it; frontend flags are NOT authorization.
  */
 export const DEMO_USER = {

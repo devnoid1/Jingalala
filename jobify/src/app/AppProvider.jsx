@@ -59,9 +59,10 @@ export function AppProvider({ children }) {
   const [spent, setSpent] = usePersisted("credits:spent", 0);
   const [toasts, setToasts] = useState([]);
 
-  const activeSub = live ? (serverSub || { plan: null, interval: "monthly", status: "none", creditsRemaining: 0 }) : subscription;
+  const activeSub = live ? (serverSub || { plan: null, interval: "monthly", status: "none", creditsRemaining: 0, isAdmin: false }) : subscription;
   const effectivePlan = mode === "demo" ? getPlan("pro") : activeSub.plan ? getPlan(activeSub.plan) : null;
   const credits = live ? activeSub.creditsRemaining ?? 0 : Math.max(0, (effectivePlan?.credits ?? 0) - spent);
+  const isAdmin = live && activeSub.isAdmin === true;
 
   const toast = useCallback((message, tone = "default") => {
     const id = uid("t");
@@ -102,6 +103,7 @@ export function AppProvider({ children }) {
       mode,
       base: mode === "demo" ? "/demo" : "/app",
       user,
+      isAdmin,
       authLoaded: mode === "demo" || isLoaded,
       isSignedIn: mode === "demo" || !!isSignedIn,
       signOut: () => { clearAll(); return signOut({ redirectUrl: "/" }); },
@@ -122,7 +124,7 @@ export function AppProvider({ children }) {
       dismissToast: (id) => setToasts((t) => t.filter((x) => x.id !== id)),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, live, user?.id, isLoaded, isSignedIn, activeSub, subState, serverSub, checkoutPending, credits, toasts, toast, refreshSubscription, spendCredits]
+    [mode, live, user?.id, isAdmin, isLoaded, isSignedIn, activeSub, subState, serverSub, checkoutPending, credits, toasts, toast, refreshSubscription, spendCredits]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
