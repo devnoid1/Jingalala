@@ -68,7 +68,36 @@ NICHES: dict[str, tuple[str, ...]] = {
         "Telesales Executive",
     ),
     "People and finance": (
-        "Recruiter", "Talent Acquisition Specialist", "HR Business Partner", "Financial Analyst", "Accountant",
+        "Recruiter", "Talent Acquisition Specialist", "Talent Acquisition Manager", "Recruitment Coordinator",
+        "HR Business Partner", "HR Generalist", "HR Operations Specialist", "People Operations Manager",
+        "Learning and Development Specialist", "Financial Analyst", "Finance Manager", "Financial Controller",
+        "Accountant", "Accounts Payable Specialist", "Accounts Receivable Specialist", "Bookkeeper", "Auditor",
+        "Payroll Specialist", "Tax Accountant",
+    ),
+    "Administration and facilities": (
+        "Administrative Assistant", "Administrative Coordinator", "Executive Assistant", "Office Manager",
+        "Operations Coordinator", "Facilities Manager", "Procurement Specialist", "Receptionist",
+    ),
+    "Healthcare and care": (
+        "Registered Nurse", "Nursing Assistant", "Medical Assistant", "Medical Receptionist", "Clinic Manager",
+        "Healthcare Administrator", "Pharmacist", "Care Assistant", "Home Health Aide", "Patient Coordinator",
+    ),
+    "Education": (
+        "Teacher", "Primary School Teacher", "Special Education Teacher", "School Administrator",
+        "Academic Advisor", "Admissions Counselor", "Curriculum Specialist", "Teaching Assistant",
+    ),
+    "Retail and hospitality": (
+        "Retail Sales Associate", "Store Manager", "Cashier", "Restaurant Manager", "Hotel Manager",
+        "Hotel Receptionist", "Chef", "Housekeeping Supervisor", "Food Service Worker",
+    ),
+    "Logistics and manufacturing": (
+        "Logistics Coordinator", "Warehouse Associate", "Warehouse Manager", "Supply Chain Analyst",
+        "Supply Chain Manager", "Delivery Driver", "Production Supervisor", "Machine Operator",
+        "Quality Inspector", "Maintenance Technician", "Electrician", "Plumber",
+    ),
+    "Real estate and legal": (
+        "Real Estate Agent", "Leasing Consultant", "Property Manager", "Paralegal", "Legal Assistant",
+        "Compliance Officer",
     ),
 }
 

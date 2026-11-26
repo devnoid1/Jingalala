@@ -355,6 +355,38 @@ class TestRoleHierarchy:
         score = hierarchy.score("VP Engineering", company_size=200)
         assert score.tier == RoleTier.VP
 
+    def test_nontechnical_executive_titles_keep_their_departments(self):
+        """C-suite acronyms and non-tech executive functions are classified accurately."""
+        hierarchy = RoleHierarchy()
+        expected = {
+            "CFO": "finance",
+            "COO": "operations",
+            "CMO": "marketing",
+            "CPO": "product",
+            "CHRO": "people",
+        }
+        for title, department in expected.items():
+            score = hierarchy.score(title, company_size=30, is_tech_role=False)
+            assert score.tier == RoleTier.C_SUITE
+            assert score.department == department
+            assert score.decision_maker_prob >= 0.9
+
+    def test_nontechnical_company_departments_are_inferred(self):
+        """The classifier covers common non-tech job functions and hiring leaders."""
+        hierarchy = RoleHierarchy()
+        expected = {
+            "Clinic Manager": "healthcare",
+            "School Administrator": "education",
+            "Property Manager": "operations",
+            "Store Manager": "operations",
+            "Restaurant Manager": "hospitality",
+            "Production Supervisor": "manufacturing",
+            "Product Manager": "product",
+            "Talent Acquisition Specialist": "hr",
+        }
+        for title, department in expected.items():
+            assert hierarchy.classify_department(title) == department
+
     def test_title_classification_director(self):
         """Test that Director titles are classified as DIRECTOR tier."""
         hierarchy = RoleHierarchy()

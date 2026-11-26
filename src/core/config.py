@@ -217,7 +217,7 @@ class Settings(BaseSettings):
     catalog_max_queries: int = 40            # ceiling on queries per refresh (configured + role-driven)
     catalog_query_cooldown_hours: int = 12   # one search per query per window, shared by every user and trigger
     # Job niches beyond software engineering (src/job_sources/niches.py): each scheduled refresh also searches this many
-    # niche titles, rotating, without the pay-per-use sources. 0 = off. 24 of 95 titles = each one every ~2 days.
+    # niche titles, rotating, without the pay-per-use sources. 0 = off.
     catalog_niche_queries_per_run: int = 24
     # One-time fresh-jobs fetch for a new user (and again when their target roles change). Runs on the worker,
     # never in the request, only on free-tier sources, and is bounded by the cooldowns/caps here.

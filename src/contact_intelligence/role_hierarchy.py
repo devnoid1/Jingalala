@@ -17,8 +17,8 @@ Core insight: the right contact depends on BOTH the role tier AND the company si
     Recruiter = gatekeeper (must be engaged, not bypassed)
 
 Role Tier taxonomy (7 tiers, 0 = most senior):
-  TIER_0  FOUNDER    CEO, CTO, Co-Founder, Founder
-  TIER_1  C_SUITE    Chief*, President, COO, CFO, CMO
+  TIER_0  FOUNDER    Founder, Co-Founder
+  TIER_1  C_SUITE   CEO/CTO/COO/CFO/CMO/CPO/CHRO and other chief officers
   TIER_2  VP         Vice President, SVP, EVP
   TIER_3  DIRECTOR   Director, Head of
   TIER_4  MANAGER    Manager, Lead, Principal (tech lead), Staff (eng)
@@ -75,7 +75,8 @@ _DM_MATRIX: Dict[RoleTier, Dict[str, float]] = {
     RoleTier.UNKNOWN:   {"tiny": 0.30, "small": 0.25, "mid": 0.20, "large": 0.15},
 }
 
-# Department relevance for a tech/engineering job (multiplier)
+# Department relevance for a technical job (multiplier). Non-technical jobs use
+# `is_tech_role=False`, so the contact's department is not discounted.
 _DEPT_RELEVANCE: Dict[str, float] = {
     "engineering":    1.00,
     "product":        0.85,
@@ -88,6 +89,13 @@ _DEPT_RELEVANCE: Dict[str, float] = {
     "people":         0.75,
     "talent":         0.75,
     "recruiting":     0.75,
+    "operations":     0.60,
+    "healthcare":     0.50,
+    "education":      0.50,
+    "manufacturing":  0.35,
+    "retail":         0.25,
+    "hospitality":    0.25,
+    "legal":          0.15,
     "finance":        0.30,
     "marketing":      0.25,
     "sales":          0.20,
@@ -98,12 +106,19 @@ _DEPT_RELEVANCE: Dict[str, float] = {
 _TIER_RULES: List[Tuple[re.Pattern, RoleTier, str]] = [
     # FOUNDER
     (re.compile(r"\b(founder|co-founder|co.founder)\b", re.I), RoleTier.FOUNDER, "executive"),
-    # C_SUITE
-    (re.compile(r"\bchief\b", re.I),                            RoleTier.C_SUITE, "executive"),
-    (re.compile(r"\bcto\b",   re.I),                            RoleTier.C_SUITE, "engineering"),
-    (re.compile(r"\bceo\b",   re.I),                            RoleTier.C_SUITE, "executive"),
-    (re.compile(r"\bcoo\b",   re.I),                            RoleTier.C_SUITE, "executive"),
-    (re.compile(r"\bpresident\b", re.I),                        RoleTier.C_SUITE, "executive"),
+    # C-suite acronyms and functional titles must precede the generic `chief` rule.
+    (re.compile(r"\b(?:cto|chief technology officer|chief technical officer)\b", re.I),
+     RoleTier.C_SUITE, "engineering"),
+    (re.compile(r"\b(?:cfo|chief financial officer)\b", re.I), RoleTier.C_SUITE, "finance"),
+    (re.compile(r"\b(?:coo|chief operating officer)\b", re.I), RoleTier.C_SUITE, "operations"),
+    (re.compile(r"\b(?:cmo|chief marketing officer)\b", re.I), RoleTier.C_SUITE, "marketing"),
+    (re.compile(r"\b(?:cpo|chief product officer)\b", re.I), RoleTier.C_SUITE, "product"),
+    (re.compile(r"\b(?:chro|chief people officer|chief human resources officer)\b", re.I),
+     RoleTier.C_SUITE, "people"),
+    (re.compile(r"\b(?:cio|chief information officer)\b", re.I), RoleTier.C_SUITE, "engineering"),
+    (re.compile(r"\b(?:cro|chief revenue officer)\b", re.I), RoleTier.C_SUITE, "sales"),
+    (re.compile(r"\b(?:ceo|chief executive officer|president)\b", re.I), RoleTier.C_SUITE, "executive"),
+    (re.compile(r"\bchief\b|\bcso\b|\bcco\b", re.I), RoleTier.C_SUITE, "executive"),
     # VP
     (re.compile(r"\bvice\s+president\b|\bsvp\b|\bevp\b|\bvp\b", re.I), RoleTier.VP, ""),
     # DIRECTOR
@@ -272,18 +287,36 @@ def _dept_from_title(title: str) -> str:
         return "engineering"
     if any(k in t for k in ("data", "analytics", "scientist", "ml", "machine learning", "ai")):
         return "data"
-    if any(k in t for k in ("product", "pm", "program manager")):
+    if re.search(r"\b(?:product|pm|program manager)\b", t):
         return "product"
     if any(k in t for k in ("recruit", "talent", "hr", "people", "human resource")):
         return "hr"
     if any(k in t for k in ("design", "ux", "ui")):
         return "product"
-    if any(k in t for k in ("sales", "account", "business development", "bd")):
+    if any(k in t for k in ("sales", "account", "business development", "bd", "real estate", "leasing")):
         return "sales"
     if any(k in t for k in ("market", "growth", "content", "brand")):
         return "marketing"
     if any(k in t for k in ("finance", "accounting", "cfo", "controller")):
         return "finance"
+    if any(k in t for k in ("human resource", "hr ", "hrbp", "people", "talent", "recruit")):
+        return "people"
+    if any(k in t for k in ("operations", "coo", "logistics", "supply chain", "facilities", "property manager",
+                            "warehouse", "office manager", "store manager")):
+        return "operations"
+    if any(k in t for k in ("healthcare", "health care", "nurse", "pharmacist", "medical", "clinic", "patient")):
+        return "healthcare"
+    if any(k in t for k in ("teacher", "education", "academic", "school", "admissions")):
+        return "education"
+    if any(k in t for k in ("manufacturing", "production", "machine operator", "quality inspector",
+                            "maintenance technician", "electrician", "plumber")):
+        return "manufacturing"
+    if any(k in t for k in ("retail", "cashier", "sales associate")):
+        return "retail"
+    if any(k in t for k in ("restaurant", "hotel", "chef", "housekeeping", "food service")):
+        return "hospitality"
+    if any(k in t for k in ("legal", "lawyer", "paralegal", "compliance")):
+        return "legal"
     return ""
 
 

@@ -48,7 +48,10 @@ def test_the_niches_cover_what_was_asked_for():
     for wanted in ("product owner", "product manager", "vice president", "ai engineer", "ui ux designer", "account executive",
                    "marketing manager", "operations manager", "customer support specialist", "call center representative",
                    "cybersecurity engineer", "devops engineer", "llmops engineer", "mlops engineer",
-                   "forward deployed engineer", "solutions architect"):
+                   "forward deployed engineer", "solutions architect", "registered nurse", "medical assistant",
+                   "teacher", "school administrator", "store manager", "restaurant manager", "warehouse associate",
+                   "supply chain manager", "executive assistant", "payroll specialist", "real estate agent",
+                   "paralegal", "maintenance technician"):
         assert wanted in titles, wanted
     assert len(titles) == len(niches.all_queries())                    # no duplicates
     assert all(0 < len(t) <= 40 for t in niches.all_queries())       # short job-board titles
