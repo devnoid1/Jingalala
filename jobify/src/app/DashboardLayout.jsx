@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, Link, useLocation } from "react-router-dom";
-import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSquareQuote, Network, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink } from "lucide-react";
+import { FileText, Briefcase, LayoutPanelTop, Users, AppWindow, Gift, MessageSquareQuote, Network, PanelLeft, Menu, ChevronsUpDown, LogOut, CreditCard, ArrowLeftRight, ExternalLink, ListTodo } from "lucide-react";
 import { useApp } from "./AppProvider.jsx";
 import { useWelcomeGate, welcomeUrl } from "../lib/welcomeGate.js";
 import { plansReasonFor } from "../lib/checkoutReturn.js";
@@ -27,9 +27,10 @@ const CAREER = [
   { to: "founders", label: "Founders", icon: Users },
 ];
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }, { to: "referrals", label: "Invite friends", icon: Gift }];
+const NEEDS_YOU = { to: "needs-you", label: "Needs you", icon: ListTodo };
 const NETWORK = { to: "network", label: "Network", icon: Network };
 // Every workspace screen names itself in the tab title ("Jobs · Jingalala"), from the same labels as the sidebar so they never drift.
-const SCREEN_TITLES = { ...Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label])), "apply-settings": "Apply settings", "apply-review": "Review application draft" };
+const SCREEN_TITLES = { ...Object.fromEntries([...CAREER, ...TOOLS, NETWORK, NEEDS_YOU].map((i) => [i.to, i.label])), "apply-settings": "Apply settings", "apply-review": "Review application draft" };
 
 // Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
 // button, so the pill used to run underneath the toggle.
@@ -144,7 +145,11 @@ function PlanCard({ onNavigate }) {
 }
 
 function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true }) {
-  const career = base === "/app" && env.networkImportPreview ? [...CAREER, NETWORK] : CAREER;
+  const career = [
+    ...CAREER,
+    ...(base === "/app" && hasApi ? [NEEDS_YOU] : []),
+    ...(base === "/app" && env.networkImportPreview ? [NETWORK] : []),
+  ];
   return (
     <div className="flex flex-col h-full">
       <div className={cn("flex items-center h-[64px] px-3 shrink-0", collapsed ? "justify-center" : "justify-between")}>

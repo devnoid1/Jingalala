@@ -21,7 +21,7 @@ from src.jobify.resume import studio
 from src.jobify.resume.tailoring.profile import claims_text
 from src.services import credit_service, task_dispatch
 
-from . import greenhouse, review, service
+from . import greenhouse, review, service, tasks
 from .schemas import ReviewFields, SubmissionApproval
 
 PREVIEW_TTL = timedelta(minutes=30)
@@ -130,6 +130,8 @@ def prepare(db: Session, user: User, job_id: int, revision: str) -> dict:
     run.credits_charged, run.credits_refunded = 0, False
     run.approved_at = None
     run.expires_at = min(draft.expires_at, datetime.utcnow() + PREVIEW_TTL)
+    db.flush()
+    tasks.sync_form(db, run, form["blocked"])
     db.commit()
     return _payload(run, user)
 
@@ -305,12 +307,17 @@ def cancel_pending(db: Session, user: User) -> None:
         run.reason = "You withdrew permission before submission."
         _refund(db, run)
         db.flush()
+    tasks.close_unsent(db, user)
     runs.filter_by(state="preview").delete()
 
 
-def fail(db: Session, run: ApplyRun, reason: str, *, uncertain: bool = False) -> None:
+def fail(db: Session, run: ApplyRun, reason: str, *, uncertain: bool = False, needs_review: bool = False) -> None:
     run.state = "unverified" if uncertain else "failed"
     run.reason = reason[:255]
+    if uncertain:
+        tasks.open_task(db, run, "check_receipt", [run.reason])
+    elif needs_review:
+        tasks.open_task(db, run, "review_form", [run.reason])
     _refund(db, run)
     db.commit()
 

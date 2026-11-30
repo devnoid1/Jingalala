@@ -7,9 +7,10 @@ from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.models import User
 
-from . import review, service, submission
+from . import review, service, submission, tasks
 from .schemas import (
     AnswerInput,
+    CompleteApplyTask,
     ConsentInput,
     ConsentKind,
     EeoInput,
@@ -113,3 +114,14 @@ def preview_submission(job_id: int, payload: ReviewApproval, user: User = CURREN
 @router.post("/reviews/{job_id:int}/submission/confirm")
 def confirm_submission(job_id: int, payload: SubmissionApproval, user: User = CURRENT_USER, db: Session = DB_SESSION):
     return submission.confirm(db, user, job_id, payload)
+
+
+@router.get("/tasks")
+def list_tasks(page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
+               user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return tasks.list_open(db, user, page, pageSize)
+
+
+@router.post("/tasks/{task_id:int}/complete", status_code=204)
+def complete_task(task_id: int, payload: CompleteApplyTask, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    tasks.complete(db, user, task_id, payload.basis)

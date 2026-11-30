@@ -234,3 +234,75 @@ def test_worker_rechecks_consent_after_durable_attempt_marker(employer, monkeypa
     assert not employer.sent
     result = _status(employer)
     assert result["state"] == "failed" and result["refunded"] and not result["attempted"]
+
+
+def _task_list(employer, actor=None):
+    response = employer.client.get("/api/apply/tasks", headers=actor or employer.alice)
+    assert response.status_code == 200
+    return response.json()["items"]
+
+
+def test_manual_form_task_is_private_idempotent_and_clears_without_sending(employer):
+    employer.form["data_compliance"] = [{"requires_processing_consent": True}]
+    _preview(employer)
+    first, = _task_list(employer)
+    assert first["kind"] == "manual_form"
+    assert first["postingUrl"] == "https://job-boards.greenhouse.io/fixture/jobs/123"
+    _preview(employer)
+    assert _task_list(employer) == [first]
+    assert _task_list(employer, employer.bob) == []
+    url = f"/api/apply/tasks/{first['id']}/complete"
+    body = {"basis": first["basis"]}
+    assert employer.client.post(url, headers=employer.bob, json=body).status_code == 404
+    assert employer.client.post(url, headers=employer.alice, json=body).status_code == 204
+    assert employer.client.post(url, headers=employer.alice, json=body).status_code == 204
+    _preview(employer)
+    assert _task_list(employer) == []
+    assert not employer.queued and not employer.sent
+    assert employer.db.query(Application).count() == 0
+
+
+def test_changed_form_creates_task_until_the_candidate_reopens_current_form(employer):
+    preview = _preview(employer)
+    assert _confirm(employer, preview).status_code == 200
+    employer.form["questions"][-1]["label"] = "Changed question"
+    _work(employer)
+    first, = _task_list(employer)
+    assert first["kind"] == "review_form"
+    assert not employer.sent
+    _preview(employer)
+    assert _task_list(employer) == []
+
+
+def test_unverified_receipt_reminder_expires_without_resending(employer):
+    from src.core.models.apply import ApplyTask
+
+    preview = _preview(employer)
+    assert _confirm(employer, preview).status_code == 200
+    employer.outcome["timeout"] = True
+    _work(employer)
+    _work(employer)
+    first, = _task_list(employer)
+    assert first["kind"] == "check_receipt"
+    task = employer.db.query(ApplyTask).one()
+    assert task.expires_at - task.created_at == timedelta(hours=48)
+    task.expires_at = datetime.utcnow() - timedelta(seconds=1)
+    employer.db.commit()
+    assert _task_list(employer) == []
+    response = employer.client.post(f"/api/apply/tasks/{first['id']}/complete", headers=employer.alice,
+                                    json={"basis": first["basis"]})
+    assert response.status_code == 409
+    assert len(employer.sent) == 1
+    assert employer.db.query(Application).count() == 0
+
+
+def test_withdrawing_consent_closes_unsent_reminders(employer):
+    preview = _preview(employer)
+    assert _confirm(employer, preview).status_code == 200
+    employer.form["questions"][-1]["label"] = "Changed question"
+    _work(employer)
+    assert len(_task_list(employer)) == 1
+    response = employer.client.put("/api/apply/consents/auto_apply", headers=employer.alice,
+                                   json={"version": "1", "granted": False})
+    assert response.status_code == 200
+    assert _task_list(employer) == []

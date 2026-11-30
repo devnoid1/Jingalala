@@ -6,6 +6,8 @@ const put = (path, body, signal) => api(`/apply/${path}`, { method: "PUT", body,
 const post = (path, body, signal) => api(`/apply/${path}`, { method: "POST", body, signal });
 
 export const applyService = {
+  tasks: (page, signal) => get("tasks", { query: { page }, signal }),
+  completeTask: (id, basis, signal) => post(`tasks/${id}/complete`, { basis }, signal),
   submissionStatus: (jobId, signal) => get(`reviews/${jobId}/submission`, { signal }),
   employerPreview: (jobId, revision, signal) => post(`reviews/${jobId}/submission/preview`, { revision }, signal),
   confirmSubmission: (jobId, body, signal) => post(`reviews/${jobId}/submission/confirm`, body, signal),

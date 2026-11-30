@@ -121,3 +121,7 @@ class SubmissionApproval(ReviewApproval):
         Annotated[str, StringConstraints(max_length=40_000)] |
         Annotated[list[Annotated[str, StringConstraints(max_length=100)]], Field(max_length=100)],
     ] = Field(max_length=100)
+
+
+class CompleteApplyTask(ApplyInput):
+    basis: Annotated[str, StringConstraints(min_length=36, max_length=64)]

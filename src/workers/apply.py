@@ -43,14 +43,14 @@ def submit_run(db, run_id: int, client: httpx.Client) -> None:
         return
     try:
         if submission.authorize_for_worker(db, user, run) != posting:
-            submission.fail(db, run, REVIEW_AGAIN)
+            submission.fail(db, run, REVIEW_AGAIN, needs_review=True)
             return
         values = submission.begin_attempt(db, run, current_form)
     except HTTPException as exc:
         submission.fail(db, run, submission.error_message(exc))
         return
     if values is None:
-        submission.fail(db, run, REVIEW_AGAIN)
+        submission.fail(db, run, REVIEW_AGAIN, needs_review=True)
         return
     # The attempt marker is durable before I/O. Reacquire the locks and hold them
     # across the POST so a completed revocation or posting change cannot race the send.
