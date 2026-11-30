@@ -269,7 +269,7 @@ class Settings(BaseSettings):
     # Greenhouse boards that authorize Jobify to submit via their Job Board API.
     apply_greenhouse_boards: tuple[str, ...] = ()
     apply_greenhouse_keys: dict[str, SecretStr] = {}  # apply worker only
-    apply_queue: str = "apply"
+    apply_queue: str = "celery"
 
     resume_queue: str = "celery"
     resume_worker_slots: int = 2             # runs the worker executes at once (its --concurrency)

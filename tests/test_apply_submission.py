@@ -82,7 +82,7 @@ def _preview(employer):
 
 
 def _confirm(employer, preview, **overrides):
-    body = {"revision": preview["revision"], "values": {
+    body = {"revision": preview["revision"], "creditCost": preview["creditCost"], "values": {
         **preview["values"], "question_42": ["1", "2"], **overrides,
     }}
     return employer.client.post(f"{employer.url}/confirm", headers=employer.alice, json=body)
@@ -201,3 +201,36 @@ def test_expiry_task_refunds_interrupted_send_without_retry(employer, monkeypatc
     result = _status(employer)
     assert result["state"] == "unverified" and result["refunded"]
     assert employer.db.query(CreditTransaction).filter_by(action="auto_apply_refund").count() == 1
+
+
+def test_confirmation_binds_the_displayed_cost_and_payload(employer):
+    preview = _preview(employer)
+    bad_cost = employer.client.post(f"{employer.url}/confirm", headers=employer.alice, json={
+        "revision": preview["revision"], "creditCost": 0,
+        "values": {**preview["values"], "question_42": ["1"]},
+    })
+    assert bad_cost.json()["error"]["code"] == "SUBMISSION_COST_CHANGED"
+    assert not employer.queued
+    assert _confirm(employer, preview).status_code == 200
+    changed = _confirm(employer, preview, question_42=["1"])
+    assert changed.json()["error"]["code"] == "SUBMISSION_CONFIRMED"
+    assert len(employer.queued) == 1
+
+
+def test_worker_rechecks_consent_after_durable_attempt_marker(employer, monkeypatch):
+    preview = _preview(employer)
+    assert _confirm(employer, preview).status_code == 200
+    mark = submission.begin_attempt
+
+    def revoke_after_marker(db, run, form):
+        result = mark(db, run, form)
+        response = employer.client.put("/api/apply/consents/auto_apply", headers=employer.alice,
+                                      json={"version": "1", "granted": False})
+        assert response.status_code == 200
+        return result
+
+    monkeypatch.setattr(submission, "begin_attempt", revoke_after_marker)
+    _work(employer)
+    assert not employer.sent
+    result = _status(employer)
+    assert result["state"] == "failed" and result["refunded"] and not result["attempted"]

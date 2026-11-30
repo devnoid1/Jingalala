@@ -131,7 +131,7 @@ function ReviewForm({ jobId }) {
           </div>
         )}
         {!error && !review && !submission && <Skeleton className="h-48 w-full" />}
-        {submission && <EmployerSubmission key={submission.revision} jobId={id} run={submission} onUpdate={setSubmission} />}
+        {submission && (submission.state !== "preview" || submission.draftRevision === review?.revision) && <EmployerSubmission key={submission.revision} jobId={id} run={submission} onUpdate={setSubmission} />}
         {review && (!submission || submission.state === "preview" || (submission.state === "failed" && !submission.attempted)) && (
           <section className="rounded-xl border border-line bg-white p-5">
             <h2 className="text-body-lg font-semibold">{review.title}</h2>

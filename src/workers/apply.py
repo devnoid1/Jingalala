@@ -52,13 +52,22 @@ def submit_run(db, run_id: int, client: httpx.Client) -> None:
     if values is None:
         submission.fail(db, run, REVIEW_AGAIN)
         return
+    # The attempt marker is durable before I/O. Reacquire the locks and hold them
+    # across the POST so a completed revocation or posting change cannot race the send.
+    run, user = submission.locked_run(db, run_id)
+    if run is None or run.state != "sending":
+        return
+    try:
+        if submission.authorize_for_worker(db, user, run, lock_posting=True) != posting:
+            raise HTTPException(409, REVIEW_AGAIN)
+    except HTTPException as exc:
+        run.submit_attempted_at = None  # This worker knows it never started the POST.
+        submission.fail(db, run, submission.error_message(exc))
+        return
     try:
         receipt = greenhouse.send_application(client, posting, key.get_secret_value(), current_form, values)
     except httpx.HTTPError:
         receipt = {"accepted": False, "status": None, "reference": None}
-    run, user = submission.locked_run(db, run_id)
-    if run is None or run.state != "sending":
-        return
     if receipt["accepted"]:
         submission.record_proof(db, run, user, posting, receipt)
     else:

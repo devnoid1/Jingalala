@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from src.api.contract import iso_utc, scoped
@@ -37,18 +38,21 @@ def status(db: Session, user: User, job_id: int) -> dict | None:
     run = _owned(db, user, job_id)
     if run is None:
         return None
-    return _payload(run)
+    return _payload(run, user)
 
 
-def _payload(run: ApplyRun) -> dict:
+def _payload(run: ApplyRun, user: User) -> dict:
     return {
         "state": run.state,
         "revision": run.preview_revision,
+        "draftRevision": run.draft_revision,
+        "board": run.board,
+        "postingId": run.posting_id,
         "reason": run.reason,
         "form": json.loads(run.form),
         "values": json.loads(run.values),
         "receipt": json.loads(run.receipt) if run.receipt else None,
-        "creditCost": credit_service.CREDIT_COSTS["auto_apply"],
+        "creditCost": run.credits_charged if run.approved_at else credit_cost(user),
         "refunded": run.credits_refunded,
         "canSubmit": run.board in settings.apply_greenhouse_boards,
         "attempted": run.submit_attempted_at is not None,
@@ -89,7 +93,7 @@ def _initial_values(db: Session, user: User, draft, form: dict) -> dict:
 def prepare(db: Session, user: User, job_id: int, revision: str) -> dict:
     existing = _owned(db, user, job_id)
     if existing and (existing.state == "queued" or existing.submit_attempted_at is not None):
-        return _payload(existing)
+        return _payload(existing, user)
     job = review._job(db, job_id)
     posting = _posting(job)
     _draft(db, user, job_id, revision)
@@ -106,7 +110,7 @@ def prepare(db: Session, user: User, job_id: int, revision: str) -> dict:
     service.lock_user(db, user)
     run = _owned(db, user, job_id)
     if run and (run.state == "queued" or run.submit_attempted_at is not None):
-        return _payload(run)
+        return _payload(run, user)
     draft = _draft(db, user, job_id, revision)
     if _posting(review._job(db, job_id)) != posting:
         raise review._conflict("REVIEW_CHANGED", "The employer posting changed. Open its latest draft.")
@@ -127,7 +131,7 @@ def prepare(db: Session, user: User, job_id: int, revision: str) -> dict:
     run.approved_at = None
     run.expires_at = min(draft.expires_at, datetime.utcnow() + PREVIEW_TTL)
     db.commit()
-    return _payload(run)
+    return _payload(run, user)
 
 
 def _validated(form: dict, supplied: dict) -> dict:
@@ -152,7 +156,10 @@ def _validated(form: dict, supplied: dict) -> dict:
                 values[name] = value
                 continue
             raise HTTPException(422, f"Choose a listed option for {field['label']}.")
-        if not isinstance(value, str) or not value.strip() or "\x00" in value:
+        if not isinstance(value, str) or not value.strip() or any(
+            (ord(char) < 32 and (kind != "textarea" or char not in "\t\n")) or 0xD800 <= ord(char) <= 0xDFFF
+            for char in value
+        ):
             raise HTTPException(422, f"Enter valid text for {field['label']}.")
         if name in {"first_name", "last_name", "email", "phone"} and len(value) > 255:
             raise HTTPException(422, f"Enter a shorter value for {field['label']}.")
@@ -176,9 +183,10 @@ def _check_limits(db: Session, user: User, job: Job, now: datetime, exclude_id: 
     manual = scoped(db.query(Application.company, Application.applied_at), Application, user).filter(
         Application.applied_at >= recent, Application.source.is_distinct_from("auto_apply"),
     )
-    automatic = scoped(db.query(Job.company, ApplyRun.approved_at), ApplyRun, user).join(
+    activity_at = func.coalesce(ApplyRun.submit_attempted_at, ApplyRun.approved_at)
+    automatic = scoped(db.query(Job.company, activity_at), ApplyRun, user).join(
         Job, Job.id == ApplyRun.job_id,
-    ).filter(ApplyRun.id != exclude_id, ApplyRun.approved_at >= recent,
+    ).filter(ApplyRun.id != exclude_id, activity_at >= recent,
              ApplyRun.state.in_(("queued", "sending", "applied", "unverified")))
     activity = manual.all() + automatic.all()
     if sum(at >= day_start for _, at in activity) >= prefs.daily_cap:
@@ -195,27 +203,39 @@ def confirm(db: Session, user: User, job_id: int, request: SubmissionApproval) -
         raise HTTPException(404, "Employer form preview not found")
     if run.preview_revision != request.revision:
         raise review._conflict("REVIEW_CHANGED", "Open the latest employer form and review it again.")
+    if run.state in {"queued", "sending", "applied", "unverified"}:
+        values = _validated(json.loads(run.form), request.values)
+        if values != json.loads(run.values):
+            raise review._conflict("SUBMISSION_CONFIRMED", "An application with different answers was already confirmed. Reload its status.")
     if run.state == "queued" and run.expires_at <= datetime.utcnow():
         fail(db, run, "The reviewed form expired before submission.")
-        return _payload(run)
+        return _payload(run, user)
     if run.state == "preview":
         _authorize(db, user, run)
         _check_limits(db, user, review._job(db, job_id), datetime.utcnow(), run.id)
         run.values = json.dumps(_validated(json.loads(run.form), request.values))
-        run.credits_charged = _charge(db, user, run)
+        run.credits_charged = _charge(db, user, run, request.credit_cost)
         run.approved_at = datetime.utcnow()
         run.state = "queued"
-    response, run_id = _payload(run), run.id
+    response, run_id = _payload(run, user), run.id
     db.commit()
     if response["state"] == "queued":
         response["dispatched"] = task_dispatch.send(RUN_TASK, args=[run_id], queue=settings.apply_queue)
     return response
 
 
-def _charge(db: Session, user: User, run: ApplyRun) -> int:
-    amount = credit_service.CREDIT_COSTS["auto_apply"]
-    credit_service.deduct_credits(db, user.id, amount, "auto_apply", f"run:{run.id}", commit=False)
-    return 0 if user.is_superuser or user.subscription_tier == "unlimited" else amount
+def credit_cost(user: User) -> int:
+    return 0 if user.is_superuser or user.subscription_tier == "unlimited" else credit_service.CREDIT_COSTS["auto_apply"]
+
+
+def _charge(db: Session, user: User, run: ApplyRun, approved_cost: int) -> int:
+    db.refresh(user)
+    amount = credit_cost(user)
+    if amount != approved_cost:
+        raise review._conflict("SUBMISSION_COST_CHANGED", "Reload the form to review the current credit cost.")
+    if amount:
+        credit_service.deduct_credits(db, user.id, amount, "auto_apply", f"run:{run.id}", commit=False)
+    return amount
 
 
 def _authorize(db: Session, user: User, run: ApplyRun) -> greenhouse.Posting:
@@ -232,7 +252,9 @@ def _authorize(db: Session, user: User, run: ApplyRun) -> greenhouse.Posting:
     return posting
 
 
-def authorize_for_worker(db: Session, user: User, run: ApplyRun) -> greenhouse.Posting:
+def authorize_for_worker(db: Session, user: User, run: ApplyRun, *, lock_posting: bool = False) -> greenhouse.Posting:
+    if lock_posting and db.query(Job.id).filter_by(id=run.job_id).with_for_update(read=True).scalar() is None:
+        raise HTTPException(404, "Job not found")
     posting = _authorize(db, user, run)
     _check_limits(db, user, review._job(db, run.job_id), datetime.utcnow(), run.id)
     return posting
@@ -288,7 +310,7 @@ def cancel_pending(db: Session, user: User) -> None:
 
 def fail(db: Session, run: ApplyRun, reason: str, *, uncertain: bool = False) -> None:
     run.state = "unverified" if uncertain else "failed"
-    run.reason = reason
+    run.reason = reason[:255]
     _refund(db, run)
     db.commit()
 

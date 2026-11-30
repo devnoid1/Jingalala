@@ -68,7 +68,7 @@ export default function EmployerSubmission({ jobId, run, onUpdate }) {
     setConfirming(false);
     setError(null);
     try {
-      const result = await applyService.confirmSubmission(jobId, { revision: run.revision, values }, controller.signal);
+      const result = await applyService.confirmSubmission(jobId, { revision: run.revision, creditCost: run.creditCost, values: run.state === "queued" ? run.values : values }, controller.signal);
       if (!controller.signal.aborted) onUpdate(result);
     } catch (err) {
       if (!controller.signal.aborted) setError(err.message);
@@ -137,7 +137,7 @@ export default function EmployerSubmission({ jobId, run, onUpdate }) {
       <Dialog open={confirming} title="Send application?" onClose={() => setConfirming(false)}
         footer={<>
           <Button variant="outline" onClick={() => setConfirming(false)}>Back to form</Button>
-          <Button onClick={submit}>Send application · {run.creditCost} credits</Button>
+          <Button onClick={submit}>Send application{run.creditCost > 0 ? ` · ${run.creditCost} credits` : ""}</Button>
         </>}>
         <p className="text-small">Send the displayed answers to {company} for {form.title}. Greenhouse will process the application.</p>
       </Dialog>

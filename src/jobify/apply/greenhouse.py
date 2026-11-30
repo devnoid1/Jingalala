@@ -1,5 +1,6 @@
 """Greenhouse Job Board integration for boards that authorize Jingalala."""
 
+import json
 import re
 from contextlib import suppress
 from dataclasses import dataclass
@@ -16,6 +17,8 @@ CUSTOM_FIELD = re.compile(r"question_[0-9]{1,20}")
 CONTACT_FIELDS = {"first_name", "last_name", "email", "phone", "resume_text", "cover_letter_text"}
 TEXT_TYPES = {"input_text", "textarea"}
 SELECT_TYPES = {"multi_value_single_select", "multi_value_multi_select"}
+MAX_FORM_BYTES = 1_048_576
+MAX_RECEIPT_BYTES = 16_384
 
 
 class FormUnavailableError(Exception):
@@ -33,8 +36,10 @@ class Posting:
 
 
 def posting_for(url: str | None) -> Posting | None:
+    if not url or "\\" in url or any(char.isspace() or ord(char) < 32 for char in url):
+        return None
     try:
-        parts = urlsplit(url or "")
+        parts = urlsplit(url)
         if parts.scheme != "https" or parts.netloc.lower() not in BOARD_HOSTS:
             return None
     except ValueError:
@@ -49,47 +54,69 @@ def enabled(posting: Posting | None) -> bool:
     return bool(posting and posting.board in settings.apply_greenhouse_boards)
 
 
+def _label(value: str, *, max_length: int = 500) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value) > max_length:
+        raise ValueError("Invalid employer form label")
+    return value
+
+
+def _objects(value: list, limit: int = 100) -> list[dict]:
+    if not isinstance(value, list) or len(value) > limit or not all(isinstance(item, dict) for item in value):
+        raise ValueError("Invalid employer form list")
+    return value
+
+
 def _field(raw: dict) -> dict | None:
     name, kind = raw["name"], raw["type"]
     if kind == "multi_value_multi_select":
         name = name.removesuffix("[]")
     if name not in CONTACT_FIELDS and not CUSTOM_FIELD.fullmatch(name):
         return None
-    if kind in TEXT_TYPES:
+    if kind in TEXT_TYPES and not (name in {"first_name", "last_name", "email", "phone"} and kind != "input_text"):
         return {"name": name, "type": "textarea" if kind == "textarea" else "text", "options": []}
     if kind not in SELECT_TYPES or name in CONTACT_FIELDS:
         return None
-    options = [{"value": str(opt["value"]), "label": str(opt["label"]), "providerValue": opt["value"]} for opt in raw["values"]]
+    options = []
+    for opt in _objects(raw["values"]):
+        value = opt["value"]
+        if not (type(value) is int or (isinstance(value, str) and value.strip() and len(value) <= 100)):
+            raise ValueError("Invalid employer form option")
+        options.append({"value": str(value), "label": _label(opt["label"]), "providerValue": value})
     if not options or len({opt["value"] for opt in options}) != len(options):
         return None
     return {"name": name, "type": "multiple" if kind == "multi_value_multi_select" else "select", "options": options}
 
 
+def _response_json(response: httpx.Response, max_bytes: int):
+    content = bytearray()
+    for chunk in response.iter_bytes(chunk_size=8192):
+        if len(content) + len(chunk) > max_bytes:
+            raise ValueError("Employer response exceeded the size limit")
+        content.extend(chunk)
+    return json.loads(content)
+
+
 def read_form(client: httpx.Client, posting: Posting) -> dict:
     try:
-        response = client.get(posting.api_url, params={"questions": "true"}, follow_redirects=False)
-        response.raise_for_status()
-        data = response.json()
-        return _form(posting, data)
+        with client.stream("GET", posting.api_url, params={"questions": "true"}, follow_redirects=False) as response:
+            response.raise_for_status()
+            return _form(posting, _response_json(response, MAX_FORM_BYTES))
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, IndexError) as exc:
         raise FormUnavailableError("The employer form is unavailable. Open the posting to check it.") from exc
 
 
 def _form(posting: Posting, data: dict) -> dict:
-    if data["id"] != posting.job_id or not data["internal_job_id"]:
+    internal_id = data["internal_job_id"]
+    if type(data["id"]) is not int or data["id"] != posting.job_id or type(internal_id) is not int or internal_id <= 0:
         raise FormUnavailableError("This employer posting is unavailable.")
     deadline = data.get("application_deadline")
     if deadline and datetime.fromisoformat(deadline) <= datetime.now(UTC):
         raise FormUnavailableError("The application deadline has passed.")
-    questions = data["questions"]
-    if not isinstance(questions, list) or len(questions) > 100:
-        raise FormUnavailableError("This employer form uses an unsupported format.")
-
     fields, blocked, seen = [], [], set()
-    for question in questions:
-        label = str(question["label"])
-        required = question["required"]
-        supported = [parsed for raw in question["fields"] if (parsed := _field(raw)) is not None]
+    for question in _objects(data["questions"]):
+        label = _label(question["label"])
+        required = _required(question)
+        supported = [parsed for raw in _objects(question["fields"]) if (parsed := _field(raw)) is not None]
         if len(supported) == 1:
             item = supported[0]
             if item["name"] in seen:
@@ -103,8 +130,17 @@ def _form(posting: Posting, data: dict) -> dict:
         blocked.append("Applicant contact fields")
     if _requires_manual_questions(data):
         blocked.append("Employer consent, disclosures, or location")
-    return {"title": str(data["title"]), "company": str(data.get("company_name") or ""),
+    return {"title": _label(data["title"]), "company": _label(data["company_name"]),
+            "location": (data.get("location") or {}).get("name"), "internalJobId": internal_id,
+            "requisitionId": data.get("requisition_id"), "postingUpdatedAt": data.get("updated_at"),
             "deadline": deadline, "fields": fields, "blocked": blocked}
+
+
+def _required(item: dict) -> bool:
+    required = item.get("required")
+    if not isinstance(required, bool):
+        raise ValueError("Employer question did not specify whether it was required")
+    return required
 
 
 def _requires_manual_questions(data: dict) -> bool:
@@ -112,10 +148,10 @@ def _requires_manual_questions(data: dict) -> bool:
                      "requires_demographic_data_consent")
     return (
         bool(data.get("include_ai_disclaimer"))
-        or any(item.get("required") for item in (data.get("location_questions") or []))
-        or any(item.get("required") for item in (data.get("compliance") or []))
-        or any(item.get("required") for item in (data.get("demographic_questions") or {}).get("questions", []))
-        or any(any(rule.get(flag) for flag in consent_flags) for rule in (data.get("data_compliance") or []))
+        or any(_required(item) for key in ("location_questions", "compliance")
+               for item in _objects(data.get(key) or []))
+        or any(_required(item) for item in _objects((data.get("demographic_questions") or {}).get("questions", [])))
+        or any(any(rule.get(flag) for flag in consent_flags) for rule in _objects(data.get("data_compliance") or []))
     )
 
 
@@ -128,11 +164,12 @@ def send_application(client: httpx.Client, posting: Posting, key: str, form: dic
             options = {opt["value"]: opt["providerValue"] for opt in field["options"]}
             value = payload[name]
             payload[name] = [options[item] for item in value] if isinstance(value, list) else options[value]
-    response = client.post(posting.api_url, json=payload, auth=(key, ""), follow_redirects=False)
     received = {}
-    if response.status_code in (200, 201):
-        with suppress(ValueError):
-            received = response.json()
+    with client.stream("POST", posting.api_url, json=payload, auth=(key, ""), follow_redirects=False) as response:
+        status = response.status_code
+        if status in (200, 201):
+            with suppress(ValueError):
+                received = _response_json(response, MAX_RECEIPT_BYTES)
     if not isinstance(received, dict):
         received = {}
     accepted = received.get("success") is True
@@ -141,4 +178,4 @@ def send_application(client: httpx.Client, posting: Posting, key: str, form: dic
         remote_id = str(remote_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,120}", str(remote_id)) else None
     else:
         remote_id = None
-    return {"accepted": accepted, "status": response.status_code, "reference": remote_id}
+    return {"accepted": accepted, "status": status, "reference": remote_id}
