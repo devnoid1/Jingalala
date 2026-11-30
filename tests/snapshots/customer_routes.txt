@@ -20,6 +20,9 @@ POST /api/apply/reviews/{job_id:int}
 PUT /api/apply/reviews/{job_id:int}
 POST /api/apply/reviews/{job_id:int}/approve
 POST /api/apply/reviews/{job_id:int}/discard
+GET /api/apply/reviews/{job_id:int}/submission
+POST /api/apply/reviews/{job_id:int}/submission/confirm
+POST /api/apply/reviews/{job_id:int}/submission/preview
 GET /api/apply/settings
 PUT /api/apply/settings
 POST /api/auth/account/delete

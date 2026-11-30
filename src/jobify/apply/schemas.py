@@ -112,3 +112,7 @@ class ReviewApproval(ApplyInput):
 
 class ReviewEdit(ReviewApproval):
     fields: ReviewFields
+
+
+class SubmissionApproval(ReviewApproval):
+    values: dict[str, Annotated[str, StringConstraints(max_length=40_000)] | list[str]] = Field(max_length=100)

@@ -15,7 +15,7 @@ from src.jobify.jobs.logos import company_key
 from src.jobify.jobs.service import match_score, profile_for
 from src.jobify.resume import studio
 
-from . import service
+from . import greenhouse, service
 from .schemas import ReviewFields
 
 REVIEW_TTL = timedelta(hours=24)
@@ -97,6 +97,7 @@ def _render(row: ApplyReview, score: int) -> dict:
         "title": row.title,
         "revision": row.revision,
         "match": score,
+        "canPreviewEmployerForm": greenhouse.posting_for(row.posting_url) is not None,
         "fields": ReviewFields.model_validate_json(row.fields),
         "reviewedAt": iso_utc(row.reviewed_at),
         "expiresAt": iso_utc(row.expires_at),

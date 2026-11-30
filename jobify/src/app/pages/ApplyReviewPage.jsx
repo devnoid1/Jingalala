@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { applyService } from "../../services/applyService.js";
+import EmployerSubmission from "../EmployerSubmission.jsx";
 import { useApp } from "../AppProvider.jsx";
 import { Button, PageHeader, Skeleton } from "../ui.jsx";
 
@@ -49,6 +50,7 @@ function ReviewForm({ jobId }) {
   const jobsUrl = `/app/jobs?job=${encodeURIComponent(jobId)}`;
   const settingsUrl = "/app/apply-settings";
   const pending = useRef(null);
+  const [submission, setSubmission] = useState(null);
   const [review, setReview] = useState(null);
   const [fields, setFields] = useState({});
   const [error, setError] = useState(null);
@@ -63,8 +65,16 @@ function ReviewForm({ jobId }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    applyService.prepareReview(encodeURIComponent(jobId), controller.signal)
-      .then((data) => { if (!controller.signal.aborted) accept(data); })
+    const job = encodeURIComponent(jobId);
+    applyService.submissionStatus(job, controller.signal)
+      .then(async ({ run }) => {
+        if (controller.signal.aborted) return;
+        if (run) setSubmission(run);
+        if (!run || (run.state === "failed" && !run.attempted) || run.state === "preview") {
+          const draft = await applyService.prepareReview(job, controller.signal);
+          if (!controller.signal.aborted) accept(draft);
+        }
+      })
       .catch((err) => { if (!controller.signal.aborted) setError(err); });
     return () => {
       controller.abort();
@@ -73,7 +83,7 @@ function ReviewForm({ jobId }) {
   }, [jobId, reload]);
 
   const id = encodeURIComponent(jobId);
-  async function perform(action) {
+  async function perform(action, acceptResult = accept) {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -82,7 +92,7 @@ function ReviewForm({ jobId }) {
     try {
       const result = await action(controller.signal);
       if (controller.signal.aborted) return;
-      if (result) accept(result);
+      if (result) acceptResult(result);
       else navigate(jobsUrl);
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -120,8 +130,9 @@ function ReviewForm({ jobId }) {
             )}
           </div>
         )}
-        {!error && !review && <Skeleton className="h-48 w-full" />}
-        {review && (
+        {!error && !review && !submission && <Skeleton className="h-48 w-full" />}
+        {submission && <EmployerSubmission key={submission.revision} jobId={id} run={submission} onUpdate={setSubmission} />}
+        {review && (!submission || submission.state === "preview" || (submission.state === "failed" && !submission.attempted)) && (
           <section className="rounded-xl border border-line bg-white p-5">
             <h2 className="text-body-lg font-semibold">{review.title}</h2>
             <p className="mt-1 text-small text-muted">{review.company} · {review.match}% match</p>
@@ -147,7 +158,17 @@ function ReviewForm({ jobId }) {
                 )}
                 <Button variant="outline" disabled={busy} onClick={() => perform((signal) => applyService.discardReview(id, review.revision, signal))}>Discard draft</Button>
               </div>
-              {review.reviewedAt && !unsaved && <p role="status" className="mt-3 text-small text-brand-deep">Draft approval saved. Employer submissions are still in development.</p>}
+              {review.reviewedAt && !unsaved && (
+                <div className="mt-3">
+                  <p role="status" className="text-small text-brand-deep">Draft approval saved.</p>
+                  {review.canPreviewEmployerForm && (
+                    <Button className="mt-2" variant="outline" disabled={busy}
+                      onClick={() => perform((signal) => applyService.employerPreview(id, review.revision, signal), setSubmission)}>
+                      {submission ? "Refresh employer form" : "Open employer form"}
+                    </Button>
+                  )}
+                </div>
+              )}
             </form>
           </section>
         )}
