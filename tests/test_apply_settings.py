@@ -6,13 +6,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from src.answer_bank.models import AnsweredQuestion
 from src.answer_bank.service import AnswerBankService
 from src.api.customer_app import app
 from src.core.auth.account_deletion import purge_user
 from src.core.database import get_db
 from src.core.model_registry import load_all_models
 from src.core.models import Base, User
-from src.core.models.apply import AnsweredQuestion, ApplyConsent, ApplyProfile, ApplySettings
+from src.core.models.apply import ApplyAnswer, ApplyConsent, ApplyProfile, ApplySettings
 
 
 @pytest.fixture
@@ -74,7 +75,10 @@ def test_answers_stay_private_from_other_users_and_legacy_consumers(workspace):
     assert approved.json()["approved"] is True
     assert client.put(url, headers=bob, json={**draft, "answer": "Yes."}).status_code == 200
     assert client.get(url, headers=alice).json()["items"][0]["answer_text"] == "No."
-    assert AnswerBankService(db, ai_service=object()).list_unapproved()[0].user_id is None
+    assert [row.answer_text for row in db.query(AnsweredQuestion)] == ["Legacy answer"]
+    assert [row.answer_text for row in legacy.list_unapproved()] == ["Legacy answer"]
+    for invalid in ({"question": "Will you relocate?\x00"}, {"answer": "No.\x00"}):
+        assert client.put(url, headers=alice, json={**draft, **invalid}).status_code == 422
 
 
 def test_consent_is_versioned_revocable_and_deleted_with_the_account(workspace):
@@ -84,6 +88,7 @@ def test_consent_is_versioned_revocable_and_deleted_with_the_account(workspace):
     url = "/api/apply/consents/auto_apply"
 
     assert client.put(url, headers=alice, json={"granted": True, "version": "0"}).status_code == 422
+    assert client.put(url, headers=alice, json={"granted": "true", "version": "1"}).status_code == 422
     granted = client.put(url, headers=alice, json={"granted": True, "version": "1"}).json()
     assert granted["grantedAt"].endswith("Z")
     assert client.put(url, headers=alice, json={"granted": True, "version": "1"}).json() == granted
@@ -100,7 +105,7 @@ def test_consent_is_versioned_revocable_and_deleted_with_the_account(workspace):
     user = db.query(User).filter_by(auth_user_id="apply_alice").one()
     uid = user.id
     purge_user(db, user)
-    for model in (ApplyProfile, ApplySettings, AnsweredQuestion, ApplyConsent):
+    for model in (ApplyProfile, ApplySettings, ApplyAnswer, ApplyConsent):
         assert db.query(model).filter_by(user_id=uid).count() == 0
     assert client.get("/api/apply/answers", headers=bob).json()["total"] == 1
 
@@ -132,6 +137,11 @@ def test_demographic_answers_need_consent_and_are_encrypted(workspace, monkeypat
     assert read.json()["veteran_status"] == data["veteran_status"]
     assert read.headers["Cache-Control"] == "no-store"
     assert client.get(eeo, headers=bob).json()["veteran_status"] == "Prefer not to say"
+    monkeypatch.setattr(settings, "token_encryption_key", Fernet.generate_key().decode())
+    assert client.get(eeo, headers=alice).status_code == 503
     assert client.put(consent, headers=alice, json={"granted": False, "version": "1"}).status_code == 200
     db.refresh(row)
     assert row.eeo_encrypted is None
+    assert client.put(eeo, headers=alice, json=data).status_code == 409
+    assert client.put(consent, headers=alice, json={"granted": True, "version": "1"}).status_code == 200
+    assert client.get(eeo, headers=alice).json()["veteran_status"] == "Prefer not to say"

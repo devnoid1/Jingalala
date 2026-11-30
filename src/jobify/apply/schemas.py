@@ -72,7 +72,7 @@ class SettingsInput(ApplyInput):
 
 
 class ConsentInput(ApplyInput):
-    granted: bool
+    granted: bool = Field(strict=True)
     version: Literal["1"]
 
 
@@ -84,6 +84,18 @@ class AnswerInput(ApplyInput):
     @field_validator("question")
     @classmethod
     def valid_question(cls, value: str) -> str:
-        if not normalize_question(value):
+        key = normalize_question(value)
+        if not key:
             raise ValueError("Enter a question containing letters or numbers")
+        if len(key) > 500:
+            raise ValueError("Use a shorter question")
+        if "\x00" in value:
+            raise ValueError("Remove NUL characters from the question")
+        return value
+
+    @field_validator("answer")
+    @classmethod
+    def valid_answer(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Remove NUL characters from the answer")
         return value

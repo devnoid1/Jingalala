@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from sqlalchemy import create_engine, event, inspect, text as _text  # type: ignore # pyrefly: ignore [missing-import]
 from sqlalchemy.orm import sessionmaker, Session  # type: ignore # pyrefly: ignore [missing-import]
+from src.core.ats import backfill_job_ats_types
 from src.core.config import settings
 from src.core.employer_domains import backfill_company_domains
 from src.core.models import Base, Job
@@ -87,6 +88,8 @@ def init_db():
                 "expired_at": "DATETIME",
                 "provider_payload": "TEXT",
                 "provider_sources": "TEXT",
+                "ats_type": "VARCHAR(32)",
+                "auto_apply_supported": "BOOLEAN NOT NULL DEFAULT false",
             }
             with engine.begin() as conn:
                 for name, ddl in job_additions.items():
@@ -96,6 +99,11 @@ def init_db():
                     backfill_company_domains(conn)
                     index = next(i for i in Job.__table__.indexes if i.name == "ix_jobs_active_company_domain")
                     index.create(conn, checkfirst=True)
+                if "ats_type" not in existing_jobs or "auto_apply_supported" not in existing_jobs:
+                    index = next(i for i in Job.__table__.indexes if i.name == "ix_jobs_auto_apply")
+                    index.create(conn, checkfirst=True)
+                if "ats_type" not in existing_jobs:
+                    backfill_job_ats_types(conn)
 
         if "applications" in tables:
             existing_apps = {c["name"] for c in inspector.get_columns("applications")}

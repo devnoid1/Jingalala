@@ -6,6 +6,8 @@ const put = (path, body) => api(`/apply/${path}`, { method: "PUT", body });
 export const applyService = {
   profile: () => get("profile"),
   saveProfile: (profile) => put("profile", profile),
+  demographics: () => get("profile/eeo"),
+  saveDemographics: (answers) => put("profile/eeo", answers),
   settings: () => get("settings"),
   saveSettings: (settings) => put("settings", settings),
   consents: () => get("consents"),

@@ -29,6 +29,7 @@ Usage:
 
 from __future__ import annotations
 
+import re
 import difflib
 from datetime import datetime
 from typing import Optional
@@ -37,7 +38,6 @@ from sqlalchemy.orm import Session
 
 from src.answer_bank.models import AnsweredQuestion
 from src.ai.unified_ai_service import UnifiedAIService
-from src.core.application_questions import normalize_question
 
 
 # Fuzzy match threshold: 0.0-1.0, tuned conservatively so we don't reuse
@@ -46,18 +46,22 @@ from src.core.application_questions import normalize_question
 FUZZY_MATCH_THRESHOLD = 0.87
 
 
+def normalize_question(text: str) -> str:
+    """Lowercase, strip punctuation, collapse whitespace for stable lookup keys."""
+    text = text.lower().strip()
+    text = re.sub(r"[^\w\s]", "", text)
+    text = re.sub(r"\s+", " ", text)
+    return text
+
+
 class AnswerBankService:
     def __init__(self, db: Session, ai_service: Optional[UnifiedAIService] = None):
         self.db = db
         self.ai_service = ai_service or UnifiedAIService()
 
-    def _legacy_answers(self):
-        # The standalone legacy tools must never read or edit Jobify-owned answers.
-        return self.db.query(AnsweredQuestion).filter(AnsweredQuestion.user_id.is_(None))
-
     def _exact_lookup(self, normalized: str) -> Optional[AnsweredQuestion]:
         return (
-            self._legacy_answers()
+            self.db.query(AnsweredQuestion)
             .filter(AnsweredQuestion.normalized_question == normalized)
             .order_by(AnsweredQuestion.times_used.desc())
             .first()
@@ -70,7 +74,7 @@ class AnswerBankService:
         grows large, swap this for a proper vector-similarity lookup
         (e.g. embed with the same model used elsewhere in src/ai/).
         """
-        candidates = self._legacy_answers().all()
+        candidates = self.db.query(AnsweredQuestion).all()
         best_match = None
         best_score = 0.0
 
@@ -275,7 +279,7 @@ class AnswerBankService:
     def list_unapproved(self, limit: int = 50) -> list[AnsweredQuestion]:
         """Surface AI-generated answers awaiting human review."""
         return (
-            self._legacy_answers()
+            self.db.query(AnsweredQuestion)
             .filter(AnsweredQuestion.approved == False)  # noqa: E712
             .order_by(AnsweredQuestion.created_at.desc())
             .limit(limit)
@@ -283,7 +287,7 @@ class AnswerBankService:
         )
 
     def approve(self, answer_id: int, edited_answer_text: Optional[str] = None) -> AnsweredQuestion:
-        entry = self._legacy_answers().filter(AnsweredQuestion.id == answer_id).one()
+        entry = self.db.query(AnsweredQuestion).filter(AnsweredQuestion.id == answer_id).one()
         entry.approved = True
         if edited_answer_text:
             entry.answer_text = edited_answer_text

@@ -60,7 +60,7 @@ function NavItem({ item, base, collapsed, onNavigate }) {
   );
 }
 
-function ProfileMenu({ collapsed }) {
+function ProfileMenu({ collapsed, onNavigate }) {
   const { user, mode, signOut, plan, credits } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -87,7 +87,7 @@ function ProfileMenu({ collapsed }) {
           ) : (
             <>
               <Link role="menuitem" to="/plans" className={item}><CreditCard className="w-4 h-4" />Subscription</Link>
-              {hasApi && <Link role="menuitem" to="/app/apply-settings" onClick={() => setOpen(false)} className={item}>Apply settings</Link>}
+              {hasApi && <Link role="menuitem" to="/app/apply-settings" onClick={() => { setOpen(false); onNavigate?.(); }} className={item}>Apply settings</Link>}
               {isAnalyticsConfigured() && (
                 <button role="menuitem" type="button" onClick={() => { openAnalyticsSettings(); setOpen(false); }} className={item}>
                   Analytics settings
@@ -101,7 +101,7 @@ function ProfileMenu({ collapsed }) {
           )}
         </div>
       )}
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
+      <button type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
         className={cn("w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-line-soft text-left", collapsed && "justify-center")}>
         {user?.avatar ? <img src={user.avatar} alt="" width={32} height={32} className="w-8 h-8 rounded-lg" /> : <Avatar label={initialsOf(user?.name)} square />}
         {!collapsed && (
@@ -169,7 +169,7 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       </nav>
       {!collapsed && <PlanCard onNavigate={onNavigate} />}
-      <ProfileMenu collapsed={collapsed} />
+      <ProfileMenu collapsed={collapsed} onNavigate={onNavigate} />
     </div>
   );
 }

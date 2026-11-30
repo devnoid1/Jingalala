@@ -60,7 +60,7 @@ class Job(Base):
     @validates("url")
     def _sync_ats_type(self, _field: str, url: str | None) -> str | None:
         detected = ats_type_for_url(url)
-        if self.ats_type != detected:
+        if self.url != url or self.ats_type != detected:
             self.auto_apply_supported = False
         self.ats_type = detected
         return url

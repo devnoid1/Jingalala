@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { applyService } from "../../services/applyService.js";
+import { useApp } from "../AppProvider.jsx";
 import { Button, PageHeader, Skeleton } from "../ui.jsx";
 
 const section = "rounded-xl border border-line bg-white p-5";
@@ -28,11 +29,57 @@ const profileFields = [
 ];
 const binaryOptions = [["", "Choose an answer"], ["true", "Yes"], ["false", "No"]];
 const optionalNumber = (value) => value === "" ? null : Number(value);
+const demographicFields = [
+  ["gender", "Gender"], ["race_ethnicity", "Race or ethnicity"],
+  ["veteran_status", "Veteran status"], ["disability_status", "Disability status"],
+];
+
+function DemographicForm({ busy, save }) {
+  const [answers, setAnswers] = useState(null);
+  const [error, setError] = useState(false);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    applyService.demographics()
+      .then((data) => { if (active) setAnswers(data); })
+      .catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [reload]);
+
+  if (error) return (
+    <div className="mt-3">
+      <p role="alert" className="mb-2 text-small text-danger-deep">Couldn’t load your demographic answers.</p>
+      <Button variant="outline" disabled={busy} onClick={() => { setError(false); setReload((n) => n + 1); }}>Retry</Button>
+    </div>
+  );
+  if (!answers) return <Skeleton className="mt-3 h-24 w-full" />;
+  return (
+    <form className="mt-4" onSubmit={(e) => {
+      e.preventDefault();
+      const payload = Object.fromEntries(Object.entries(answers).filter(([, value]) => value.trim()));
+      save(async () => setAnswers(await applyService.saveDemographics(payload)), "Demographic answers saved.");
+    }}>
+      <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+        {demographicFields.map(([key, label]) => (
+          <Field key={key} label={label} value={answers[key]} maxLength={255} placeholder="Prefer not to say"
+            onChange={(value) => setAnswers((old) => ({ ...old, [key]: value }))} />
+        ))}
+      </fieldset>
+      <Button type="submit" disabled={busy} className="mt-4">Save demographic answers</Button>
+    </form>
+  );
+}
 
 export default function ApplySettingsPage() {
+  const { user } = useApp();
+  return <ApplySettingsForm key={user?.id} />;
+}
+
+function ApplySettingsForm() {
   const [profile, setProfile] = useState(null);
   const [settings, setSettings] = useState(null);
   const [consents, setConsents] = useState([]);
+  const [pendingConsent, setPendingConsent] = useState(null);
   const [answers, setAnswers] = useState(null);
   const [draft, setDraft] = useState(emptyAnswer);
   const [editingAnswer, setEditingAnswer] = useState(false);
@@ -59,8 +106,8 @@ export default function ApplySettingsPage() {
     setBusy(true);
     setFeedback(null);
     try {
-      await action();
-      if (message) setFeedback({ message });
+      const resultMessage = await action();
+      if (resultMessage || message) setFeedback({ message: resultMessage || message });
     } catch (error) {
       setFeedback({ message: error.message || "Something went wrong. Try again.", error: true });
     } finally {
@@ -72,6 +119,26 @@ export default function ApplySettingsPage() {
   const updateSettings = (key, value) => setSettings((old) => ({ ...old, [key]: value }));
   const updateDraft = (key, value) => setDraft((old) => ({ ...old, [key]: value }));
   const changePage = (page) => save(async () => setAnswers(await applyService.answers(page)));
+  const demographicConsent = consents.find((item) => item.kind === "eeo");
+
+  function consentCheckbox(item) {
+    const checked = pendingConsent?.kind === item.kind ? pendingConsent.granted : Boolean(item.grantedAt);
+    return (
+      <label key={item.kind} className="mt-3 flex items-start gap-3 text-small">
+        <input className="mt-1" type="checkbox" checked={checked} disabled={busy}
+          onChange={async (e) => {
+            const granted = e.target.checked;
+            setPendingConsent({ kind: item.kind, granted });
+            await save(async () => {
+              const updated = await applyService.saveConsent(item.kind, { version: item.version, granted });
+              setConsents((old) => old.map((entry) => entry.kind === updated.kind ? updated : entry));
+            }, granted ? "Permission saved." : "Permission withdrawn.");
+            setPendingConsent(null);
+          }} />
+        {item.text}
+      </label>
+    );
+  }
 
   return (
     <div className="min-h-full">
@@ -108,7 +175,8 @@ export default function ApplySettingsPage() {
               e.preventDefault();
               const blocklist = settings.blocklist.split("\n").map((line) => line.trim()).filter(Boolean);
               save(async () => {
-                await applyService.saveSettings({ ...settings, blocklist });
+                const updated = await applyService.saveSettings({ ...settings, blocklist });
+                setSettings({ ...updated, blocklist: updated.blocklist.join("\n") });
               }, "Preferences saved.");
             }}>
               <h2 className="text-body font-semibold">Preferences</h2>
@@ -132,21 +200,19 @@ export default function ApplySettingsPage() {
             </form>
 
             <section className={section}>
-              <h2 className="text-body font-semibold">Permission to submit</h2>
-              {consents.filter((item) => item.kind === "auto_apply").map((item) => (
-                <label key={item.kind} className="mt-3 flex items-start gap-3 text-small">
-                  <input className="mt-1" type="checkbox" checked={Boolean(item.grantedAt)} disabled={busy}
-                    onChange={(e) => {
-                      const granted = e.target.checked;
-                      save(async () => {
-                        const updated = await applyService.saveConsent(item.kind, { version: item.version, granted });
-                        setConsents((old) => old.map((entry) => entry.kind === updated.kind ? updated : entry));
-                      }, granted ? "Permission saved." : "Permission withdrawn.");
-                    }} />
-                  {item.text}
-                </label>
-              ))}
+              <h2 className="text-body font-semibold">Application permissions</h2>
+              {consents.filter((item) => item.kind !== "eeo").map(consentCheckbox)}
             </section>
+
+            {demographicConsent && (
+              <section className={section}>
+                <h2 className="text-body font-semibold">Optional demographic answers</h2>
+                <p className="mt-1 text-small text-muted">Your saved demographic answers are deleted when you withdraw permission.</p>
+                {consentCheckbox(demographicConsent)}
+                {demographicConsent.grantedAt && !(pendingConsent?.kind === "eeo" && !pendingConsent.granted) &&
+                  <DemographicForm busy={busy} save={save} />}
+              </section>
+            )}
 
             <section className={section}>
               <h2 className="text-body font-semibold">Answer bank</h2>
@@ -173,20 +239,29 @@ export default function ApplySettingsPage() {
               <form onSubmit={(e) => {
                 e.preventDefault();
                 save(async () => {
-                  await applyService.saveAnswer(draft);
+                  const saved = await applyService.saveAnswer(draft);
                   setDraft(emptyAnswer);
                   setEditingAnswer(false);
-                  setAnswers(await applyService.answers(answers.page));
+                  const visible = answers.items.some((item) => item.id === saved.id);
+                  if (visible) {
+                    setAnswers({ ...answers, items: answers.items.map((item) => item.id === saved.id ? saved : item) });
+                  } else {
+                    try {
+                      setAnswers(await applyService.answers(1));
+                    } catch {
+                      return "Answer saved. Reload the page to refresh the answer list.";
+                    }
+                  }
                 }, "Answer saved.");
               }} className="mt-3 grid gap-3">
-                <Field label="Question" value={draft.question} readOnly={editingAnswer} required maxLength={500} onChange={(value) => updateDraft("question", value)} />
+                <Field label="Question" value={draft.question} readOnly={editingAnswer} disabled={busy} required maxLength={500} onChange={(value) => updateDraft("question", value)} />
                 <label className="text-small font-medium">
                   Answer
-                  <textarea className={control} rows={3} value={draft.answer} required maxLength={4000}
+                  <textarea className={control} rows={3} value={draft.answer} disabled={busy} required maxLength={4000}
                     onChange={(e) => updateDraft("answer", e.target.value)} />
                 </label>
                 <label className="flex items-center gap-2 text-small">
-                  <input type="checkbox" checked={draft.approved} onChange={(e) => updateDraft("approved", e.target.checked)} />
+                  <input type="checkbox" checked={draft.approved} disabled={busy} onChange={(e) => updateDraft("approved", e.target.checked)} />
                   Approve this answer for reuse
                 </label>
                 <div className="flex gap-2">

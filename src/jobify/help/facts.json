@@ -55,6 +55,11 @@
       "credits": 5
     },
     {
+      "id": "auto_apply",
+      "label": "Submit an approved application (planned)",
+      "credits": 10
+    },
+    {
       "id": "resume_tailor",
       "label": "Tailor your resume to one job",
       "credits": 10
