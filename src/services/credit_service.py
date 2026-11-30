@@ -63,7 +63,13 @@ def deduct_credits(
     if amount <= 0:
         return get_user_credits(db, user_id)
     
-    user = db.query(User).filter(User.id == user_id).with_for_update().populate_existing().first()
+    owner = db.query(User).filter(User.id == user_id).with_for_update()
+    if not commit:
+        # The caller may already hold an older identity-map copy of the user.
+        # Flush pending changes before reloading the locked balance.
+        db.flush()
+        owner = owner.populate_existing()
+    user = owner.first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     
@@ -133,7 +139,13 @@ def add_credits(
     if amount <= 0:
         raise ValueError("Amount to add must be positive")
     
-    user = db.query(User).filter(User.id == user_id).with_for_update().populate_existing().first()
+    owner = db.query(User).filter(User.id == user_id).with_for_update()
+    if not commit:
+        # The caller may already hold an older identity-map copy of the user.
+        # Flush pending changes before reloading the locked balance.
+        db.flush()
+        owner = owner.populate_existing()
+    user = owner.first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     
