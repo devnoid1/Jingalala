@@ -14,7 +14,7 @@ import Logo from "../components/Logo.jsx";
 import { SIGNUP_PATH } from "../data/routes.js";
 import { openAnalyticsSettings } from "../components/AnalyticsControls.jsx";
 import { isAnalyticsConfigured } from "../lib/analytics.js";
-import { env } from "../config/env.js";
+import { env, hasApi } from "../config/env.js";
 
 // The help assistant is a small chat panel in the corner. Lazy, so the dashboard shell stays as light as before.
 const HelpAssistant = lazy(() => import("./HelpAssistant.jsx"));
@@ -29,7 +29,7 @@ const CAREER = [
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }, { to: "referrals", label: "Invite friends", icon: Gift }];
 const NETWORK = { to: "network", label: "Network", icon: Network };
 // Every workspace screen names itself in the tab title ("Jobs · Jingalala"), from the same labels as the sidebar so they never drift.
-const SCREEN_TITLES = Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label]));
+const SCREEN_TITLES = { ...Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label])), "apply-settings": "Apply settings" };
 
 // Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
 // button, so the pill used to run underneath the toggle.
@@ -60,7 +60,7 @@ function NavItem({ item, base, collapsed, onNavigate }) {
   );
 }
 
-function ProfileMenu({ collapsed }) {
+function ProfileMenu({ collapsed, onNavigate }) {
   const { user, mode, signOut, plan, credits } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -87,6 +87,7 @@ function ProfileMenu({ collapsed }) {
           ) : (
             <>
               <Link role="menuitem" to="/plans" className={item}><CreditCard className="w-4 h-4" />Subscription</Link>
+              {hasApi && <Link role="menuitem" to="/app/apply-settings" onClick={() => { setOpen(false); onNavigate?.(); }} className={item}>Apply settings</Link>}
               {isAnalyticsConfigured() && (
                 <button role="menuitem" type="button" onClick={() => { openAnalyticsSettings(); setOpen(false); }} className={item}>
                   Analytics settings
@@ -100,7 +101,7 @@ function ProfileMenu({ collapsed }) {
           )}
         </div>
       )}
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
+      <button type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
         className={cn("w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-line-soft text-left", collapsed && "justify-center")}>
         {user?.avatar ? <img src={user.avatar} alt="" width={32} height={32} className="w-8 h-8 rounded-lg" /> : <Avatar label={initialsOf(user?.name)} square />}
         {!collapsed && (
@@ -168,7 +169,7 @@ function SidebarBody({ collapsed, onToggle, base, onNavigate, showToggle = true 
         <div className="flex flex-col gap-0.5">{TOOLS.map((i) => <NavItem key={i.to} item={i} base={base} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       </nav>
       {!collapsed && <PlanCard onNavigate={onNavigate} />}
-      <ProfileMenu collapsed={collapsed} />
+      <ProfileMenu collapsed={collapsed} onNavigate={onNavigate} />
     </div>
   );
 }

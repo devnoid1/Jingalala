@@ -879,12 +879,6 @@ except Exception as e:
     log.warning(f"Could not load nextraise_router: {e}")
 
 try:
-    from src.workday.api.workday_router import router as workday_router
-    app.include_router(workday_router, dependencies=protected_deps)
-except Exception as e:
-    log.warning(f"Could not load workday_router: {e}")
-
-try:
     from src.api.routers.auth_router import router as auth_router
     app.include_router(auth_router)
     log.info("Loaded auth_router successfully")
@@ -945,6 +939,8 @@ except Exception as e:
 # product UI depends on it, so an import error should stop startup, not hide it.
 from src.jobify.jobs.router import router as jobify_router
 app.include_router(jobify_router)
+from src.jobify.apply.router import router as jobify_apply_router
+app.include_router(jobify_apply_router)
 from src.jobify.applications.router import router as jobify_applications_router
 app.include_router(jobify_applications_router)
 from src.jobify.mail.gmail_router import router as jobify_gmail_router
