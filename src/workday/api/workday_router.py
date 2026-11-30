@@ -448,7 +448,7 @@ def list_learned_answers(
     """
     Lists learned & cached questions and answers from the cognitive Answer Bank.
     """
-    q = db.query(AnsweredQuestion)
+    q = db.query(AnsweredQuestion).filter(AnsweredQuestion.user_id.is_(None))
     if category:
         q = q.filter(AnsweredQuestion.category == category)
     if source:
@@ -477,7 +477,7 @@ def delete_learned_answer(
     """
     Deletes an answer from the Answer Bank.
     """
-    entry = db.query(AnsweredQuestion).filter(AnsweredQuestion.id == answer_id).first()
+    entry = db.query(AnsweredQuestion).filter(AnsweredQuestion.user_id.is_(None), AnsweredQuestion.id == answer_id).first()
     if not entry:
         raise HTTPException(status_code=404, detail="Answer not found in Answer Bank.")
     db.delete(entry)

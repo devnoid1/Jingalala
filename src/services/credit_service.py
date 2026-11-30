@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 
 # Standard operation credit costs
 CREDIT_COSTS = {
-    "resume_tailor": 1,
+    "auto_apply": 10,
     "cover_letter": 1,
     "workday_apply": 2,
     "nextraise_apply": 1,

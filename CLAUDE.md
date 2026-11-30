@@ -113,6 +113,10 @@ Job APIs/feeds (Adzuna, Careerjet, USAJobs, JobDataAPI, Arbeitnow, Remotive, Gre
 | Deploy | `Dockerfile`, `docker-compose{,.dev,.prod}.yml` (postgres, redis, api, celery_worker/beat/flower, telegram_daemon, frontend, ollama), `render.yaml`, `fly.toml` |
 | CI | `.github/workflows/deploy-frontend.yml`, `security-scan.yml`. No backend test CI yet |
 
+### Auto-apply foundation
+
+The signed-in Jobify workspace has an Apply settings page backed by `/api/apply`. It stores the candidate's form-only profile, approval preferences, reviewed answers and versioned consent. Optional demographic answers use separate consent and encrypted storage, and revocation clears them. Unowned historical answers remain available only to legacy tools. The catalog records the ATS detected from each listing URL. Application submission remains disabled pending the worker, adapter and proof flow. The old Workday router is unmounted.
+
 ### Agent layer (`src/agents/`)
 
 Contract: `AgentContext` in, `AgentResult{ok, summary, data, warnings}` out (`base.py`). Agents use local `config/profile.yml` and `config/target_companies.yml` when present; otherwise they load the empty `*.example.yml` templates and never invent candidate facts. Every agent falls back to a labelled result when keys or network are missing, and none raises. Each one can run standalone: `python -m src.agents.agent_NN_name`. HTTP: `/api/agents/*` (`agents_router.py` → `src/services/agents_service.py`). The orchestrator only writes `data/agent_run_report.md` and `data/agent_state.db`.

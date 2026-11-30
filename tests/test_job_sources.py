@@ -175,3 +175,18 @@ def test_keyed_sources_need_keys_and_names_filter(monkeypatch):
     monkeypatch.setattr(settings, "adzuna_app_id", "id")
     monkeypatch.setattr(settings, "adzuna_app_key", "key")
     assert [s.name for s in enabled_sources("adzuna, remotive")] == ["adzuna", "remotive"]
+
+
+def test_ats_metadata_tracks_the_job_url(db):
+    from src.core.models import Job
+
+    job = Job(job_id="ats-example", title="Engineer", url="https://jobs.lever.co/acme/123")
+    db.add(job)
+    db.commit()
+    assert job.ats_type == "lever"
+    assert job.auto_apply_supported is False
+
+    job.url = "https://jobs.lever.co.example.com/acme/123"
+    assert job.ats_type is None
+    job.url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/123"
+    assert job.ats_type == "workday"

@@ -24,6 +24,7 @@ export const WELCOME_CREDITS = 280;
 /** What the credit-spending actions cost, shown on /pricing. tests/test_site_compliance.py ties it to credit_service. */
 export const CREDIT_COSTS = [
   { id: "resume_import", label: "Read an uploaded resume into your profile (your first successful read is free)", credits: 5 },
+  { id: "auto_apply", label: "Submit an approved application (planned)", credits: 10 },
   { id: "resume_tailor", label: "Tailor your resume to one job", credits: 10 },
   { id: "resume_review", label: "Line-by-line ATS pointers for one job", credits: 5 },
   { id: "resume_refine", label: "Ask the AI to revise a tailored resume", credits: 2 },

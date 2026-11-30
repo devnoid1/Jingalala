@@ -6,10 +6,11 @@ import DashboardLayout from "./app/DashboardLayout.jsx";
 import NotFound from "./components/NotFound.jsx";
 import AnalyticsControls from "./components/AnalyticsControls.jsx";
 import { PublicLayout, publicRoutes } from "./PublicRoutes.jsx";
-import { env } from "./config/env.js";
+import { env, hasApi } from "./config/env.js";
 import "./styles/app.css";
 
 const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
+const ApplySettingsPage = lazy(() => import("./app/pages/ApplySettingsPage.jsx"));
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
 const ApplicationsPage = lazy(() => import("./app/pages/ApplicationsPage.jsx"));
 const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
@@ -85,6 +86,7 @@ function AppContent() {
           <Route path="/demo" element={<DashboardLayout />}>{workspace}</Route>
           <Route path="/app" element={<DashboardLayout />}>
             {workspace}
+            {hasApi && <Route path="apply-settings" element={<ApplySettingsPage />} />}
             {env.networkImportPreview && <Route path="network" element={<NetworkPage />} />}
           </Route>
 
