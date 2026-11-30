@@ -75,3 +75,22 @@ class ApplyAnswer(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_used_at": None,
         }
+
+
+class ApplyReview(Base):
+    """The candidate's review of draft application details for one catalog listing."""
+
+    __tablename__ = "apply_reviews"
+    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_apply_reviews_user_job"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False)
+    posting_url = Column(Text, nullable=False)
+    company = Column(String(500), nullable=False)
+    title = Column(String(500), nullable=False)
+    revision = Column(String(36), nullable=False)
+    fields = Column(Text, nullable=False)
+    consent_at = Column(DateTime, nullable=False)
+    reviewed_at = Column(DateTime)
+    expires_at = Column(DateTime, nullable=False)

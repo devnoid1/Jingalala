@@ -29,7 +29,7 @@ const CAREER = [
 const TOOLS = [{ to: "portfolio", label: "Portfolio", icon: AppWindow }, { to: "referrals", label: "Invite friends", icon: Gift }];
 const NETWORK = { to: "network", label: "Network", icon: Network };
 // Every workspace screen names itself in the tab title ("Jobs · Jingalala"), from the same labels as the sidebar so they never drift.
-const SCREEN_TITLES = { ...Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label])), "apply-settings": "Apply settings" };
+const SCREEN_TITLES = { ...Object.fromEntries([...CAREER, ...TOOLS, NETWORK].map((i) => [i.to, i.label])), "apply-settings": "Apply settings", "apply-review": "Review application draft" };
 
 // Just the logo: logo + wordmark + a "Dashboard" pill needs 211 px, the sidebar header has 180 px beside its toggle
 // button, so the pill used to run underneath the toggle.

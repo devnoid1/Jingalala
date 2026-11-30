@@ -115,7 +115,7 @@ Job APIs/feeds (Adzuna, Careerjet, USAJobs, JobDataAPI, Arbeitnow, Remotive, Gre
 
 ### Auto-apply foundation
 
-The signed-in Jobify workspace has an Apply settings page backed by `/api/apply`. It stores the candidate's form-only profile, approval preferences, reviewed answers and versioned consent. Optional demographic answers use separate consent and encrypted storage, and revocation clears them. Unowned historical answers remain available only to legacy tools. The catalog records the ATS detected from each listing URL. Application submission remains disabled pending the worker, adapter and proof flow. The old Workday router is unmounted.
+The signed-in Jobify workspace has an Apply settings page backed by `/api/apply`. It stores the candidate's form-only profile, approval preferences, reviewed answers and versioned consent. Optional demographic answers use separate consent and encrypted storage, and revocation clears them. Unowned historical answers remain available only to legacy tools. The catalog records the ATS detected from each listing URL. Eligible Greenhouse and Lever postings open a private, editable application draft. Approval applies to the saved revision and expires after 24 hours. Revoking auto-apply consent clears the candidate's drafts. Employer submission remains disabled pending the worker, adapter and proof flow. The old Workday router is unmounted.
 
 ### Agent layer (`src/agents/`)
 

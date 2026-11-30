@@ -99,3 +99,16 @@ class AnswerInput(ApplyInput):
         if "\x00" in value:
             raise ValueError("Remove NUL characters from the answer")
         return value
+
+
+class ReviewFields(ProfileInput):
+    name: ShortText | None = None
+    email: ShortText | None = None
+
+
+class ReviewApproval(ApplyInput):
+    revision: Annotated[str, StringConstraints(min_length=36, max_length=36)]
+
+
+class ReviewEdit(ReviewApproval):
+    fields: ReviewFields

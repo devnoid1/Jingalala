@@ -1,9 +1,15 @@
 import { api } from "../lib/apiClient.js";
 
 const get = (path, options) => api(`/apply/${path}`, options);
-const put = (path, body) => api(`/apply/${path}`, { method: "PUT", body });
+const put = (path, body, signal) => api(`/apply/${path}`, { method: "PUT", body, signal });
+
+const post = (path, body, signal) => api(`/apply/${path}`, { method: "POST", body, signal });
 
 export const applyService = {
+  prepareReview: (jobId, signal) => post(`reviews/${jobId}`, undefined, signal),
+  editReview: (jobId, body, signal) => put(`reviews/${jobId}`, body, signal),
+  approveReview: (jobId, revision, signal) => post(`reviews/${jobId}/approve`, { revision }, signal),
+  discardReview: (jobId, revision, signal) => post(`reviews/${jobId}/discard`, { revision }, signal),
   profile: () => get("profile"),
   saveProfile: (profile) => put("profile", profile),
   demographics: () => get("profile/eeo"),
