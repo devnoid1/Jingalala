@@ -1,6 +1,6 @@
-"""The scheduled founder enrichment: off unless configured, one bounded chunk, never sends, never raises."""
+"""The scheduled founder-finding agent (src/jobify/founders/agent.py): off unless configured, one bounded chunk, never sends, never raises."""
 from src import tasks
-from src.jobify.founders import enrich
+from src.jobify.founders import agent
 
 
 def _scheduled():
@@ -33,17 +33,17 @@ def test_runs_one_applied_chunk_with_the_configured_size(monkeypatch):
 
     def fake(db, **kw):
         seen.update(kw)
-        return {"tried": 5, "with_people": 2, "no_site": 1, "founders_added": 3, "emails_published": 1, "outcomes": []}
+        return {"tried": 5, "with_people": 2, "people": 4, "founders_added": 3, "emails_published": 1, "found": []}
 
-    monkeypatch.setattr(enrich, "run_chunk", fake)
+    monkeypatch.setattr(agent, "run_chunk", fake)
     monkeypatch.setattr(tasks.settings, "founder_enrich_chunk", 12)
-    assert tasks.enrich_founders() == {"tried": 5, "with_people": 2, "no_site": 1, "founders_added": 3, "emails_published": 1}
+    assert tasks.enrich_founders() == {"tried": 5, "with_people": 2, "people": 4, "founders_added": 3, "emails_published": 1}
     assert seen["limit"] == 12 and seen["apply"] is True
     assert seen["state_path"].name == ".founder_enrich_state.json"
 
 
 def test_does_nothing_when_off(monkeypatch):
-    monkeypatch.setattr(enrich, "run_chunk", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")))
+    monkeypatch.setattr(agent, "run_chunk", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")))
     monkeypatch.setattr(tasks.settings, "founder_enrich_chunk", 0)
     assert tasks.enrich_founders() == {"tried": 0}
 
@@ -52,5 +52,5 @@ def test_a_failing_chunk_is_logged_not_raised(monkeypatch):
     def boom(db, **kw):
         raise RuntimeError("site exploded")
 
-    monkeypatch.setattr(enrich, "run_chunk", boom)
+    monkeypatch.setattr(agent, "run_chunk", boom)
     assert tasks.enrich_founders(limit=5) == {"tried": 0, "failed": 1}
