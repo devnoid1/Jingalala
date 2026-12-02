@@ -1,7 +1,7 @@
 import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from typing import List, Optional
 
 class Settings(BaseSettings):
@@ -266,6 +266,11 @@ class Settings(BaseSettings):
     chat_timeout_s: float = 60.0  # max wait for the next chunk
     # Load protection for the paid resume runs (src/jobify/resume/capacity.py). RESUME_QUEUE stays "celery" until a
     # worker that consumes the "resume" queue is running (infra/gcp/ecosystem.config.js), then set it on API + worker.
+    # Greenhouse boards that authorize Jobify to submit via their Job Board API.
+    apply_greenhouse_boards: tuple[str, ...] = ()
+    apply_greenhouse_keys: dict[str, SecretStr] = {}  # apply worker only
+    apply_queue: str = "celery"
+
     resume_queue: str = "celery"
     resume_worker_slots: int = 2             # runs the worker executes at once (its --concurrency)
     resume_queue_max: int = 40               # queued runs accepted before new ones get "busy" (and are never charged)

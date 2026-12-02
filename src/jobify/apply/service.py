@@ -155,6 +155,9 @@ def save_consent(db: Session, user: User, kind: ConsentKind, payload: ConsentInp
         if kind == "eeo":
             scoped(db.query(ApplyProfile), ApplyProfile, user).update({ApplyProfile.eeo_encrypted: None})
         if kind == "auto_apply":
+            from .submission import cancel_pending
+
+            cancel_pending(db, user)
             scoped(db.query(ApplyReview), ApplyReview, user).delete()
     db.commit()
     return next(item for item in consents(db, user) if item["kind"] == kind)

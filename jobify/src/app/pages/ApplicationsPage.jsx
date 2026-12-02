@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, RefreshCw, Unplug, Plus, Mail, Calendar, MessageSquare, MessageSquareQuote, UsersRound, LayoutPanelTop, Trash2, Plug, Copy, Inbox } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { applicationService } from "../../services/applicationService.js";
 import { inboxService } from "../../services/inboxService.js";
 import InboxPanel from "../InboxPanel.jsx";
@@ -270,7 +270,9 @@ export default function ApplicationsPage() {
               <ol className="border-l border-line pl-4 space-y-3">
                 <li><div className="font-medium">{detail.subject}</div><div className="text-caption text-muted">{fmt(detail.date)}{detail.sender && ` · ${detail.sender}`} · {detail.messages} message{detail.messages > 1 ? "s" : ""}</div></li>
                 {detail.events.map((e) => <li key={e.id}><div className="font-medium">Interview: {e.title}</div><div className="text-caption text-muted">{fmt(e.at)}</div></li>)}
-                {detail.source !== "demo" && <li className="text-caption text-muted">Added manually in Jingalala</li>}
+                {detail.proofPath ? (
+                  <li><Link to={detail.proofPath} className="font-medium text-brand-deep underline">View submission receipt</Link></li>
+                ) : detail.source !== "demo" && <li className="text-caption text-muted">Added manually in Jingalala</li>}
               </ol>
             </section>
             <section><h3 className="text-small font-semibold mb-2">Notes</h3>
