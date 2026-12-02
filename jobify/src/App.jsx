@@ -10,6 +10,7 @@ import { env, hasApi } from "./config/env.js";
 import "./styles/app.css";
 
 const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
+const NeedsYouPage = lazy(() => import("./app/pages/NeedsYouPage.jsx"));
 const ApplyReviewPage = lazy(() => import("./app/pages/ApplyReviewPage.jsx"));
 const ApplySettingsPage = lazy(() => import("./app/pages/ApplySettingsPage.jsx"));
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
@@ -89,6 +90,7 @@ function AppContent() {
             {workspace}
             {hasApi && <Route path="apply-settings" element={<ApplySettingsPage />} />}
             {hasApi && <Route path="apply-review/:jobId" element={<ApplyReviewPage />} />}
+            {hasApi && <Route path="needs-you" element={<NeedsYouPage />} />}
             {env.networkImportPreview && <Route path="network" element={<NetworkPage />} />}
           </Route>
 

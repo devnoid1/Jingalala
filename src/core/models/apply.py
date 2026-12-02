@@ -125,3 +125,23 @@ class ApplyRun(Base):
     approved_at = Column(DateTime)
     submit_attempted_at = Column(DateTime)
     expires_at = Column(DateTime, nullable=False)
+
+
+class ApplyTask(Base):
+    """Candidate action needed to continue or reconcile an employer form."""
+
+    __tablename__ = "apply_tasks"
+    __table_args__ = (
+        UniqueConstraint("run_id", "kind", name="uq_apply_tasks_run_kind"),
+        Index("ix_apply_tasks_user_open", "user_id", "completed_at", "expires_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    run_id = Column(Integer, ForeignKey("apply_runs.id", ondelete="CASCADE"), nullable=False)
+    kind = Column(String(24), nullable=False)
+    basis = Column(String(64), nullable=False)
+    details = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    completed_at = Column(DateTime)

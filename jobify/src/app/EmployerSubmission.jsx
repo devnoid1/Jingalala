@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { applyService } from "../services/applyService.js";
 import { Button, Dialog } from "./ui.jsx";
 
@@ -115,10 +116,12 @@ export default function EmployerSubmission({ jobId, run, onUpdate }) {
         <Button variant="outline" className="mt-3" disabled={busy} onClick={submit}>Retry queue</Button>
       )}
       {run.reason && <p role="status" className="mt-3 text-small">{run.reason} {run.refunded && "Your credits were returned."}</p>}
+      {run.state === "unverified" && <Link to="/app/needs-you" className="mt-2 inline-block text-small font-medium text-brand-deep underline">Open Needs you</Link>}
       {run.state === "preview" && (form.blocked.length ? (
         <div className="mt-3 text-small">
           <p>Complete this application on the employer site. These fields need your attention.</p>
           <ul className="mt-2 list-disc pl-5">{form.blocked.map((item, index) => <li key={index}>{item}</li>)}</ul>
+          <Link to="/app/needs-you" className="mt-2 inline-block font-medium text-brand-deep underline">Open Needs you</Link>
         </div>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); setConfirming(true); }}>
