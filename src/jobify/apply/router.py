@@ -7,8 +7,19 @@ from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.models import User
 
-from . import service
-from .schemas import AnswerInput, ConsentInput, ConsentKind, EeoInput, ProfileInput, SettingsInput
+from . import review, service, submission, tasks
+from .schemas import (
+    AnswerInput,
+    CompleteApplyTask,
+    ConsentInput,
+    ConsentKind,
+    EeoInput,
+    ProfileInput,
+    ReviewApproval,
+    ReviewEdit,
+    SettingsInput,
+    SubmissionApproval,
+)
 
 
 def no_store(response: Response) -> None:
@@ -68,3 +79,49 @@ def get_answers(page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=1
 @router.put("/answers")
 def put_answer(payload: AnswerInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
     return service.save_answer(db, user, payload)
+
+
+@router.post("/reviews/{job_id:int}")
+def prepare_review(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return review.prepare(db, user, job_id)
+
+
+@router.put("/reviews/{job_id:int}")
+def edit_review(job_id: int, payload: ReviewEdit, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return review.edit(db, user, job_id, payload.revision, payload.fields)
+
+
+@router.post("/reviews/{job_id:int}/approve")
+def approve_review(job_id: int, payload: ReviewApproval, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return review.approve(db, user, job_id, payload.revision)
+
+
+@router.post("/reviews/{job_id:int}/discard", status_code=204)
+def discard_review(job_id: int, payload: ReviewApproval, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    review.discard(db, user, job_id, payload.revision)
+
+
+@router.get("/reviews/{job_id:int}/submission")
+def submission_status(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return {"run": submission.status(db, user, job_id)}
+
+
+@router.post("/reviews/{job_id:int}/submission/preview")
+def preview_submission(job_id: int, payload: ReviewApproval, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return submission.prepare(db, user, job_id, payload.revision)
+
+
+@router.post("/reviews/{job_id:int}/submission/confirm")
+def confirm_submission(job_id: int, payload: SubmissionApproval, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return submission.confirm(db, user, job_id, payload)
+
+
+@router.get("/tasks")
+def list_tasks(page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
+               user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return tasks.list_open(db, user, page, pageSize)
+
+
+@router.post("/tasks/{task_id:int}/complete", status_code=204)
+def complete_task(task_id: int, payload: CompleteApplyTask, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    tasks.complete(db, user, task_id, payload.basis)

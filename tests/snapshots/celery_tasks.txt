@@ -2,6 +2,7 @@ src.tasks.backfill_catalog_niches
 src.tasks.catalog_refresh_done
 src.tasks.enrich_founders
 src.tasks.enrich_job_logos
+src.tasks.expire_apply_runs
 src.tasks.expire_inactive_network_data
 src.tasks.expire_network_imports
 src.tasks.keep_api_warm
@@ -14,6 +15,7 @@ src.tasks.score_new_jobs
 src.tasks.scrape_catalog_query
 src.tasks.scrape_query
 src.tasks.send_outreach
+src.tasks.submit_application
 src.tasks.sweep_ats_boards
 src.tasks.sweep_ghosted_applications
 src.tasks.sweep_hn_hiring

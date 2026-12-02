@@ -99,3 +99,29 @@ class AnswerInput(ApplyInput):
         if "\x00" in value:
             raise ValueError("Remove NUL characters from the answer")
         return value
+
+
+class ReviewFields(ProfileInput):
+    name: ShortText | None = None
+    email: ShortText | None = None
+
+
+class ReviewApproval(ApplyInput):
+    revision: Annotated[str, StringConstraints(min_length=36, max_length=36)]
+
+
+class ReviewEdit(ReviewApproval):
+    fields: ReviewFields
+
+
+class SubmissionApproval(ReviewApproval):
+    credit_cost: int = Field(alias="creditCost", strict=True, ge=0)
+    values: dict[
+        Annotated[str, StringConstraints(max_length=32)],
+        Annotated[str, StringConstraints(max_length=40_000)] |
+        Annotated[list[Annotated[str, StringConstraints(max_length=100)]], Field(max_length=100)],
+    ] = Field(max_length=100)
+
+
+class CompleteApplyTask(ApplyInput):
+    basis: Annotated[str, StringConstraints(min_length=36, max_length=64)]
