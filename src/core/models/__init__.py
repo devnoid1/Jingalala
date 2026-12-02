@@ -32,6 +32,7 @@ from .chat import ChatConversation, ChatMessage
 from .rag import RagChunk, RagQuery
 from .referrals import ReferralCode, Referral
 from .interview import InterviewPrep, InterviewAnswer
+from .nontech import Sector, CompanyRegistry, HiringContact
 from .legacy import OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 __all__ = [
@@ -77,6 +78,9 @@ __all__ = [
     "Referral",
     "InterviewPrep",
     "InterviewAnswer",
+    "Sector",
+    "CompanyRegistry",
+    "HiringContact",
     "OutreachRecord",
     "ProcessingResult",
     "PipelineMetric",

@@ -1,6 +1,9 @@
 POST /api/admin/catalog-niches
 GET /api/admin/catalog-runs
 GET /api/admin/referrals
+POST /api/admin/registry/probe-careers
+GET /api/admin/registry/stats
+POST /api/admin/registry/sync-db
 GET /api/applications
 POST /api/applications
 DELETE /api/applications/{app_id:int}

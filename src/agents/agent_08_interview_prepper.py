@@ -28,6 +28,7 @@ import asyncio
 from typing import Any, Dict, List
 
 from .base import AgentContext, AgentResult, BaseAgent
+from .sector_profiles import get_sector_interview_focus, normalize_sector
 
 try:
     from src.personalization.company_researcher import CompanyResearcher
@@ -49,13 +50,14 @@ _FOCUS_HEURISTICS = {
 class InterviewPrepAgent(BaseAgent):
     name = "interview_prepper"
 
-    def run(self, company: str, role_title: str = "") -> AgentResult:
-        return self._timed(self._run, company, role_title)
+    def run(self, company: str, role_title: str = "", sector: str = "") -> AgentResult:
+        return self._timed(self._run, company, role_title, sector)
 
-    def _run(self, company: str, role_title: str) -> AgentResult:
+    def _run(self, company: str, role_title: str, sector: str = "") -> AgentResult:
         company_cfg = self.context.company(company) or {}
         domain = company_cfg.get("domain", "")
         industry = company_cfg.get("industry", "")
+        resolved_sector = normalize_sector(sector or industry or self.context.profile.get("sector"))
 
         live_profile = None
         if _RESEARCHER_AVAILABLE and domain:
@@ -64,7 +66,8 @@ class InterviewPrepAgent(BaseAgent):
             except Exception:  # noqa: BLE001
                 self.log.debug("Live company research failed, continuing with static config only", exc_info=True)
 
-        focus_areas = _FOCUS_HEURISTICS.get(industry, ["general backend/system design fundamentals"])
+        sector_focus = get_sector_interview_focus(resolved_sector)
+        focus_areas = sector_focus or _FOCUS_HEURISTICS.get(industry, ["general backend/system design fundamentals"])
         proof_points = self.context.profile.get("narrative", {}).get("proof_points_by_theme", {})
 
         dossier = self._build_dossier(company, role_title, company_cfg, live_profile, focus_areas, proof_points)
@@ -73,7 +76,7 @@ class InterviewPrepAgent(BaseAgent):
             agent=self.name, ok=True,
             summary=f"Built interview dossier for {company}"
                     f"{' (with live research)' if live_profile and live_profile.is_rich else ' (static config only)'}.",
-            data={"dossier_markdown": dossier, "likely_focus_areas": focus_areas},
+            data={"dossier_markdown": dossier, "likely_focus_areas": focus_areas, "sector": resolved_sector or "general"},
         )
 
     @staticmethod

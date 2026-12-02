@@ -22,6 +22,19 @@ ashby:
   watershed: Watershed
 workable:
   huggingface: Hugging Face
+workday:
+  # tenant|site: Display Name  (https://<tenant>.<wdN>.myworkdayjobs.com/<site>)
+  nvidia.wd5|NVIDIAExternalCareerSite: NVIDIA
+  jpmorgan.wd5|JPMorganChaseCareers: JPMorgan Chase
+  citi.wd5|CitiCareers: Citi
+  goldmansachs.wd5|GoldmanSachsCareers: Goldman Sachs
+  unilever.wd3|UnileverExternalCareers: Unilever
+  sanofi.wd3|SanofiCareers: Sanofi
+  astrazeneca.wd3|Careers: AstraZeneca
+  abb.wd3|External_Career_Page: ABB
+  schneiderelectric.wd3|External: Schneider Electric
+  ey.wd3|EYCareers: EY
+  pwc.wd3|Global_Campus_Careers: PwC
 smartrecruiters:
   BoschGroup: Bosch
   Ubisoft2: Ubisoft
@@ -31,6 +44,9 @@ smartrecruiters:
   ServiceNow: ServiceNow
   Canva: Canva
   AECOM2: AECOM
+  Visa: Visa
+  IKEA: IKEA
+  Skechers: Skechers
 recruitee:
   bunq: bunq
   channable: Channable
@@ -42,6 +58,15 @@ teamtailor:
 rippling:
   rippling: Rippling
   opendoor: Opendoor
-workday:
-  # tenant|site: Display Name  (https://<tenant>.<wdN>.myworkdayjobs.com/<site>)
-  nvidia.wd5|NVIDIAExternalCareerSite: NVIDIA
+taleo:
+  # Oracle Cloud HCM (<host>|<siteNumber>) or legacy Taleo (<tenant>.taleo.net|<section>)
+  ekgr.fa.us2.oraclecloud.com|CX_1: GE Vernova
+  hcm.fa.us2.oraclecloud.com|CX_1001: Honeywell
+successfactors:
+  # <host> or <host>|<company_id>
+  jobs.siemens.com: Siemens
+  jobs.nestle.com: Nestle
+bamboohr: {}
+icims: {}
+zoho_recruit: {}
+freshteam: {}

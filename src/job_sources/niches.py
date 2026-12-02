@@ -112,6 +112,79 @@ NICHES: dict[str, tuple[str, ...]] = {
         "AI Adoption Lead", "Model Evaluator", "AI Ethics Specialist", "Human Data Operations Specialist",
         "AI Transformation Lead", "AI Audit Specialist",
     ),
+    "Healthcare and pharma": (
+        "Hospital Administrator", "Healthcare Operations Manager", "Clinical Research Associate",
+        "Pharmacovigilance Specialist", "Regulatory Affairs Manager", "Medical Representative",
+        "Lab Operations Manager", "Quality Assurance Pharmacist", "Nursing Supervisor",
+        "Diagnostic Center Manager", "Medical Coder", "Biomedical Engineer",
+    ),
+    "Education and L&D": (
+        "Academic Coordinator", "Corporate Trainer", "Learning and Development Manager",
+        "Instructional Designer", "Curriculum Developer", "University Lecturer",
+        "Education Counselor", "School Principal", "Training Operations Lead",
+    ),
+    "Legal and compliance": (
+        "Legal Counsel", "Corporate Lawyer", "Legal Associate", "Compliance Manager",
+        "Contract Manager", "Company Secretary", "IP Manager", "Legal Operations Manager",
+        "Regulatory Compliance Specialist",
+    ),
+    "Human resources": (
+        "HR Business Partner", "HR Manager", "Talent Acquisition Lead",
+        "Compensation and Benefits Manager", "HR Operations Manager", "Employee Relations Manager",
+        "People Analytics Manager", "HRIS Manager", "Campus Recruitment Lead",
+    ),
+    "Mechanical and automotive": (
+        "Mechanical Design Engineer", "Automotive Engineer", "EV Powertrain Engineer",
+        "Vehicle Dynamics Engineer", "CAD Design Engineer", "Tool Design Engineer",
+        "R&D Mechanical Engineer", "HVAC Design Engineer", "Thermal Engineer",
+    ),
+    "Electrical and electronics": (
+        "Electrical Engineer", "Power Systems Engineer", "Instrumentation Engineer",
+        "Control Systems Engineer", "PCB Design Engineer", "PLC Automation Engineer",
+        "Substation Engineer", "Testing and Commissioning Engineer",
+    ),
+    "Energy and sustainability": (
+        "Renewable Energy Engineer", "Solar Project Engineer", "Wind Energy Engineer",
+        "Sustainability Manager", "ESG Analyst", "Energy Auditor",
+        "EV Charging Infrastructure Manager", "Environmental Engineer",
+    ),
+    "Hospitality and travel": (
+        "Hotel General Manager", "Front Office Manager", "F&B Operations Manager",
+        "Revenue Manager Hospitality", "Corporate Travel Manager", "Event Operations Manager",
+        "Executive Chef", "Housekeeping Manager",
+    ),
+    "Real estate and facilities": (
+        "Facilities Manager", "Property Manager", "Leasing Manager",
+        "Real Estate Asset Manager", "Corporate Real Estate Manager", "Township Operations Manager",
+    ),
+    "Media, content and communications": (
+        "Corporate Communications Manager", "Public Relations Manager", "Content Strategist",
+        "Creative Director", "Video Producer", "Editorial Lead", "Social Media Manager",
+    ),
+    "Government and public policy": (
+        "Public Policy Analyst", "Government Relations Manager", "Program Officer Development Sector",
+        "Urban Planner", "Public Procurement Specialist",
+    ),
+    "Retail and store operations": (
+        "Store Manager", "Visual Merchandiser", "Retail Operations Manager",
+        "Category Buyer", "Loss Prevention Manager", "Mall Operations Manager",
+        "Franchise Operations Manager", "Retail Area Manager",
+    ),
+    "Telecom and network operations": (
+        "Telecom Network Engineer", "RF Engineer", "Fiber Optics Engineer",
+        "NOC Operations Manager", "Tower Infrastructure Manager", "Telecom Project Manager",
+        "5G Deployment Lead",
+    ),
+    "Consulting and advisory": (
+        "Management Consultant", "Strategy Consultant", "Risk Advisory Consultant",
+        "Tax Advisory Manager", "ESG Consultant", "Supply Chain Consultant",
+        "Transformation Manager", "Change Management Consultant",
+    ),
+    "Agri, food and textiles": (
+        "Food Technologist", "Quality Assurance Manager Food", "Agronomist",
+        "Dairy Plant Manager", "Textile Production Manager", "Merchandiser Apparel",
+        "Cold Chain Operations Manager",
+    ),
 }
 
 

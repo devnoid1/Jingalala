@@ -6,6 +6,9 @@ GET /api/action-queue
 POST /api/admin/catalog-niches
 GET /api/admin/catalog-runs
 GET /api/admin/referrals
+POST /api/admin/registry/probe-careers
+GET /api/admin/registry/stats
+POST /api/admin/registry/sync-db
 GET /api/agents/companies
 POST /api/agents/daily
 POST /api/agents/interview-prep
