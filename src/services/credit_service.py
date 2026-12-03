@@ -51,25 +51,17 @@ def deduct_credits(
     action: str,
     reference_id: Optional[str] = None,
     notes: Optional[str] = None,
-    *,
-    commit: bool = True,
 ) -> int:
     """
     Atomically deduct credits for an action.
     If credits are insufficient and user is not on 'unlimited' tier / superuser,
     raises HTTP 402 PAYMENT REQUIRED.
-    Returns remaining balance. With commit=False the caller owns the transaction.
+    Returns remaining balance.
     """
     if amount <= 0:
         return get_user_credits(db, user_id)
     
-    owner = db.query(User).filter(User.id == user_id).with_for_update()
-    if not commit:
-        # The caller may already hold an older identity-map copy of the user.
-        # Flush pending changes before reloading the locked balance.
-        db.flush()
-        owner = owner.populate_existing()
-    user = owner.first()
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     
@@ -86,8 +78,7 @@ def deduct_credits(
             notes=notes or f"Unlimited tier deduction for {action}",
         )
         db.add(tx)
-        if commit:
-            db.commit()
+        db.commit()
         return new_balance
 
     if (user.credits_balance or 0) < amount:
@@ -117,9 +108,8 @@ def deduct_credits(
         notes=notes,
     )
     db.add(tx)
-    if commit:
-        db.commit()
-        db.refresh(user)
+    db.commit()
+    db.refresh(user)
     
     log.info(f"Deducted {amount} credits for user {user_id} ({action}). New balance: {new_balance}")
     return new_balance
@@ -132,20 +122,12 @@ def add_credits(
     action: str = "topup",
     reference_id: Optional[str] = None,
     notes: Optional[str] = None,
-    *,
-    commit: bool = True,
 ) -> int:
-    """Add credits to a user balance. With commit=False the caller owns the transaction."""
+    """Add credits to a user balance (welcome bonus, stripe top-up, refund)."""
     if amount <= 0:
         raise ValueError("Amount to add must be positive")
     
-    owner = db.query(User).filter(User.id == user_id).with_for_update()
-    if not commit:
-        # The caller may already hold an older identity-map copy of the user.
-        # Flush pending changes before reloading the locked balance.
-        db.flush()
-        owner = owner.populate_existing()
-    user = owner.first()
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     
@@ -161,9 +143,8 @@ def add_credits(
         notes=notes,
     )
     db.add(tx)
-    if commit:
-        db.commit()
-        db.refresh(user)
+    db.commit()
+    db.refresh(user)
     
     log.info(f"Added {amount} credits to user {user_id} ({action}). New balance: {new_balance}")
     return new_balance

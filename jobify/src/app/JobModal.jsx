@@ -158,11 +158,6 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             {env.networkImportPreview && !demo && (
               <Link to={`${base}/network?job=${job.id}`} className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">{knownCount(job.id) ? `${knownLabel(knownCount(job.id))} ${knownCount(job.id) === 1 ? "works" : "work"} here` : "Find people who work here"}</Link>
             )}
-            {!demo && !applied && job.applyReviewAvailable && (
-              <Link to={`${base}/apply-review/${job.id}`} className="inline-flex h-8 max-md:min-h-11 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">
-                Review application draft
-              </Link>
-            )}
             <Button variant="outline" size="sm" disabled={applied} onClick={onApply}><Check className="w-3.5 h-3.5" />{applied ? "Marked as applied" : "Mark as applied"}</Button>
             {posting && (
               <a href={posting} target="_blank" rel="noopener noreferrer" data-autofocus

@@ -84,9 +84,7 @@ def message_counts(db: Session, app_ids: list[int]) -> dict[int, int]:
 
 def to_ui(app: Application, job: Job | None = None, inbound: int = 0) -> dict[str, Any]:
     stage = (app.kanban_stage or "applied").lower()
-    proof_review = f"/app/apply-review/{app.job_id}"
     return {
-        **({"proofPath": proof_review} if app.source == "auto_apply" and app.proof_url == proof_review else {}),
         "id": str(app.id),
         "company": app.company or (job.company if job else "") or app.recruiter_company or "",
         "position": app.position or (job.title if job else "") or "",

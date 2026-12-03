@@ -115,10 +115,7 @@ app.conf.update(
 
     # Resume runs can have their own queue + worker (RESUME_QUEUE, infra/gcp/ecosystem.config.js) so a burst of
     # them can't starve Gmail sync or the catalog refresh. The default is the shared queue.
-    task_routes={
-        "src.tasks.run_resume_task": {"queue": settings.resume_queue},
-        "src.tasks.submit_application": {"queue": settings.apply_queue},
-    },
+    task_routes={"src.tasks.run_resume_task": {"queue": settings.resume_queue}},
 
     # Result TTL
     result_expires=86_400,         # 24 h
@@ -146,10 +143,6 @@ app.conf.update(
         "jobify-network-import-expiry-hourly": {
             "task": "src.tasks.expire_network_imports",
             "schedule": crontab(minute="50"),
-        },
-        "jobify-expire-apply-runs": {
-            "task": "src.tasks.expire_apply_runs",
-            "schedule": crontab(minute="*/5"),
         },
         "jobify-ghosted-sweep-daily": {
             "task": "src.tasks.sweep_ghosted_applications",

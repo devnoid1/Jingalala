@@ -26,7 +26,6 @@ from src.core.analytics import capture
 from src.core.auth import welcome
 from src.core.auth.supabase_auth import on_user_created
 from src.core.models.network import fold_contact_search
-from src.jobify.apply.review import eligible_board
 from src.jobify.jobs import rank_cache
 from src.jobify.jobs import service as jj
 from src.jobify.network import service as network_service
@@ -231,9 +230,7 @@ def get_job(job_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) ->
     job = db.query(Job).filter(Job.id == job_id).first()
     if not job:
         raise HTTPException(404, "Job not found")
-    card = jj.to_ui_job(job, jj.profile_for(db, user), logos=jj.logos_for(db, [job.company]))
-    card["applyReviewAvailable"] = card["match"] >= 50 and eligible_board(job)
-    return card
+    return jj.to_ui_job(job, jj.profile_for(db, user), logos=jj.logos_for(db, [job.company]))
 
 
 # --- per-user job state ----------------------------------------------------------
