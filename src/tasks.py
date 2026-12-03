@@ -25,7 +25,6 @@ from __future__ import annotations
 
 from src.core.config import settings
 from src.workers.app import ROOT, app, log
-from src.workers.apply import expire_apply_runs, submit_application
 from src.workers.applications import sweep_ghosted_applications
 from src.workers.network import expire_inactive_network_data, expire_network_imports
 from src.workers.catalog import (
@@ -54,9 +53,9 @@ from src.workers.ops import keep_api_warm
 from src.workers.resume import run_resume_task
 
 __all__ = [
-    "ROOT", "SCRAPE_QUERIES", "_scrape", "app", "backfill_catalog_niches", "catalog_queries", "catalog_refresh_done", "enrich_founders", "enrich_job_logos", "expire_apply_runs", "expire_inactive_network_data", "expire_network_imports", "keep_api_warm", "log",
+    "ROOT", "SCRAPE_QUERIES", "_scrape", "app", "backfill_catalog_niches", "catalog_queries", "catalog_refresh_done", "enrich_founders", "enrich_job_logos", "expire_inactive_network_data", "expire_network_imports", "keep_api_warm", "log",
     "refresh_job_catalog", "regenerate_tracker", "run_full_pipeline", "run_llm_pipeline", "run_resume_task",
-    "score_new_jobs", "scrape_catalog_query", "scrape_query", "send_outreach", "settings", "submit_application",
+    "score_new_jobs", "scrape_catalog_query", "scrape_query", "send_outreach", "settings",
     "sweep_ats_boards", "sweep_ghosted_applications", "sweep_hn_hiring", "sync_gmail_mailboxes",
 ]
 

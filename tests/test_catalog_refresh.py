@@ -38,7 +38,7 @@ SENDING_TASKS = {"src.tasks.send_outreach", "src.tasks.run_full_pipeline"}
 
 def test_beat_never_schedules_sending_or_the_single_user_pipeline():
     scheduled = {e["task"] for e in tasks.app.conf.beat_schedule.values()}
-    assert not scheduled & (SENDING_TASKS | {"src.tasks.submit_application"}), scheduled
+    assert not scheduled & SENDING_TASKS, scheduled
     assert "src.tasks.refresh_job_catalog" in scheduled
 
 

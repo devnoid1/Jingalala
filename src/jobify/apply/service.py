@@ -13,13 +13,7 @@ from src.api.contract import iso_utc, scoped
 from src.core.application_questions import normalize_question
 from src.core.config import settings
 from src.core.models import User
-from src.core.models.apply import (
-    ApplyAnswer,
-    ApplyConsent,
-    ApplyProfile,
-    ApplyReview,
-    ApplySettings,
-)
+from src.core.models.apply import ApplyAnswer, ApplyConsent, ApplyProfile, ApplySettings
 from src.jobify.jobs.logos import company_key
 
 from .schemas import AnswerInput, ConsentInput, ConsentKind, EeoInput, ProfileInput, SettingsInput
@@ -154,11 +148,6 @@ def save_consent(db: Session, user: User, kind: ConsentKind, payload: ConsentInp
             row.revoked_at = now
         if kind == "eeo":
             scoped(db.query(ApplyProfile), ApplyProfile, user).update({ApplyProfile.eeo_encrypted: None})
-        if kind == "auto_apply":
-            from .submission import cancel_pending
-
-            cancel_pending(db, user)
-            scoped(db.query(ApplyReview), ApplyReview, user).delete()
     db.commit()
     return next(item for item in consents(db, user) if item["kind"] == kind)
 
