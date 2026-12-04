@@ -67,7 +67,9 @@ svix==2.11.1
 # Observability (active when SENTRY_DSN is set; src/observability.py)
 sentry-sdk[fastapi,celery]==2.75.0
 posthog>=8.4.0,<9
-# PostHog Logs OTLP export (active when PostHog is configured)
-opentelemetry-api
-opentelemetry-sdk
-opentelemetry-exporter-otlp
+# PostHog Logs OTLP export (active when PostHog is configured).
+# Below 1.46: 1.46 made get_logger's version/provider keyword-only, and
+# FastAPI 0.165's request telemetry passes them by position (TypeError on every request).
+opentelemetry-api>=1.45,<1.46
+opentelemetry-sdk>=1.45,<1.46
+opentelemetry-exporter-otlp>=1.45,<1.46
