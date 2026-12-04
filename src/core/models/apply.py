@@ -75,3 +75,33 @@ class ApplyAnswer(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_used_at": None,
         }
+
+
+class ApplyDraft(Base):
+    """One employer application form, read and filled for the candidate to review before anything is sent.
+
+    ``fields`` is the JSON list of what the form asks and the value chosen for each (``forms.fields.FieldResult``
+    plus the candidate's edits). ``signature`` fingerprints the form's questions: a submission re-reads the form
+    and stops if it changed. Approval is bound to ``approved_revision`` and expires at ``expires_at``.
+    """
+
+    __tablename__ = "apply_drafts"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
+    url = Column(Text, nullable=False)
+    portal = Column(String(32), nullable=False)
+    status = Column(String(16), nullable=False, default="reading")
+    fields = Column(Text, nullable=False, default="[]")
+    signature = Column(String(64))
+    revision = Column(Integer, nullable=False, default=0)
+    approved_revision = Column(Integer)
+    approved_at = Column(DateTime)
+    expires_at = Column(DateTime)
+    submitted_at = Column(DateTime)
+    receipt = Column(Text)
+    error = Column(Text)
+    credits_charged = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -1,4 +1,4 @@
-"""Authenticated settings and answer-bank endpoints for web and mobile."""
+"""Authenticated settings, answer-bank and application-draft endpoints for web and mobile."""
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
@@ -7,8 +7,19 @@ from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.models import User
 
-from . import service
-from .schemas import AnswerInput, ConsentInput, ConsentKind, EeoInput, ProfileInput, SettingsInput
+from . import drafts, service
+from .schemas import (
+    AnswerInput,
+    ConsentInput,
+    ConsentKind,
+    DraftApproveInput,
+    DraftCreate,
+    DraftFieldsInput,
+    DraftSubmitInput,
+    EeoInput,
+    ProfileInput,
+    SettingsInput,
+)
 
 
 def no_store(response: Response) -> None:
@@ -68,3 +79,43 @@ def get_answers(page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=1
 @router.put("/answers")
 def put_answer(payload: AnswerInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
     return service.save_answer(db, user, payload)
+
+
+# ── application drafts: read -> review -> approve -> confirm send (src/jobify/apply/drafts.py) ─────────────
+
+@router.post("/drafts")
+def create_draft(payload: DraftCreate, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return drafts.create(db, user, payload.jobId)
+
+
+@router.get("/drafts")
+def list_drafts(jobId: int | None = Query(None, ge=1), user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return {"items": drafts.list_for(db, user, jobId)}
+
+
+@router.get("/drafts/{draft_id:int}")
+def get_draft(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return drafts.get(db, user, draft_id)
+
+
+@router.put("/drafts/{draft_id:int}/fields")
+def put_draft_fields(draft_id: int, payload: DraftFieldsInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    values = [v.model_dump() for v in payload.values]
+    return drafts.update_fields(db, user, draft_id, payload.revision, values)
+
+
+@router.post("/drafts/{draft_id:int}/approve")
+def approve_draft(draft_id: int, payload: DraftApproveInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return drafts.approve(db, user, draft_id, payload.revision)
+
+
+@router.post("/drafts/{draft_id:int}/submit")
+def submit_draft(draft_id: int, payload: DraftSubmitInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    """Sends nothing itself: charges the credits and queues the one send of the approved revision."""
+    return drafts.request_submit(db, user, draft_id, payload.revision, payload.confirm)
+
+
+@router.delete("/drafts/{draft_id:int}", status_code=204)
+def delete_draft(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
+    drafts.cancel(db, user, draft_id)
+    return Response(status_code=204)

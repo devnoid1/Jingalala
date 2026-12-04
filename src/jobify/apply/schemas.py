@@ -99,3 +99,26 @@ class AnswerInput(ApplyInput):
         if "\x00" in value:
             raise ValueError("Remove NUL characters from the answer")
         return value
+
+
+class DraftCreate(ApplyInput):
+    jobId: int = Field(ge=1)
+
+
+class FieldValue(ApplyInput):
+    index: int = Field(ge=0, le=500)
+    value: str | None = Field(default=None, max_length=4000)
+
+
+class DraftFieldsInput(ApplyInput):
+    revision: int = Field(ge=0)
+    values: list[FieldValue] = Field(min_length=1, max_length=200)
+
+
+class DraftApproveInput(ApplyInput):
+    revision: int = Field(ge=0)
+
+
+class DraftSubmitInput(ApplyInput):
+    revision: int = Field(ge=0)
+    confirm: bool = Field(strict=True)

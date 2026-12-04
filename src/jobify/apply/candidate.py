@@ -1,0 +1,137 @@
+"""Build the form filler's ``Candidate`` from what the user saved, and their resume as a PDF file.
+
+Every value comes from the user's own records (CLAUDE.md section 1: nothing invented):
+
+- the Apply profile (``ApplyProfile.data``: phone, address, work authorisation, sponsorship, notice,
+  salary, relocation, start date), which wins where it overlaps;
+- the Resume profile (``ResumeProfile.data``: name, contact lines, current role, links);
+- the account email, unless it is a sign-in placeholder (never shown, mailed or typed into a form);
+- answers the user approved in the answer bank.
+
+The resume PDF is made from the Resume profile with reportlab in a temp file the caller deletes.
+The original upload is never kept (resume intake stores only the structured profile).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+from datetime import date
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from src.api.contract import scoped
+from src.core.auth.supabase_auth import is_placeholder_email
+from src.core.models import ResumeProfile, User
+from src.core.models.apply import ApplyAnswer, ApplyProfile
+
+from .forms.mapping import Candidate
+
+
+def _loads(raw: str | None) -> dict:
+    try:
+        data = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def resume_data(db: Session, user: User) -> dict:
+    row = db.query(ResumeProfile).filter(ResumeProfile.user_id == user.id).one_or_none()
+    return _loads(row.data if row else None)
+
+
+def _link(value: str, host: str) -> str:
+    return value if host in (value or "").lower() else ""
+
+
+def build(db: Session, user: User, resume_path: str = "") -> Candidate:
+    apply = _loads(scoped(db.query(ApplyProfile.data), ApplyProfile, user).scalar())
+    resume = resume_data(db, user)
+    basics = resume.get("basics") or {}
+    current = next((e for e in resume.get("experience") or [] if isinstance(e, dict) and e.get("current")), {})
+    first, _, last = str(basics.get("name") or "").strip().partition(" ")
+    website = str(basics.get("website") or "")
+    email = str(basics.get("email") or "") or (user.email or "")
+    if is_placeholder_email(email):
+        email = ""
+    start = apply.get("start_date")
+    answers = {
+        a.question_text: a.answer_text
+        for a in scoped(db.query(ApplyAnswer), ApplyAnswer, user).filter(ApplyAnswer.approved.is_(True))
+    }
+    return Candidate(
+        first_name=first, last_name=last.strip(), email=email,
+        phone=str(apply.get("phone") or basics.get("phone") or ""),
+        location=str(apply.get("address") or ", ".join(p for p in (basics.get("city"), basics.get("country")) if p)),
+        linkedin=_link(str(basics.get("linkedin") or ""), "linkedin."),
+        github=_link(website, "github.com"),
+        website="" if _link(website, "github.com") else website,
+        current_company=str(current.get("company") or ""), current_title=str(current.get("role") or ""),
+        work_auth=str(apply.get("work_auth") or ""),
+        sponsorship=apply.get("sponsorship"), relocate=apply.get("relocate"),
+        notice_days=apply.get("notice_days"), salary=str(apply.get("salary") or ""),
+        start_date=date.fromisoformat(start) if start else None,
+        resume_path=resume_path, answers=answers,
+    )
+
+
+def _safe(text) -> str:
+    """Plain text for reportlab's mini-markup (it reads <b>, & and friends)."""
+    return (str(text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def _story(resume: dict, styles) -> list:
+    from reportlab.platypus import Paragraph, Spacer
+
+    basics = resume.get("basics") or {}
+    h, body, small = styles["Heading1"], styles["BodyText"], styles["Heading3"]
+    out = [Paragraph(_safe(basics.get("name")), h)]
+    contact = " | ".join(_safe(basics.get(k)) for k in ("email", "phone", "city", "linkedin", "website") if basics.get(k))
+    if contact:
+        out.append(Paragraph(contact, body))
+    if basics.get("summary"):
+        out += [Spacer(1, 6), Paragraph(_safe(basics["summary"]), body)]
+
+    def section(title: str, items: list[tuple[str, str, list[str]]]) -> None:
+        if not items:
+            return
+        out.extend([Spacer(1, 8), Paragraph(title, styles["Heading2"])])
+        for head, when, bullets in items:
+            out.append(Paragraph(f"<b>{_safe(head)}</b>" + (f"  {_safe(when)}" if when else ""), small))
+            out.extend(Paragraph(f"• {_safe(b)}", body) for b in bullets if str(b).strip())
+
+    def dates(e: dict) -> str:
+        end = "Present" if e.get("current") else e.get("end") or ""
+        return " – ".join(p for p in (e.get("start") or "", end) if p)
+
+    section("Experience", [(" — ".join(p for p in (e.get("role"), e.get("company")) if p), dates(e), e.get("bullets") or [])
+                           for e in resume.get("experience") or [] if isinstance(e, dict)])
+    section("Projects", [(e.get("name") or "", dates(e), e.get("bullets") or [])
+                         for e in resume.get("projects") or [] if isinstance(e, dict)])
+    section("Education", [(", ".join(p for p in (e.get("degree"), e.get("school")) if p), dates(e),
+                           [e["notes"]] if e.get("notes") else [])
+                          for e in resume.get("education") or [] if isinstance(e, dict)])
+    skills = [s.get("name") for s in resume.get("skills") or [] if isinstance(s, dict) and s.get("name")]
+    if skills:
+        out.extend([Spacer(1, 8), Paragraph("Skills", styles["Heading2"]), Paragraph(_safe(", ".join(skills)), body)])
+    return out
+
+
+def resume_pdf(resume: dict, folder: str | None = None) -> str:
+    """Write the Resume profile as a one-column PDF; return its path ("" when there is nothing to write)."""
+    basics = resume.get("basics") or {}
+    if not str(basics.get("name") or "").strip() or not (resume.get("experience") or resume.get("projects")):
+        return ""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import SimpleDocTemplate
+
+    stem = re.sub(r"[^A-Za-z0-9]+", "_", str(basics["name"])).strip("_") or "Resume"
+    path = Path(folder or tempfile.mkdtemp(prefix="jg-apply-")) / f"{stem}_Resume.pdf"
+    doc = SimpleDocTemplate(str(path), pagesize=A4, title=f"{basics['name']} resume",
+                            leftMargin=48, rightMargin=48, topMargin=40, bottomMargin=40)
+    doc.build(_story(resume, getSampleStyleSheet()))
+    return str(path)
