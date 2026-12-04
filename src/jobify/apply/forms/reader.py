@@ -5,6 +5,10 @@ can find it again, and returns its label, kind, required flag and options. Label
 order: ``<label for>``, a wrapping ``<label>``, ``aria-labelledby``, ``aria-label``, the group's
 ``<legend>``, the nearest preceding label-like element in the field's container, the placeholder,
 then the control's name. A trailing ``*`` (Lever: ``✱``) marks the field required and is removed.
+
+Dropdowns drawn as a button that opens a list (``aria-haspopup="listbox"``, Workday's every select)
+are kind ``listbox``; their options exist only once opened, so ``listbox_options`` opens each one,
+reads ``[role=option]`` and closes it again (a click, never a write).
 """
 
 from .fields import FormField
@@ -92,6 +96,16 @@ READ_SCRIPT = r"""
     }
     out.push({ ref, label, kind, required, options, name: el.name || "" });
   }
+  for (const el of root.querySelectorAll('button[aria-haspopup="listbox"]')) {
+    if (el.disabled || !visible(el)) continue;
+    const ref = "f" + (n++);
+    el.setAttribute("data-jg-ref", ref);
+    const box = el.closest("[data-automation-id^='formField-'], .field, fieldset") || el.parentElement;
+    const lab = box && box.querySelector("label, legend");
+    const label = ownLabel(el) || textOf(lab) || groupLabel(el);
+    const required = el.getAttribute("aria-required") === "true" || /[*✱]\s*$/.test(label);
+    out.push({ ref, label, kind: "listbox", required, options: [], name: el.name || "" });
+  }
   for (const f of out) {
     if (/[*✱]\s*$/.test(f.label)) { f.required = true; f.label = clean(f.label.replace(/[*✱]\s*$/, "")); }
     // a single checkbox's own text is its label (e.g. "I agree to the privacy notice")
@@ -107,3 +121,23 @@ def parse(raw: list[dict]) -> list[FormField]:
                       required=bool(r.get("required")), options=list(r.get("options") or []),
                       name=r.get("name") or "")
             for r in raw]
+
+
+PLACEHOLDER_OPTION = ("select one", "select", "choose one", "please select", "--")
+
+
+def listbox_options(page, fields: list[FormField]) -> None:
+    """Fill in the options of every ``listbox`` field by opening it and reading the list."""
+    for f in fields:
+        if f.kind != "listbox":
+            continue
+        button = page.locator(f'[data-jg-ref="{f.ref}"]').first
+        try:
+            button.click(timeout=3000)
+            page.locator("[role=listbox] [role=option], [role=option]").first.wait_for(timeout=3000)
+            texts = [t.strip() for t in page.locator("[role=listbox] [role=option], [role=option]").all_inner_texts()]
+            f.options = [t for t in dict.fromkeys(texts) if t and t.lower() not in PLACEHOLDER_OPTION]
+        except Exception:                             # no list appeared: the filler will ask
+            f.options = []
+        finally:
+            page.keyboard.press("Escape")

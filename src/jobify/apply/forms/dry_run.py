@@ -14,11 +14,11 @@ import os
 import re
 from pathlib import Path
 
-from . import portals
+from . import portals, workday
 from .answers import AnswerMatcher
 from .fields import FieldResult, FormField, Report, signature
 from .mapping import Candidate, choose, match_option
-from .reader import READ_SCRIPT, parse
+from .reader import READ_SCRIPT, listbox_options, parse
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -27,7 +27,7 @@ LOCK_SCRIPT = r"""
   document.addEventListener("submit", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
   for (const b of document.querySelectorAll("button, input[type=submit], input[type=button]")) {
     const t = (b.innerText || b.value || "").trim();
-    if (b.type === "submit" || /\b(submit|apply|send application)\b/i.test(t)) b.disabled = true;
+    if (b.type === "submit" || /\b(submit|apply|send application|save and continue|continue)\b/i.test(t)) b.disabled = true;
   }
   return true;
 }
@@ -42,6 +42,7 @@ READ_BACK = r"""
     return els.filter((e) => e.checked).map((e) => e.getAttribute("data-jg-opt")).join(",");
   }
   if (el.tagName === "SELECT") return el.selectedOptions.length ? el.selectedOptions[0].textContent.trim() : "";
+  if (el.getAttribute("aria-haspopup") === "listbox") return (el.innerText || "").trim();
   if (el.type === "file") return el.files && el.files.length ? el.files[0].name : "";
   return el.value;
 }
@@ -62,24 +63,48 @@ def _fill_one(page, f: FormField, value: str) -> str:
     elif f.kind == "file":
         loc.set_input_files(value, timeout=5000)
         return value if page.evaluate(READ_BACK, f.ref) == Path(value).name else ""
+    elif f.kind == "listbox":
+        return _pick_listbox(page, loc, f, value)
     elif f.kind == "combobox":
-        loc.click(timeout=5000)
-        loc.fill(value, timeout=5000)
-        options = page.locator("[role=option]")
-        try:
-            options.first.wait_for(timeout=3000)
-        except Exception:                             # no list appeared
-            page.keyboard.press("Escape")
-            return ""
-        texts = [t.strip() for t in options.all_inner_texts()]
-        pick = match_option(value, texts)
-        if pick is None:
-            page.keyboard.press("Escape")
-            return ""
-        options.nth(texts.index(pick)).click(timeout=5000)
-        return value
+        return _pick_combobox(page, loc, value)
     else:
         loc.fill(value, timeout=5000)
+    return page.evaluate(READ_BACK, f.ref) or ""
+
+
+def _pick_combobox(page, box, value: str) -> str:
+    """Type into a search box and click the one suggestion that means ``value``."""
+    box.click(timeout=5000)
+    box.fill(value, timeout=5000)
+    options = page.locator("[role=option]")
+    try:
+        options.first.wait_for(timeout=3000)
+    except Exception:                                 # no list appeared
+        page.keyboard.press("Escape")
+        return ""
+    texts = [t.strip() for t in options.all_inner_texts()]
+    pick = match_option(value, texts)
+    if pick is None:
+        page.keyboard.press("Escape")
+        return ""
+    options.nth(texts.index(pick)).click(timeout=5000)
+    return value
+
+
+def _pick_listbox(page, button, f: FormField, value: str) -> str:
+    """Open a button dropdown and click the option whose text is ``value``; return what the button shows."""
+    button.click(timeout=5000)
+    options = page.locator("[role=listbox] [role=option], [role=option]")
+    try:
+        options.first.wait_for(timeout=3000)
+    except Exception:                                 # no list appeared
+        page.keyboard.press("Escape")
+        return ""
+    texts = [t.strip() for t in options.all_inner_texts()]
+    if value not in texts:
+        page.keyboard.press("Escape")
+        return ""
+    options.nth(texts.index(value)).click(timeout=5000)
     return page.evaluate(READ_BACK, f.ref) or ""
 
 
@@ -122,12 +147,14 @@ def _start_browser():
 
 
 def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
-        timeout_ms: int = 30000, browser=None, matcher: AnswerMatcher | None = None) -> Report:
+        timeout_ms: int = 30000, browser=None, matcher: AnswerMatcher | None = None,
+        portal: str | None = None) -> Report:
     """Dry-run one posting. ``browser`` lets a batch reuse one Chromium; otherwise one is started.
 
     ``matcher`` reuses saved answers for reworded questions; without one, only exact wording counts.
+    ``portal`` overrides URL detection (tests serve portal-shaped pages from localhost).
     """
-    portal = portals.detect(url)
+    portal = portal or portals.detect(url)
     report = Report(url=url, portal=portal, ok=False)
     own = None
     if browser is None:
@@ -148,7 +175,13 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
         with contextlib.suppress(Exception):          # busy pages never go idle
             page.wait_for_load_state("networkidle", timeout=10000)
+        if portal == "workday":
+            stage = workday.open_form(page)
+            if stage != "wizard":
+                report.error = workday.STOP_REASON.get(stage, workday.STOP_REASON["unknown"])
+                return report
         fields = parse(page.evaluate(READ_SCRIPT, portals.FORM_ROOT.get(portal or "", "form")))
+        listbox_options(page, fields)
         if not fields:
             report.error = "no form fields found on the page"
             return report

@@ -64,7 +64,7 @@ def _yes_no(value: bool | None) -> str | None:
 # (pattern on the normalised label, how to read the value). The first match wins, so the
 # specific patterns come before the general ones ("first name" before "name").
 RULES: list[tuple[str, str]] = [
-    (r"\b(first|given|preferred first) name\b|^first$", "first_name"),
+    (r"\b(first|given|preferred first) names?\b|^first$", "first_name"),
     (r"\b(last|family|sur) ?name\b|^last$", "last_name"),
     (r"^(full |legal |your )?name$|^name first and last|^full legal name", "full_name"),
     (r"\be ?mail\b", "email"),
@@ -176,7 +176,7 @@ def _fit(f: FormField, pick: Fill) -> Fill:
         if source == "profile:resume":
             return pick
         return Fill(None, source, "only the resume file is attached in a dry run")
-    is_choice = f.kind in ("select", "radio", "combobox") or (f.kind == "checkbox" and len(f.options) > 1)
+    is_choice = f.kind in ("select", "radio", "combobox", "listbox") or (f.kind == "checkbox" and len(f.options) > 1)
     if is_choice and not (f.kind == "combobox" and not f.options):   # combobox options appear on typing
         opt = match_option(value, f.options)
         if opt is None:

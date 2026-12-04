@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 Kind = Literal["text", "email", "tel", "url", "number", "date", "textarea", "select",
-               "combobox", "radio", "checkbox", "file", "unknown"]
+               "combobox", "listbox", "radio", "checkbox", "file", "unknown"]
 Status = Literal["filled", "ask", "skipped", "failed", "unsupported"]
 
 

@@ -6,8 +6,12 @@ from urllib.parse import urlparse
 GREENHOUSE_HOSTS = ("boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io")
 
 
+WORKDAY_SUFFIXES = (".myworkdayjobs.com", ".myworkdaysite.com")
+SUBMITTABLE = ("greenhouse", "lever", "ashby")     # portals a draft can be sent on today (Workday: reading only)
+
+
 def detect(url: str) -> str | None:
-    """'greenhouse' | 'lever' | 'ashby' | None for a public posting URL."""
+    """'greenhouse' | 'lever' | 'ashby' | 'workday' | None for a public posting URL."""
     try:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:
@@ -18,6 +22,8 @@ def detect(url: str) -> str | None:
         return "lever"
     if host == "jobs.ashbyhq.com":
         return "ashby"
+    if host.endswith(WORKDAY_SUFFIXES):
+        return "workday"
     return None
 
 
@@ -29,6 +35,8 @@ def form_url(url: str) -> str:
         return base + "/apply"
     if portal == "ashby" and not base.endswith("/application"):
         return base + "/application"
+    if portal == "workday" and "/apply" not in base:
+        return base + "/apply/applyManually"     # skips the "Autofill with resume" choice
     return url
 
 
@@ -37,6 +45,7 @@ FORM_ROOT = {
     "greenhouse": "form#application-form, form#application_form, #application form, form",
     "lever": "form#application-form, form.application-form, form",
     "ashby": "form, [class*='application-form'], main",
+    "workday": "[data-automation-id='applyFlowPage'], main, body",
 }
 
 
