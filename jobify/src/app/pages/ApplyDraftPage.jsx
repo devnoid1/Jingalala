@@ -18,11 +18,11 @@ const SAFE_URL = /^https:\/\//i;
 const INPUT_TYPES = { email: "email", tel: "tel", url: "url", number: "number", date: "date" };
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
-function FieldInput({ field, value, onChange, disabled }) {
+function FieldInput({ field, value, onChange, disabled, resumeUsing }) {
   const id = `f-${field.index}`;
   if (field.kind === "file") {
     return field.value
-      ? <p className="flex items-center gap-2 text-small"><FileText className="w-4 h-4 text-ink-2" aria-hidden="true" />Your resume, made from your Resume profile</p>
+      ? <p className="flex items-center gap-2 text-small"><FileText className="w-4 h-4 text-ink-2" aria-hidden="true" />{resumeUsing === "tailored" ? "The resume you made for this job" : "Your resume, made from your Resume profile"}</p>
       : <p className="text-small text-danger-deep">No resume yet. Add your experience on the <Link className="underline" to="/app/resume">Resume page</Link>, then start again.</p>;
   }
   if (field.kind === "unknown") return <p className="text-small text-muted">Jingalala can’t fill this kind of question yet.</p>;
@@ -52,7 +52,7 @@ function FieldInput({ field, value, onChange, disabled }) {
     onChange={(e) => onChange(e.target.value)} />;
 }
 
-function FieldCard({ field, value, onChange, disabled }) {
+function FieldCard({ field, value, onChange, disabled, resumeUsing }) {
   const missing = needsAnswer({ ...field, value });
   const note = value ? sourceLabel(field) : field.reason;
   return (
@@ -64,17 +64,40 @@ function FieldCard({ field, value, onChange, disabled }) {
         {missing && <Badge tone="warning">Needs your answer</Badge>}
         {!missing && field.guessed && !field.edited && <Badge tone="info">Check this</Badge>}
       </div>
-      <div className="mt-2"><FieldInput field={field} value={value} onChange={onChange} disabled={disabled || !field.editable} /></div>
+      <div className="mt-2"><FieldInput field={field} value={value} onChange={onChange} disabled={disabled || !field.editable} resumeUsing={resumeUsing} /></div>
       {note && <p className="mt-1.5 text-caption text-muted">{note}</p>}
     </div>
   );
 }
 
+/** The final page Jingalala saw after pressing submit, loaded with the session token (never a public URL). */
+function ProofShot({ draft }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    if (!draft.hasProof) return undefined;
+    let url = "";
+    let active = true;
+    applyService.draftProof(draft.id)
+      .then((blob) => { if (active) { url = URL.createObjectURL(blob); setSrc(url); } })
+      .catch(() => {});
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [draft.id, draft.hasProof]);
+  if (!src) return null;
+  return (
+    <figure className="rounded-xl border border-line bg-white p-3">
+      <img src={src} alt={`The page ${draft.company || "the employer"} showed after Jingalala pressed submit`} className="w-full rounded-lg border border-line" />
+      <figcaption className="mt-2 text-caption text-muted">The page we saw right after pressing submit, kept as your record.</figcaption>
+    </figure>
+  );
+}
+
 function Outcome({ draft }) {
   const company = draft.company || "the employer";
+  const email = draft.receipt?.email;
   if (draft.status === "submitted") return (
     <Notice tone="success" className="rounded-xl text-left">
-      Sent to {company} on {when(draft.submittedAt)}.{draft.receipt?.text && <> Their page said: “{draft.receipt.text}”</>}{" "}
+      Sent to {company} on {when(draft.submittedAt)}.{draft.receipt?.text && <> Their page said: “{draft.receipt.text}”</>}
+      {email && <> {company} confirmed it by email: “{email.subject}”.</>}{" "}
       It’s on your <Link className="underline" to="/app/applications">Applications</Link> board.
     </Notice>
   );
@@ -86,10 +109,46 @@ function Outcome({ draft }) {
   );
   if (draft.status === "failed") return (
     <Notice tone="danger" className="rounded-xl text-left">
-      Nothing was sent. {draft.error}{draft.creditsCharged ? "" : " You weren’t charged."}
+      {draft.portal === "workday" ? "Your application wasn’t submitted." : "Nothing was sent."} {draft.error}{draft.creditsCharged ? "" : " You weren’t charged."}
+    </Notice>
+  );
+  if (draft.status === "review" && draft.portal === "workday" && draft.error) return (
+    <Notice tone="warning" className="rounded-xl text-left">
+      {company}’s Workday form asked something we have no answer for, so we stopped before saving that page. Your credits are back.
+      Answer the questions below, approve, and send again.
     </Notice>
   );
   return null;
+}
+
+/* Which resume goes with the form: the one made for this job on the Resume page (default when there is one) or the
+   original. Changing it is an edit, so it means approving again. */
+function ResumeChoice({ draft, disabled, onChoose }) {
+  const r = draft.resume;
+  if (!r) return null;
+  if (!r.tailoredAvailable) {
+    return (
+      <div className="rounded-xl border border-line bg-white p-4 text-small">
+        <p className="font-medium">Resume to send</p>
+        <p className="mt-1 text-muted">Your resume, made from your Resume profile.
+          {draft.jobId && <> To send one written for this job, make it on the <Link className="underline" to={`/app/resume/${draft.jobId}`}>Resume page</Link> first.</>}</p>
+      </div>
+    );
+  }
+  return (
+    <fieldset className="rounded-xl border border-line bg-white p-4 text-small">
+      <legend className="px-1 font-medium">Resume to send</legend>
+      {[["tailored", "The resume you made for this job", "Its latest version on the Resume page is the one sent."],
+        ["profile", "Your original resume", "Made from your Resume profile, without this job’s changes."]].map(([value, label, hint]) => (
+        <label key={value} className="mt-2 flex items-start gap-2 max-md:min-h-11">
+          <input type="radio" name="resume-choice" className="mt-1 h-4 w-4 accent-brand" disabled={disabled}
+            checked={r.choice === value} onChange={() => onChoose(value)} />
+          <span><span className="font-medium">{label}</span><span className="block text-muted">{hint}</span></span>
+        </label>
+      ))}
+      {draft.jobId && <Link className="mt-2 inline-block underline" to={`/app/resume/${draft.jobId}`}>See it on the Resume page</Link>}
+    </fieldset>
+  );
 }
 
 export default function ApplyDraftPage() {
@@ -154,6 +213,13 @@ export default function ApplyDraftPage() {
     toast("Answers approved. Send when you’re ready.");
   }, "Couldn’t approve. Try again.");
 
+  const chooseResume = (choice) => run(async () => {
+    let d = draft;
+    if (pending.length) d = await applyService.saveDraftFields(d.id, d.revision, pending);
+    setEdits({});
+    setDraft(await applyService.setDraftResume(d.id, d.revision, choice));
+  }, "Couldn’t change the resume. Try again.");
+
   const send = () => run(async () => {
     setConfirming(false);
     setDraft(await applyService.sendDraft(draft.id, draft.revision));
@@ -191,11 +257,14 @@ export default function ApplyDraftPage() {
         <div>
           <h2 className="font-display text-lead">{draft.title || "Application"}{draft.company && <span className="text-muted"> at {draft.company}</span>}</h2>
           <p className="mt-1 text-small text-muted">
-            {PORTAL_NAME[draft.portal] || "Employer"} form. Nothing is sent until you approve the answers and confirm.
+            {draft.portal === "workday"
+              ? "Workday form. You approved this application once: Jingalala fills every page and submits, and stops to ask only when a question has no answer."
+              : `${PORTAL_NAME[draft.portal] || "Employer"} form. Nothing is sent until you approve the answers and confirm.`}
           </p>
         </div>
 
         <Outcome draft={draft} />
+        {["submitted", "unverified"].includes(draft.status) && <ProofShot draft={draft} />}
 
         {draft.status === "reading" && (
           <div className="rounded-xl border border-line bg-white p-5" aria-busy="true">
@@ -204,7 +273,11 @@ export default function ApplyDraftPage() {
           </div>
         )}
         {["submitting", "sending"].includes(draft.status) && (
-          <Notice tone="info" className="rounded-xl text-left">Sending your approved answers to {company}. This page updates by itself.</Notice>
+          <Notice tone="info" className="rounded-xl text-left">
+            {draft.portal === "workday"
+              ? `Your application to ${company} is being submitted: signing in to Workday, filling every page and submitting. This can take a few minutes, and we’ll email you when it’s done. This page updates by itself.`
+              : `Sending your approved answers to ${company}. This page updates by itself.`}
+          </Notice>
         )}
 
         {editable && (
@@ -212,9 +285,10 @@ export default function ApplyDraftPage() {
             {missing.length > 0
               ? <Notice tone="warning" className="rounded-xl text-left">{missing.length === 1 ? "One question needs" : `${missing.length} questions need`} your answer before you can approve.</Notice>
               : draft.status === "approved" && pending.length === 0 && <Notice tone="success" className="rounded-xl text-left">Approved. Valid until {when(draft.expiresAt)}. Editing an answer means approving again.</Notice>}
+            <ResumeChoice draft={draft} disabled={busy} onChoose={chooseResume} />
             <div className="space-y-3">
               {fields.map((f) => (
-                <FieldCard key={f.index} field={f} value={valueOf(f)} disabled={busy}
+                <FieldCard key={f.index} field={f} value={valueOf(f)} disabled={busy} resumeUsing={draft.resume?.using}
                   onChange={(v) => setEdits((old) => ({ ...old, [f.index]: v }))} />
               ))}
             </div>
@@ -239,7 +313,9 @@ export default function ApplyDraftPage() {
       <Dialog open={confirming} onClose={() => setConfirming(false)} title={`Send to ${company}?`} width={440}
         footer={<><Button variant="outline" onClick={() => setConfirming(false)}>Not yet</Button><Button disabled={busy} onClick={send}>Send now</Button></>}>
         <div className="space-y-2 text-ui text-ink-2">
-          <p>Jingalala will open {company}’s form, fill in the answers you approved and press submit once.</p>
+          <p>{draft.portal === "workday"
+            ? `Jingalala will sign in to ${company}’s Workday site, fill every page with your profile and the answers you approved, and press submit once.`
+            : `Jingalala will open ${company}’s form, fill in the answers you approved and press submit once.`}</p>
           <p>This uses {draft.cost} credits. If the form changed, or we can’t confirm it arrived, nothing more happens and the credits come back.</p>
         </div>
       </Dialog>

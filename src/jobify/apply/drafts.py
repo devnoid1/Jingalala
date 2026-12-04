@@ -19,6 +19,13 @@ Rules this module enforces (CLAUDE.md section 1: never apply without explicit ap
   ``submitting`` becomes ``unverified`` and is never re-sent.
 - Approved edits to free-text questions go to the answer bank as approved answers, so the next form
   that asks the same question is filled from them.
+
+Workday (``start_workday``, owner's decision 2026-12-04) has no field review: the candidate confirms the
+job once, which charges the credits and queues the send at once (``submitting``). The worker creates or
+signs in to the portal account, fills every page and submits. When a page asks something the candidate's
+data doesn't answer, the run stops before saving that page with ``needs``: the draft goes to ``review``
+holding that page's questions, the credits are restored, and after answering and approving the candidate
+sends again with ``request_submit``.
 """
 
 from __future__ import annotations
@@ -28,7 +35,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from src.api.contract import iso_utc, scoped
 from src.core.application_questions import normalize_question
@@ -38,7 +45,7 @@ from src.core.models.apply import ApplyAnswer, ApplyDraft
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import service
+from . import accounts, candidate, links, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 
@@ -79,13 +86,13 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
     receipt = json.loads(d.receipt) if d.receipt else None
     return {
         "id": d.id, "jobId": d.job_id, "url": d.url, "portal": d.portal, "status": d.status,
-        "company": job.company if job else None, "title": job.title if job else None,
+        "company": (job.company if job else None) or d.company, "title": (job.title if job else None) or d.title,
         "revision": d.revision, "approvedRevision": d.approved_revision,
         "approvedAt": iso_utc(d.approved_at), "expiresAt": iso_utc(d.expires_at),
         "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
-        "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"],
+        "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"], "hasProof": proof.has_proof(d),
         "createdAt": iso_utc(d.created_at), "updatedAt": iso_utc(d.updated_at),
-        "missing": missing_required(fields),
+        "missing": missing_required(fields), "resume": _resume_ui(d),
         "fields": [
             {
                 "index": i, "label": f.get("label", ""), "kind": f.get("kind", "text"), "required": bool(f.get("required")),
@@ -97,6 +104,14 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
             for i, f in enumerate(fields)
         ],
     }
+
+
+def _resume_ui(d: ApplyDraft) -> dict:
+    """Which resume will be sent: the one made for this job when there is one, unless the candidate chose the original."""
+    db = object_session(d)
+    available = bool(db is not None and candidate.tailored_units(db, d.user_id, d.job_id))
+    choice = "profile" if d.resume_choice == "profile" else "tailored"
+    return {"choice": choice, "tailoredAvailable": available, "using": "tailored" if available and choice == "tailored" else "profile"}
 
 
 def _job(db: Session, d: ApplyDraft) -> Job | None:
@@ -137,34 +152,100 @@ def list_for(db: Session, user: User, job_id: int | None = None) -> list[dict]:
 
 # ── create ───────────────────────────────────────────────────────────────────────────────────────────────
 
-def create(db: Session, user: User, job_id: int) -> dict:
+def _target(db: Session, job_id: int | None, url: str | None) -> tuple[Job | None, str, str | None, str | None]:
+    """(catalog job, posting URL, company, title) for a catalog job id or a pasted link (never both)."""
+    if (job_id is None) == (url is None):
+        raise _err(422, "BAD_REQUEST", "Send either a job from the list or a job link.")
+    if job_id is not None:
+        job = db.get(Job, job_id)
+        if job is None:
+            raise _err(404, "NOT_FOUND", "Job not found")
+        return job, job.url or "", job.company, job.title
+    clean = portals.clean_link(url or "")
+    if clean is None:
+        raise links.bad_link()
+    job = links.catalog_job(db, clean)
+    if job is not None:
+        return job, job.url or clean, job.company, job.title
+    return None, clean, portals.employer_hint(clean) or None, None
+
+
+def _same_job(q, job: Job | None, url: str):
+    return q.filter(ApplyDraft.job_id == job.id) if job is not None else q.filter(ApplyDraft.url == url)
+
+
+def create(db: Session, user: User, job_id: int | None = None, url: str | None = None) -> dict:
     if not settings.apply_browser_enabled:
         raise _err(503, "APPLY_UNAVAILABLE", "Applying from Jingalala isn't switched on yet.")
-    job = db.get(Job, job_id)
-    if job is None:
-        raise _err(404, "NOT_FOUND", "Job not found")
-    portal = portals.detect(job.url or "")
+    job, url, company, title = _target(db, job_id, url)
+    portal = portals.detect(url)
     if portal not in portals.SUBMITTABLE:
         raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
     service.lock_user(db, user)
     if not service.has_consent(db, user, "auto_apply"):
         raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to submit applications you approve, in Apply settings.")
-    mine = scoped(db.query(ApplyDraft), ApplyDraft, user)
-    if mine.filter(ApplyDraft.job_id == job_id, ApplyDraft.status == "submitted").first():
+    mine = _same_job(scoped(db.query(ApplyDraft), ApplyDraft, user), job, url)
+    if mine.filter(ApplyDraft.status == "submitted").first():
         raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
-    existing = mine.filter(ApplyDraft.job_id == job_id, ApplyDraft.status.in_(ACTIVE)).first()
+    existing = mine.filter(ApplyDraft.status.in_(ACTIVE)).first()
     if existing is not None:
         db.commit()
         return to_ui(existing, job)
-    if mine.filter(ApplyDraft.status == "reading").count() >= MAX_READING:
+    if scoped(db.query(ApplyDraft), ApplyDraft, user).filter(ApplyDraft.status == "reading").count() >= MAX_READING:
         raise _err(429, "TOO_MANY", "Wait for the forms being read to finish first.")
-    d = ApplyDraft(user_id=user.id, job_id=job_id, url=job.url, portal=portal, status="reading")
+    d = ApplyDraft(user_id=user.id, job_id=job.id if job else None, url=url, portal=portal, status="reading",
+                   company=(company or "")[:255] or None, title=(title or "")[:255] or None)
     db.add(d)
     db.commit()
     if not task_dispatch.send("src.tasks.prepare_apply_draft", args=[d.id]):
         db.delete(d)
         db.commit()
         raise _err(503, "BUSY", "Couldn't start reading the form. Try again in a minute.")
+    return to_ui(d, job)
+
+
+def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, url: str | None = None) -> dict:
+    """The candidate's one approval for a Workday job: charge, then queue the whole application."""
+    if confirm is not True:
+        raise _err(422, "CONFIRM_REQUIRED", "Confirm that you want this application sent.")
+    if not settings.apply_browser_enabled:
+        raise _err(503, "APPLY_UNAVAILABLE", "Applying from Jingalala isn't switched on yet.")
+    job, url, company, title = _target(db, job_id, url)
+    portal = portals.detect(url)
+    if portal not in portals.ONE_TAP or not url.lower().startswith("https://"):
+        raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
+    for kind in ("auto_apply", "portal_accounts"):
+        if not service.has_consent(db, user, kind):
+            raise _err(409, "CONSENT_REQUIRED",
+                       "Allow Jingalala to submit applications you approve and to create employer logins, in Apply settings.")
+    accounts.get_or_create(db, user, portal, url)              # 503 when there is no inbox or vault; commits
+    service.lock_user(db, user)
+    mine = _same_job(scoped(db.query(ApplyDraft), ApplyDraft, user), job, url)
+    if mine.filter(ApplyDraft.status == "submitted").first():
+        raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
+    existing = mine.filter(ApplyDraft.status.in_(ACTIVE)).first()
+    if existing is not None:                                    # being sent, or waiting for an answer
+        db.commit()
+        return to_ui(existing, job)
+    now, cost = datetime.utcnow(), CREDIT_COSTS["auto_apply"]
+    d = ApplyDraft(user_id=user.id, job_id=job.id if job else None, url=url, portal=portal, status="submitting", fields="[]",
+                   company=(company or "")[:255] or None, title=(title or "")[:255] or None,
+                   revision=1, approved_revision=1, approved_at=now,
+                   expires_at=now + timedelta(hours=settings.apply_approval_hours), credits_charged=cost)
+    db.add(d)
+    db.flush()
+    try:   # one commit: the draft and the charge land together, under the user lock
+        deduct_credits(db, user.id, cost, action="auto_apply", reference_id=f"apply_draft:{d.id}")   # 402 when short
+    except HTTPException:
+        db.rollback()
+        raise
+    if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]):
+        draft_id = d.id
+        db.delete(d)
+        db.commit()
+        add_credits(db, user.id, cost, action="auto_apply_refund", reference_id=f"apply_draft:{draft_id}",
+                    notes="could not queue the send")
+        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
     return to_ui(d, job)
 
 
@@ -216,6 +297,23 @@ def update_fields(db: Session, user: User, draft_id: int, revision: int, values:
     d.fields = json.dumps(fields)
     d.revision += 1
     _clear_approval(d)
+    db.commit()
+    return to_ui(d, _job(db, d))
+
+
+def set_resume(db: Session, user: User, draft_id: int, revision: int, choice: str) -> dict:
+    """Send the resume made for this job, or the original. Like any edit, it voids the approval."""
+    service.lock_user(db, user)
+    d = _owned(db, user, draft_id, lock=True)
+    if d.status not in ("review", "approved"):
+        raise _err(409, "NOT_EDITABLE", "This draft can't be edited now.")
+    if revision != d.revision:
+        raise _err(409, "STALE", "The draft changed. Reload it and try again.")
+    new = "profile" if choice == "profile" else None
+    if new != d.resume_choice:
+        d.resume_choice = new
+        d.revision += 1
+        _clear_approval(d)
     db.commit()
     return to_ui(d, _job(db, d))
 
@@ -272,6 +370,8 @@ def request_submit(db: Session, user: User, draft_id: int, revision: int, confir
         raise _err(409, "APPROVAL_EXPIRED", "Your approval expired. Check the answers and approve again.")
     if not service.has_consent(db, user, "auto_apply"):
         raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to submit applications you approve, in Apply settings.")
+    if d.portal in portals.ONE_TAP and not service.has_consent(db, user, "portal_accounts"):
+        raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to create employer logins, in Apply settings.")
     cost = CREDIT_COSTS["auto_apply"]
     d.status, d.credits_charged, d.error = "submitting", cost, None
     try:   # one commit: the charge and the status change land together, under the user lock
@@ -332,35 +432,71 @@ def _refund(db: Session, d: ApplyDraft, why: str) -> None:
         add_credits(db, d.user_id, amount, action="auto_apply_refund", reference_id=f"apply_draft:{d.id}", notes=why[:200])
 
 
-def _record_applied(db: Session, d: ApplyDraft, now: datetime) -> None:
-    if not d.job_id:
-        return
-    row = db.query(UserJob).filter_by(user_id=d.user_id, job_id=d.job_id).one_or_none()
-    if row is None:
-        row = UserJob(user_id=d.user_id, job_id=d.job_id)
-        db.add(row)
-    row.applied_at = row.applied_at or now
-    if db.query(Application.id).filter_by(user_id=d.user_id, job_id=d.job_id).first() is None:
-        job = db.get(Job, d.job_id)
-        db.add(Application(
-            user_id=d.user_id, job_id=d.job_id, company=job.company if job else None, position=job.title if job else None,
-            kanban_stage="applied", status="applied", source="auto_apply", applied_at=now, created_at=now, updated_at=now,
-            notes="Sent by Jingalala after you approved the answers.",
-        ))
+def record_applied(db: Session, d: ApplyDraft, now: datetime) -> None:
+    """Mark the job applied and add an Applications card (a pasted link without a catalog job gets the card only;
+    each draft reaches here once, and a second draft for a link already sent is refused as ALREADY_APPLIED)."""
+    job = db.get(Job, d.job_id) if d.job_id else None
+    if job is not None:
+        row = db.query(UserJob).filter_by(user_id=d.user_id, job_id=job.id).one_or_none()
+        if row is None:
+            row = UserJob(user_id=d.user_id, job_id=job.id)
+            db.add(row)
+        row.applied_at = row.applied_at or now
+        if db.query(Application.id).filter_by(user_id=d.user_id, job_id=job.id).first() is not None:
+            return
+    db.add(Application(
+        user_id=d.user_id, job_id=job.id if job else None, company=(job.company if job else None) or d.company or "Unknown employer",
+        position=(job.title if job else None) or d.title or "Job application", kanban_stage="applied", status="applied",
+        source="auto_apply", applied_at=now, created_at=now, updated_at=now,
+        notes="Sent by Jingalala after you approved the answers." + ("" if job else f" Link: {d.url}"),
+    ))
 
 
-def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: dict | None = None) -> None:
-    """Record a send result. Only ``submitted`` keeps the credits; nothing here sends again."""
+def _with_questions(d: ApplyDraft, questions: list[dict]) -> str:
+    """A Workday page's questions first, then earlier answers on this draft (kept for the next send)."""
+    asked = {normalize_question(q.get("label") or "") for q in questions}
+    kept = [f for f in _fields(d) if f.get("value") not in (None, "") and normalize_question(f.get("label") or "") not in asked]
+    rows = [{**q, "edited": False} for q in questions]
+    return json.dumps(rows + kept)
+
+
+def answers_for_send(d: ApplyDraft) -> tuple[dict[str, str], set[str]]:
+    """The candidate's approved values on this draft: answers by question, and the agreement boxes they ticked."""
+    answers, agreed = {}, set()
+    for f in _fields(d):
+        value, kind = f.get("value"), f.get("kind")
+        if value in (None, "") or kind in ("file", "unknown"):
+            continue
+        if kind == "checkbox" and len(f.get("options") or []) <= 1:
+            agreed.add(f.get("label") or "")
+        else:
+            answers[f.get("label") or ""] = value
+    return answers, agreed
+
+
+def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: dict | None = None,
+           questions: list[dict] | None = None, final_page: dict | None = None) -> None:
+    """Record a send result. Only ``submitted`` keeps the credits; nothing here sends again.
+
+    ``needs`` (Workday): a page asked something unanswered, so nothing on it was saved; the draft goes back
+    to ``review`` holding that page's ``questions``.
+    """
     if d.status not in SENDING:
         return
     now = datetime.utcnow()
+    if status in ("submitted", "unverified"):    # the page after the click, kept as the candidate's record
+        proof.store(db, d, final_page)
     if status == "submitted":
         d.status, d.submitted_at, d.error = "submitted", now, None
         d.receipt = json.dumps(receipt or {})
-        _record_applied(db, d, now)
+        record_applied(db, d, now)
         db.commit()
         return
-    if status == "changed":                      # read the new form; the candidate reviews it again
+    if status == "needs":
+        d.status, d.fields, d.signature = "review", _with_questions(d, questions or []), None
+        d.revision += 1
+        _clear_approval(d)
+    elif status == "changed":                    # read the new form; the candidate reviews it again
         d.status, d.signature, d.fields = "reading", None, "[]"
         d.revision += 1
         _clear_approval(d)

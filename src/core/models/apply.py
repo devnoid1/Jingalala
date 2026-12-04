@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, Column, DateTime, ForeignKey, Integer, SmallInteger, String, Text, UniqueConstraint,
+    Boolean, Column, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, String, Text, UniqueConstraint,
 )
 
 from .base import Base
@@ -92,6 +92,9 @@ class ApplyDraft(Base):
     job_id = Column(Integer, ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
     url = Column(Text, nullable=False)
     portal = Column(String(32), nullable=False)
+    company = Column(String(255))           # from the catalog job, else the posting URL (a pasted link)
+    title = Column(String(255))
+    resume_choice = Column(String(16))      # None/"tailored": the resume made for this job when there is one; "profile": the original
     status = Column(String(16), nullable=False, default="reading")
     fields = Column(Text, nullable=False, default="[]")
     signature = Column(String(64))
@@ -105,3 +108,56 @@ class ApplyDraft(Base):
     credits_charged = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PortalAccount(Base):
+    """An employer-portal login Jingalala created for the candidate (Workday: one per employer tenant).
+
+    The login is the candidate's Jingalala inbox address, so the portal's verification and status emails
+    land in their inbox. The password is generated, Fernet-encrypted with ``TOKEN_ENCRYPTION_KEY`` and
+    never logged; revoking the ``portal_accounts`` consent deletes these rows.
+    """
+
+    __tablename__ = "apply_portal_accounts"
+    __table_args__ = (UniqueConstraint("user_id", "portal", "site", name="uq_apply_portal_accounts_site"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    portal = Column(String(32), nullable=False)
+    site = Column(String(255), nullable=False)
+    login_email = Column(String(255), nullable=False)
+    password_encrypted = Column(Text, nullable=False)
+    status = Column(String(16), nullable=False, default="new")        # new | created | verified
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    verified_at = Column(DateTime)
+    last_used_at = Column(DateTime)
+
+
+class ApplyProof(Base):
+    """What the candidate can show for one sent application: the final page as Jingalala saw it.
+
+    ``image`` is a small JPEG of the visible confirmation page (capped in size), ``page_text`` the first
+    part of its text. Kept with the draft and deleted with it or with the account.
+    """
+
+    __tablename__ = "apply_proofs"
+
+    id = Column(Integer, primary_key=True)
+    draft_id = Column(Integer, ForeignKey("apply_drafts.id", ondelete="CASCADE"), nullable=False, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    image = Column(LargeBinary)
+    page_text = Column(Text)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PortalRequest(Base):
+    """A pasted job link whose portal Jingalala can't fill yet. Only the host is kept (no path, no query),
+    so the owner can see which portals people need most."""
+
+    __tablename__ = "apply_portal_requests"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    host = Column(String(255), nullable=False, index=True)
+    portal = Column(String(32))
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

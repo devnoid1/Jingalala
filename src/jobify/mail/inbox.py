@@ -186,6 +186,9 @@ def receive(db: Session, raw: bytes, envelope_to: str) -> dict[str, Any]:
     mb.last_sync_at = datetime.utcnow()
     db.commit()
     notify_reply(db, mb, row)
+    from src.jobify.apply.proof import confirm_from_email  # apply imports this module
+
+    confirm_from_email(db, mb.user_id, row)                # an employer's "we received your application"
     return {"accepted": True, "stored": True}
 
 

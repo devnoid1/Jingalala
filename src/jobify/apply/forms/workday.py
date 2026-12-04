@@ -8,8 +8,8 @@ after the earlier ones are saved with "Save and Continue", which sends data to t
 This module only recognises the stage (``page_kind``) from Workday's stable ``data-automation-id``
 markers and clicks through the read-only steps (``open_form``: "Apply", "Apply Manually"). It never
 signs in, creates an account or presses "Save and Continue"; a dry run reads and fills the page it
-reaches and stops. Accounts and saving pages wait for the candidate's decision on how much Jingalala
-may save before the final review.
+reaches and stops. Sending (account, email check, every page, submit) after the candidate's one
+approval is ``workday_apply``.
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ KIND_SCRIPT = r"""
 """
 
 STOP_REASON = {
-    "sign_in": "Workday asks for an account before the form shows. Jingalala doesn't sign in or create accounts yet.",
-    "create_account": "Workday asks for an account before the form shows. Jingalala doesn't sign in or create accounts yet.",
+    "sign_in": "Workday asks for an account before the form shows. A dry run doesn't sign in or create accounts.",
+    "create_account": "Workday asks for an account before the form shows. A dry run doesn't sign in or create accounts.",
     "review": "This Workday application is already at its review page.",
     "posting": "Workday's Apply button didn't open the form.",
     "choose_apply": "Workday's Apply Manually option didn't open the form.",

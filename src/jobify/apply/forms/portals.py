@@ -7,7 +7,8 @@ GREENHOUSE_HOSTS = ("boards.greenhouse.io", "job-boards.greenhouse.io", "job-boa
 
 
 WORKDAY_SUFFIXES = (".myworkdayjobs.com", ".myworkdaysite.com")
-SUBMITTABLE = ("greenhouse", "lever", "ashby")     # portals a draft can be sent on today (Workday: reading only)
+SUBMITTABLE = ("greenhouse", "lever", "ashby")     # portals with a reviewed draft (read, review, approve, send)
+ONE_TAP = ("workday",)                           # portals sent after one approval per job (drafts.start_workday)
 
 
 def detect(url: str) -> str | None:
@@ -51,3 +52,63 @@ FORM_ROOT = {
 
 def is_submit_text(text: str) -> bool:
     return bool(re.search(r"\b(submit|apply|send application)\b", text or "", re.I))
+
+
+# Portals people paste that Jingalala cannot fill yet: (name, host suffixes). Used to say which one it is
+# and to count requests, never to open the page. LinkedIn is listed so the answer is plain: apply there yourself.
+KNOWN_UNSUPPORTED = {
+    "smartrecruiters": ("SmartRecruiters", ("smartrecruiters.com",)),
+    "workable": ("Workable", ("workable.com",)),
+    "icims": ("iCIMS", ("icims.com",)),
+    "taleo": ("Oracle Taleo", ("taleo.net",)),
+    "oracle": ("Oracle Recruiting", ("oraclecloud.com",)),
+    "successfactors": ("SAP SuccessFactors", ("successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu")),
+    "darwinbox": ("Darwinbox", ("darwinbox.in", "darwinbox.com")),
+    "keka": ("Keka", ("keka.com",)),
+    "zoho": ("Zoho Recruit", ("zohorecruit.com", "zohorecruit.in")),
+    "naukri": ("Naukri", ("naukri.com",)),
+    "linkedin": ("LinkedIn", ("linkedin.com",)),
+    "indeed": ("Indeed", ("indeed.com",)),
+}
+NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workday": "Workday"}
+
+
+def clean_link(url: str) -> str | None:
+    """The pasted link as an https URL without credentials, fragment or odd port, or None when unusable."""
+    url = (url or "").strip()
+    if not url or len(url) > 2000 or any(c.isspace() for c in url):
+        return None
+    if "://" not in url:
+        url = "https://" + url
+    try:
+        p = urlparse(url)
+        port = p.port
+    except ValueError:
+        return None
+    host = (p.hostname or "").lower()
+    if p.scheme != "https" or not host or "." not in host or p.username or p.password or port not in (None, 443):
+        return None
+    return p._replace(netloc=host, fragment="").geturl()
+
+
+def _host_is(host: str, suffix: str) -> bool:
+    return host == suffix or host.endswith("." + suffix)
+
+
+def unsupported_portal(url: str) -> str | None:
+    host = (urlparse(url).hostname or "").lower()
+    return next((key for key, (_, suffixes) in KNOWN_UNSUPPORTED.items() if any(_host_is(host, s) for s in suffixes)), None)
+
+
+def employer_hint(url: str) -> str:
+    """The employer's name as the posting URL spells it (board slug or Workday tenant), title-cased; "" if unknown."""
+    p = urlparse(url)
+    host, parts = (p.hostname or "").lower(), [x for x in p.path.split("/") if x]
+    portal = detect(url)
+    slug = ""
+    if portal in ("greenhouse", "lever", "ashby") and parts:
+        slug = parts[0]
+    elif portal == "workday":
+        slug = parts[1] if host.endswith(".myworkdaysite.com") and len(parts) > 1 and parts[0] == "recruiting" else host.split(".")[0]
+    slug = re.sub(r"[^a-z0-9]+", " ", slug.lower()).strip()
+    return slug.title() if slug and slug not in ("embed", "job", "jobs", "apply") else ""
