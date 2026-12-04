@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 
 from . import portals
+from .answers import AnswerMatcher
 from .fields import FieldResult, FormField, Report
 from .mapping import Candidate, choose, match_option
 from .reader import READ_SCRIPT, parse
@@ -88,12 +89,13 @@ def _same(kind: str, wanted: str, got: str) -> bool:
     return wanted.strip() == (got or "").strip()
 
 
-def _fill_all(page, fields: list[FormField], candidate: Candidate) -> list[FieldResult]:
+def _fill_all(page, fields: list[FormField], candidate: Candidate,
+              matcher: AnswerMatcher | None) -> list[FieldResult]:
     out = []
     for f in fields:
-        fill = choose(f, candidate)
+        fill = choose(f, candidate, matcher)
         res = FieldResult(label=f.label, kind=f.kind, required=f.required, status="ask",
-                          source=fill.source, reason=fill.reason)
+                          source=fill.source, reason=fill.reason, guessed=fill.guessed, matched=fill.matched)
         if fill.value is None:
             res.status = "ask" if f.required else "skipped"
         elif f.kind == "unknown":
@@ -119,8 +121,11 @@ def _start_browser():
 
 
 def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
-        timeout_ms: int = 30000, browser=None) -> Report:
-    """Dry-run one posting. ``browser`` lets a batch reuse one Chromium; otherwise one is started."""
+        timeout_ms: int = 30000, browser=None, matcher: AnswerMatcher | None = None) -> Report:
+    """Dry-run one posting. ``browser`` lets a batch reuse one Chromium; otherwise one is started.
+
+    ``matcher`` reuses saved answers for reworded questions; without one, only exact wording counts.
+    """
     portal = portals.detect(url)
     report = Report(url=url, portal=portal, ok=False)
     own = None
@@ -148,7 +153,7 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
             return report
         filling["on"] = True
         page.evaluate(LOCK_SCRIPT)
-        report.fields = _fill_all(page, fields, candidate)
+        report.fields = _fill_all(page, fields, candidate, matcher)
         page.evaluate(LOCK_SCRIPT)                    # buttons a fill revealed are locked too
         if screenshot:
             page.screenshot(path=screenshot, full_page=True)
