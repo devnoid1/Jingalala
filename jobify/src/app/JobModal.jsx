@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom";
 import { Bookmark, BookmarkCheck, Check, ExternalLink, Link2, Sparkles, X } from "lucide-react";
 import { AtsTeaser } from "./AtsReview.jsx";
+import ApplyDraftButton from "./ApplyDraftButton.jsx";
 import FounderContacts from "./FounderContacts.jsx";
 import { Avatar, Button, Skeleton } from "./ui.jsx";
 import { cn } from "../lib/utils.js";
-import { env } from "../config/env.js";
+import { env, hasApi } from "../config/env.js";
 import { knownLabel } from "../lib/networkKnown.js";
 import { useKnownCounts } from "./useKnownCounts.js";
 
@@ -203,6 +204,7 @@ export default function JobModal({ job, loading, saved, applied, onClose, onSave
             )}
             <Section id="next" title="Next steps" hint="Things you can do with this role">
               <div className="space-y-3">
+                {env.autoApply && hasApi && !demo && <ApplyDraftButton job={job} />}
                 <AtsTeaser jobId={job.id} base={base} />
                 <FounderContacts job={job} posting={posting} applied={applied} onApply={onApply} />
                 <p className="text-caption text-muted">{demo ? "Demo listing. " : ""}"Mark as applied" only records it in Jingalala; nothing is submitted to {job.company}.</p>

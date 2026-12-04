@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Fictional employer. Mirrors the structure of a Workday "My Information" application page. -->
+<html><head><meta charset="utf-8"><title>My Information</title>
+<style>[role=listbox]{border:1px solid #888;list-style:none;padding:0;margin:0} [role=option]{padding:4px}</style></head>
+<body>
+<div data-automation-id="applyFlowPage">
+  <h2>My Information</h2>
+  <div data-automation-id="formField-sourcePrompt"><label for="src">How Did You Hear About Us?*</label>
+    <button type="button" id="src" aria-haspopup="listbox" aria-required="true" data-options="LinkedIn|Company Website|Referral">Select One</button></div>
+  <div data-automation-id="formField-country"><label for="country">Country*</label>
+    <button type="button" id="country" aria-haspopup="listbox" aria-required="true" data-options="India|United States of America|Germany">Select One</button></div>
+  <div data-automation-id="formField-legalNameSection_firstName"><label for="fn">Given Name(s)*</label>
+    <input id="fn" type="text" aria-required="true" data-automation-id="legalNameSection_firstName"></div>
+  <div data-automation-id="formField-legalNameSection_lastName"><label for="ln">Family Name*</label>
+    <input id="ln" type="text" aria-required="true" data-automation-id="legalNameSection_lastName"></div>
+  <div data-automation-id="formField-phoneNumber"><label for="ph">Phone Number*</label>
+    <input id="ph" type="tel" aria-required="true" data-automation-id="phone-number"></div>
+  <fieldset data-automation-id="formField-candidateIsPreviousWorker"><legend>Have you previously worked for Northwind Labs?*</legend>
+    <label><input type="radio" name="prev" value="true"> Yes</label>
+    <label><input type="radio" name="prev" value="false"> No</label></fieldset>
+  <button type="button" data-automation-id="bottom-navigation-next-button" onclick="fetch('/save', {method: 'POST', body: 'page'})">Save and Continue</button>
+</div>
+<script>
+  // A Workday-style dropdown: a button that opens a floating list of role=option items.
+  let open = null;
+  const close = () => { if (open) { open.remove(); open = null; } };
+  for (const b of document.querySelectorAll('[aria-haspopup="listbox"]')) {
+    b.addEventListener("click", () => {
+      close();
+      const ul = document.createElement("ul"); ul.setAttribute("role", "listbox");
+      for (const o of b.dataset.options.split("|")) {
+        const li = document.createElement("li"); li.setAttribute("role", "option"); li.textContent = o;
+        li.addEventListener("click", () => { b.textContent = o; close(); });
+        ul.appendChild(li);
+      }
+      b.after(ul); open = ul;
+    });
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+</script>
+</body></html>

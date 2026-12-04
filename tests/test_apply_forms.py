@@ -254,3 +254,17 @@ def test_page_without_a_form_reports_it(site, browser):
     base, _ = site
     rep = run(f"{base}/missing.html", cand(), browser=browser)
     assert not rep.ok and rep.error
+
+
+def test_reworded_saved_answer_is_filled_and_flagged(site, browser):
+    from src.jobify.apply.forms.answers import AnswerMatcher
+    from src.jobify.apply.forms.dry_run import run
+
+    base, writes = site
+    writes.clear()
+    c = cand(answers={"What are your compensation expectations?": "As per market standards"})
+    rep = run(f"{base}/lever.html", c, browser=browser, matcher=AnswerMatcher(c.answers))
+    salary = by_label(rep)["What are your salary expectations?"]
+    assert salary.status == "filled" and salary.guessed
+    assert salary.matched == "What are your compensation expectations?"
+    assert rep.summary["guessed"] == 1 and writes == []

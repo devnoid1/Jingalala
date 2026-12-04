@@ -313,6 +313,19 @@ class Settings(BaseSettings):
     rag_rate_per_minute: int = 4
     rag_rate_per_day: int = 100
     rag_python_scan_limit: int = 4000            # portable (non-pgvector) search reads at most this many rows
+    # Auto-apply answer matching (src/jobify/apply/forms/answers.py). A cross-encoder behind a /rerank endpoint
+    # (vLLM, TEI or Jina shape: {model, query, documents} -> results[{index, relevance_score}]) is optional; without it
+    # the matcher fuses embedding similarity with word overlap. Code-level guards apply either way.
+    apply_rerank_url: str = ""                   # e.g. https://llm.example.com/v1/rerank ; empty = no model reranker
+    apply_rerank_model: str = "Qwen/Qwen3-Reranker-0.6B"
+    apply_rerank_api_key: Optional[str] = None
+    apply_rerank_min: float = 0.5                # reranker relevance needed to reuse a saved answer
+    apply_match_min: float = 0.82                # fused embedding + overlap score needed without a reranker
+    # Reviewed form submission (src/jobify/apply/drafts.py). Off by default: the worker needs Playwright + Chromium
+    # (requirements-scrapers.txt) and nothing is ever submitted without the candidate's approval of the exact revision.
+    apply_browser_enabled: bool = False
+    apply_approval_hours: int = 24               # an approval older than this must be given again
+    apply_verify_wait_s: int = 120               # how long a Workday send waits for the account's verification email
 
     # Help assistant (src/jobify/help/): answers only about using Jingalala, from the product's own FAQ/guides.
     # Cosine floor; below it the question is "not about Jingalala" and no model runs. Calibrated 2026-11-19 on the real
