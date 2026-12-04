@@ -65,8 +65,8 @@ cryptography==50.0.2
 svix==2.11.1
 
 # Observability (active when SENTRY_DSN is set; src/observability.py)
-sentry-sdk[fastapi,celery]==2.75.0
-posthog>=8.4.0,<9
+sentry-sdk[fastapi,celery]==3.0.1
+posthog>=8.0.2,<9
 # PostHog Logs OTLP export (active when PostHog is configured)
 opentelemetry-api
 opentelemetry-sdk
