@@ -8,12 +8,17 @@ Every value comes from the user's own records (CLAUDE.md section 1: nothing inve
 - the account email, unless it is a sign-in placeholder (never shown, mailed or typed into a form);
 - answers the user approved in the answer bank.
 
-The resume PDF is made from the Resume profile with reportlab in a temp file the caller deletes.
-The original upload is never kept (resume intake stores only the structured profile).
+The resume PDF is made with reportlab in a temp file the caller deletes. When the candidate made a resume for
+this job (``TailoredResume``, the Resume page's "Resume for this job"), that version is the one sent, unless they
+chose the original on the draft: ``tailored`` lays its units (headline, summary, the lines kept per role and project,
+skills, education notes) over the Resume profile. Those units were written and grounding-checked against the same
+profile, so nothing here adds a claim. The original upload is never kept (resume intake stores only the structured
+profile).
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import tempfile
@@ -24,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import scoped
 from src.core.auth.supabase_auth import is_placeholder_email
-from src.core.models import ResumeProfile, User
+from src.core.models import ResumeProfile, TailoredResume, User
 from src.core.models.apply import ApplyAnswer, ApplyProfile
 
 from .forms.mapping import Candidate
@@ -41,6 +46,53 @@ def _loads(raw: str | None) -> dict:
 def resume_data(db: Session, user: User) -> dict:
     row = db.query(ResumeProfile).filter(ResumeProfile.user_id == user.id).one_or_none()
     return _loads(row.data if row else None)
+
+
+def tailored_units(db: Session, user_id: int, job_id: int | None) -> list[dict]:
+    """The units of the resume this user made for this job ([] when there is none or it is empty)."""
+    if not job_id:
+        return []
+    row = (db.query(TailoredResume.units)
+           .filter(TailoredResume.user_id == user_id, TailoredResume.job_id == job_id).scalar())
+    try:
+        units = json.loads(row or "[]")
+    except (TypeError, ValueError):
+        return []
+    units = [u for u in units if isinstance(u, dict) and isinstance(u.get("id"), str)]
+    return units if any(str(u.get("text") or "").strip() for u in units) else []
+
+
+def _lines(text) -> list[str]:
+    return [x.strip() for x in str(text or "").split("\n") if x.strip()]
+
+
+def apply_units(resume: dict, units: list[dict]) -> dict:
+    """The Resume profile as the tailored version shows it (ResumeDocument.jsx renders the same way)."""
+    out = copy.deepcopy(resume)
+    by = {u["id"]: str(u.get("text") or "").strip() for u in units}
+    basics = out.setdefault("basics", {})
+    if "headline" in by:
+        basics["headline"] = by["headline"]
+    if "summary" in by:
+        basics["summary"] = by["summary"]
+    for key, prefix in (("experience", "experience:"), ("projects", "project:")):
+        if not any(k.startswith(prefix) for k in by):
+            continue                                   # the version didn't touch this section: keep it as saved
+        out[key] = [{**e, "bullets": _lines(by[f"{prefix}{e.get('id')}"])}
+                    for e in out.get(key) or [] if isinstance(e, dict) and by.get(f"{prefix}{e.get('id')}")]
+    for e in out.get("education") or []:
+        if isinstance(e, dict) and f"education:{e.get('id')}" in by:
+            e["notes"] = by[f"education:{e.get('id')}"]
+    if by.get("skills"):
+        out["skills"] = [{"id": f"t{i}", "name": n.strip()} for i, n in enumerate(by["skills"].split("·")) if n.strip()]
+    return out
+
+
+def resume_for(db: Session, user: User, job_id: int | None, choice: str | None) -> tuple[dict, str]:
+    """(resume data, "tailored" | "profile") for a draft."""
+    base = resume_data(db, user)
+    units = tailored_units(db, user.id, job_id) if choice != "profile" else []
+    return (apply_units(base, units), "tailored") if units else (base, "profile")
 
 
 def _link(value: str, host: str) -> str:
@@ -89,6 +141,8 @@ def _story(resume: dict, styles) -> list:
     basics = resume.get("basics") or {}
     h, body, small = styles["Heading1"], styles["BodyText"], styles["Heading3"]
     out = [Paragraph(_safe(basics.get("name")), h)]
+    if str(basics.get("headline") or "").strip():
+        out.append(Paragraph(_safe(basics["headline"]), small))
     contact = " | ".join(_safe(basics.get(k)) for k in ("email", "phone", "city", "linkedin", "website") if basics.get(k))
     if contact:
         out.append(Paragraph(contact, body))

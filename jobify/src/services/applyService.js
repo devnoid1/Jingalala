@@ -22,6 +22,8 @@ export const applyService = {
   draft: (id) => get(`drafts/${id}`),
   startDraft: (jobId) => post("drafts", { jobId }),
   saveDraftFields: (id, revision, values) => put(`drafts/${id}/fields`, { revision, values }),
+  // "tailored" (the resume made for this job, the default when there is one) or "profile" (the original). Voids the approval.
+  setDraftResume: (id, revision, choice) => put(`drafts/${id}/resume`, { revision, choice }),
   approveDraft: (id, revision) => post(`drafts/${id}/approve`, { revision }),
   // Charges the credits and queues the one send. `confirm` must be the literal true (the server refuses anything else).
   sendDraft: (id, revision) => post(`drafts/${id}/submit`, { revision, confirm: true }),
