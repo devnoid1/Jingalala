@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { supportedPortal, reviewOrder, changedValues, choices, needsAnswer, sourceLabel } = await import("../src/lib/applyDraft.js");
+const { supportedPortal, reviewOrder, changedValues, choices, needsAnswer, sourceLabel, linkVerdict } = await import("../src/lib/applyDraft.js");
 
 test("only the three supported employer forms are offered", () => {
   assert.equal(supportedPortal("https://job-boards.greenhouse.io/acme/jobs/1"), "greenhouse");
@@ -52,4 +52,20 @@ test("Workday career sites are the one-tap forms, https only", async () => {
     assert.equal(oneTapPortal(url), null, String(url));
   }
   assert.equal(sp("https://acme.wd5.myworkdayjobs.com/x"), null);          // never the reviewed-draft flow
+});
+
+test("a pasted link says which flow applies, or that it isn't supported", () => {
+  assert.equal(linkVerdict(null), null);
+  const base = { company: "Acme", portalName: "Greenhouse", supported: true, flow: "review", draftId: null };
+  assert.equal(linkVerdict(base).kind, "review");
+  assert.match(linkVerdict(base).message, /check every answer/);
+  assert.equal(linkVerdict({ ...base, flow: "one_tap", portalName: "Workday" }).kind, "one_tap");
+  const open = linkVerdict({ ...base, draftId: 7, draftStatus: "submitted" });
+  assert.equal(open.kind, "open");
+  assert.match(open.message, /Sent/);
+  assert.equal(linkVerdict({ supported: false, portal: "linkedin", portalName: "LinkedIn" }).kind, "linkedin");
+  const other = linkVerdict({ supported: false, portal: null, portalName: null });
+  assert.equal(other.kind, "unsupported");
+  assert.match(other.message, /forms on this site/);
+  assert.match(linkVerdict({ supported: false, portal: "icims", portalName: "iCIMS" }).message, /iCIMS forms/);
 });

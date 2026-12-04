@@ -22,12 +22,18 @@ export const applyService = {
   draft: (id) => get(`drafts/${id}`),
   startDraft: (jobId) => post("drafts", { jobId }),
   saveDraftFields: (id, revision, values) => put(`drafts/${id}/fields`, { revision, values }),
+  // "tailored" (the resume made for this job, the default when there is one) or "profile" (the original). Voids the approval.
+  setDraftResume: (id, revision, choice) => put(`drafts/${id}/resume`, { revision, choice }),
   approveDraft: (id, revision) => post(`drafts/${id}/approve`, { revision }),
   // Charges the credits and queues the one send. `confirm` must be the literal true (the server refuses anything else).
   sendDraft: (id, revision) => post(`drafts/${id}/submit`, { revision, confirm: true }),
   deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
   // Workday: the one approval. Charges the credits and queues the whole application (login, every page, submit).
   startWorkday: (jobId) => post("workday", { jobId, confirm: true }),
+  // A pasted posting link (the /app/apply page). checkLink never opens the page; it names the portal and the flow.
+  checkLink: (url) => post("links/check", { url }),
+  startDraftFromLink: (url) => post("drafts", { url }),
+  startWorkdayFromLink: (url) => post("workday", { url, confirm: true }),
   // The final page Jingalala saw after pressing submit (a JPEG Blob), when the draft has `hasProof`.
   draftProof: (id) => apiBlob(`/apply/drafts/${id}/proof`),
   portalLogins: () => get("accounts"),

@@ -80,7 +80,7 @@ def prepare(db: Session, draft_id: int) -> str:
     folder = tempfile.mkdtemp(prefix="jg-apply-")
     try:
         user = db.get(User, d.user_id)
-        resume = candidate_mod.resume_pdf(candidate_mod.resume_data(db, user), folder)
+        resume = candidate_mod.resume_pdf(candidate_mod.resume_for(db, user, d.job_id, d.resume_choice)[0], folder)
         cand = candidate_mod.build(db, user, resume)
         dry_run, _, default_matcher = _engines()
         report = dry_run.run(d.url, cand, matcher=default_matcher(cand.answers))
@@ -106,7 +106,7 @@ def submit(db: Session, draft_id: int) -> str:
     folder = tempfile.mkdtemp(prefix="jg-apply-")
     try:
         user = db.get(User, d.user_id)
-        resume = candidate_mod.resume_pdf(candidate_mod.resume_data(db, user), folder)
+        resume = candidate_mod.resume_pdf(candidate_mod.resume_for(db, user, d.job_id, d.resume_choice)[0], folder)
         if d.portal == "workday":
             notify.being_submitted(db, d, user)
             status, detail, receipt, questions, final_page = _send_workday(db, d, user, resume)

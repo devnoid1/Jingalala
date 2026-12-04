@@ -101,8 +101,25 @@ class AnswerInput(ApplyInput):
         return value
 
 
-class DraftCreate(ApplyInput):
-    jobId: int = Field(ge=1)
+class _JobOrLink(ApplyInput):
+    """A job from the catalog (``jobId``) or a pasted posting link (``url``): exactly one of them."""
+
+    jobId: int | None = Field(default=None, ge=1)
+    url: str | None = Field(default=None, min_length=4, max_length=2000)
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.jobId is None) == (self.url is None):
+            raise ValueError("Send either jobId or url.")
+        return self
+
+
+class DraftCreate(_JobOrLink):
+    pass
+
+
+class LinkCheck(ApplyInput):
+    url: str = Field(min_length=1, max_length=2000)
 
 
 class FieldValue(ApplyInput):
@@ -115,6 +132,11 @@ class DraftFieldsInput(ApplyInput):
     values: list[FieldValue] = Field(min_length=1, max_length=200)
 
 
+class DraftResumeInput(ApplyInput):
+    revision: int = Field(ge=0)
+    choice: Literal["tailored", "profile"]
+
+
 class DraftApproveInput(ApplyInput):
     revision: int = Field(ge=0)
 
@@ -124,6 +146,5 @@ class DraftSubmitInput(ApplyInput):
     confirm: bool = Field(strict=True)
 
 
-class WorkdayStart(ApplyInput):
-    jobId: int = Field(ge=1)
+class WorkdayStart(_JobOrLink):
     confirm: bool = Field(strict=True)

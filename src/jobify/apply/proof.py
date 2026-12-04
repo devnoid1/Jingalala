@@ -72,6 +72,11 @@ def _names_employer(company: str, haystack: str) -> bool:
     return key in company_key(haystack)
 
 
+def _employer(db: Session, d: ApplyDraft) -> str:
+    job = db.get(Job, d.job_id) if d.job_id else None
+    return (job.company if job else None) or d.company or ""
+
+
 def confirm_from_email(db: Session, user_id: int, row) -> ApplyDraft | None:
     """Match one stored inbox message to a sent draft of this user; return the draft it confirmed."""
     try:
@@ -86,8 +91,8 @@ def confirm_from_email(db: Session, user_id: int, row) -> ApplyDraft | None:
                                               ApplyDraft.updated_at >= since)
                   .order_by(ApplyDraft.updated_at.desc()).all())
         who = " ".join(x or "" for x in (row.sender_name, row.sender_email, row.subject, row.body_text or row.snippet))
-        hits = [d for d in drafts if d.job_id and _names_employer(getattr(db.get(Job, d.job_id), "company", ""), who)]
-        if len({d.job_id for d in hits}) != 1:                 # none, or more than one employer: never guess
+        hits = [d for d in drafts if _names_employer(_employer(db, d), who)]
+        if len({d.job_id or d.url for d in hits}) != 1:        # none, or more than one employer: never guess
             return None
         d = hits[0]
         receipt = json.loads(d.receipt) if d.receipt else {}
