@@ -1,7 +1,9 @@
 """Pick a value for each form field from the candidate's own data. Deterministic, no model.
 
 Order: an approved answer whose normalised question equals the label, then the label rules
-below, then (for voluntary self-identification questions only) the "decline to answer" option.
+below, then a saved answer to a differently worded question (``answers.AnswerMatcher``, marked
+``guessed`` for the candidate to confirm), then (for voluntary self-identification questions
+only) the "decline to answer" option.
 Anything else is ``ask`` when required and ``skipped`` when optional. A choice field is filled
 only when the value matches one of its options; otherwise it is ``ask`` too. Cover letters and
 free-text essays are never written here.
@@ -13,6 +15,7 @@ from datetime import date
 
 from src.core.application_questions import normalize_question
 
+from .answers import AnswerMatcher
 from .fields import Fill, FormField
 
 
@@ -118,47 +121,76 @@ def match_option(value: str, options: list[str]) -> str | None:
     return hits[0] if len(hits) == 1 else None
 
 
-def _pick(label: str, f: FormField, c: Candidate) -> tuple[str | None, str, str]:
-    """(value, source, reason) before the field's type is considered."""
-    answer = {normalize_question(q): a for q, a in c.answers.items()}.get(label)
-    if answer:
-        return answer, "answers", ""
-    if COVER.search(label):
-        return None, "", "cover letters are written by the candidate"
+def _rule_fill(label: str, c: Candidate) -> Fill | None:
     for pattern, key in RULES:
         if re.search(pattern, label):
             value = _rule_value(key, c)
-            return value, f"profile:{key}", "" if value is not None else "not in the candidate's profile"
-    if EEO.search(label) and f.options:
-        declines = [o for o in f.options if DECLINE.search(o)]
-        if len(declines) == 1:
-            return declines[0], "eeo", "voluntary question: declined by default"
-        return None, "eeo", "voluntary question without a decline option"
-    return None, "", "no rule or saved answer for this question"
+            if value is None:
+                return Fill(None, f"profile:{key}", "not in the candidate's profile")
+            return Fill(value, f"profile:{key}")
+    return None
 
 
-def _fit(f: FormField, value: str, source: str, reason: str) -> Fill:
-    """Make ``value`` fit the control: an existing option, the resume file, never a consent box."""
+def _similar_fill(question: str, matcher: AnswerMatcher | None) -> Fill | None:
+    """A saved answer to a reworded question (guessed), or why the closest one was refused."""
+    if matcher is None:
+        return None
+    hit = matcher.find(question)
+    if hit is not None:
+        return Fill(hit.answer, f"answers~{hit.method}", f"same question as '{hit.question}' ({hit.score})",
+                    guessed=True, matched=hit.question)
+    if matcher.last_rejected is not None:
+        r = matcher.last_rejected
+        return Fill(None, "answers", f"close to '{r.question}', but {r.reason}")
+    return None
+
+
+def _pick(label: str, f: FormField, c: Candidate, matcher: AnswerMatcher | None) -> Fill:
+    """The value before the field's type is considered (``value`` None = nothing usable)."""
+    answer = {normalize_question(q): a for q, a in c.answers.items()}.get(label)
+    if answer:
+        return Fill(answer, "answers")
+    if COVER.search(label):
+        return Fill(None, "", "cover letters are written by the candidate")
+    rule = _rule_fill(label, c)
+    if rule is not None and rule.value is not None:
+        return rule
+    steps = (lambda: _similar_fill(f.label, matcher), lambda: rule, lambda: _eeo_fill(label, f))
+    fill = next((x for x in (step() for step in steps) if x is not None), None)   # lazy: no model call after a hit
+    return fill or Fill(None, "", "no rule or saved answer for this question")
+
+
+def _eeo_fill(label: str, f: FormField) -> Fill | None:
+    if not (EEO.search(label) and f.options):
+        return None
+    declines = [o for o in f.options if DECLINE.search(o)]
+    if len(declines) == 1:
+        return Fill(declines[0], "eeo", "voluntary question: declined by default")
+    return Fill(None, "eeo", "voluntary question without a decline option")
+
+
+def _fit(f: FormField, pick: Fill) -> Fill:
+    """Make the picked value fit the control: an existing option, the resume file, never a consent box."""
+    value, source = pick.value or "", pick.source
     if f.kind == "file":
         if source == "profile:resume":
-            return Fill(value, source, reason)
+            return pick
         return Fill(None, source, "only the resume file is attached in a dry run")
     is_choice = f.kind in ("select", "radio", "combobox") or (f.kind == "checkbox" and len(f.options) > 1)
     if is_choice and not (f.kind == "combobox" and not f.options):   # combobox options appear on typing
         opt = match_option(value, f.options)
         if opt is None:
             return Fill(None, source, f"'{value}' is not one of the options")
-        return Fill(opt, source, reason)
+        pick.value = opt
+        return pick
     if f.kind == "checkbox":
         return Fill(None, source, "single checkboxes (consents) are ticked by the candidate")
-    return Fill(value, source, reason)
+    return pick
 
 
-def choose(f: FormField, c: Candidate) -> Fill:
+def choose(f: FormField, c: Candidate, matcher: AnswerMatcher | None = None) -> Fill:
     label = normalize_question(f.label)
     if not label:
         return Fill(None, "", "the field has no label")
-    value, source, reason = _pick(label, f, c)
-    if value is None:
-        return Fill(None, source, reason)
-    return _fit(f, value, source, reason)
+    pick = _pick(label, f, c, matcher)
+    return pick if pick.value is None else _fit(f, pick)

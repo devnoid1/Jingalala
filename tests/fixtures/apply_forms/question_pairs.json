@@ -1,0 +1,157 @@
+[
+ {
+  "form": "Do you need sponsorship to work here?",
+  "saved": "Will you require visa sponsorship?",
+  "same": true
+ },
+ {
+  "form": "Will you now or in the future require sponsorship for employment visa status?",
+  "saved": "Will you require visa sponsorship?",
+  "same": true
+ },
+ {
+  "form": "Are you legally authorised to work in India?",
+  "saved": "Are you authorized to work in India?",
+  "same": true
+ },
+ {
+  "form": "Are you eligible to work in India?",
+  "saved": "Are you authorized to work in India?",
+  "same": true
+ },
+ {
+  "form": "Years of Python experience",
+  "saved": "How many years of Python experience do you have?",
+  "same": true
+ },
+ {
+  "form": "What is your notice period?",
+  "saved": "Notice period",
+  "same": true
+ },
+ {
+  "form": "How soon can you join?",
+  "saved": "When can you start?",
+  "same": true
+ },
+ {
+  "form": "Are you open to relocating?",
+  "saved": "Are you willing to relocate?",
+  "same": true
+ },
+ {
+  "form": "What are your compensation expectations?",
+  "saved": "What are your salary expectations?",
+  "same": true
+ },
+ {
+  "form": "Expected CTC",
+  "saved": "What are your salary expectations?",
+  "same": true
+ },
+ {
+  "form": "Please share your LinkedIn profile",
+  "saved": "LinkedIn profile URL",
+  "same": true
+ },
+ {
+  "form": "How did you hear about this role?",
+  "saved": "How did you hear about us?",
+  "same": true
+ },
+ {
+  "form": "Are you willing to work from the office 3 days a week?",
+  "saved": "Are you willing to work from the office 3 days a week?",
+  "same": true
+ },
+ {
+  "form": "Have you previously worked for this company?",
+  "saved": "Have you worked here before?",
+  "same": true
+ },
+ {
+  "form": "What is your current CTC?",
+  "saved": "Current compensation",
+  "same": true
+ },
+ {
+  "form": "Are you comfortable working in a hybrid setup?",
+  "saved": "Are you open to hybrid work?",
+  "same": true
+ },
+ {
+  "form": "Are you authorized to work in the United States?",
+  "saved": "Are you authorized to work in India?",
+  "same": false
+ },
+ {
+  "form": "Are you authorized to work in the UK?",
+  "saved": "Are you authorized to work in the US?",
+  "same": false
+ },
+ {
+  "form": "Are you willing to relocate to Pune?",
+  "saved": "Are you willing to relocate to Bengaluru?",
+  "same": false
+ },
+ {
+  "form": "How many years of Java experience do you have?",
+  "saved": "How many years of Python experience do you have?",
+  "same": false
+ },
+ {
+  "form": "Years of experience with React",
+  "saved": "Years of experience with Angular",
+  "same": false
+ },
+ {
+  "form": "Do you have 5+ years of backend experience?",
+  "saved": "Do you have 3+ years of backend experience?",
+  "same": false
+ },
+ {
+  "form": "Are you willing to work from the office 5 days a week?",
+  "saved": "Are you willing to work from the office 3 days a week?",
+  "same": false
+ },
+ {
+  "form": "Do you not require sponsorship?",
+  "saved": "Do you require sponsorship?",
+  "same": false
+ },
+ {
+  "form": "Are you unable to work night shifts?",
+  "saved": "Are you able to work night shifts?",
+  "same": false
+ },
+ {
+  "form": "Have you worked with Kubernetes in production?",
+  "saved": "Have you worked with Docker in production?",
+  "same": false
+ },
+ {
+  "form": "Are you over 18 years of age?",
+  "saved": "Are you over 21 years of age?",
+  "same": false
+ },
+ {
+  "form": "Do you have experience with AWS?",
+  "saved": "Do you have experience with GCP?",
+  "same": false
+ },
+ {
+  "form": "Can you start within 30 days?",
+  "saved": "Can you start within 60 days?",
+  "same": false
+ },
+ {
+  "form": "Are you based in Hyderabad?",
+  "saved": "Are you based in Chennai?",
+  "same": false
+ },
+ {
+  "form": "Why do you want to work at Contoso?",
+  "saved": "Why do you want to work at Northwind?",
+  "same": false
+ }
+]

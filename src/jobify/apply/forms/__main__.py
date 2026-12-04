@@ -15,6 +15,7 @@ import os
 import sys
 from pathlib import Path
 
+from .answers import default_matcher
 from .dry_run import run
 from .mapping import Candidate
 
@@ -32,18 +33,19 @@ def main(argv: list[str] | None = None) -> int:
             if path.is_file() else [args.target])
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    matcher = default_matcher(candidate.answers)   # embeddings / reranker when configured, else word overlap
 
     from playwright.sync_api import sync_playwright
     rows = []
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("JG_CHROMIUM") or None)
         for i, url in enumerate(urls, 1):
-            rep = run(url, candidate, screenshot=str(out / f"{i:03d}.png"), browser=browser)
+            rep = run(url, candidate, screenshot=str(out / f"{i:03d}.png"), browser=browser, matcher=matcher)
             (out / f"{i:03d}.json").write_text(json.dumps(rep.to_dict(), indent=2, default=str), encoding="utf-8")
             s = rep.summary
             rows.append({"n": i, "url": url, "portal": rep.portal, "ok": rep.ok, "error": rep.error, **s})
             print(f"{i:3d} {rep.portal or '?':10} req {s['required_filled']}/{s['required']} "
-                  f"ask {s['ask']} failed {s['failed']} blocked {s['blocked_requests']} "
+                  f"guessed {s['guessed']} ask {s['ask']} failed {s['failed']} blocked {s['blocked_requests']} "
                   f"{rep.error or ''} {url}", flush=True)
         browser.close()
 
@@ -51,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     done = sum(r["required_filled"] for r in rows)
     total = {"postings": len(rows), "opened": sum(r["ok"] for r in rows), "required": req,
              "required_filled": done, "required_filled_pct": round(100 * done / req, 1) if req else 0.0,
-             "ask": sum(r["ask"] for r in rows), "failed": sum(r["failed"] for r in rows),
+             "ask": sum(r["ask"] for r in rows), "guessed": sum(r["guessed"] for r in rows), "failed": sum(r["failed"] for r in rows),
              "blocked_requests": sum(r["blocked_requests"] for r in rows)}
     (out / "summary.json").write_text(json.dumps({"total": total, "rows": rows}, indent=2), encoding="utf-8")
     print(json.dumps(total, indent=2))

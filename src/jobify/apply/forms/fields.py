@@ -27,6 +27,8 @@ class Fill:
     value: str | None
     source: str
     reason: str = ""
+    guessed: bool = False          # reused from a differently worded saved question: the candidate confirms it
+    matched: str = ""              # that saved question
 
 
 @dataclass
@@ -38,6 +40,8 @@ class FieldResult:
     source: str = ""
     value: str | None = None
     reason: str = ""
+    guessed: bool = False
+    matched: str = ""
 
 
 @dataclass
@@ -58,6 +62,7 @@ class Report:
             "required": len(req),
             "required_filled": sum(f.status == "filled" for f in req),
             "ask": sum(f.status == "ask" for f in self.fields),
+            "guessed": sum(f.guessed and f.status == "filled" for f in self.fields),
             "failed": sum(f.status in ("failed", "unsupported") for f in self.fields),
             "blocked_requests": len(self.blocked_requests),
         }
