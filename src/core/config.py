@@ -321,6 +321,10 @@ class Settings(BaseSettings):
     apply_rerank_api_key: Optional[str] = None
     apply_rerank_min: float = 0.5                # reranker relevance needed to reuse a saved answer
     apply_match_min: float = 0.82                # fused embedding + overlap score needed without a reranker
+    # Reviewed form submission (src/jobify/apply/drafts.py). Off by default: the worker needs Playwright + Chromium
+    # (requirements-scrapers.txt) and nothing is ever submitted without the candidate's approval of the exact revision.
+    apply_browser_enabled: bool = False
+    apply_approval_hours: int = 24               # an approval older than this must be given again
 
     # Help assistant (src/jobify/help/): answers only about using Jingalala, from the product's own FAQ/guides.
     # Cosine floor; below it the question is "not about Jingalala" and no model runs. Calibrated 2026-11-19 on the real

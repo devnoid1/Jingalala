@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import portals
 from .answers import AnswerMatcher
-from .fields import FieldResult, FormField, Report
+from .fields import FieldResult, FormField, Report, signature
 from .mapping import Candidate, choose, match_option
 from .reader import READ_SCRIPT, parse
 
@@ -95,7 +95,8 @@ def _fill_all(page, fields: list[FormField], candidate: Candidate,
     for f in fields:
         fill = choose(f, candidate, matcher)
         res = FieldResult(label=f.label, kind=f.kind, required=f.required, status="ask",
-                          source=fill.source, reason=fill.reason, guessed=fill.guessed, matched=fill.matched)
+                          source=fill.source, reason=fill.reason, guessed=fill.guessed, matched=fill.matched,
+                          options=list(f.options))
         if fill.value is None:
             res.status = "ask" if f.required else "skipped"
         elif f.kind == "unknown":
@@ -151,6 +152,7 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         if not fields:
             report.error = "no form fields found on the page"
             return report
+        report.signature = signature(fields)
         filling["on"] = True
         page.evaluate(LOCK_SCRIPT)
         report.fields = _fill_all(page, fields, candidate, matcher)

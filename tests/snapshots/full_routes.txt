@@ -39,6 +39,13 @@ GET /api/apply/answers
 PUT /api/apply/answers
 GET /api/apply/consents
 PUT /api/apply/consents/{kind}
+GET /api/apply/drafts
+POST /api/apply/drafts
+DELETE /api/apply/drafts/{draft_id:int}
+GET /api/apply/drafts/{draft_id:int}
+POST /api/apply/drafts/{draft_id:int}/approve
+PUT /api/apply/drafts/{draft_id:int}/fields
+POST /api/apply/drafts/{draft_id:int}/submit
 GET /api/apply/profile
 PUT /api/apply/profile
 GET /api/apply/profile/eeo

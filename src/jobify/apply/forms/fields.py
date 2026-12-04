@@ -1,5 +1,7 @@
 """Plain data for one application form and what the dry run did with it."""
 
+import hashlib
+import json
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
@@ -42,6 +44,16 @@ class FieldResult:
     reason: str = ""
     guessed: bool = False
     matched: str = ""
+    options: list[str] = field(default_factory=list)
+
+
+def signature(fields: list[FormField]) -> str:
+    """Fingerprint of what the form asks (labels, types, required flags, options), in page order.
+
+    A submission re-reads the form and refuses to send when this differs from what the candidate approved.
+    """
+    shape = [[f.label, f.kind, f.required, f.options] for f in fields]
+    return hashlib.sha256(json.dumps(shape, ensure_ascii=False).encode()).hexdigest()
 
 
 @dataclass
@@ -53,6 +65,7 @@ class Report:
     fields: list[FieldResult] = field(default_factory=list)
     blocked_requests: list[str] = field(default_factory=list)
     screenshot: str = ""
+    signature: str = ""
 
     @property
     def summary(self) -> dict:
