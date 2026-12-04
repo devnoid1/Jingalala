@@ -142,6 +142,8 @@ def test_create_is_refused_until_switched_on_consented_and_supported(ws, monkeyp
     assert ws.client.post("/api/apply/drafts", headers=h, json={"jobId": job.id}).json()["error"]["code"] == "CONSENT_REQUIRED"
     other = _job(ws, "https://example.com/careers/1")
     assert ws.client.post("/api/apply/drafts", headers=h, json={"jobId": other.id}).json()["error"]["code"] == "UNSUPPORTED_PORTAL"
+    workday = _job(ws, "https://acme.wd5.myworkdayjobs.com/External/job/Pune/Data-Engineer_R1")   # read-only until Phase 2b
+    assert ws.client.post("/api/apply/drafts", headers=h, json={"jobId": workday.id}).json()["error"]["code"] == "UNSUPPORTED_PORTAL"
     assert ws.client.post("/api/apply/drafts", headers=h, json={"jobId": 999}).status_code == 404
     assert ws.queued == []
 

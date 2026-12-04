@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from . import portals
 from .dry_run import SAFE_METHODS, _fill_one, _same, _start_browser
 from .fields import FormField, signature
-from .reader import READ_SCRIPT, parse
+from .reader import READ_SCRIPT, listbox_options, parse
 
 RECEIPT_TEXT = re.compile(
     r"thank(s| you)[^.\n]{0,40}(appl(y|ying|ication)|interest|submitting)"
@@ -114,6 +114,7 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
             page.wait_for_load_state("networkidle", timeout=10000)
         root = portals.FORM_ROOT.get(portal or "", "form")
         fields: list[FormField] = parse(page.evaluate(READ_SCRIPT, root))
+        listbox_options(page, fields)
         if not fields or signature(fields) != approved_signature or len(fields) != len(approved):
             return Outcome("changed", "The employer's form changed since you approved it.")
         gate["blocking"] = True

@@ -144,7 +144,7 @@ def create(db: Session, user: User, job_id: int) -> dict:
     if job is None:
         raise _err(404, "NOT_FOUND", "Job not found")
     portal = portals.detect(job.url or "")
-    if portal is None:
+    if portal not in portals.SUBMITTABLE:
         raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
     service.lock_user(db, user)
     if not service.has_consent(db, user, "auto_apply"):
