@@ -20,7 +20,11 @@ DELETE /api/apply/drafts/{draft_id:int}
 GET /api/apply/drafts/{draft_id:int}
 POST /api/apply/drafts/{draft_id:int}/approve
 PUT /api/apply/drafts/{draft_id:int}/fields
+GET /api/apply/drafts/{draft_id:int}/proof
+PUT /api/apply/drafts/{draft_id:int}/resume
 POST /api/apply/drafts/{draft_id:int}/submit
+POST /api/apply/links/check
+GET /api/apply/portal-requests
 GET /api/apply/profile
 PUT /api/apply/profile
 GET /api/apply/profile/eeo

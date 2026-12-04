@@ -86,6 +86,30 @@ export async function api(path, { method = "GET", query, body, signal, timeout =
   }
 }
 
+/** GET a binary response (an image the signed-in user owns) as a Blob. Errors throw ApiError like api(). */
+export async function apiBlob(path, { timeout = DEFAULT_TIMEOUT_MS } = {}) {
+  if (!env.apiBaseUrl) throw new ApiError(0, "api_not_configured", "VITE_API_BASE_URL is not set");
+  const timer = new AbortController();
+  const timeoutId = setTimeout(() => timer.abort(), timeout);
+  try {
+    const token = await getToken();
+    const res = await fetch(env.apiBaseUrl + path, {
+      signal: timer.signal,
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...((!isAnalyticsEnabled() || isCandidatePage()) && { "X-Analytics-Disabled": "true" }),
+      },
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new ApiError(res.status, data?.error?.code || "http_error", data?.error?.message || res.statusText, retryAfterOf(res, data));
+    }
+    return await res.blob();
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /**
  * POST and read a text/event-stream response, calling onEvent(event, data) per SSE event.
  * Errors before the stream starts (401/402/404/422/503) throw ApiError like api().

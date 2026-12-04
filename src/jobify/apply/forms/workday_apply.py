@@ -34,7 +34,7 @@ from .dry_run import _fill_one, _same, _start_browser
 from .fields import FieldResult, Fill, FormField
 from .mapping import Candidate, choose
 from .reader import READ_SCRIPT, listbox_options, parse
-from .submit import _await_receipt
+from .submit import _await_receipt, capture_proof
 
 NEXT = "bottom-navigation-next-button"
 ERROR_SCRIPT = r"""
@@ -58,6 +58,7 @@ class Result:
     clicked: bool = False                     # True once the final Submit was pressed (never pressed twice)
     account: str = ""                         # the login's status after this run
     questions: list[dict] = field(default_factory=list)   # ``needs``: this page's questions (FieldResult dicts)
+    proof: dict = field(default_factory=dict)             # the final page after Submit (``submit.capture_proof``)
     pages: int = 0                            # wizard pages saved
 
 
@@ -243,10 +244,11 @@ def _submit(page, login: Login, saved: int, receipt_wait_ms: int) -> Result:
         got = _await_receipt(page, before, receipt_wait_ms)
     except Exception:
         got = None
+    proof = capture_proof(page)
     if got:
-        return Result("submitted", receipt=got, clicked=True, account=login.status, pages=saved)
+        return Result("submitted", receipt=got, clicked=True, account=login.status, pages=saved, proof=proof)
     return Result("unverified", "Workday took the application but no confirmation page appeared.", clicked=True,
-                  account=login.status, pages=saved)
+                  account=login.status, pages=saved, proof=proof)
 
 
 def apply(url: str, candidate: Candidate, login: Login, *, agreed: set[str] | None = None,

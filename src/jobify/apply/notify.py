@@ -39,7 +39,8 @@ RESULT = {
 
 def _names(db: Session, d: ApplyDraft) -> dict:
     job = db.get(Job, d.job_id) if d.job_id else None
-    return {"company": (job.company if job else "") or "the employer", "title": (job.title if job else "") or "the role"}
+    return {"company": (job.company if job else "") or d.company or "the employer",
+            "title": (job.title if job else "") or d.title or "the role"}
 
 
 def _send(user: User | None, subject: str, body: str, d: ApplyDraft) -> bool:
