@@ -152,7 +152,9 @@ def test_public_portfolio_route_is_client_only_and_sends_no_analytics():
     # ...and the analytics client itself is never started there, and API calls from there ask the server to skip analytics
     analytics = _read("src/lib/analytics.js")
     assert "|| isCandidatePage()) return null" in analytics
-    assert _read("src/lib/apiClient.js").count("|| isCandidatePage()) && { \"X-Analytics-Disabled\": \"true\" }") == 2
+    client = _read("src/lib/apiClient.js")
+    # one per request path (api, apiBlob, apiStream): every fetch the client makes carries the header
+    assert client.count("|| isCandidatePage()) && { \"X-Analytics-Disabled\": \"true\" }") == client.count("await fetch(") == 3
     page = _read("src/components/PortfolioPublicPage.jsx")
     assert "portfolioService.getPublic" in page and "trackEvent" not in page and "trackPageView" not in page
 
