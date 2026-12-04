@@ -1,0 +1,164 @@
+"""Pick a value for each form field from the candidate's own data. Deterministic, no model.
+
+Order: an approved answer whose normalised question equals the label, then the label rules
+below, then (for voluntary self-identification questions only) the "decline to answer" option.
+Anything else is ``ask`` when required and ``skipped`` when optional. A choice field is filled
+only when the value matches one of its options; otherwise it is ``ask`` too. Cover letters and
+free-text essays are never written here.
+"""
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+from src.core.application_questions import normalize_question
+
+from .fields import Fill, FormField
+
+
+@dataclass
+class Candidate:
+    """What the dry run may use. Every value comes from the candidate; empty means unknown."""
+
+    first_name: str = ""
+    last_name: str = ""
+    email: str = ""
+    phone: str = ""
+    location: str = ""
+    linkedin: str = ""
+    github: str = ""
+    website: str = ""
+    current_company: str = ""
+    current_title: str = ""
+    work_auth: str = ""
+    sponsorship: bool | None = None
+    relocate: bool | None = None
+    notice_days: int | None = None
+    salary: str = ""
+    start_date: date | None = None
+    resume_path: str = ""
+    answers: dict[str, str] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Candidate":
+        known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        if isinstance(known.get("start_date"), str) and known["start_date"]:
+            known["start_date"] = date.fromisoformat(known["start_date"])
+        if "name" in data and not (known.get("first_name") or known.get("last_name")):
+            first, _, last = str(data["name"]).strip().partition(" ")
+            known["first_name"], known["last_name"] = first, last.strip()
+        return cls(**known)
+
+    @property
+    def full_name(self) -> str:
+        return " ".join(p for p in (self.first_name, self.last_name) if p)
+
+
+def _yes_no(value: bool | None) -> str | None:
+    return None if value is None else ("Yes" if value else "No")
+
+
+# (pattern on the normalised label, how to read the value). The first match wins, so the
+# specific patterns come before the general ones ("first name" before "name").
+RULES: list[tuple[str, str]] = [
+    (r"\b(first|given|preferred first) name\b|^first$", "first_name"),
+    (r"\b(last|family|sur) ?name\b|^last$", "last_name"),
+    (r"^(full |legal |your )?name$|^name first and last|^full legal name", "full_name"),
+    (r"\be ?mail\b", "email"),
+    (r"\b(phone|mobile|contact number|whatsapp)\b", "phone"),
+    (r"\blinkedin\b", "linkedin"),
+    (r"\bgithub\b", "github"),
+    (r"\b(website|portfolio|personal site|personal url|other website)\b", "website"),
+    (r"\b(current|most recent) (company|employer|organisation|organization)\b|^company$|^current company", "current_company"),
+    (r"\b(current|most recent) (title|role|job title|position)\b", "current_title"),
+    (r"\bsponsor", "sponsorship"),
+    (r"\brelocat", "relocate"),
+    (r"\bnotice period\b", "notice"),
+    (r"\b(salary|compensation|ctc|pay) (expectation|expectations|requirement|requirements|expected)\b"
+     r"|\bexpected (salary|ctc|compensation)\b|\bdesired (salary|compensation)\b", "salary"),
+    (r"\b(earliest )?start date\b|\bwhen can you start\b|\bavailable to start\b", "start_date"),
+    (r"\b(authori[sz]ed|eligible|legally (allowed|able)) to work\b|\bwork authori[sz]ation\b|\bright to work\b", "work_auth"),
+    (r"^(current )?(location|city)\b|\bwhere are you (currently )?(based|located)\b|\bcurrent location\b", "location"),
+    (r"^(resume|cv|resumecv|resume cv)$|\bupload (your )?(resume|cv)\b|^attach (resume|cv)", "resume"),
+]
+
+EEO = re.compile(r"\b(gender|race|ethnicity|hispanic|latino|veteran|disability|sexual orientation|pronoun|transgender)\b")
+DECLINE = re.compile(r"decline|prefer not|don.?t wish|do not wish|not to (say|answer|disclose)|rather not", re.I)
+COVER = re.compile(r"\bcover letter\b")
+
+
+def _rule_value(key: str, c: Candidate) -> str | None:
+    if key == "full_name":
+        return c.full_name or None
+    if key in ("sponsorship", "relocate"):
+        return _yes_no(getattr(c, key))
+    if key == "notice":
+        return None if c.notice_days is None else f"{c.notice_days} days"
+    if key == "start_date":
+        return c.start_date.isoformat() if c.start_date else None
+    if key == "resume":
+        return c.resume_path or None
+    value = getattr(c, key, "")
+    return value or None
+
+
+def match_option(value: str, options: list[str]) -> str | None:
+    """The one option that means ``value``, or None when it is missing or ambiguous."""
+    v = normalize_question(value)
+    if not v or not options:
+        return None
+    norm = [(o, normalize_question(o)) for o in options]
+    exact = [o for o, n in norm if n == v]
+    if len(exact) == 1:
+        return exact[0]
+    if v in ("yes", "no"):
+        hits = [o for o, n in norm if n.split(" ", 1)[0] == v]
+        return hits[0] if len(hits) == 1 else None
+    hits = [o for o, n in norm if n and (v in n or n in v)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _pick(label: str, f: FormField, c: Candidate) -> tuple[str | None, str, str]:
+    """(value, source, reason) before the field's type is considered."""
+    answer = {normalize_question(q): a for q, a in c.answers.items()}.get(label)
+    if answer:
+        return answer, "answers", ""
+    if COVER.search(label):
+        return None, "", "cover letters are written by the candidate"
+    for pattern, key in RULES:
+        if re.search(pattern, label):
+            value = _rule_value(key, c)
+            return value, f"profile:{key}", "" if value is not None else "not in the candidate's profile"
+    if EEO.search(label) and f.options:
+        declines = [o for o in f.options if DECLINE.search(o)]
+        if len(declines) == 1:
+            return declines[0], "eeo", "voluntary question: declined by default"
+        return None, "eeo", "voluntary question without a decline option"
+    return None, "", "no rule or saved answer for this question"
+
+
+def _fit(f: FormField, value: str, source: str, reason: str) -> Fill:
+    """Make ``value`` fit the control: an existing option, the resume file, never a consent box."""
+    if f.kind == "file":
+        if source == "profile:resume":
+            return Fill(value, source, reason)
+        return Fill(None, source, "only the resume file is attached in a dry run")
+    is_choice = f.kind in ("select", "radio", "combobox") or (f.kind == "checkbox" and len(f.options) > 1)
+    if is_choice and not (f.kind == "combobox" and not f.options):   # combobox options appear on typing
+        opt = match_option(value, f.options)
+        if opt is None:
+            return Fill(None, source, f"'{value}' is not one of the options")
+        return Fill(opt, source, reason)
+    if f.kind == "checkbox":
+        return Fill(None, source, "single checkboxes (consents) are ticked by the candidate")
+    return Fill(value, source, reason)
+
+
+def choose(f: FormField, c: Candidate) -> Fill:
+    label = normalize_question(f.label)
+    if not label:
+        return Fill(None, "", "the field has no label")
+    value, source, reason = _pick(label, f, c)
+    if value is None:
+        return Fill(None, source, reason)
+    return _fit(f, value, source, reason)
