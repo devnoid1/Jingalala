@@ -33,6 +33,7 @@ from src.core.models import ResumeProfile, TailoredResume, User
 from src.core.models.apply import ApplyAnswer, ApplyProfile
 
 from .forms.mapping import Candidate
+from .forms.options import highest_degree
 
 
 def _loads(raw: str | None) -> dict:
@@ -126,6 +127,7 @@ def build(db: Session, user: User, resume_path: str = "") -> Candidate:
         sponsorship=apply.get("sponsorship"), relocate=apply.get("relocate"),
         notice_days=apply.get("notice_days"), salary=str(apply.get("salary") or ""),
         start_date=date.fromisoformat(start) if start else None,
+        degree=highest_degree([str(e.get("degree") or "") for e in resume.get("education") or [] if isinstance(e, dict)]),
         resume_path=resume_path, answers=answers,
     )
 

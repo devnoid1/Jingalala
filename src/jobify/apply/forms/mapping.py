@@ -5,7 +5,8 @@ below, then a saved answer to a differently worded question (``answers.AnswerMat
 ``guessed`` for the candidate to confirm), then (for voluntary self-identification questions
 only) the "decline to answer" option.
 Anything else is ``ask`` when required and ``skipped`` when optional. A choice field is filled
-only when the value matches one of its options; otherwise it is ``ask`` too. Cover letters and
+only when the value matches exactly one of its options (by spelling, or by meaning for durations and
+degrees: ``options.match_meaning``); otherwise it is ``ask`` too. Cover letters and
 free-text essays are never written here.
 """
 
@@ -17,6 +18,7 @@ from src.core.application_questions import normalize_question
 
 from .answers import AnswerMatcher
 from .fields import Fill, FormField
+from .options import match_meaning
 
 
 @dataclass
@@ -39,6 +41,7 @@ class Candidate:
     notice_days: int | None = None
     salary: str = ""
     start_date: date | None = None
+    degree: str = ""                  # the highest degree on their resume, as they wrote it ("B.Tech")
     resume_path: str = ""
     answers: dict[str, str] = field(default_factory=dict)
 
@@ -79,6 +82,8 @@ RULES: list[tuple[str, str]] = [
     (r"\bnotice period\b", "notice"),
     (r"\b(salary|compensation|ctc|pay) (expectation|expectations|requirement|requirements|expected)\b"
      r"|\bexpected (salary|ctc|compensation)\b|\bdesired (salary|compensation)\b", "salary"),
+    (r"\bhighest (level of )?(education|degree|qualification)\b|\b(education|qualification) level\b"
+     r"|\blevel of (education|qualification)\b|^(degree|education|highest degree)$", "degree"),
     (r"\b(earliest )?start date\b|\bwhen can you start\b|\bavailable to start\b", "start_date"),
     (r"\b(authori[sz]ed|eligible|legally (allowed|able)) to work\b|\bwork authori[sz]ation\b|\bright to work\b", "work_auth"),
     (r"^(current )?(location|city)\b|\bwhere are you (currently )?(based|located)\b|\bcurrent location\b", "location"),
@@ -117,8 +122,16 @@ def match_option(value: str, options: list[str]) -> str | None:
     if v in ("yes", "no"):
         hits = [o for o, n in norm if n.split(" ", 1)[0] == v]
         return hits[0] if len(hits) == 1 else None
-    hits = [o for o, n in norm if n and (v in n or n in v)]
+    understood, meant = match_meaning(value, options)      # "30 days" = "1 month", "B.Tech" = "Bachelor's Degree"
+    if understood:
+        return meant
+    hits = [o for o, n in norm if n and (_within(v, n) or _within(n, v))]
     return hits[0] if len(hits) == 1 else None
+
+
+def _within(part: str, whole: str) -> bool:
+    """``part`` appears in ``whole`` as whole words ("1 month" is not inside "11 months")."""
+    return re.search(rf"(?<!\w){re.escape(part)}(?!\w)", whole) is not None
 
 
 def _rule_fill(label: str, c: Candidate) -> Fill | None:
