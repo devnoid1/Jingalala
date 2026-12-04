@@ -11,6 +11,7 @@ import "./styles/app.css";
 
 const ResumePage = lazy(() => import("./app/pages/ResumePage.jsx"));
 const ApplySettingsPage = lazy(() => import("./app/pages/ApplySettingsPage.jsx"));
+const ApplyDraftPage = lazy(() => import("./app/pages/ApplyDraftPage.jsx"));
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
 const ApplicationsPage = lazy(() => import("./app/pages/ApplicationsPage.jsx"));
 const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
@@ -87,6 +88,7 @@ function AppContent() {
           <Route path="/app" element={<DashboardLayout />}>
             {workspace}
             {hasApi && <Route path="apply-settings" element={<ApplySettingsPage />} />}
+            {hasApi && env.autoApply && <Route path="apply/:draftId" element={<ApplyDraftPage />} />}
             {env.networkImportPreview && <Route path="network" element={<NetworkPage />} />}
           </Route>
 

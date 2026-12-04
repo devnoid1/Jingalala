@@ -2,6 +2,7 @@ import { api } from "../lib/apiClient.js";
 
 const get = (path, options) => api(`/apply/${path}`, options);
 const put = (path, body) => api(`/apply/${path}`, { method: "PUT", body });
+const post = (path, body) => api(`/apply/${path}`, { method: "POST", body });
 
 export const applyService = {
   profile: () => get("profile"),
@@ -14,4 +15,15 @@ export const applyService = {
   saveConsent: (kind, body) => put(`consents/${kind}`, body),
   answers: (page) => get("answers", { query: { page } }),
   saveAnswer: (answer) => put("answers", answer),
+
+  // Application drafts (src/jobify/apply/drafts.py). Signed-in /app only, like the settings above: the review
+  // screen and the JobModal button are not mounted in /demo, so these never run there.
+  drafts: (jobId) => get("drafts", jobId ? { query: { jobId } } : undefined),
+  draft: (id) => get(`drafts/${id}`),
+  startDraft: (jobId) => post("drafts", { jobId }),
+  saveDraftFields: (id, revision, values) => put(`drafts/${id}/fields`, { revision, values }),
+  approveDraft: (id, revision) => post(`drafts/${id}/approve`, { revision }),
+  // Charges the credits and queues the one send. `confirm` must be the literal true (the server refuses anything else).
+  sendDraft: (id, revision) => post(`drafts/${id}/submit`, { revision, confirm: true }),
+  deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
 };
