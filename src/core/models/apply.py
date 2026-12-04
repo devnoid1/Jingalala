@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, Column, DateTime, ForeignKey, Integer, SmallInteger, String, Text, UniqueConstraint,
+    Boolean, Column, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, String, Text, UniqueConstraint,
 )
 
 from .base import Base
@@ -128,3 +128,20 @@ class PortalAccount(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     verified_at = Column(DateTime)
     last_used_at = Column(DateTime)
+
+
+class ApplyProof(Base):
+    """What the candidate can show for one sent application: the final page as Jingalala saw it.
+
+    ``image`` is a small JPEG of the visible confirmation page (capped in size), ``page_text`` the first
+    part of its text. Kept with the draft and deleted with it or with the account.
+    """
+
+    __tablename__ = "apply_proofs"
+
+    id = Column(Integer, primary_key=True)
+    draft_id = Column(Integer, ForeignKey("apply_drafts.id", ondelete="CASCADE"), nullable=False, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    image = Column(LargeBinary)
+    page_text = Column(Text)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

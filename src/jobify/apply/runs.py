@@ -58,7 +58,7 @@ def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str):
     account = (db.query(PortalAccount)
                .filter_by(user_id=d.user_id, portal="workday", site=accounts.site_key(d.url)).one_or_none())
     if account is None:
-        return "failed", "Your Workday login for this employer is missing. Nothing was sent.", {}, []
+        return "failed", "Your Workday login for this employer is missing. Nothing was sent.", {}, [], {}
     engine = _workday_engine()
     cand = candidate_mod.build(db, user, resume)
     answers, agreed = drafts.answers_for_send(d)
@@ -70,7 +70,7 @@ def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str):
         if login.status != account.status:
             accounts.mark(db, account, login.status)
     status = "unverified" if out.status == "failed" and out.clicked else out.status
-    return status, out.detail, out.receipt, out.questions
+    return status, out.detail, out.receipt, out.questions, getattr(out, "proof", {})
 
 
 def prepare(db: Session, draft_id: int) -> str:
@@ -109,8 +109,8 @@ def submit(db: Session, draft_id: int) -> str:
         resume = candidate_mod.resume_pdf(candidate_mod.resume_data(db, user), folder)
         if d.portal == "workday":
             notify.being_submitted(db, d, user)
-            status, detail, receipt, questions = _send_workday(db, d, user, resume)
-            drafts.finish(db, d, status, detail, receipt, questions=questions)
+            status, detail, receipt, questions, final_page = _send_workday(db, d, user, resume)
+            drafts.finish(db, d, status, detail, receipt, questions=questions, final_page=final_page)
             notify.result(db, d, user)
         else:
             _, submit_mod, _ = _engines()
@@ -118,7 +118,7 @@ def submit(db: Session, draft_id: int) -> str:
             status = out.status
             if status == "failed" and out.clicked:              # pressed, then broke: it may have arrived
                 status = "unverified"
-            drafts.finish(db, d, status, out.detail, out.receipt)
+            drafts.finish(db, d, status, out.detail, out.receipt, final_page=getattr(out, "proof", {}))
     except Exception as exc:
         log.warning("apply submit %s failed: %s", draft_id, exc)
         db.rollback()

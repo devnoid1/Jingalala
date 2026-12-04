@@ -70,11 +70,34 @@ function FieldCard({ field, value, onChange, disabled }) {
   );
 }
 
+/** The final page Jingalala saw after pressing submit, loaded with the session token (never a public URL). */
+function ProofShot({ draft }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    if (!draft.hasProof) return undefined;
+    let url = "";
+    let active = true;
+    applyService.draftProof(draft.id)
+      .then((blob) => { if (active) { url = URL.createObjectURL(blob); setSrc(url); } })
+      .catch(() => {});
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [draft.id, draft.hasProof]);
+  if (!src) return null;
+  return (
+    <figure className="rounded-xl border border-line bg-white p-3">
+      <img src={src} alt={`The page ${draft.company || "the employer"} showed after Jingalala pressed submit`} className="w-full rounded-lg border border-line" />
+      <figcaption className="mt-2 text-caption text-muted">The page we saw right after pressing submit, kept as your record.</figcaption>
+    </figure>
+  );
+}
+
 function Outcome({ draft }) {
   const company = draft.company || "the employer";
+  const email = draft.receipt?.email;
   if (draft.status === "submitted") return (
     <Notice tone="success" className="rounded-xl text-left">
-      Sent to {company} on {when(draft.submittedAt)}.{draft.receipt?.text && <> Their page said: “{draft.receipt.text}”</>}{" "}
+      Sent to {company} on {when(draft.submittedAt)}.{draft.receipt?.text && <> Their page said: “{draft.receipt.text}”</>}
+      {email && <> {company} confirmed it by email: “{email.subject}”.</>}{" "}
       It’s on your <Link className="underline" to="/app/applications">Applications</Link> board.
     </Notice>
   );
@@ -204,6 +227,7 @@ export default function ApplyDraftPage() {
         </div>
 
         <Outcome draft={draft} />
+        {["submitted", "unverified"].includes(draft.status) && <ProofShot draft={draft} />}
 
         {draft.status === "reading" && (
           <div className="rounded-xl border border-line bg-white p-5" aria-busy="true">

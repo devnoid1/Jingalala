@@ -1,4 +1,4 @@
-import { api } from "../lib/apiClient.js";
+import { api, apiBlob } from "../lib/apiClient.js";
 
 const get = (path, options) => api(`/apply/${path}`, options);
 const put = (path, body) => api(`/apply/${path}`, { method: "PUT", body });
@@ -28,6 +28,8 @@ export const applyService = {
   deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
   // Workday: the one approval. Charges the credits and queues the whole application (login, every page, submit).
   startWorkday: (jobId) => post("workday", { jobId, confirm: true }),
+  // The final page Jingalala saw after pressing submit (a JPEG Blob), when the draft has `hasProof`.
+  draftProof: (id) => apiBlob(`/apply/drafts/${id}/proof`),
   portalLogins: () => get("accounts"),
   revealPortalLogin: (id) => post(`accounts/${id}/reveal`),
 };

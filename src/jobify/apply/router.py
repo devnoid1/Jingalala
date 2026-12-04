@@ -7,7 +7,7 @@ from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.models import User
 
-from . import accounts, drafts, service
+from . import accounts, drafts, proof, service
 from .schemas import (
     AnswerInput,
     ConsentInput,
@@ -136,3 +136,9 @@ def get_accounts(user: User = CURRENT_USER, db: Session = DB_SESSION):
 @router.post("/accounts/{account_id:int}/reveal")
 def reveal_account(account_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION):
     return accounts.reveal(db, user, account_id)
+
+
+@router.get("/drafts/{draft_id:int}/proof")
+def draft_proof(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
+    """The final page Jingalala saw after pressing submit (a small JPEG), for the draft's owner only."""
+    return Response(proof.image(db, user, draft_id), media_type="image/jpeg", headers={"Cache-Control": "no-store"})

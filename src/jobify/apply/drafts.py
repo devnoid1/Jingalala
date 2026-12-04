@@ -45,7 +45,7 @@ from src.core.models.apply import ApplyAnswer, ApplyDraft
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import accounts, service
+from . import accounts, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 
@@ -90,7 +90,7 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
         "revision": d.revision, "approvedRevision": d.approved_revision,
         "approvedAt": iso_utc(d.approved_at), "expiresAt": iso_utc(d.expires_at),
         "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
-        "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"],
+        "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"], "hasProof": proof.has_proof(d),
         "createdAt": iso_utc(d.created_at), "updatedAt": iso_utc(d.updated_at),
         "missing": missing_required(fields),
         "fields": [
@@ -387,7 +387,7 @@ def _refund(db: Session, d: ApplyDraft, why: str) -> None:
         add_credits(db, d.user_id, amount, action="auto_apply_refund", reference_id=f"apply_draft:{d.id}", notes=why[:200])
 
 
-def _record_applied(db: Session, d: ApplyDraft, now: datetime) -> None:
+def record_applied(db: Session, d: ApplyDraft, now: datetime) -> None:
     if not d.job_id:
         return
     row = db.query(UserJob).filter_by(user_id=d.user_id, job_id=d.job_id).one_or_none()
@@ -427,7 +427,7 @@ def answers_for_send(d: ApplyDraft) -> tuple[dict[str, str], set[str]]:
 
 
 def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: dict | None = None,
-           questions: list[dict] | None = None) -> None:
+           questions: list[dict] | None = None, final_page: dict | None = None) -> None:
     """Record a send result. Only ``submitted`` keeps the credits; nothing here sends again.
 
     ``needs`` (Workday): a page asked something unanswered, so nothing on it was saved; the draft goes back
@@ -436,10 +436,12 @@ def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: d
     if d.status not in SENDING:
         return
     now = datetime.utcnow()
+    if status in ("submitted", "unverified"):    # the page after the click, kept as the candidate's record
+        proof.store(db, d, final_page)
     if status == "submitted":
         d.status, d.submitted_at, d.error = "submitted", now, None
         d.receipt = json.dumps(receipt or {})
-        _record_applied(db, d, now)
+        record_applied(db, d, now)
         db.commit()
         return
     if status == "needs":

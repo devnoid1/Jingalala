@@ -33,6 +33,8 @@ RECEIPT_TEXT = re.compile(
     r"|successfully (submitted|applied)",
     re.I,
 )
+PROOF_MAX_BYTES = 400_000                   # a bigger screenshot is dropped; the page text is still kept
+PROOF_TEXT_CHARS = 2000
 RECEIPT_URL = re.compile(r"(confirmation|thank|success|submitted)", re.I)
 SUBMIT_BUTTONS = ("button[type=submit]", "input[type=submit]",
                   "button:has-text('Submit Application')", "button:has-text('Submit application')",
@@ -45,6 +47,19 @@ class Outcome:
     detail: str = ""
     receipt: dict = field(default_factory=dict)
     clicked: bool = False                    # True once the submit button was pressed (never pressed twice)
+    proof: dict = field(default_factory=dict)  # {"image": JPEG bytes or None, "text": the page's text}: after the click only
+
+
+def capture_proof(page) -> dict:
+    """The visible page as a small JPEG and its first text, for the candidate's record. Never raises."""
+    image, text = None, ""
+    with contextlib.suppress(Exception):
+        image = page.screenshot(type="jpeg", quality=55, full_page=False, timeout=5000)
+        if image and len(image) > PROOF_MAX_BYTES:
+            image = None
+    with contextlib.suppress(Exception):
+        text = (page.inner_text("body", timeout=3000) or "")[:PROOF_TEXT_CHARS]
+    return {"image": image, "text": text} if (image or text) else {}
 
 
 def _submit_button(page, root: str):
@@ -126,9 +141,10 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         gate["blocking"] = False                       # the one moment a write may leave the page
         button.click(timeout=5000)
         got = _await_receipt(page, before, receipt_wait_ms)
+        proof = capture_proof(page)
         if got:
-            return Outcome("submitted", receipt=got, clicked=True)
-        return Outcome("unverified", "The form was sent but no confirmation page appeared.", clicked=True)
+            return Outcome("submitted", receipt=got, clicked=True, proof=proof)
+        return Outcome("unverified", "The form was sent but no confirmation page appeared.", clicked=True, proof=proof)
     except Exception as exc:                           # the outcome carries the error
         return Outcome("failed", f"{type(exc).__name__}: {str(exc)[:200]}")
     finally:
