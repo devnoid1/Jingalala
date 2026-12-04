@@ -86,7 +86,13 @@ function Outcome({ draft }) {
   );
   if (draft.status === "failed") return (
     <Notice tone="danger" className="rounded-xl text-left">
-      Nothing was sent. {draft.error}{draft.creditsCharged ? "" : " You weren’t charged."}
+      {draft.portal === "workday" ? "Your application wasn’t submitted." : "Nothing was sent."} {draft.error}{draft.creditsCharged ? "" : " You weren’t charged."}
+    </Notice>
+  );
+  if (draft.status === "review" && draft.portal === "workday" && draft.error) return (
+    <Notice tone="warning" className="rounded-xl text-left">
+      {company}’s Workday form asked something we have no answer for, so we stopped before saving that page. Your credits are back.
+      Answer the questions below, approve, and send again.
     </Notice>
   );
   return null;
@@ -191,7 +197,9 @@ export default function ApplyDraftPage() {
         <div>
           <h2 className="font-display text-lead">{draft.title || "Application"}{draft.company && <span className="text-muted"> at {draft.company}</span>}</h2>
           <p className="mt-1 text-small text-muted">
-            {PORTAL_NAME[draft.portal] || "Employer"} form. Nothing is sent until you approve the answers and confirm.
+            {draft.portal === "workday"
+              ? "Workday form. You approved this application once: Jingalala fills every page and submits, and stops to ask only when a question has no answer."
+              : `${PORTAL_NAME[draft.portal] || "Employer"} form. Nothing is sent until you approve the answers and confirm.`}
           </p>
         </div>
 
@@ -204,7 +212,11 @@ export default function ApplyDraftPage() {
           </div>
         )}
         {["submitting", "sending"].includes(draft.status) && (
-          <Notice tone="info" className="rounded-xl text-left">Sending your approved answers to {company}. This page updates by itself.</Notice>
+          <Notice tone="info" className="rounded-xl text-left">
+            {draft.portal === "workday"
+              ? `Your application to ${company} is being submitted: signing in to Workday, filling every page and submitting. This can take a few minutes, and we’ll email you when it’s done. This page updates by itself.`
+              : `Sending your approved answers to ${company}. This page updates by itself.`}
+          </Notice>
         )}
 
         {editable && (
@@ -239,7 +251,9 @@ export default function ApplyDraftPage() {
       <Dialog open={confirming} onClose={() => setConfirming(false)} title={`Send to ${company}?`} width={440}
         footer={<><Button variant="outline" onClick={() => setConfirming(false)}>Not yet</Button><Button disabled={busy} onClick={send}>Send now</Button></>}>
         <div className="space-y-2 text-ui text-ink-2">
-          <p>Jingalala will open {company}’s form, fill in the answers you approved and press submit once.</p>
+          <p>{draft.portal === "workday"
+            ? `Jingalala will sign in to ${company}’s Workday site, fill every page with your profile and the answers you approved, and press submit once.`
+            : `Jingalala will open ${company}’s form, fill in the answers you approved and press submit once.`}</p>
           <p>This uses {draft.cost} credits. If the form changed, or we can’t confirm it arrived, nothing more happens and the credits come back.</p>
         </div>
       </Dialog>

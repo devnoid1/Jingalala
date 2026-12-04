@@ -11,14 +11,16 @@ from __future__ import annotations
 import logging
 import shutil
 import tempfile
+import time
 
 from sqlalchemy.orm import Session
 
+from src.core.config import settings
 from src.core.models import User
-from src.core.models.apply import ApplyDraft
+from src.core.models.apply import ApplyDraft, PortalAccount
 
+from . import accounts, drafts, notify
 from . import candidate as candidate_mod
-from . import drafts
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +31,46 @@ def _engines():
     from .forms.answers import default_matcher
 
     return dry_run, submit, default_matcher
+
+
+def _workday_engine():
+    from .forms import workday_apply
+
+    return workday_apply
+
+
+def _link_waiter(db: Session, account: PortalAccount, poll_s: float = 5.0):
+    """Poll the candidate's inbox for the portal's verification link, for at most ``APPLY_VERIFY_WAIT_S``."""
+    since = account.created_at
+
+    def wait() -> str | None:
+        deadline = time.monotonic() + settings.apply_verify_wait_s
+        while True:
+            link = accounts.verification_link(db, account, since)
+            if link or time.monotonic() >= deadline:
+                return link
+            time.sleep(poll_s)
+    return wait
+
+
+def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str):
+    """Create or sign in to the Workday login, fill every page and submit (``forms.workday_apply``)."""
+    account = (db.query(PortalAccount)
+               .filter_by(user_id=d.user_id, portal="workday", site=accounts.site_key(d.url)).one_or_none())
+    if account is None:
+        return "failed", "Your Workday login for this employer is missing. Nothing was sent.", {}, []
+    engine = _workday_engine()
+    cand = candidate_mod.build(db, user, resume)
+    answers, agreed = drafts.answers_for_send(d)
+    cand.answers.update(answers)
+    login = engine.Login(account.login_email, accounts.password_of(account), account.status)
+    try:
+        out = engine.apply(d.url, cand, login, agreed=agreed, wait_for_link=_link_waiter(db, account))
+    finally:
+        if login.status != account.status:
+            accounts.mark(db, account, login.status)
+    status = "unverified" if out.status == "failed" and out.clicked else out.status
+    return status, out.detail, out.receipt, out.questions
 
 
 def prepare(db: Session, draft_id: int) -> str:
@@ -65,12 +107,18 @@ def submit(db: Session, draft_id: int) -> str:
     try:
         user = db.get(User, d.user_id)
         resume = candidate_mod.resume_pdf(candidate_mod.resume_data(db, user), folder)
-        _, submit_mod, _ = _engines()
-        out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "")
-        status = out.status
-        if status == "failed" and out.clicked:                  # pressed, then broke: it may have arrived
-            status = "unverified"
-        drafts.finish(db, d, status, out.detail, out.receipt)
+        if d.portal == "workday":
+            notify.being_submitted(db, d, user)
+            status, detail, receipt, questions = _send_workday(db, d, user, resume)
+            drafts.finish(db, d, status, detail, receipt, questions=questions)
+            notify.result(db, d, user)
+        else:
+            _, submit_mod, _ = _engines()
+            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "")
+            status = out.status
+            if status == "failed" and out.clicked:              # pressed, then broke: it may have arrived
+                status = "unverified"
+            drafts.finish(db, d, status, out.detail, out.receipt)
     except Exception as exc:
         log.warning("apply submit %s failed: %s", draft_id, exc)
         db.rollback()

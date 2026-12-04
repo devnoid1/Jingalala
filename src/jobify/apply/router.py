@@ -7,7 +7,7 @@ from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.models import User
 
-from . import drafts, service
+from . import accounts, drafts, service
 from .schemas import (
     AnswerInput,
     ConsentInput,
@@ -19,6 +19,7 @@ from .schemas import (
     EeoInput,
     ProfileInput,
     SettingsInput,
+    WorkdayStart,
 )
 
 
@@ -119,3 +120,19 @@ def submit_draft(draft_id: int, payload: DraftSubmitInput, user: User = CURRENT_
 def delete_draft(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
     drafts.cancel(db, user, draft_id)
     return Response(status_code=204)
+
+
+@router.post("/workday")
+def start_workday(payload: WorkdayStart, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    """One approval for a Workday job: Jingalala makes the login, fills every page and submits."""
+    return drafts.start_workday(db, user, payload.jobId, payload.confirm)
+
+
+@router.get("/accounts")
+def get_accounts(user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return {"items": accounts.list_for(db, user)}
+
+
+@router.post("/accounts/{account_id:int}/reveal")
+def reveal_account(account_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return accounts.reveal(db, user, account_id)

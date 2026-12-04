@@ -20,7 +20,22 @@ export function supportedPortal(url) {
   return Object.keys(HOSTS).find((p) => HOSTS[p].includes(host)) || null;
 }
 
-export const PORTAL_NAME = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby" };
+export const PORTAL_NAME = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday" };
+
+const ONE_TAP_SUFFIXES = { workday: [".myworkdayjobs.com", ".myworkdaysite.com"] };
+
+/** "workday" | null: forms sent after one approval per job, with no field review. Mirrors portals.ONE_TAP. */
+export function oneTapPortal(url) {
+  let host = "";
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return null;
+    host = u.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  return Object.keys(ONE_TAP_SUFFIXES).find((p) => ONE_TAP_SUFFIXES[p].some((s) => host.endsWith(s) && host.length > s.length)) || null;
+}
 
 /** While the worker has the draft, the page polls. */
 export const BUSY = ["reading", "submitting", "sending"];

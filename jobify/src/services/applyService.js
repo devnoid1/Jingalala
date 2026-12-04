@@ -26,4 +26,8 @@ export const applyService = {
   // Charges the credits and queues the one send. `confirm` must be the literal true (the server refuses anything else).
   sendDraft: (id, revision) => post(`drafts/${id}/submit`, { revision, confirm: true }),
   deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
+  // Workday: the one approval. Charges the credits and queues the whole application (login, every page, submit).
+  startWorkday: (jobId) => post("workday", { jobId, confirm: true }),
+  portalLogins: () => get("accounts"),
+  revealPortalLogin: (id) => post(`accounts/${id}/reveal`),
 };

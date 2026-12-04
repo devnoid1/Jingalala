@@ -122,3 +122,8 @@ class DraftApproveInput(ApplyInput):
 class DraftSubmitInput(ApplyInput):
     revision: int = Field(ge=0)
     confirm: bool = Field(strict=True)
+
+
+class WorkdayStart(ApplyInput):
+    jobId: int = Field(ge=1)
+    confirm: bool = Field(strict=True)

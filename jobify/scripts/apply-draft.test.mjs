@@ -42,3 +42,14 @@ test("a guessed value says which saved question it came from", () => {
   assert.match(sourceLabel(fields[1]), /Work in India\?/);
   assert.equal(sourceLabel(fields[0]), "From your profile");
 });
+
+test("Workday career sites are the one-tap forms, https only", async () => {
+  const { oneTapPortal, supportedPortal: sp } = await import("../src/lib/applyDraft.js");
+  assert.equal(oneTapPortal("https://acme.wd5.myworkdayjobs.com/en-US/External/job/Pune/X_R1"), "workday");
+  assert.equal(oneTapPortal("https://wd3.myworkdaysite.com/recruiting/acme/External/job/X_R1"), "workday");
+  for (const url of ["http://acme.wd5.myworkdayjobs.com/x", "https://myworkdayjobs.com/x", "https://myworkdayjobs.com.evil.example/x",
+    "https://job-boards.greenhouse.io/acme/jobs/1", "", undefined]) {
+    assert.equal(oneTapPortal(url), null, String(url));
+  }
+  assert.equal(sp("https://acme.wd5.myworkdayjobs.com/x"), null);          // never the reviewed-draft flow
+});

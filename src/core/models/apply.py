@@ -105,3 +105,26 @@ class ApplyDraft(Base):
     credits_charged = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PortalAccount(Base):
+    """An employer-portal login Jingalala created for the candidate (Workday: one per employer tenant).
+
+    The login is the candidate's Jingalala inbox address, so the portal's verification and status emails
+    land in their inbox. The password is generated, Fernet-encrypted with ``TOKEN_ENCRYPTION_KEY`` and
+    never logged; revoking the ``portal_accounts`` consent deletes these rows.
+    """
+
+    __tablename__ = "apply_portal_accounts"
+    __table_args__ = (UniqueConstraint("user_id", "portal", "site", name="uq_apply_portal_accounts_site"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    portal = Column(String(32), nullable=False)
+    site = Column(String(255), nullable=False)
+    login_email = Column(String(255), nullable=False)
+    password_encrypted = Column(Text, nullable=False)
+    status = Column(String(16), nullable=False, default="new")        # new | created | verified
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    verified_at = Column(DateTime)
+    last_used_at = Column(DateTime)

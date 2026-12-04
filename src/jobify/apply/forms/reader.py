@@ -49,7 +49,9 @@ READ_SCRIPT = r"""
     let box = el.parentElement;
     for (let i = 0; box && i < 5; i++, box = box.parentElement) {
       const l = box.querySelector(":scope > label, :scope > .application-label, :scope > [class*='label'], :scope > legend, :scope > div > label");
-      if (l && !l.contains(el) && textOf(l)) return textOf(l);
+      // never another control's label: one pointing elsewhere with for=, or one wrapping another control
+      const others = l && ((l.htmlFor && l.htmlFor !== el.id) || l.querySelector("input,select,textarea,button"));
+      if (l && !l.contains(el) && !others && textOf(l)) return textOf(l);
     }
     return "";
   };

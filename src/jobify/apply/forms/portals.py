@@ -7,7 +7,8 @@ GREENHOUSE_HOSTS = ("boards.greenhouse.io", "job-boards.greenhouse.io", "job-boa
 
 
 WORKDAY_SUFFIXES = (".myworkdayjobs.com", ".myworkdaysite.com")
-SUBMITTABLE = ("greenhouse", "lever", "ashby")     # portals a draft can be sent on today (Workday: reading only)
+SUBMITTABLE = ("greenhouse", "lever", "ashby")     # portals with a reviewed draft (read, review, approve, send)
+ONE_TAP = ("workday",)                           # portals sent after one approval per job (drafts.start_workday)
 
 
 def detect(url: str) -> str | None:

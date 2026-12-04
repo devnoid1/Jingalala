@@ -8,6 +8,8 @@ PATCH /api/applications/{app_id:int}
 GET /api/applications/{application_id:int}/referrals
 POST /api/applications/{application_id:int}/referrals
 POST /api/applications/{application_id:int}/referrals/dismiss-reminder
+GET /api/apply/accounts
+POST /api/apply/accounts/{account_id:int}/reveal
 GET /api/apply/answers
 PUT /api/apply/answers
 GET /api/apply/consents
@@ -25,6 +27,7 @@ GET /api/apply/profile/eeo
 PUT /api/apply/profile/eeo
 GET /api/apply/settings
 PUT /api/apply/settings
+POST /api/apply/workday
 POST /api/auth/account/delete
 GET /api/auth/analytics-preference
 PUT /api/auth/analytics-preference

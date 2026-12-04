@@ -35,6 +35,8 @@ POST /api/applications/{application_id:int}/referrals
 POST /api/applications/{application_id:int}/referrals/dismiss-reminder
 POST /api/applications/{application_id}/proof
 POST /api/applications/{application_id}/transition
+GET /api/apply/accounts
+POST /api/apply/accounts/{account_id:int}/reveal
 GET /api/apply/answers
 PUT /api/apply/answers
 GET /api/apply/consents
@@ -52,6 +54,7 @@ GET /api/apply/profile/eeo
 PUT /api/apply/profile/eeo
 GET /api/apply/settings
 PUT /api/apply/settings
+POST /api/apply/workday
 POST /api/attention/match
 POST /api/attention/outreach
 POST /api/attention/tailor
