@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 
 from src.api.contract import paginate
 from src.api.deps import CURRENT_USER, DB_SESSION
+from src.core.auth.dependencies import require_admin
 from src.core.models import User
 
-from . import accounts, drafts, proof, service
+from . import accounts, drafts, links, proof, service
 from .schemas import (
     AnswerInput,
     ConsentInput,
@@ -17,6 +18,7 @@ from .schemas import (
     DraftFieldsInput,
     DraftSubmitInput,
     EeoInput,
+    LinkCheck,
     ProfileInput,
     SettingsInput,
     WorkdayStart,
@@ -86,7 +88,7 @@ def put_answer(payload: AnswerInput, user: User = CURRENT_USER, db: Session = DB
 
 @router.post("/drafts")
 def create_draft(payload: DraftCreate, user: User = CURRENT_USER, db: Session = DB_SESSION):
-    return drafts.create(db, user, payload.jobId)
+    return drafts.create(db, user, payload.jobId, payload.url)
 
 
 @router.get("/drafts")
@@ -125,7 +127,7 @@ def delete_draft(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESS
 @router.post("/workday")
 def start_workday(payload: WorkdayStart, user: User = CURRENT_USER, db: Session = DB_SESSION):
     """One approval for a Workday job: Jingalala makes the login, fills every page and submits."""
-    return drafts.start_workday(db, user, payload.jobId, payload.confirm)
+    return drafts.start_workday(db, user, payload.jobId, payload.confirm, payload.url)
 
 
 @router.get("/accounts")
@@ -142,3 +144,16 @@ def reveal_account(account_id: int, user: User = CURRENT_USER, db: Session = DB_
 def draft_proof(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
     """The final page Jingalala saw after pressing submit (a small JPEG), for the draft's owner only."""
     return Response(proof.image(db, user, draft_id), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/links/check")
+def check_link(payload: LinkCheck, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    """Is a pasted job link one Jingalala can fill? Never opens the page; logs the host of unsupported ones."""
+    return links.check(db, user, payload.url)
+
+
+@router.get("/portal-requests")
+def portal_requests(limit: int = Query(50, ge=1, le=200), _admin: User = Depends(require_admin),
+                    db: Session = DB_SESSION):
+    """Owner only: unsupported portals people pasted, most-asked first."""
+    return {"items": links.report(db, limit)}

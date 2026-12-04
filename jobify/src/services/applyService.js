@@ -28,6 +28,10 @@ export const applyService = {
   deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
   // Workday: the one approval. Charges the credits and queues the whole application (login, every page, submit).
   startWorkday: (jobId) => post("workday", { jobId, confirm: true }),
+  // A pasted posting link (the /app/apply page). checkLink never opens the page; it names the portal and the flow.
+  checkLink: (url) => post("links/check", { url }),
+  startDraftFromLink: (url) => post("drafts", { url }),
+  startWorkdayFromLink: (url) => post("workday", { url, confirm: true }),
   // The final page Jingalala saw after pressing submit (a JPEG Blob), when the draft has `hasProof`.
   draftProof: (id) => apiBlob(`/apply/drafts/${id}/proof`),
   portalLogins: () => get("accounts"),

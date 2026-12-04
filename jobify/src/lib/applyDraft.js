@@ -89,3 +89,27 @@ export function changedValues(fields, edits) {
 export function choices(field) {
   return (field.options || []).filter((o) => !/^(select|choose|please select)\b/i.test(o.trim()) && o.trim() !== "");
 }
+
+/**
+ * What to show for a pasted link, from POST /apply/links/check:
+ * "open" (a draft already exists), "review" (fill, then you check every answer), "one_tap" (Workday: one approval),
+ * "linkedin" (apply there yourself) or "unsupported" (we noted the request).
+ */
+export function linkVerdict(check) {
+  if (!check) return null;
+  const who = check.company || "this employer";
+  if (check.supported && check.draftId) {
+    return { kind: "open", message: `You already have an application for ${who}: ${STATUS[check.draftStatus]?.label || check.draftStatus}.` };
+  }
+  if (check.supported && check.flow === "one_tap") {
+    return { kind: "one_tap", message: `${who} uses ${check.portalName}. Approve once and Jingalala fills every page and submits, stopping to ask if a question has no answer.` };
+  }
+  if (check.supported) {
+    return { kind: "review", message: `${who} uses ${check.portalName}. Jingalala fills the form from your profile, and you check every answer before anything is sent.` };
+  }
+  if (check.portal === "linkedin") {
+    return { kind: "linkedin", message: "LinkedIn applications happen on LinkedIn, so apply there yourself. If the posting links to the employer’s own careers page, paste that link instead." };
+  }
+  const site = check.portalName ? `${check.portalName} forms` : "forms on this site";
+  return { kind: "unsupported", message: `Jingalala can’t fill ${site} yet, so apply on the employer’s site. We noted that you asked, which helps us choose the next sites to support.` };
+}

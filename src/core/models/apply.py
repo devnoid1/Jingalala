@@ -92,6 +92,8 @@ class ApplyDraft(Base):
     job_id = Column(Integer, ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
     url = Column(Text, nullable=False)
     portal = Column(String(32), nullable=False)
+    company = Column(String(255))           # from the catalog job, else the posting URL (a pasted link)
+    title = Column(String(255))
     status = Column(String(16), nullable=False, default="reading")
     fields = Column(Text, nullable=False, default="[]")
     signature = Column(String(64))
@@ -144,4 +146,17 @@ class ApplyProof(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     image = Column(LargeBinary)
     page_text = Column(Text)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class PortalRequest(Base):
+    """A pasted job link whose portal Jingalala can't fill yet. Only the host is kept (no path, no query),
+    so the owner can see which portals people need most."""
+
+    __tablename__ = "apply_portal_requests"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    host = Column(String(255), nullable=False, index=True)
+    portal = Column(String(32))
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

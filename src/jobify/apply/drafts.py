@@ -45,7 +45,7 @@ from src.core.models.apply import ApplyAnswer, ApplyDraft
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import accounts, proof, service
+from . import accounts, links, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 
@@ -86,7 +86,7 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
     receipt = json.loads(d.receipt) if d.receipt else None
     return {
         "id": d.id, "jobId": d.job_id, "url": d.url, "portal": d.portal, "status": d.status,
-        "company": job.company if job else None, "title": job.title if job else None,
+        "company": (job.company if job else None) or d.company, "title": (job.title if job else None) or d.title,
         "revision": d.revision, "approvedRevision": d.approved_revision,
         "approvedAt": iso_utc(d.approved_at), "expiresAt": iso_utc(d.expires_at),
         "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
@@ -144,28 +144,49 @@ def list_for(db: Session, user: User, job_id: int | None = None) -> list[dict]:
 
 # ── create ───────────────────────────────────────────────────────────────────────────────────────────────
 
-def create(db: Session, user: User, job_id: int) -> dict:
+def _target(db: Session, job_id: int | None, url: str | None) -> tuple[Job | None, str, str | None, str | None]:
+    """(catalog job, posting URL, company, title) for a catalog job id or a pasted link (never both)."""
+    if (job_id is None) == (url is None):
+        raise _err(422, "BAD_REQUEST", "Send either a job from the list or a job link.")
+    if job_id is not None:
+        job = db.get(Job, job_id)
+        if job is None:
+            raise _err(404, "NOT_FOUND", "Job not found")
+        return job, job.url or "", job.company, job.title
+    clean = portals.clean_link(url or "")
+    if clean is None:
+        raise links.bad_link()
+    job = links.catalog_job(db, clean)
+    if job is not None:
+        return job, job.url or clean, job.company, job.title
+    return None, clean, portals.employer_hint(clean) or None, None
+
+
+def _same_job(q, job: Job | None, url: str):
+    return q.filter(ApplyDraft.job_id == job.id) if job is not None else q.filter(ApplyDraft.url == url)
+
+
+def create(db: Session, user: User, job_id: int | None = None, url: str | None = None) -> dict:
     if not settings.apply_browser_enabled:
         raise _err(503, "APPLY_UNAVAILABLE", "Applying from Jingalala isn't switched on yet.")
-    job = db.get(Job, job_id)
-    if job is None:
-        raise _err(404, "NOT_FOUND", "Job not found")
-    portal = portals.detect(job.url or "")
+    job, url, company, title = _target(db, job_id, url)
+    portal = portals.detect(url)
     if portal not in portals.SUBMITTABLE:
         raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
     service.lock_user(db, user)
     if not service.has_consent(db, user, "auto_apply"):
         raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to submit applications you approve, in Apply settings.")
-    mine = scoped(db.query(ApplyDraft), ApplyDraft, user)
-    if mine.filter(ApplyDraft.job_id == job_id, ApplyDraft.status == "submitted").first():
+    mine = _same_job(scoped(db.query(ApplyDraft), ApplyDraft, user), job, url)
+    if mine.filter(ApplyDraft.status == "submitted").first():
         raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
-    existing = mine.filter(ApplyDraft.job_id == job_id, ApplyDraft.status.in_(ACTIVE)).first()
+    existing = mine.filter(ApplyDraft.status.in_(ACTIVE)).first()
     if existing is not None:
         db.commit()
         return to_ui(existing, job)
-    if mine.filter(ApplyDraft.status == "reading").count() >= MAX_READING:
+    if scoped(db.query(ApplyDraft), ApplyDraft, user).filter(ApplyDraft.status == "reading").count() >= MAX_READING:
         raise _err(429, "TOO_MANY", "Wait for the forms being read to finish first.")
-    d = ApplyDraft(user_id=user.id, job_id=job_id, url=job.url, portal=portal, status="reading")
+    d = ApplyDraft(user_id=user.id, job_id=job.id if job else None, url=url, portal=portal, status="reading",
+                   company=(company or "")[:255] or None, title=(title or "")[:255] or None)
     db.add(d)
     db.commit()
     if not task_dispatch.send("src.tasks.prepare_apply_draft", args=[d.id]):
@@ -175,33 +196,32 @@ def create(db: Session, user: User, job_id: int) -> dict:
     return to_ui(d, job)
 
 
-def start_workday(db: Session, user: User, job_id: int, confirm: bool) -> dict:
+def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, url: str | None = None) -> dict:
     """The candidate's one approval for a Workday job: charge, then queue the whole application."""
     if confirm is not True:
         raise _err(422, "CONFIRM_REQUIRED", "Confirm that you want this application sent.")
     if not settings.apply_browser_enabled:
         raise _err(503, "APPLY_UNAVAILABLE", "Applying from Jingalala isn't switched on yet.")
-    job = db.get(Job, job_id)
-    if job is None:
-        raise _err(404, "NOT_FOUND", "Job not found")
-    portal = portals.detect(job.url or "")
-    if portal not in portals.ONE_TAP or not (job.url or "").lower().startswith("https://"):
+    job, url, company, title = _target(db, job_id, url)
+    portal = portals.detect(url)
+    if portal not in portals.ONE_TAP or not url.lower().startswith("https://"):
         raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
     for kind in ("auto_apply", "portal_accounts"):
         if not service.has_consent(db, user, kind):
             raise _err(409, "CONSENT_REQUIRED",
                        "Allow Jingalala to submit applications you approve and to create employer logins, in Apply settings.")
-    accounts.get_or_create(db, user, portal, job.url)          # 503 when there is no inbox or vault; commits
+    accounts.get_or_create(db, user, portal, url)              # 503 when there is no inbox or vault; commits
     service.lock_user(db, user)
-    mine = scoped(db.query(ApplyDraft), ApplyDraft, user)
-    if mine.filter(ApplyDraft.job_id == job_id, ApplyDraft.status == "submitted").first():
+    mine = _same_job(scoped(db.query(ApplyDraft), ApplyDraft, user), job, url)
+    if mine.filter(ApplyDraft.status == "submitted").first():
         raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
-    existing = mine.filter(ApplyDraft.job_id == job_id, ApplyDraft.status.in_(ACTIVE)).first()
+    existing = mine.filter(ApplyDraft.status.in_(ACTIVE)).first()
     if existing is not None:                                    # being sent, or waiting for an answer
         db.commit()
         return to_ui(existing, job)
     now, cost = datetime.utcnow(), CREDIT_COSTS["auto_apply"]
-    d = ApplyDraft(user_id=user.id, job_id=job_id, url=job.url, portal=portal, status="submitting", fields="[]",
+    d = ApplyDraft(user_id=user.id, job_id=job.id if job else None, url=url, portal=portal, status="submitting", fields="[]",
+                   company=(company or "")[:255] or None, title=(title or "")[:255] or None,
                    revision=1, approved_revision=1, approved_at=now,
                    expires_at=now + timedelta(hours=settings.apply_approval_hours), credits_charged=cost)
     db.add(d)
@@ -388,20 +408,23 @@ def _refund(db: Session, d: ApplyDraft, why: str) -> None:
 
 
 def record_applied(db: Session, d: ApplyDraft, now: datetime) -> None:
-    if not d.job_id:
-        return
-    row = db.query(UserJob).filter_by(user_id=d.user_id, job_id=d.job_id).one_or_none()
-    if row is None:
-        row = UserJob(user_id=d.user_id, job_id=d.job_id)
-        db.add(row)
-    row.applied_at = row.applied_at or now
-    if db.query(Application.id).filter_by(user_id=d.user_id, job_id=d.job_id).first() is None:
-        job = db.get(Job, d.job_id)
-        db.add(Application(
-            user_id=d.user_id, job_id=d.job_id, company=job.company if job else None, position=job.title if job else None,
-            kanban_stage="applied", status="applied", source="auto_apply", applied_at=now, created_at=now, updated_at=now,
-            notes="Sent by Jingalala after you approved the answers.",
-        ))
+    """Mark the job applied and add an Applications card (a pasted link without a catalog job gets the card only;
+    each draft reaches here once, and a second draft for a link already sent is refused as ALREADY_APPLIED)."""
+    job = db.get(Job, d.job_id) if d.job_id else None
+    if job is not None:
+        row = db.query(UserJob).filter_by(user_id=d.user_id, job_id=job.id).one_or_none()
+        if row is None:
+            row = UserJob(user_id=d.user_id, job_id=job.id)
+            db.add(row)
+        row.applied_at = row.applied_at or now
+        if db.query(Application.id).filter_by(user_id=d.user_id, job_id=job.id).first() is not None:
+            return
+    db.add(Application(
+        user_id=d.user_id, job_id=job.id if job else None, company=(job.company if job else None) or d.company or "Unknown employer",
+        position=(job.title if job else None) or d.title or "Job application", kanban_stage="applied", status="applied",
+        source="auto_apply", applied_at=now, created_at=now, updated_at=now,
+        notes="Sent by Jingalala after you approved the answers." + ("" if job else f" Link: {d.url}"),
+    ))
 
 
 def _with_questions(d: ApplyDraft, questions: list[dict]) -> str:
