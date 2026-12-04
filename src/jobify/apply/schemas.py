@@ -132,6 +132,11 @@ class DraftFieldsInput(ApplyInput):
     values: list[FieldValue] = Field(min_length=1, max_length=200)
 
 
+class DraftResumeInput(ApplyInput):
+    revision: int = Field(ge=0)
+    choice: Literal["tailored", "profile"]
+
+
 class DraftApproveInput(ApplyInput):
     revision: int = Field(ge=0)
 

@@ -94,6 +94,7 @@ class ApplyDraft(Base):
     portal = Column(String(32), nullable=False)
     company = Column(String(255))           # from the catalog job, else the posting URL (a pasted link)
     title = Column(String(255))
+    resume_choice = Column(String(16))      # None/"tailored": the resume made for this job when there is one; "profile": the original
     status = Column(String(16), nullable=False, default="reading")
     fields = Column(Text, nullable=False, default="[]")
     signature = Column(String(64))

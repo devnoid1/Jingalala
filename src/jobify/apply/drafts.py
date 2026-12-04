@@ -35,7 +35,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from src.api.contract import iso_utc, scoped
 from src.core.application_questions import normalize_question
@@ -45,7 +45,7 @@ from src.core.models.apply import ApplyAnswer, ApplyDraft
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import accounts, links, proof, service
+from . import accounts, candidate, links, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 
@@ -92,7 +92,7 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
         "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
         "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"], "hasProof": proof.has_proof(d),
         "createdAt": iso_utc(d.created_at), "updatedAt": iso_utc(d.updated_at),
-        "missing": missing_required(fields),
+        "missing": missing_required(fields), "resume": _resume_ui(d),
         "fields": [
             {
                 "index": i, "label": f.get("label", ""), "kind": f.get("kind", "text"), "required": bool(f.get("required")),
@@ -104,6 +104,14 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
             for i, f in enumerate(fields)
         ],
     }
+
+
+def _resume_ui(d: ApplyDraft) -> dict:
+    """Which resume will be sent: the one made for this job when there is one, unless the candidate chose the original."""
+    db = object_session(d)
+    available = bool(db is not None and candidate.tailored_units(db, d.user_id, d.job_id))
+    choice = "profile" if d.resume_choice == "profile" else "tailored"
+    return {"choice": choice, "tailoredAvailable": available, "using": "tailored" if available and choice == "tailored" else "profile"}
 
 
 def _job(db: Session, d: ApplyDraft) -> Job | None:
@@ -289,6 +297,23 @@ def update_fields(db: Session, user: User, draft_id: int, revision: int, values:
     d.fields = json.dumps(fields)
     d.revision += 1
     _clear_approval(d)
+    db.commit()
+    return to_ui(d, _job(db, d))
+
+
+def set_resume(db: Session, user: User, draft_id: int, revision: int, choice: str) -> dict:
+    """Send the resume made for this job, or the original. Like any edit, it voids the approval."""
+    service.lock_user(db, user)
+    d = _owned(db, user, draft_id, lock=True)
+    if d.status not in ("review", "approved"):
+        raise _err(409, "NOT_EDITABLE", "This draft can't be edited now.")
+    if revision != d.revision:
+        raise _err(409, "STALE", "The draft changed. Reload it and try again.")
+    new = "profile" if choice == "profile" else None
+    if new != d.resume_choice:
+        d.resume_choice = new
+        d.revision += 1
+        _clear_approval(d)
     db.commit()
     return to_ui(d, _job(db, d))
 

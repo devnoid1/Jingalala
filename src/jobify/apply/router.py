@@ -16,6 +16,7 @@ from .schemas import (
     DraftApproveInput,
     DraftCreate,
     DraftFieldsInput,
+    DraftResumeInput,
     DraftSubmitInput,
     EeoInput,
     LinkCheck,
@@ -105,6 +106,12 @@ def get_draft(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION
 def put_draft_fields(draft_id: int, payload: DraftFieldsInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
     values = [v.model_dump() for v in payload.values]
     return drafts.update_fields(db, user, draft_id, payload.revision, values)
+
+
+@router.put("/drafts/{draft_id:int}/resume")
+def put_draft_resume(draft_id: int, payload: DraftResumeInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    """Send the resume made for this job (default when there is one) or the original; voids the approval."""
+    return drafts.set_resume(db, user, draft_id, payload.revision, payload.choice)
 
 
 @router.post("/drafts/{draft_id:int}/approve")
