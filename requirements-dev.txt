@@ -2,7 +2,7 @@
 -r requirements.txt
 pytest==9.2.0
 pytest-asyncio==1.5.0
-hypothesis==6.170.20
+hypothesis==6.170.28
 ruff==0.17.6
 mypy==2.4.1
 radon==6.0.1
