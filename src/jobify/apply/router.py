@@ -8,7 +8,7 @@ from src.api.deps import CURRENT_USER, DB_SESSION
 from src.core.auth.dependencies import require_admin
 from src.core.models import User
 
-from . import accounts, drafts, links, proof, service
+from . import accounts, drafts, links, proof, service, shortlist
 from .schemas import (
     AnswerInput,
     ConsentInput,
@@ -22,6 +22,7 @@ from .schemas import (
     EeoInput,
     LinkCheck,
     ProfileInput,
+    SavedPreviewsInput,
     SettingsInput,
     WorkdayStart,
 )
@@ -135,6 +136,16 @@ def submit_batch(payload: DraftBatchSubmitInput, user: User = CURRENT_USER, db: 
 def delete_draft(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
     drafts.cancel(db, user, draft_id)
     return Response(status_code=204)
+
+
+@router.get("/shortlist")
+def list_shortlist(user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return shortlist.list_saved(db, user)
+
+
+@router.post("/shortlist/previews")
+def prepare_shortlist(payload: SavedPreviewsInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return shortlist.prepare_saved(db, user, payload.jobIds)
 
 
 @router.post("/workday")

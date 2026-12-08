@@ -16,7 +16,7 @@ import { env } from "../../config/env.js";
 import { knownLabel } from "../../lib/networkKnown.js";
 import { useKnownCounts } from "../useKnownCounts.js";
 import JobOutreach from "../JobOutreach.jsx";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
 const CARD = 124; // px: a mobile card plus its gap
@@ -268,6 +268,11 @@ export default function JobsPage() {
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>
           <SlidersHorizontal className="w-3.5 h-3.5" />Filters{activeCount > 0 && <span className="ml-1 text-caption bg-forest text-white rounded-full px-1.5">{activeCount}</span>}
         </Button>
+        {live && env.autoApply && user.saved.length > 0 && (
+          <Link to="/app/apply" className="inline-flex min-h-9 items-center rounded-lg border border-line-strong px-3 text-small font-medium hover:bg-cream-2">
+            Prepare saved jobs
+          </Link>
+        )}
         <Button variant="outline" aria-pressed={selecting} onClick={() => setSelecting((value) => !value)}>
           <ListChecks className="h-4 w-4" aria-hidden="true" />{selecting ? "Exit selection" : "Select jobs"}
         </Button>

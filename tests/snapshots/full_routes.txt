@@ -60,6 +60,8 @@ GET /api/apply/profile/eeo
 PUT /api/apply/profile/eeo
 GET /api/apply/settings
 PUT /api/apply/settings
+GET /api/apply/shortlist
+POST /api/apply/shortlist/previews
 POST /api/apply/workday
 POST /api/attention/match
 POST /api/attention/outreach

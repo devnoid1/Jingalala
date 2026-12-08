@@ -19,6 +19,8 @@ export const applyService = {
   // Application drafts (src/jobify/apply/drafts.py). Signed-in /app only, like the settings above: the review
   // screen and the JobModal button are not mounted in /demo, so these never run there.
   drafts: (jobId, signal) => get("drafts", { query: { jobId }, signal }),
+  shortlist: (signal) => get("shortlist", { signal }),
+  prepareSavedPreviews: (jobIds) => post("shortlist/previews", { jobIds }),
   draft: (id) => get(`drafts/${id}`),
   startDraft: (jobId) => post("drafts", { jobId }),
   saveDraftFields: (id, revision, values) => put(`drafts/${id}/fields`, { revision, values }),
