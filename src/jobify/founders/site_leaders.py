@@ -259,8 +259,62 @@ def _jsonld_people(soup: BeautifulSoup) -> Iterable[dict[str, Any]]:
                 stack.extend(v for v in node.values() if isinstance(v, (dict, list)))
 
 
-def extract_leaders(html: str, page_url: str) -> list[Leader]:
-    """People with a leadership title on one page. Only what the page literally says."""
+# A customer quote on a company's own site ("Dax Dasilva, Founder and CEO, Lightspeed  Read the story", found on
+# stripe.com/team) names someone who leads ANOTHER company. Such a card is skipped.
+_ELSEWHERE = re.compile(r"(?:,|\bat\b|\bof\b|@|\s[–—-]\s)\s*([A-Z][\w&.'’ -]{1,40})\s*$")
+# Board bios on a leadership page ("Ron Sugar / Former CEO and Chairman / Northrop Grumman"): not this company's leader.
+_NOT_CURRENT = re.compile(r"\b(?:former|formerly|retired|ex-|emerit\w*|previously|past|board members?|independent director|"
+                          r"non-executive|advis[eo]rs?|investors?|board of directors)\b", re.I)
+_STORY = re.compile(r"read (?:the|their|full|more|our) (?:customer )?stor|customer stor|case stud|testimonial|success stor", re.I)
+_LONG_QUOTE = re.compile(r"[“\"«][^”\"»]{60,}[”\"»]")
+_UNIT_WORDS = frozenset({"engineering", "platform", "product", "products", "infrastructure", "data", "growth", "operations",
+                         "technology", "tech", "research", "design", "security", "ai", "ml", "americas", "emea", "apac",
+                         "europe", "india", "us", "uk", "global", "north america", "core", "backend", "frontend", "mobile",
+                         "cloud", "devops", "sre", "people", "finance", "sales", "marketing", "board", "chairman"})
+
+
+def _names_other_company(title: str, company: str | None) -> bool:
+    """'Engineering Manager, Substack' on Stripe's site: the title belongs to someone at another company."""
+    m = _ELSEWHERE.search(title or "")
+    if not m or not company:
+        return False
+    org = m.group(1).strip()
+    if org.lower() in _UNIT_WORDS or any(w in _UNIT_WORDS for w in org.lower().split()) or _classify(org):
+        return False
+    a, b = _squash(org), _squash(company)
+    return bool(a) and a not in b and b not in a
+
+
+def _is_story(card) -> bool:
+    """The card sits in a customer story or quote. A whole page is never "the card" (any page may link a story)."""
+    if card is None or getattr(card, "name", "") in ("body", "html", "[document]", "main"):
+        return False
+    text = " ".join((card.get_text(" ", strip=True) if card is not None else "").split())[:800]
+    return bool(_STORY.search(text) or _LONG_QUOTE.search(text))
+
+
+def _card_name(el, title: str, company: str | None) -> str | None:
+    """The name heading in the card around a title element, or None. A card whose other text (links aside) is another
+    company's name ("Andrea Jung / President and CEO / Grameen America") gives None."""
+    card = el.parent
+    for _ in range(3):
+        if not card:
+            return None
+        heading = card.find(["h1", "h2", "h3", "h4", "h5", "strong", "b"])
+        nm = valid_name(heading.get_text(" ", strip=True)) if heading else None
+        if nm:
+            plain = [t for t in card.find_all(string=True) if not t.find_parent(["a", "button", "script", "style"])]
+            rest = " ".join(" ".join(plain).split()).replace(nm, " ", 1).replace(title, " ", 1).strip()
+            if company and rest and len(rest.split()) <= 6 and _names_other_company(", " + rest, company):
+                return None
+            return nm
+        card = card.parent
+    return None
+
+
+def extract_leaders(html: str, page_url: str, company: str | None = None) -> list[Leader]:
+    """People with a leadership title on one page. Only what the page literally says. With `company`, a card that names
+    a different company after the title, or that sits in a customer story or quote, is skipped."""
     soup = BeautifulSoup(html, "html.parser")
     found: dict[str, Leader] = {}
 
@@ -279,27 +333,26 @@ def extract_leaders(html: str, page_url: str) -> list[Leader]:
         own = " ".join(el.get_text(" ", strip=True).split())
         if not own or len(own) > 90 or el.find(block):      # leaf text only: a card is read through its heading + title elements
             continue
+        lines = [ln.strip() for ln in el.get_text("\n", strip=True).split("\n") if ln.strip()]
+        if company and len(lines) >= 2 and _classify(lines[0]) and _names_other_company(", " + " ".join(lines[1:]), company):
+            continue                                        # "President and CEO<br>Grameen America" on apple.com/leadership
         # "Jane Doe, CTO" / "Jane Doe - Co-founder & CTO" in one element. Only a comma or a SPACED dash splits it, so the
         # hyphens in "Co-founder" and "Anne-Marie" are never mistaken for a separator.
         m = re.match(r"^(.{3,60}?)(?:\s*,\s+|\s+[–—\-|:]\s+)(.{2,60})$", own)
         parts = [(m.group(1), m.group(2))] if m else []
         # title in its own element: name comes from the card's heading
-        cls_alone = _classify(own)
-        if cls_alone and not parts and len(own) <= 45:
-            card = el.parent
-            for _ in range(3):
-                if not card:
-                    break
-                heading = card.find(["h1", "h2", "h3", "h4", "h5", "strong", "b"]) if card is not el else None
-                nm = valid_name(heading.get_text(" ", strip=True)) if heading else None
-                if nm:
-                    parts.append((nm, own))
-                    break
-                card = card.parent
+        if not parts and len(own) <= 45 and _classify(own):
+            nm = _card_name(el, own, company)
+            if nm:
+                parts.append((nm, own))
         for raw_name, raw_title in parts:
             name, cls = valid_name(raw_name), _classify(raw_title)
-            if name and cls and name.lower() not in found:
+            if name and name.isupper():
+                name = valid_name(name.title()) or name          # "MATTHEW RABINOWITZ" -> "Matthew Rabinowitz"
+            if name and cls and name.lower() not in found and not _NOT_CURRENT.search(raw_title):
                 card = el.parent or el
+                if _names_other_company(raw_title, company) or (company and _is_story(card)):
+                    continue
                 found[name.lower()] = Leader(name, cls[0], cls[1], page_url, _linkedin_in(card), _mailto_in(card), "page")
     return sorted(found.values(), key=lambda p: (p.rank, p.name))
 
@@ -325,7 +378,7 @@ async def find_leaders(company: str, known_domain: str | None = None) -> SiteRes
             final_host = (urlparse(got[0]).hostname or "").lower().removeprefix("www.")
             if final_host != domain:                     # a redirect off the verified site: ignore
                 continue
-            for lead in extract_leaders(got[1], got[0]):
+            for lead in extract_leaders(got[1], got[0], company):
                 leaders.setdefault(lead.name.lower(), lead)
         out = sorted(leaders.values(), key=lambda p: (p.rank, p.name))
         return SiteResult(domain, out, None if out else "No leadership titles are published on the company's site.")
