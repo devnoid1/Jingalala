@@ -146,7 +146,18 @@ class DraftSubmitInput(ApplyInput):
     confirm: bool = Field(strict=True)
 
 
+MAX_PREVIEW_SELECTION = 3
 MAX_BATCH_SIZE = 10
+
+
+class SavedPreviewsInput(ApplyInput):
+    jobIds: list[Annotated[int, Field(ge=1, strict=True)]] = Field(min_length=1, max_length=MAX_PREVIEW_SELECTION)
+
+    @model_validator(mode="after")
+    def unique_jobs(self):
+        if len(set(self.jobIds)) != len(self.jobIds):
+            raise ValueError("Include each saved job once.")
+        return self
 
 
 class BatchDraftInput(ApplyInput):

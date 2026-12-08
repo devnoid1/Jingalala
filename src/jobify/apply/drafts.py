@@ -52,12 +52,12 @@ from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credit
 from . import accounts, candidate, links, policy, proof, service
 from .forms import portals
 from .forms.mapping import match_option
-from .schemas import BatchDraftInput
+from .schemas import MAX_PREVIEW_SELECTION, BatchDraftInput
 
 ACTIVE = ("reading", "review", "approved", "submitting", "sending")
 SENDING = ("submitting", "sending")      # queued / the worker has the browser open
 CHOICE_KINDS = ("select", "radio", "combobox", "checkbox")
-MAX_READING = 3                                   # drafts being read at once, per user
+MAX_READING = MAX_PREVIEW_SELECTION                                   # drafts being read at once, per user
 STUCK_AFTER = timedelta(minutes=10)               # a send still "submitting" after this is reported as unverified
 RESUME_MARK = "resume"                           # stored instead of the worker's temp path; replaced at send time
 MAX_VALUE = 4000
@@ -126,6 +126,10 @@ def _job(db: Session, d: ApplyDraft) -> Job | None:
 
 def _expire_stuck(db: Session, d: ApplyDraft) -> None:
     """A send whose worker died is never retried: report it unverified and restore the credits."""
+    if d.status == "reading" and d.updated_at and datetime.utcnow() - d.updated_at > STUCK_AFTER:
+        _expire_previews(db, d.user_id)
+        db.commit()
+        return
     if not (d.status in SENDING and d.updated_at and datetime.utcnow() - d.updated_at > STUCK_AFTER):
         return
     db.refresh(d, with_for_update=True)                 # the worker may be writing its result right now
@@ -214,16 +218,31 @@ def _existing(db, user, job, url):
     return existing
 
 
-def create(db: Session, user: User, job_id: int | None = None, url: str | None = None) -> dict:
+def _expire_previews(db: Session, user_id: int) -> None:
+    db.execute(update(ApplyDraft).where(
+        ApplyDraft.user_id == user_id, ApplyDraft.status == "reading",
+        ApplyDraft.updated_at <= datetime.utcnow() - STUCK_AFTER,
+    ).values(status="failed", error="The employer preview timed out. Start a new preview."))
+
+
+def create(db: Session, user: User, job_id: int | None = None, url: str | None = None, *,
+           saved_only: bool = False) -> dict:
     if not settings.apply_browser_enabled:
         raise _err(503, "APPLY_UNAVAILABLE", "Applying from Jingalala isn't switched on yet.")
+    service.lock_user(db, user)
+    if saved_only:
+        saved = scoped(db.query(UserJob.id), UserJob, user).filter(
+            UserJob.job_id == job_id, UserJob.saved_at.isnot(None), UserJob.applied_at.is_(None)
+        ).first()
+        if not saved:
+            raise _err(404, "NOT_SAVED", "This job is no longer on your shortlist.")
     job, url, company, title = _target(db, job_id, url)
     portal = portals.detect(url)
     if portal not in portals.SUBMITTABLE:
         raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
-    service.lock_user(db, user)
     if not service.has_consent(db, user, "auto_apply"):
         raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to submit applications you approve, in Apply settings.")
+    _expire_previews(db, user.id)
     existing = _existing(db, user, job, url)
     if existing is not None:
         db.commit()
@@ -511,7 +530,9 @@ def cancel(db: Session, user: User, draft_id: int) -> None:
 
 def store_read(db: Session, d: ApplyDraft, report) -> None:
     """Save a dry-run report as the draft's fields (``forms.dry_run.Report``)."""
+    db.refresh(d, attribute_names=["status"], with_for_update=True)
     if d.status != "reading":
+        db.rollback()
         return
     if not report.ok:
         d.status, d.error = "failed", (report.error or "The form could not be read.")[:500]

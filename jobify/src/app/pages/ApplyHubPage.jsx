@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ExternalLink, Link2, Send } from "lucide-react";
 import { applyService } from "../../services/applyService.js";
 import { BUSY, MAX_BATCH_SIZE, PORTAL_NAME, STATUS, isApprovedToSend, linkVerdict } from "../../lib/applyDraft.js";
+import SavedPreviewQueue from "../SavedPreviewQueue.jsx";
 import { useApp } from "../AppProvider.jsx";
 import { Badge, Button, Dialog, Input, Notice, PageHeader, Skeleton } from "../ui.jsx";
 import { CREDIT_COSTS } from "../../data/plans.js";
@@ -140,6 +141,7 @@ export default function ApplyHubPage() {
     <div>
       <PageHeader icon={Send} title="Apply" />
       <div className="mx-auto max-w-3xl p-4 md:p-6 space-y-6">
+        <SavedPreviewQueue drafts={drafts} onPrepared={refreshDrafts} />
         <form onSubmit={onCheck} className="rounded-xl border border-line bg-white p-4 space-y-3">
           <label htmlFor="apply-link" className="block text-small font-medium">Paste a job posting link</label>
           <div className="flex flex-wrap gap-2">
