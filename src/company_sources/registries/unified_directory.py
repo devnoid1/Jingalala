@@ -1,239 +1,107 @@
-"""Unified Multi-Sector Company Directory.
-
-Aggregates enterprise employers across all sectors:
-1. FMCG & Quick Commerce (Zepto, Blinkit, HUL, ITC, Nestle, Britannia, DMart)
-2. BFSI & Financial Services (HDFC, ICICI, SBI, Bajaj, Deloitte, PwC, EY, KPMG)
-3. Manufacturing, Industrial & Automotive (Tata Steel, L&T, Siemens, Maruti, Cummins)
-4. Construction, Building Materials, Testing & Components (Bureau Veritas, SGS, Saint-Gobain, UltraTech, Asian Paints)
-5. Nifty 500 & S&P 500 Enterprise Registries (over 1,000 public corporations)
-6. Tier-1 Tech Registries
-"""
+"""Source-reviewed non-tech employer groups and dated India opening evidence."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from collections import Counter
+from datetime import date, datetime
+from functools import cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
+
+_DIRECTORY_FILE = Path(__file__).with_name("nontech_verified.json")
+BoardSlug = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]+$")]
+PostingId = Annotated[str, Field(pattern=r"^[0-9]+$")]
 
 
-@dataclass
-class DirectoryCompany:
-    name: str
-    domain: str
-    sector: str
-    sub_sector: str
-    careers_url: str
-    ats_platform: str
-    hq_location: str
-    employee_count_range: str
-    key_roles: List[str] = field(default_factory=list)
-    source_registry: str = ""
+class DecisionMaker(BaseModel):
+    model_config = ConfigDict(frozen=True)
 
-    def to_dict(self) -> Dict[str, Any]:
+    name: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    scope: str = Field(min_length=1)
+    source_url: HttpUrl
+    checked_on: date
+
+
+class OpeningEvidence(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    source_id: PostingId
+    title: str = Field(min_length=1)
+    location: str = Field(min_length=1)
+    url: HttpUrl
+    published_at: datetime
+    checked_on: date
+
+
+class DirectoryCompany(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    name: str = Field(min_length=1)
+    domain: str = Field(pattern=r"^[a-z0-9.-]+\.[a-z]{2,}$")
+    sector_code: str = Field(min_length=1)
+    sector: str = Field(min_length=1)
+    sub_sector: str = Field(min_length=1)
+    source_url: HttpUrl
+    verified_on: date
+    careers_url: HttpUrl
+    ats_platform: Literal["smartrecruiters"]
+    ats_slug: BoardSlug
+    country: Literal["IN"]
+    decision_makers: tuple[DecisionMaker, ...] = Field(min_length=1)
+    openings: tuple[OpeningEvidence, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def verify_board_links(self) -> DirectoryCompany:
+        slug = self.ats_slug.casefold()
+        if (self.careers_url.scheme != "https" or self.careers_url.host != "careers.smartrecruiters.com"
+                or (self.careers_url.path or "").strip("/").casefold() != slug):
+            raise ValueError("Career page must be the reviewed employer board")
+        for opening in self.openings:
+            parts = (opening.url.path or "").strip("/").split("/")
+            if (opening.url.scheme != "https" or opening.url.host != "jobs.smartrecruiters.com"
+                    or len(parts) != 2 or parts[0].casefold() != slug
+                    or parts[1].split("-", 1)[0] != opening.source_id):
+                raise ValueError("Opening must link to its employer board and posting ID")
+        return self
+
+    def to_dict(self) -> dict:
         return {
-            "name": self.name,
-            "domain": self.domain,
-            "sector": self.sector,
-            "sub_sector": self.sub_sector,
-            "careers_url": self.careers_url,
-            "ats_platform": self.ats_platform,
-            "hq_location": self.hq_location,
-            "employee_count_range": self.employee_count_range,
-            "key_roles": self.key_roles,
-            "source_registry": self.source_registry,
+            **self.model_dump(mode="json", exclude={"decision_makers", "ats_slug"}),
+            "key_roles": [opening.title for opening in self.openings],
         }
 
 
-_UNIFIED_CACHE: Optional[List[DirectoryCompany]] = None
+@cache
+def get_all_directory_companies() -> tuple[DirectoryCompany, ...]:
+    companies = TypeAdapter(tuple[DirectoryCompany, ...]).validate_json(_DIRECTORY_FILE.read_bytes())
+    if len({company.domain.removeprefix("www.") for company in companies}) != len(companies):
+        raise ValueError("Duplicate canonical domains in the reviewed employer directory")
+    if len({opening.source_id for company in companies for opening in company.openings}) != sum(
+        len(company.openings) for company in companies
+    ):
+        raise ValueError("Duplicate posting IDs in the reviewed employer directory")
+    return companies
 
 
-def get_all_directory_companies() -> List[DirectoryCompany]:
-    """Return all companies merged across sector registries, Nifty 500, S&P 500, and Tier-1."""
-    global _UNIFIED_CACHE
-    if _UNIFIED_CACHE is not None:
-        return _UNIFIED_CACHE
-
-    results: List[DirectoryCompany] = []
-    seen_domains: set[str] = set()
-
-    # 0. 5,000+ Non-Tech Enterprise Registry
-    try:
-        from .nontech_5000_registry import get_all_nontech_5000_companies
-        for c in get_all_nontech_5000_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector=c.sector,
-                    sub_sector=c.sub_sector,
-                    careers_url=c.careers_url,
-                    ats_platform=c.ats_platform,
-                    hq_location=c.hq_location,
-                    employee_count_range=c.employee_count_range,
-                    key_roles=c.key_roles,
-                    source_registry=c.source_registry,
-                ))
-    except Exception:
-        pass
-
-    # 1. FMCG & Quick Commerce
-    try:
-        from .fmcg_quickcommerce_registry import get_all_fmcg_companies
-        for c in get_all_fmcg_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector="FMCG & Quick Commerce",
-                    sub_sector=c.sub_sector,
-                    careers_url=c.careers_url,
-                    ats_platform=c.ats_platform,
-                    hq_location=c.hq_location,
-                    employee_count_range=c.employee_count_range,
-                    key_roles=c.key_roles,
-                    source_registry="fmcg_quickcommerce",
-                ))
-    except Exception:
-        pass
-
-    # 2. BFSI
-    try:
-        from .bfsi_registry import get_all_bfsi_companies
-        for c in get_all_bfsi_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector="BFSI & Audit",
-                    sub_sector=c.sub_sector,
-                    careers_url=c.careers_url,
-                    ats_platform=c.ats_platform,
-                    hq_location=c.hq_location,
-                    employee_count_range=c.employee_count_range,
-                    key_roles=c.key_roles,
-                    source_registry="bfsi",
-                ))
-    except Exception:
-        pass
-
-    # 3. Manufacturing
-    try:
-        from .manufacturing_registry import get_all_manufacturing_companies
-        for c in get_all_manufacturing_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector="Manufacturing & Industrial",
-                    sub_sector=c.sub_sector,
-                    careers_url=c.careers_url,
-                    ats_platform=c.ats_platform,
-                    hq_location=c.hq_location,
-                    employee_count_range=c.employee_count_range,
-                    key_roles=c.key_roles,
-                    source_registry="manufacturing",
-                ))
-    except Exception:
-        pass
-
-    # 4. Construction, Building Materials & Testing
-    try:
-        from .construction_materials_testing_registry import get_all_construction_materials_companies
-        for c in get_all_construction_materials_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector="Construction & Materials Testing",
-                    sub_sector=c.sub_sector,
-                    careers_url=c.careers_url,
-                    ats_platform=c.ats_platform,
-                    hq_location=c.hq_location,
-                    employee_count_range=c.employee_count_range,
-                    key_roles=c.key_roles,
-                    source_registry="construction_materials_testing",
-                ))
-    except Exception:
-        pass
-
-    # 5. Nifty 500
-    try:
-        from .nifty500_registry import get_all_nifty500_companies
-        for c in get_all_nifty500_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector=c.industry,
-                    sub_sector="Nifty 500 Listed",
-                    careers_url=c.careers_url or f"https://www.{c.domain}/careers",
-                    ats_platform="custom",
-                    hq_location="India",
-                    employee_count_range="Large Enterprise",
-                    key_roles=c.key_roles,
-                    source_registry="nifty500",
-                ))
-    except Exception:
-        pass
-
-    # 6. S&P 500
-    try:
-        from .sp500_registry import get_all_sp500_companies
-        for c in get_all_sp500_companies():
-            d = c.domain.lower()
-            if d not in seen_domains:
-                seen_domains.add(d)
-                results.append(DirectoryCompany(
-                    name=c.name,
-                    domain=c.domain,
-                    sector=getattr(c, "sector", "Global Enterprise"),
-                    sub_sector="S&P 500 Listed",
-                    careers_url=getattr(c, "careers_url", None) or f"https://www.{c.domain}/careers",
-                    ats_platform="custom",
-                    hq_location="United States / Global",
-                    employee_count_range="Enterprise",
-                    key_roles=[],
-                    source_registry="sp500",
-                ))
-    except Exception:
-        pass
-
-    _UNIFIED_CACHE = results
-    return results
+def get_sector_counts() -> dict[str, int]:
+    return dict(Counter(company.sector for company in get_all_directory_companies()))
 
 
-def search_directory(
-    query: str = "",
-    sector: Optional[str] = None,
-    ats_platform: Optional[str] = None,
-) -> List[DirectoryCompany]:
-    """Filter unified directory by keyword search, sector, or ATS."""
-    companies = get_all_directory_companies()
+def search_directory(query: str = "", sector: str | None = None, ats_platform: str | None = None) -> list[DirectoryCompany]:
+    """Search reviewed groups by employer, sector, or evidenced opening title."""
+    term = query.strip().casefold()
+    sector_key = (sector or "").strip().casefold()
+    platform = (ats_platform or "").strip().casefold()
     out = []
-    q_lower = query.strip().lower() if query else ""
-    s_lower = sector.strip().lower() if sector else ""
-    ats_lower = ats_platform.strip().lower() if ats_platform else ""
-
-    for c in companies:
-        if s_lower and s_lower not in c.sector.lower() and s_lower not in c.sub_sector.lower():
+    for company in get_all_directory_companies():
+        if sector_key and sector_key != company.sector_code and sector_key not in f"{company.sector} {company.sub_sector}".casefold():
             continue
-        if ats_lower and ats_lower != c.ats_platform.lower():
+        if platform and platform != company.ats_platform:
             continue
-        if q_lower:
-            text = f"{c.name} {c.domain} {c.sector} {c.sub_sector} {' '.join(c.key_roles)}".lower()
-            if q_lower not in text:
-                continue
-        out.append(c)
-
+        fields = [company.name, company.domain, company.sector, company.sub_sector, *(j.title for j in company.openings)]
+        if term in " ".join(fields).casefold():
+            out.append(company)
     return out

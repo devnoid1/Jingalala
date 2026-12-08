@@ -28,6 +28,7 @@ from src.core.auth.supabase_auth import on_user_created
 from src.core.models.network import fold_contact_search
 from src.jobify.jobs import rank_cache
 from src.jobify.jobs import service as jj
+from src.jobify.jobs.sectors import SECTOR_TITLES, TECH_TITLE, normalize_sector
 from src.jobify.network import service as network_service
 from src.models import CandidateProfile, Job, User, UserJob
 
@@ -195,17 +196,16 @@ def list_jobs(
             func.lower(Job.title).like(term), func.lower(Job.company).like(term),
             func.lower(Job.location).like(term), func.lower(Job.tags).like(term),
         ))
-    if sector and sector in jj.SECTOR_KEYWORDS:
-        sec_tokens = jj.SECTOR_KEYWORDS[sector]
-        sector_clauses = [
-            or_(
-                func.lower(Job.title).like(f"%{tok}%"),
-                func.lower(Job.company).like(f"%{tok}%"),
-                func.lower(Job.tags).like(f"%{tok}%"),
-            )
-            for tok in sec_tokens[:10]
-        ]
-        query = query.filter(or_(*sector_clauses))
+    sector = normalize_sector(sector)
+    if sector:
+        title = func.lower(Job.title)
+        tech = title.regexp_match(TECH_TITLE.pattern)
+        if sector == "tech":
+            query = query.filter(tech)
+        elif sector in SECTOR_TITLES:
+            query = query.filter(title.regexp_match(SECTOR_TITLES[sector].pattern), ~tech)
+        else:
+            raise HTTPException(422, "Unknown job sector")
     for skill in skills:  # cheap SQL prefilter; exact match re-checked in filter_and_sort
         query = query.filter(func.lower(Job.tags).like(f"%{skill.strip().lower()}%"))
 
@@ -224,7 +224,8 @@ def list_jobs(
     # more saved contacts first. The match % itself is unchanged. The key carries the directory version, so it expires
     # when contacts or aliases change.
     extra = {"network": network_service.directory_version(db, user)} if by_network else {}
-    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle, "by": sort, **extra})
+    sector_rules = {"sector_rules": 1} if sector else {}
+    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle, "by": sort, **extra, **sector_rules})
     ranked = rank_cache.get(key)
     if ranked is None:
         rows = query.options(jj.light_columns()).order_by(Job.fetched_at.desc()).limit(settings.jobs_scan_rows).all()

@@ -10,7 +10,6 @@ from .construction_materials_testing_registry import (
     ConstructionMaterialsCompany,
     get_all_construction_materials_companies,
 )
-from .nontech_5000_registry import NonTechCompany, get_all_nontech_5000_companies
 from .unified_directory import DirectoryCompany, get_all_directory_companies, search_directory
 
 __all__ = [
@@ -29,8 +28,6 @@ __all__ = [
     "get_all_manufacturing_companies",
     "ConstructionMaterialsCompany",
     "get_all_construction_materials_companies",
-    "NonTechCompany",
-    "get_all_nontech_5000_companies",
     "DirectoryCompany",
     "get_all_directory_companies",
     "search_directory",

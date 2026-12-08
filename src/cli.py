@@ -1107,7 +1107,9 @@ def cmd_vc_cron(args):
 
 
 def cmd_crawl_nontech(args):
-    """Crawl non-tech enterprise career portals and ingest jobs."""
+    """Check openings from reviewed public employer boards."""
+    import json
+
     from src.scrapers.nontech_career_crawler import nontech_crawler
 
     if args.continuous:
@@ -1116,11 +1118,14 @@ def cmd_crawl_nontech(args):
             sector=args.sector,
             limit_companies=args.limit,
             interval_seconds=args.interval,
+            apply=not args.dry_run,
+            concurrency=args.concurrency,
         ))
     else:
         print(f"Starting non-tech crawl pass (Sector: {args.sector or 'All'}, Limit: {args.limit} companies)...")
-        res = asyncio.run(nontech_crawler.run_crawl(sector=args.sector, limit_companies=args.limit))
-        print(f"\nDone! Companies scanned: {res['companies_scanned']} | Jobs Discovered: {res['jobs_discovered']} | New Jobs Saved: {res['jobs_saved']}")
+        res = asyncio.run(nontech_crawler.run_crawl(sector=args.sector, limit_companies=args.limit,
+                                                  apply=not args.dry_run, concurrency=args.concurrency))
+        print(json.dumps(res, indent=2))
 
 
 def cmd_help(_args):
@@ -1318,7 +1323,8 @@ def main():
     p_crawl_nontech = subparsers.add_parser("crawl-nontech", help="Crawl non-tech enterprise career portals and ingest jobs")
     p_crawl_nontech.add_argument("--sector", default=None, help="Target sector filter (e.g. FMCG, BFSI, Manufacturing, Construction)")
     p_crawl_nontech.add_argument("--limit", type=int, default=50, help="Number of companies to crawl (default: 50)")
-    p_crawl_nontech.add_argument("--concurrency", type=int, default=10, help="Concurrent HTTP requests (default: 10)")
+    p_crawl_nontech.add_argument("--concurrency", type=int, choices=range(1, 6), default=2, help="Concurrent HTTP requests (default: 2)")
+    p_crawl_nontech.add_argument("--dry-run", action="store_true", help="Check public postings without writing jobs")
     p_crawl_nontech.add_argument("--continuous", action="store_true", help="Run continuously as background daemon")
     p_crawl_nontech.add_argument("--interval", type=int, default=21600, help="Interval in seconds for continuous mode (default: 21600s = 6h)")
 

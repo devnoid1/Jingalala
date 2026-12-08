@@ -13,6 +13,7 @@ from src.database import get_db
 from src.jobify.jobs import facets as job_facets
 from src.jobify.jobs import service as jj
 from src.jobify.jobs import rank_cache
+from src.jobify.jobs.sectors import job_sectors, occupation_kind
 from src.models import Base, CandidateProfile, Job
 
 
@@ -46,6 +47,62 @@ def job(**kw):
                 description="We use Python and PostgreSQL every day. " * 20, fetched_at=datetime.utcnow() - timedelta(minutes=n))
     base.update(kw)
     return Job(**base)
+
+
+def test_sector_tabs_use_occupation_titles_instead_of_company_location_or_skills(client, db, supabase_auth):
+    examples = {
+        "construction_testing": "Civil Engineer – Steel Structures",
+        "bfsi_audit": "Wealth Manager",
+        "manufacturing_industrial": "Engineer / Executive_Mechanical Maintenance",
+        "fmcg_quickcommerce": "Warehouse Operations Lead",
+        "healthcare_pharma": "Clinical Research Associate",
+        "ai_governance": "Responsible AI Manager",
+        "hospitality": "Guest Service Associate – Housekeeping",
+        "tech": "Software Engineer, Warehouse and Manufacturing Quality",
+    }
+    picks = {
+        sector: job(title=title, company="Manufacturing Bank Hospital", location="San Francisco, CA", tags='["audit", "warehouse"]')
+        for sector, title in examples.items()
+    }
+    ambiguous = job(title="Coordinator", company="Construction and Logistics", tags='["audit"]')
+    db.add_all([*picks.values(), ambiguous])
+    db.commit()
+    headers = auth(supabase_auth)
+
+    for sector, expected in picks.items():
+        response = client.get("/api/jobs", params={"sector": sector}, headers=headers)
+        assert response.status_code == 200, response.text
+        assert [j["id"] for j in response.json()["items"]] == [str(expected.id)], sector
+
+    legacy = client.get("/api/jobs", params={"sector": "manufacturing_heavy"}, headers=headers)
+    assert [j["id"] for j in legacy.json()["items"]] == [str(picks["manufacturing_industrial"].id)]
+    assert client.get("/api/jobs", params={"sector": "unknown"}, headers=headers).status_code == 422
+    assert client.get("/api/jobs", params={"sector": "all"}, headers=headers).json()["total"] == len(picks) + 1
+
+
+def test_sector_filter_qualifies_rows_before_the_ranking_cap(client, db, supabase_auth, monkeypatch):
+    db.add(job(title="Civil infrastructure consultant", company="CA Technical Construction"))
+    relevant = job(title="Treasury Manager")
+    db.add(relevant)
+    db.commit()
+    monkeypatch.setattr(settings, "jobs_scan_rows", 1)
+
+    response = client.get("/api/jobs", params={"sector": "bfsi_audit"}, headers=auth(supabase_auth))
+    assert response.status_code == 200, response.text
+    assert [j["id"] for j in response.json()["items"]] == [str(relevant.id)]
+
+
+def test_crawler_and_report_classify_roles_without_employer_inference():
+    from src.agents import sector_profiles
+
+    assert job_sectors("Clinical Trial Associate") == {"healthcare_pharma"}
+    assert job_sectors("IT Infrastructure Workspace System Engineer") == frozenset()
+    assert occupation_kind("QA Automation Engineer") == "tech"
+    assert occupation_kind("Business Development Manager") == "non_tech"
+    assert occupation_kind("Coordinator") == "unclassified"
+    assert sector_profiles.sector_skills_for("bfsi_audit") == sector_profiles.sector_skills_for("bfsi")
+    assert sector_profiles.sector_skills_for("manufacturing_heavy") == sector_profiles.sector_skills_for("manufacturing_industrial")
+    assert sector_profiles.get_sector_interview_focus("hospitality")
 
 
 class Spy:

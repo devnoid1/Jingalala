@@ -11,6 +11,7 @@ import { Button, Skeleton } from "../ui.jsx";
 import { Footer, PAPER, ProgressBar, Question } from "../onboarding/OnboardingShell.jsx";
 import { isValidE164, normalizeUrl } from "../onboarding/fields.js";
 import { cn } from "../../lib/utils.js";
+import { normalizeJobSector } from "../../data/jobSectors.js";
 
 /**
  * Welcome flow, shown once after sign-up: TWO questions, then the app.
@@ -31,8 +32,10 @@ const STEPS = ["sector", "roles", "where"];
 const SECTOR_OPTIONS = [
   { id: "construction_testing", label: "Construction & Testing", sub: "Civil, Materials & Geotechnical Testing" },
   { id: "bfsi_audit", label: "BFSI & Audit", sub: "Banking, Financial Services, Tax & CA" },
-  { id: "manufacturing_heavy", label: "Manufacturing & Heavy", sub: "Plant, Production, Quality & Lean" },
+  { id: "manufacturing_industrial", label: "Manufacturing & Industrial", sub: "Plant, Production, Quality & Lean" },
   { id: "fmcg_quickcommerce", label: "FMCG & Quick Commerce", sub: "Supply Chain, Dark Stores & Logistics" },
+  { id: "healthcare_pharma", label: "Healthcare & Pharma", sub: "Clinical, Lab & Pharmaceutical Operations" },
+  { id: "hospitality", label: "Hospitality", sub: "Hotels, Guest Services & Food Service" },
   { id: "ai_governance", label: "AI Governance", sub: "Ethics, Policy & Model Risk Compliance" },
   { id: "tech", label: "Software & Technology", sub: "Engineering, Product, Data & Cloud" },
 ];
@@ -40,8 +43,10 @@ const SECTOR_OPTIONS = [
 const SECTOR_SUGGESTIONS = {
   construction_testing: ["Civil Site QA/QC", "Soil Testing Specialist", "NDT Level II Inspector", "Materials Testing Engineer", "Quantity Surveyor"],
   bfsi_audit: ["Chartered Accountant", "Statutory Auditor", "Internal Auditor", "Credit Analyst", "FP&A Manager"],
-  manufacturing_heavy: ["Plant Quality Lead", "Production Manager", "Lean/Six Sigma Lead", "EHS Safety Manager", "Maintenance Engineer"],
+  manufacturing_industrial: ["Plant Quality Lead", "Production Manager", "Lean/Six Sigma Lead", "EHS Safety Manager", "Maintenance Engineer"],
   fmcg_quickcommerce: ["Dark Store Manager", "Supply Chain Lead", "Fleet Operations Manager", "Warehouse Incharge", "Category Manager"],
+  healthcare_pharma: ["Clinical Research Associate", "Lab Technician", "Hospital Administrator", "Pharmacist"],
+  hospitality: ["Front Office Manager", "Guest Service Associate", "Housekeeping Supervisor", "Chef de Partie"],
   ai_governance: ["AI Governance Lead", "Responsible AI Manager", "AI Risk Specialist", "AI Policy Lead"],
   tech: ["Backend Engineer", "Full Stack Developer", "Frontend Engineer", "Product Manager", "Data Scientist"],
 };
@@ -118,7 +123,7 @@ export default function OnboardingPage() {
     onboardingService.get().then((r) => {
       if (!alive.current) return;
       const saved = { ...EMPTY_ANSWERS, ...r.answers };
-      setA(saved);
+      setA({ ...saved, sector: normalizeJobSector(saved.sector) || saved.sector });
       if (saved.roles.length > 0) setStep(1);   // resume: the first question is already answered, so open the next one (Back is there)
       setLoaded(true);
     }).catch(() => alive.current && setLoadError(true));
@@ -167,7 +172,10 @@ export default function OnboardingPage() {
         await profileService.save({ skills, targetRoles: a.roles.length ? a.roles : cur.targetRoles, yearsOfExperience: cur.yearsOfExperience, locations: a.locations.length ? a.locations : cur.locations });
       } catch { /* the answers are saved; the profile can be filled in from Jobs */ }
       markWelcomeDone(user?.id);
-      nav(next || `${base}/jobs`);   // an account without a plan lands on the plans page from there (DashboardLayout)
+      const jobsPath = `${base}/jobs`;
+      const selectedSector = normalizeJobSector(a.sector);
+      const firstJobsView = selectedSector ? `${jobsPath}?sector=${encodeURIComponent(selectedSector)}` : jobsPath;
+      nav(next && next !== jobsPath ? next : firstJobsView);
     } catch (e) {
       toast(e?.message || "Couldn’t save your answers. Try again.", "error");
     } finally {
