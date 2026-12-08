@@ -2,11 +2,12 @@
 
 from sqlalchemy import (
     Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint,
-    func, text,
+    false, func, text,
 )
 from sqlalchemy.orm import relationship, validates
 from datetime import datetime
 
+from src.core.ats import ats_type_for_url
 from src.core.employer_domains import employer_domain
 
 from .base import Base
@@ -15,6 +16,7 @@ from .base import Base
 class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
+        Index("ix_jobs_auto_apply", "auto_apply_supported", "expired_at"),
         # Jobify list: WHERE expired_at IS NULL ORDER BY fetched_at DESC (partial index).
         Index("ix_jobs_active_fetched_at", "fetched_at",
               postgresql_where=text("expired_at IS NULL"), sqlite_where=text("expired_at IS NULL")),
@@ -30,6 +32,8 @@ class Job(Base):
     location = Column(String(500))
     description = Column(Text)
     url = Column(Text)
+    ats_type = Column(String(32))
+    auto_apply_supported = Column(Boolean, nullable=False, default=False, server_default=false())
     source = Column(String(100))
     posted_date = Column(DateTime)
     fetched_at = Column(DateTime, default=datetime.utcnow)
@@ -52,6 +56,14 @@ class Job(Base):
     
     # Relationships
     applications = relationship("Application", back_populates="job")
+
+    @validates("url")
+    def _sync_ats_type(self, _field: str, url: str | None) -> str | None:
+        detected = ats_type_for_url(url)
+        if self.url != url or self.ats_type != detected:
+            self.auto_apply_supported = False
+        self.ats_type = detected
+        return url
 
     @validates("company_website")
     def _sync_company_domain(self, _field: str, website: str | None) -> str | None:
