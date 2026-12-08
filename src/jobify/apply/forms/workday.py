@@ -25,7 +25,8 @@ KIND_SCRIPT = r"""
   if (has("reviewJobApplicationPage") || /^\s*submit\s*$/i.test(nextText)) return "review";
   if (has("bottom-navigation-next-button") || has("applyFlowPage")) return "wizard";
   if (has("applyManually")) return "choose_apply";
-  if (has("adventureButton")) return "posting";
+  if (has("adventureButton") || has("applyButton")) return "posting";
+  if (/security check|verify (that )?you are human/i.test(document.body?.innerText || "")) return "manual";
   return "unknown";
 }
 """
@@ -36,6 +37,7 @@ STOP_REASON = {
     "review": "This Workday application is already at its review page.",
     "posting": "Workday's Apply button didn't open the form.",
     "choose_apply": "Workday's Apply Manually option didn't open the form.",
+    "manual": "Workday requires a security check. Open the employer posting to continue directly.",
     "unknown": "This doesn't look like a Workday application page.",
 }
 
@@ -56,7 +58,8 @@ def open_form(page, max_steps: int = 3) -> str:
     kind = page_kind(page)
     for _ in range(max_steps):
         if kind == "posting":
-            _click(page, "adventureButton")
+            old = page.locator('[data-automation-id="adventureButton"]')
+            _click(page, "adventureButton" if old.count() else "applyButton")
         elif kind == "choose_apply":
             _click(page, "applyManually")
         else:

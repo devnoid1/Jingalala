@@ -160,7 +160,7 @@ def _read(page, root: str = "body") -> list[FormField]:
 
 # ── account ──────────────────────────────────────────────────────────────────────────────────────────────
 
-def _create_account(page, login: Login, agreed: set[str]) -> None:
+def _create_account(page, login: Login, agreed: set[str], authorize) -> None:
     if not _has(page, "createAccountSubmitButton") and _has(page, "createAccountLink"):
         _id(page, "createAccountLink").click(timeout=5000)
         _settle(page)
@@ -179,6 +179,7 @@ def _create_account(page, login: Login, agreed: set[str]) -> None:
     problem = _fill_page(page, plan)
     if problem:
         raise Stop(Result("failed", problem, account=login.status))
+    authorize()
     _click_and_wait(page, "createAccountSubmitButton")
     error = _page_error(page)
     if error:
@@ -186,15 +187,16 @@ def _create_account(page, login: Login, agreed: set[str]) -> None:
     login.status = "created"
 
 
-def _verify(page, login: Login, wait_for_link: Callable[[], str | None] | None, url: str) -> None:
+def _verify(page, login: Login, wait_for_link: Callable[[], str | None] | None, url: str, authorize) -> None:
     link = wait_for_link() if wait_for_link else None
     if not link:
         raise Stop(Result("failed", "Workday's verification email didn't arrive in your Jingalala inbox in time. "
                                     "Nothing was submitted.", account=login.status))
+    authorize()
     page.goto(link, wait_until="domcontentloaded")
     _settle(page)
     login.status = "verified"
-    page.goto(portals.form_url(url), wait_until="domcontentloaded")
+    page.goto(url, wait_until="domcontentloaded")
     _settle(page)
     workday.open_form(page)
 
@@ -208,18 +210,19 @@ def _sign_in(page, login: Login) -> None:
         raise Stop(Result("failed", error, account=login.status))
 
 
-def _account(page, login: Login, agreed: set[str], wait_for_link, url: str) -> None:
+def _account(page, login: Login, agreed: set[str], wait_for_link, url: str, authorize) -> None:
     if login.status == "new":
-        _create_account(page, login, agreed)
+        _create_account(page, login, agreed, authorize)
     if login.status == "created":
-        _verify(page, login, wait_for_link, url)
+        _verify(page, login, wait_for_link, url, authorize)
     if workday.page_kind(page) in ("sign_in", "create_account"):
+        authorize()
         _sign_in(page, login)
 
 
 # ── the wizard ───────────────────────────────────────────────────────────────────────────────────────────
 
-def _wizard_page(page, cand: Candidate, agreed: set[str], login: Login, saved: int) -> None:
+def _wizard_page(page, cand: Candidate, agreed: set[str], login: Login, saved: int, authorize, answers) -> None:
     fields = _read(page, portals.FORM_ROOT["workday"])
     plan, questions = _plan(fields, cand, agreed)
     if questions:
@@ -228,7 +231,13 @@ def _wizard_page(page, cand: Candidate, agreed: set[str], login: Login, saved: i
     problem = _fill_page(page, plan)
     if problem:
         raise Stop(Result("failed", problem, account=login.status, pages=saved))
+    for f, fill in plan:
+        item = _as_result(f, fill, "filled" if fill.value else "skipped")
+        if f.kind == "file" and fill.value:
+            item["value"] = "resume"
+        answers.append(item)
     before = [f.label for f in fields]
+    authorize()
     _click_and_wait(page, NEXT)                               # "Save and Continue": saves this page to the employer
     error = _page_error(page)
     if error:
@@ -239,9 +248,10 @@ def _wizard_page(page, cand: Candidate, agreed: set[str], login: Login, saved: i
 
 def _submit(page, login: Login, saved: int, receipt_wait_ms: int) -> Result:
     before = page.url
+    prior_text = page.inner_text("body", timeout=3000)
     try:                                                      # from here on it may have arrived: never "failed"
         _id(page, NEXT).click(timeout=5000)                   # the one final Submit
-        got = _await_receipt(page, before, receipt_wait_ms)
+        got = _await_receipt(page, before, receipt_wait_ms, prior_text)
     except Exception:
         got = None
     proof = capture_proof(page)
@@ -253,7 +263,7 @@ def _submit(page, login: Login, saved: int, receipt_wait_ms: int) -> Result:
 
 def apply(url: str, candidate: Candidate, login: Login, *, agreed: set[str] | None = None,
           wait_for_link: Callable[[], str | None] | None = None, browser=None, timeout_ms: int = 30000,
-          max_pages: int = 10, receipt_wait_ms: int = 20000) -> Result:
+          max_pages: int = 10, receipt_wait_ms: int = 20000, authorize=lambda: None) -> Result:
     """Run the whole Workday application once. Never raises; never presses the final Submit twice."""
     agreed = {normalize_question(a) for a in (agreed or set())}
     own = None
@@ -261,21 +271,25 @@ def apply(url: str, candidate: Candidate, login: Login, *, agreed: set[str] | No
         own, browser = _start_browser()
     context = browser.new_context(service_workers="block", viewport={"width": 1280, "height": 1800})
     saved = 0
+    answers = []
     try:
         page = context.new_page()
-        page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+        page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
         _settle(page)
         stage = workday.open_form(page)
         if stage in ("sign_in", "create_account"):
-            _account(page, login, agreed, wait_for_link, url)
+            _account(page, login, agreed, wait_for_link, url, authorize)
         for _ in range(max_pages):
             stage = workday.page_kind(page)
             if stage == "review":
-                return _submit(page, login, saved, receipt_wait_ms)
+                authorize()
+                result = _submit(page, login, saved, receipt_wait_ms)
+                result.receipt["answers"] = answers
+                return result
             if stage != "wizard":
                 return Result("failed", workday.STOP_REASON.get(stage, workday.STOP_REASON["unknown"]),
                               account=login.status, pages=saved)
-            _wizard_page(page, candidate, agreed, login, saved)
+            _wizard_page(page, candidate, agreed, login, saved, authorize, answers)
             saved += 1
         return Result("failed", "Workday's application had more pages than expected.", account=login.status, pages=saved)
     except Stop as stop:

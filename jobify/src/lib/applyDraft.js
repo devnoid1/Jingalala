@@ -47,7 +47,7 @@ export const STATUS = {
   submitting: { label: "Sending", tone: "info" },
   sending: { label: "Sending", tone: "info" },
   submitted: { label: "Sent", tone: "success" },
-  unverified: { label: "Sent, not confirmed", tone: "warning" },
+  unverified: { label: "Check delivery", tone: "warning" },
   failed: { label: "Not sent", tone: "danger" },
 };
 
@@ -61,7 +61,7 @@ const SOURCES = {
 export function sourceLabel(field) {
   const src = field.source || "";
   if (field.guessed) return `Reused from your saved answer to “${field.matched}”. Check it fits.`;
-  if (src.startsWith("profile:resume")) return "Your resume, made from your Resume profile";
+  if (src.startsWith("profile:resume")) return "Saved resume PDF";
   if (src.startsWith("profile:")) return "From your profile";
   if (src.startsWith("answers")) return SOURCES.answers;
   return SOURCES[src] || "";

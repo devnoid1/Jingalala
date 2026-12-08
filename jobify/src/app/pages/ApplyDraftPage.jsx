@@ -18,6 +18,86 @@ const SAFE_URL = /^https:\/\//i;
 const INPUT_TYPES = { email: "email", tel: "tel", url: "url", number: "number", date: "date" };
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function ApplicationRecord({ draft }) {
+  const [problem, setProblem] = useState("");
+  const finished = ["submitted", "unverified"].includes(draft.status);
+  const answers = draft.receipt?.answers ?? (draft.portal === "workday" ? [] : draft.fields);
+  const filled = answers.filter((field) => field.value).length;
+
+  async function saveResume() {
+    try {
+      const pdf = await applyService.draftAttachment(draft.id);
+      download(pdf, `application-${draft.id}.pdf`);
+      setProblem("");
+    } catch {
+      setProblem("Couldn’t download this PDF. Try again.");
+    }
+  }
+
+  function saveRecord() {
+    const record = {
+      employer: draft.company, role: draft.title, posting: draft.url, portal: draft.portal,
+      status: draft.status, approvedAt: draft.approvedAt, attemptedAt: draft.attemptedAt,
+      confirmedAt: draft.submittedAt, resumeSha256: draft.resumeSha256,
+      answers: answers.map(({ label, value, source }) => ({ label, value, source })),
+      confirmation: draft.receipt?.text, email: draft.receipt?.email,
+    };
+    download(new Blob([JSON.stringify(record, null, 2)], { type: "application/json" }), `application-${draft.id}.json`);
+  }
+
+  if (!finished && !draft.resumeSha256) return null;
+  return (
+    <section className="rounded-xl border border-line bg-white p-4 space-y-3 text-small">
+      <h3 className="font-medium">{finished ? "Application record" : "Saved attachment"}</h3>
+      {finished && (
+        <div className="space-y-1 text-muted">
+          {draft.approvedAt && <p>Approved {when(draft.approvedAt)}</p>}
+          {draft.attemptedAt && <p>Attempt started {when(draft.attemptedAt)}</p>}
+          {draft.receipt?.email && <p>Email from {draft.receipt.email.from} · {when(draft.receipt.email.at)}</p>}
+        </div>
+      )}
+      {draft.resumeSha256 && (
+        <>
+          <Button variant="outline" size="sm" onClick={saveResume}><FileText className="h-4 w-4" />Download saved PDF</Button>
+          <details className="text-caption text-muted">
+            <summary className="cursor-pointer">Verify PDF fingerprint</summary>
+            <p className="mt-1 break-all font-mono">SHA-256 {draft.resumeSha256}</p>
+          </details>
+        </>
+      )}
+      {problem && <p role="alert" className="text-danger-deep">{problem}</p>}
+      {finished && (
+        <>
+          {answers.length > 0 && (
+            <details>
+              <summary className="cursor-pointer font-medium">View answers · {filled} filled · {answers.length - filled} skipped</summary>
+              <dl className="mt-2 divide-y divide-line">
+                {answers.map((field, index) => (
+                  <div key={index} className="py-3 break-words">
+                    <dt className="text-muted">{field.label || `Field ${index + 1}`}</dt>
+                    <dd className="whitespace-pre-wrap">{field.value || "Skipped"}</dd>
+                    {field.value && <dd className="text-caption text-muted">{sourceLabel(field)}</dd>}
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
+          <Button variant="outline" size="sm" onClick={saveRecord}>Download application record</Button>
+        </>
+      )}
+    </section>
+  );
+}
+
 function FieldInput({ field, value, onChange, disabled, resumeUsing }) {
   const id = `f-${field.index}`;
   if (field.kind === "file") {
@@ -37,7 +117,7 @@ function FieldInput({ field, value, onChange, disabled, resumeUsing }) {
       </label>
     );
   }
-  if (["select", "radio", "combobox", "checkbox"].includes(field.kind) && opts.length) {
+  if (["select", "radio", "combobox", "checkbox", "listbox"].includes(field.kind) && opts.length) {
     return (
       <Select id={id} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         <option value="">Choose an answer</option>
@@ -103,8 +183,7 @@ function Outcome({ draft }) {
   );
   if (draft.status === "unverified") return (
     <Notice tone="warning" className="rounded-xl text-left">
-      The form was submitted but {company} didn’t show a confirmation page, so it may or may not have arrived. Your credits were returned.
-      Check your email from {company} before you apply again.
+      Delivery is uncertain. Your credits were returned. Check your email or the employer portal. Jingalala has blocked another attempt for this posting.
     </Notice>
   );
   if (draft.status === "failed") return (
@@ -138,7 +217,7 @@ function ResumeChoice({ draft, disabled, onChoose }) {
   return (
     <fieldset className="rounded-xl border border-line bg-white p-4 text-small">
       <legend className="px-1 font-medium">Resume to send</legend>
-      {[["tailored", "The resume you made for this job", "Its latest version on the Resume page is the one sent."],
+      {[["tailored", "The resume you made for this job", "The PDF saved with this draft stays fixed when your profile changes."],
         ["profile", "Your original resume", "Made from your Resume profile, without this job’s changes."]].map(([value, label, hint]) => (
         <label key={value} className="mt-2 flex items-start gap-2 max-md:min-h-11">
           <input type="radio" name="resume-choice" className="mt-1 h-4 w-4 accent-brand" disabled={disabled}
@@ -197,7 +276,7 @@ export default function ApplyDraftPage() {
     try {
       await action();
     } catch (e) {
-      if (e?.code === "STALE") { setEdits({}); await load(); }
+      if (["STALE", "REAPPROVE", "APPROVAL_EXPIRED", "CONSENT_REQUIRED"].includes(e?.code)) { setEdits({}); await load(); }
       toast(e?.status === 402 ? "Not enough credits to send this application." : e?.message || fallback, "error");
     } finally {
       setBusy(false);
@@ -245,7 +324,7 @@ export default function ApplyDraftPage() {
 
   return (
     <div className="min-h-full bg-cream">
-      <PageHeader icon={Send} title="Review application" sub={<Badge tone={status.tone}>{status.label}</Badge>}>
+      <PageHeader icon={Send} title={["submitted", "unverified"].includes(draft.status) ? "Application details" : "Review application"} sub={<Badge tone={status.tone}>{status.label}</Badge>}>
         {posting && (
           <a href={posting} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">
             <ExternalLink className="w-3.5 h-3.5" />Employer’s form<span className="sr-only"> (opens in a new tab)</span>
@@ -257,13 +336,14 @@ export default function ApplyDraftPage() {
         <div>
           <h2 className="font-display text-lead">{draft.title || "Application"}{draft.company && <span className="text-muted"> at {draft.company}</span>}</h2>
           <p className="mt-1 text-small text-muted">
-            {draft.portal === "workday"
+            {["submitted", "unverified"].includes(draft.status) ? PORTAL_NAME[draft.portal] : draft.portal === "workday"
               ? "Workday form. You approved this application once: Jingalala fills every page and submits, and stops to ask only when a question has no answer."
               : `${PORTAL_NAME[draft.portal] || "Employer"} form. Nothing is sent until you approve the answers and confirm.`}
           </p>
         </div>
 
         <Outcome draft={draft} />
+        {!editable && <ApplicationRecord draft={draft} />}
         {["submitted", "unverified"].includes(draft.status) && <ProofShot draft={draft} />}
 
         {draft.status === "reading" && (
@@ -285,7 +365,12 @@ export default function ApplyDraftPage() {
             {missing.length > 0
               ? <Notice tone="warning" className="rounded-xl text-left">{missing.length === 1 ? "One question needs" : `${missing.length} questions need`} your answer before you can approve.</Notice>
               : draft.status === "approved" && pending.length === 0 && <Notice tone="success" className="rounded-xl text-left">Approved. Valid until {when(draft.expiresAt)}. Editing an answer means approving again.</Notice>}
+            <p className="text-small text-muted">
+              {fields.filter((field) => field.required).length - missing.length} of {fields.filter((field) => field.required).length} required answers ready
+              {" · "}{fields.filter((field) => field.guessed && !field.edited).length} suggested answers to check
+            </p>
             <ResumeChoice draft={draft} disabled={busy} onChoose={chooseResume} />
+            <ApplicationRecord draft={draft} />
             <div className="space-y-3">
               {fields.map((f) => (
                 <FieldCard key={f.index} field={f} value={valueOf(f)} disabled={busy} resumeUsing={draft.resume?.using}

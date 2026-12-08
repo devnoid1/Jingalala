@@ -23,6 +23,7 @@ export default function ApplyHubPage() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const [confirming, setConfirming] = useState(false);
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const [drafts, setDrafts] = useState(null);
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function ApplyHubPage() {
     }
   }
 
+  const attention = (drafts || []).filter((d) => ["review", "approved", "unverified", "failed"].includes(d.status));
   const verdict = linkVerdict(check);
   const company = check?.company || "this employer";
   return (
@@ -102,17 +104,25 @@ export default function ApplyHubPage() {
         )}
 
         <section>
-          <h2 className="text-small font-medium mb-2">Your applications</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-small font-medium">Your applications</h2>
+            <label className="flex items-center gap-2 text-small">
+              <input type="checkbox" checked={attentionOnly} onChange={(e) => setAttentionOnly(e.target.checked)} />
+              Needs attention ({attention.length})
+            </label>
+          </div>
+          {attentionOnly && !attention.length && <p className="text-small text-muted">You’re caught up.</p>}
           {drafts === null ? <Skeleton className="h-24" />
             : drafts.length === 0 ? <p className="text-small text-muted">None yet. Paste a link above, or use “Apply with Jingalala” on a job.</p>
               : (
                 <ul className="divide-y divide-line rounded-xl border border-line bg-white">
-                  {drafts.map((d) => (
+                  {(attentionOnly ? attention : drafts).map((d) => (
                     <li key={d.id}>
                       <Link to={`/app/apply/${d.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 max-md:min-h-11 hover:bg-cream-2">
                         <span className="font-medium">{d.company || "Employer"}</span>
                         <span className="text-small text-muted">{d.title || ""}</span>
                         <span className="ml-auto text-caption text-muted">{when(d.submittedAt || d.createdAt)}</span>
+                        {d.status === "review" && d.missing?.length > 0 && <span className="text-caption">{d.missing.length} required</span>}
                         <Badge tone={STATUS[d.status]?.tone}>{STATUS[d.status]?.label || d.status}</Badge>
                       </Link>
                     </li>

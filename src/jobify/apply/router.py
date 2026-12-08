@@ -147,6 +147,12 @@ def reveal_account(account_id: int, user: User = CURRENT_USER, db: Session = DB_
     return accounts.reveal(db, user, account_id)
 
 
+@router.get("/drafts/{draft_id:int}/attachment")
+def draft_attachment(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
+    return Response(drafts.attachment(db, user, draft_id), media_type="application/pdf",
+                    headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="Resume.pdf"'})
+
+
 @router.get("/drafts/{draft_id:int}/proof")
 def draft_proof(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
     """The final page Jingalala saw after pressing submit (a small JPEG), for the draft's owner only."""

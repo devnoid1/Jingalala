@@ -30,11 +30,15 @@ sends again with ``request_submit``.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import tempfile
 from dataclasses import asdict
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from fastapi import HTTPException
+from sqlalchemy import update
 from sqlalchemy.orm import Session, object_session
 
 from src.api.contract import iso_utc, scoped
@@ -45,7 +49,7 @@ from src.core.models.apply import ApplyAnswer, ApplyDraft
 from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import accounts, candidate, links, proof, service
+from . import accounts, candidate, links, policy, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 
@@ -92,6 +96,7 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
         "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
         "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"], "hasProof": proof.has_proof(d),
         "createdAt": iso_utc(d.created_at), "updatedAt": iso_utc(d.updated_at),
+        "resumeSha256": d.resume_sha256, "attemptedAt": iso_utc(d.attempted_at),
         "missing": missing_required(fields), "resume": _resume_ui(d),
         "fields": [
             {
@@ -111,7 +116,7 @@ def _resume_ui(d: ApplyDraft) -> dict:
     db = object_session(d)
     available = bool(db is not None and candidate.tailored_units(db, d.user_id, d.job_id))
     choice = "profile" if d.resume_choice == "profile" else "tailored"
-    return {"choice": choice, "tailoredAvailable": available, "using": "tailored" if available and choice == "tailored" else "profile"}
+    return {"choice": choice, "tailoredAvailable": available, "using": d.resume_kind or ("tailored" if available and choice == "tailored" else "profile")}
 
 
 def _job(db: Session, d: ApplyDraft) -> Job | None:
@@ -160,18 +165,52 @@ def _target(db: Session, job_id: int | None, url: str | None) -> tuple[Job | Non
         job = db.get(Job, job_id)
         if job is None:
             raise _err(404, "NOT_FOUND", "Job not found")
-        return job, job.url or "", job.company, job.title
+        if job.expired_at:
+            raise _err(409, "JOB_CHANGED", "This posting expired. Check the employer listing.")
+        safe_url = portals.clean_link(job.url or "")
+        if not safe_url:
+            raise _err(422, "UNSUPPORTED_PORTAL", "This posting needs a supported secure employer link.")
+        return job, safe_url, job.company, job.title
     clean = portals.clean_link(url or "")
     if clean is None:
         raise links.bad_link()
     job = links.catalog_job(db, clean)
     if job is not None:
-        return job, job.url or clean, job.company, job.title
+        if job.expired_at:
+            raise _err(409, "JOB_CHANGED", "This posting expired. Check the employer listing.")
+        return job, clean, job.company, job.title
     return None, clean, portals.employer_hint(clean) or None, None
 
 
-def _same_job(q, job: Job | None, url: str):
-    return q.filter(ApplyDraft.job_id == job.id) if job is not None else q.filter(ApplyDraft.url == url)
+def snapshot_resume(db, user, d):
+    data, d.resume_kind = candidate.resume_for(db, user, d.job_id, d.resume_choice)
+    with tempfile.TemporaryDirectory(prefix="jg-resume-") as folder:
+        path = candidate.resume_pdf(data, folder)
+        d.resume_bytes = Path(path).read_bytes() if path else None
+    d.resume_sha256 = hashlib.sha256(d.resume_bytes).hexdigest() if d.resume_bytes else None
+
+
+def attachment(db, user, draft_id):
+    data = _owned(db, user, draft_id).resume_bytes
+    if not data:
+        raise _err(404, "NOT_FOUND", "No saved attachment for this application.")
+    return data
+
+
+def _existing(db, user, job, url):
+    rows = scoped(db.query(ApplyDraft), ApplyDraft, user).filter(
+        ApplyDraft.status.in_((*ACTIVE, "submitted", "unverified"))
+    ).order_by(ApplyDraft.id.desc())
+    existing = None
+    for row in rows:
+        if not (job and row.job_id == job.id) and portals.identity(row.url) != portals.identity(url):
+            continue
+        if row.status == "submitted":
+            raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
+        if row.status == "unverified":
+            return row
+        existing = existing or row
+    return existing
 
 
 def create(db: Session, user: User, job_id: int | None = None, url: str | None = None) -> dict:
@@ -184,10 +223,7 @@ def create(db: Session, user: User, job_id: int | None = None, url: str | None =
     service.lock_user(db, user)
     if not service.has_consent(db, user, "auto_apply"):
         raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to submit applications you approve, in Apply settings.")
-    mine = _same_job(scoped(db.query(ApplyDraft), ApplyDraft, user), job, url)
-    if mine.filter(ApplyDraft.status == "submitted").first():
-        raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
-    existing = mine.filter(ApplyDraft.status.in_(ACTIVE)).first()
+    existing = _existing(db, user, job, url)
     if existing is not None:
         db.commit()
         return to_ui(existing, job)
@@ -220,10 +256,7 @@ def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, ur
                        "Allow Jingalala to submit applications you approve and to create employer logins, in Apply settings.")
     accounts.get_or_create(db, user, portal, url)              # 503 when there is no inbox or vault; commits
     service.lock_user(db, user)
-    mine = _same_job(scoped(db.query(ApplyDraft), ApplyDraft, user), job, url)
-    if mine.filter(ApplyDraft.status == "submitted").first():
-        raise _err(409, "ALREADY_APPLIED", "Jingalala already sent this application.")
-    existing = mine.filter(ApplyDraft.status.in_(ACTIVE)).first()
+    existing = _existing(db, user, job, url)
     if existing is not None:                                    # being sent, or waiting for an answer
         db.commit()
         return to_ui(existing, job)
@@ -232,6 +265,8 @@ def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, ur
                    company=(company or "")[:255] or None, title=(title or "")[:255] or None,
                    revision=1, approved_revision=1, approved_at=now,
                    expires_at=now + timedelta(hours=settings.apply_approval_hours), credits_charged=cost)
+    policy.check(db, user, d, now)
+    snapshot_resume(db, user, d)
     db.add(d)
     db.flush()
     try:   # one commit: the draft and the charge land together, under the user lock
@@ -240,12 +275,7 @@ def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, ur
         db.rollback()
         raise
     if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]):
-        draft_id = d.id
-        db.delete(d)
-        db.commit()
-        add_credits(db, user.id, cost, action="auto_apply_refund", reference_id=f"apply_draft:{draft_id}",
-                    notes="could not queue the send")
-        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
+        _recover_dispatch(db, d, "failed")
     return to_ui(d, job)
 
 
@@ -312,6 +342,7 @@ def set_resume(db: Session, user: User, draft_id: int, revision: int, choice: st
     new = "profile" if choice == "profile" else None
     if new != d.resume_choice:
         d.resume_choice = new
+        snapshot_resume(db, user, d)
         d.revision += 1
         _clear_approval(d)
     db.commit()
@@ -347,6 +378,8 @@ def approve(db: Session, user: User, draft_id: int, revision: int) -> dict:
     missing = missing_required(fields)
     if missing:
         raise _err(422, "ANSWERS_MISSING", "Answer every required question first: " + "; ".join(missing[:5]))
+    if not d.resume_kind:
+        snapshot_resume(db, user, d)
     now = datetime.utcnow()
     d.status, d.approved_revision, d.approved_at = "approved", d.revision, now
     d.expires_at = now + timedelta(hours=settings.apply_approval_hours)
@@ -368,10 +401,17 @@ def request_submit(db: Session, user: User, draft_id: int, revision: int, confir
         _clear_approval(d)
         db.commit()
         raise _err(409, "APPROVAL_EXPIRED", "Your approval expired. Check the answers and approve again.")
-    if not service.has_consent(db, user, "auto_apply"):
-        raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to submit applications you approve, in Apply settings.")
-    if d.portal in portals.ONE_TAP and not service.has_consent(db, user, "portal_accounts"):
-        raise _err(409, "CONSENT_REQUIRED", "Allow Jingalala to create employer logins, in Apply settings.")
+    try:
+        policy.check(db, user, d, datetime.utcnow())
+    except HTTPException as exc:
+        if exc.detail.get("code") == "CONSENT_REQUIRED":
+            _clear_approval(d)
+            db.commit()
+        raise
+    if not d.resume_kind:
+        _clear_approval(d)
+        db.commit()
+        raise _err(409, "REAPPROVE", "Approve again to save the attachment for this draft.")
     cost = CREDIT_COSTS["auto_apply"]
     d.status, d.credits_charged, d.error = "submitting", cost, None
     try:   # one commit: the charge and the status change land together, under the user lock
@@ -380,18 +420,25 @@ def request_submit(db: Session, user: User, draft_id: int, revision: int, confir
         db.rollback()
         raise
     if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]):
-        d.status, d.credits_charged = "approved", 0
-        db.commit()
-        add_credits(db, user.id, cost, action="auto_apply_refund", reference_id=f"apply_draft:{d.id}",
-                    notes="could not queue the send")
-        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
+        _recover_dispatch(db, d, "approved")
     return to_ui(d, _job(db, d))
+
+
+def _recover_dispatch(db, draft, status):
+    # A broker error can occur after delivery. Only roll back a send the worker has not claimed.
+    recovered = db.execute(update(ApplyDraft).where(
+        ApplyDraft.id == draft.id, ApplyDraft.status == "submitting"
+    ).values(status=status, error="Couldn't queue the send.")).rowcount
+    if recovered:
+        _refund(db, draft, "Could not queue the send")
+        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
+    db.commit()
 
 
 def cancel(db: Session, user: User, draft_id: int) -> None:
     service.lock_user(db, user)
     d = _owned(db, user, draft_id, lock=True)
-    if d.status in (*SENDING, "submitted"):
+    if d.status in (*SENDING, "submitted", "unverified"):
         raise _err(409, "NOT_CANCELLABLE", "This application is being sent or was sent.")
     db.delete(d)
     db.commit()
@@ -428,7 +475,6 @@ def fields_to_send(d: ApplyDraft, resume_path: str) -> list[dict]:
 def _refund(db: Session, d: ApplyDraft, why: str) -> None:
     if d.credits_charged:
         amount, d.credits_charged = d.credits_charged, 0
-        db.commit()
         add_credits(db, d.user_id, amount, action="auto_apply_refund", reference_id=f"apply_draft:{d.id}", notes=why[:200])
 
 
@@ -486,9 +532,10 @@ def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: d
     now = datetime.utcnow()
     if status in ("submitted", "unverified"):    # the page after the click, kept as the candidate's record
         proof.store(db, d, final_page)
+    if status in ("submitted", "unverified"):
+        d.receipt = json.dumps(receipt or {})
     if status == "submitted":
         d.status, d.submitted_at, d.error = "submitted", now, None
-        d.receipt = json.dumps(receipt or {})
         record_applied(db, d, now)
         db.commit()
         return
@@ -503,8 +550,8 @@ def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: d
     else:
         d.status = "unverified" if status == "unverified" else "failed"
     d.error = (detail or "Nothing was sent.")[:500]
-    db.commit()
     _refund(db, d, d.error)
+    db.commit()
     if status == "changed" and not task_dispatch.send("src.tasks.prepare_apply_draft", args=[d.id]):
         d.status, d.error = "failed", "The employer's form changed. Start again from the job."
         db.commit()

@@ -119,6 +119,7 @@ def build(db: Session, user: User, resume_path: str = "") -> Candidate:
         first_name=first, last_name=last.strip(), email=email,
         phone=str(apply.get("phone") or basics.get("phone") or ""),
         location=str(apply.get("address") or ", ".join(p for p in (basics.get("city"), basics.get("country")) if p)),
+        country=str(basics.get("country") or ""),
         linkedin=_link(str(basics.get("linkedin") or ""), "linkedin."),
         github=_link(website, "github.com"),
         website="" if _link(website, "github.com") else website,

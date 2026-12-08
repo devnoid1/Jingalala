@@ -28,6 +28,8 @@ from src.core.models import Job, User
 from src.core.models.apply import ApplyDraft, ApplyProof
 from src.jobify.jobs.logos import company_key
 
+from .forms import portals
+
 log = logging.getLogger(__name__)
 
 WINDOW = timedelta(days=14)
@@ -77,10 +79,32 @@ def _employer(db: Session, d: ApplyDraft) -> str:
     return (job.company if job else None) or d.company or ""
 
 
+def _matches(db, draft, row, text, who):
+    if not row.received_at or row.received_at < (draft.attempted_at or draft.created_at):
+        return False
+    if not _names_employer(_employer(db, draft), who):
+        return False
+    job = db.get(Job, draft.job_id) if draft.job_id else None
+    domains = {
+        "workday": ("myworkday.com", "myworkdayjobs.com", "workday.com"),
+        "greenhouse": ("greenhouse.io",), "lever": ("lever.co",), "ashby": ("ashbyhq.com",),
+    }.get(draft.portal, ())
+    if job and job.company_domain:
+        domains += (job.company_domain.lower(),)
+    sender = (row.sender_email or "").lower().rsplit("@", 1)[-1]
+    if not any(sender == domain or sender.endswith("." + domain) for domain in domains):
+        return False
+    _, path = portals.identity(draft.url)
+    reference = path.rsplit("/", 1)[-1]
+    if draft.portal == "workday":
+        reference = reference.rsplit("_", 1)[-1]
+    return bool(reference and re.search(r"(?<![\w-])" + re.escape(reference) + r"(?![\w-])", text, re.I))
+
+
 def confirm_from_email(db: Session, user_id: int, row) -> ApplyDraft | None:
     """Match one stored inbox message to a sent draft of this user; return the draft it confirmed."""
     try:
-        if row is None or row.sender_verified is False or (row.direction or "in") != "in":
+        if row is None or row.sender_verified is not True or (row.direction or "in") != "in":
             return None
         text = " ".join(x or "" for x in (row.subject, row.body_text or row.snippet))
         if not CONFIRMS.search(text):
@@ -89,10 +113,10 @@ def confirm_from_email(db: Session, user_id: int, row) -> ApplyDraft | None:
         drafts = (db.query(ApplyDraft).filter(ApplyDraft.user_id == user_id,
                                               ApplyDraft.status.in_(("unverified", "submitted")),
                                               ApplyDraft.updated_at >= since)
-                  .order_by(ApplyDraft.updated_at.desc()).all())
+                  .order_by(ApplyDraft.updated_at.desc()).with_for_update().all())
         who = " ".join(x or "" for x in (row.sender_name, row.sender_email, row.subject, row.body_text or row.snippet))
-        hits = [d for d in drafts if _names_employer(_employer(db, d), who)]
-        if len({d.job_id or d.url for d in hits}) != 1:        # none, or more than one employer: never guess
+        hits = [d for d in drafts if _matches(db, d, row, text, who)]
+        if len(hits) != 1:        # none, or more than one employer: never guess
             return None
         d = hits[0]
         receipt = json.loads(d.receipt) if d.receipt else {}

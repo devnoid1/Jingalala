@@ -35,6 +35,7 @@ export const applyService = {
   startDraftFromLink: (url) => post("drafts", { url }),
   startWorkdayFromLink: (url) => post("workday", { url, confirm: true }),
   // The final page Jingalala saw after pressing submit (a JPEG Blob), when the draft has `hasProof`.
+  draftAttachment: (id) => apiBlob(`/apply/drafts/${id}/attachment`),
   draftProof: (id) => apiBlob(`/apply/drafts/${id}/proof`),
   portalLogins: () => get("accounts"),
   revealPortalLogin: (id) => post(`accounts/${id}/reveal`),

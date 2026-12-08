@@ -1,25 +1,29 @@
 """The two browser jobs behind a draft, run by the worker (``src/workers/apply.py``), never by the API.
 
 ``prepare`` reads and fills the form in a dry run and stores what it found for review. ``submit``
-sends the approved values once. Both build a fresh resume PDF from the user's Resume profile in a
-temp folder and delete it afterwards. Neither raises: a failure is written onto the draft (and the
+sends the approved values once. The preview freezes the PDF used for submission. Neither raises: a failure is written onto the draft (and the
 credits restored by ``drafts.finish``).
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import shutil
 import tempfile
 import time
+from datetime import datetime
+from pathlib import Path
 
+from fastapi import HTTPException
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from src.core.config import settings
 from src.core.models import User
 from src.core.models.apply import ApplyDraft, PortalAccount
 
-from . import accounts, drafts, notify
+from . import accounts, drafts, notify, policy, service
 from . import candidate as candidate_mod
 
 log = logging.getLogger(__name__)
@@ -53,7 +57,7 @@ def _link_waiter(db: Session, account: PortalAccount, poll_s: float = 5.0):
     return wait
 
 
-def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str):
+def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str, authorize):
     """Create or sign in to the Workday login, fill every page and submit (``forms.workday_apply``)."""
     account = (db.query(PortalAccount)
                .filter_by(user_id=d.user_id, portal="workday", site=accounts.site_key(d.url)).one_or_none())
@@ -65,7 +69,7 @@ def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str):
     cand.answers.update(answers)
     login = engine.Login(account.login_email, accounts.password_of(account), account.status)
     try:
-        out = engine.apply(d.url, cand, login, agreed=agreed, wait_for_link=_link_waiter(db, account))
+        out = engine.apply(d.url, cand, login, agreed=agreed, wait_for_link=_link_waiter(db, account), authorize=authorize)
     finally:
         if login.status != account.status:
             accounts.mark(db, account, login.status)
@@ -80,7 +84,8 @@ def prepare(db: Session, draft_id: int) -> str:
     folder = tempfile.mkdtemp(prefix="jg-apply-")
     try:
         user = db.get(User, d.user_id)
-        resume = candidate_mod.resume_pdf(candidate_mod.resume_for(db, user, d.job_id, d.resume_choice)[0], folder)
+        drafts.snapshot_resume(db, user, d)
+        resume = _attachment(d, folder)
         cand = candidate_mod.build(db, user, resume)
         dry_run, _, default_matcher = _engines()
         report = dry_run.run(d.url, cand, matcher=default_matcher(cand.answers))
@@ -97,28 +102,59 @@ def prepare(db: Session, draft_id: int) -> str:
     return d.status if d is not None else "missing"
 
 
+def _attachment(d, folder):
+    if not d.resume_bytes:
+        if d.resume_sha256:
+            raise ValueError("Missing saved resume")
+        return ""
+    if hashlib.sha256(d.resume_bytes).hexdigest() != d.resume_sha256:
+        raise ValueError("Saved resume does not match its fingerprint")
+    path = Path(folder) / "Resume.pdf"
+    path.write_bytes(d.resume_bytes)
+    return str(path)
+
+
 def submit(db: Session, draft_id: int) -> str:
-    d = db.get(ApplyDraft, draft_id)
-    if d is None or d.status != "submitting":
-        return "skipped"                                        # never a second send
-    d.status = "sending"                                        # a redelivered task stops at the check above
+    claimed = db.execute(update(ApplyDraft).where(
+        ApplyDraft.id == draft_id, ApplyDraft.status == "submitting"
+    ).values(status="sending", attempted_at=datetime.utcnow())).rowcount
     db.commit()
+    if not claimed:
+        return "skipped"
+    d = db.get(ApplyDraft, draft_id)
     folder = tempfile.mkdtemp(prefix="jg-apply-")
     try:
         user = db.get(User, d.user_id)
-        resume = candidate_mod.resume_pdf(candidate_mod.resume_for(db, user, d.job_id, d.resume_choice)[0], folder)
+
+        def authorize():
+            # Reload across slow browser steps. Never hold a database lock while waiting for a portal.
+            db.expire_all()
+            service.lock_user(db, user)
+            if d.status != "sending" or not d.resume_kind:
+                raise HTTPException(409, {"message": "The draft needs a fresh review."})
+            policy.check(db, user, d, datetime.utcnow())
+            db.commit()
+
+        authorize()
+        resume = _attachment(d, folder)
         if d.portal == "workday":
             notify.being_submitted(db, d, user)
-            status, detail, receipt, questions, final_page = _send_workday(db, d, user, resume)
+            status, detail, receipt, questions, final_page = _send_workday(db, d, user, resume, authorize)
             drafts.finish(db, d, status, detail, receipt, questions=questions, final_page=final_page)
             notify.result(db, d, user)
         else:
             _, submit_mod, _ = _engines()
-            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "")
+            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize)
             status = out.status
             if status == "failed" and out.clicked:              # pressed, then broke: it may have arrived
                 status = "unverified"
             drafts.finish(db, d, status, out.detail, out.receipt, final_page=getattr(out, "proof", {}))
+    except HTTPException as exc:
+        db.rollback()
+        d = db.get(ApplyDraft, draft_id)
+        if d is not None:
+            message = exc.detail.get("message") if isinstance(exc.detail, dict) else str(exc.detail)
+            drafts.finish(db, d, "failed", message)
     except Exception as exc:
         log.warning("apply submit %s failed: %s", draft_id, exc)
         db.rollback()

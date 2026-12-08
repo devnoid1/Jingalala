@@ -30,6 +30,7 @@ class Candidate:
     email: str = ""
     phone: str = ""
     location: str = ""
+    country: str = ""
     linkedin: str = ""
     github: str = ""
     website: str = ""
@@ -86,6 +87,7 @@ RULES: list[tuple[str, str]] = [
      r"|\blevel of (education|qualification)\b|^(degree|education|highest degree)$", "degree"),
     (r"\b(earliest )?start date\b|\bwhen can you start\b|\bavailable to start\b", "start_date"),
     (r"\b(authori[sz]ed|eligible|legally (allowed|able)) to work\b|\bwork authori[sz]ation\b|\bright to work\b", "work_auth"),
+    (r"^(country( of residence)?|what country (are you|do you live)|current country)\b", "country"),
     (r"^(current )?(location|city)\b|\bwhere are you (currently )?(based|located)\b|\bcurrent location\b", "location"),
     (r"^(resume|cv|resumecv|resume cv)$|\bupload (your )?(resume|cv)\b|^attach (resume|cv)", "resume"),
 ]

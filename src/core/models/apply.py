@@ -6,6 +6,8 @@ from sqlalchemy import (
     Boolean, Column, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, String, Text, UniqueConstraint,
 )
 
+from sqlalchemy.orm import deferred
+
 from .base import Base
 
 
@@ -94,6 +96,10 @@ class ApplyDraft(Base):
     portal = Column(String(32), nullable=False)
     company = Column(String(255))           # from the catalog job, else the posting URL (a pasted link)
     title = Column(String(255))
+    resume_bytes = deferred(Column(LargeBinary))
+    resume_sha256 = Column(String(64))
+    resume_kind = Column(String(16))
+    attempted_at = Column(DateTime)
     resume_choice = Column(String(16))      # None/"tailored": the resume made for this job when there is one; "profile": the original
     status = Column(String(16), nullable=False, default="reading")
     fields = Column(Text, nullable=False, default="[]")

@@ -46,6 +46,7 @@ POST /api/apply/drafts
 DELETE /api/apply/drafts/{draft_id:int}
 GET /api/apply/drafts/{draft_id:int}
 POST /api/apply/drafts/{draft_id:int}/approve
+GET /api/apply/drafts/{draft_id:int}/attachment
 PUT /api/apply/drafts/{draft_id:int}/fields
 GET /api/apply/drafts/{draft_id:int}/proof
 PUT /api/apply/drafts/{draft_id:int}/resume

@@ -82,8 +82,8 @@ def test_confirmation_email_in_the_inbox_marks_the_send_as_sent(ws, vault):  # n
     d = _sent_draft(ws, user, job)
     address = ws.client.get("/api/inbox", headers=h).json()["address"]
     raw = (f"From: Northwind Labs <noreply@myworkday.com>\r\nTo: {address}\r\nSubject: Thank you for applying\r\n"
-           f"Message-ID: <{time.time_ns()}@myworkday.com>\r\nDate: Fri, 04 Dec 2026 10:00:00 +0530\r\n"
-           "Content-Type: text/plain; charset=utf-8\r\n\r\nWe have received your application for Backend Engineer.\r\n").encode()
+           f"Authentication-Results: mx.example; dmarc=pass\r\nMessage-ID: <{time.time_ns()}@myworkday.com>\r\n"
+           "Content-Type: text/plain; charset=utf-8\r\n\r\nWe have received your application for Backend Engineer (R1).\r\n").encode()
     before = ws.db.get(User, user.id).credits_balance
     assert inbox.receive(ws.db, raw, address)["stored"]
     ws.db.refresh(d)
@@ -131,6 +131,6 @@ def test_old_sends_are_not_confirmed(ws):  # noqa: F811
 def test_a_sent_application_gets_the_email_as_extra_proof(ws):  # noqa: F811
     _, user = _user(ws)
     d = _sent_draft(ws, user, _job(ws, WD_URL), status="submitted")
-    assert proof.confirm_from_email(ws.db, user.id, _row()).id == d.id
+    assert proof.confirm_from_email(ws.db, user.id, _row(sender_verified=True, body_text="Northwind Labs received your application for R1")).id == d.id
     ws.db.refresh(d)
     assert d.status == "submitted" and json.loads(d.receipt)["email"]["from"] == "noreply@myworkday.com"
