@@ -191,8 +191,6 @@ def pick_targets(db: Session, limit: int, state: dict[str, dict[str, Any]], retr
         if known:
             t.company_id = known.id
             t.domain = known.domain or known.website
-        if not t.domain:
-            t.domain = _resolve_target_domain(db, t)
         out.append(t)
         if len(out) >= limit:
             break
@@ -264,7 +262,8 @@ def apply_outcomes(db: Session, outcomes: list[Outcome]) -> dict[str, int]:
             if lead.name.lower() in have:
                 continue
             db.add(CompanyFounder(company_id=co.id, full_name=lead.name[:255], title=lead.title[:255], email=lead.email,
-                                  email_verified=False, linkedin_url=lead.linkedin, source=f"site:{o.result.domain or ''}"[:50]))
+                                  email_verified=False, linkedin_url=lead.linkedin,
+                                  source=("wikidata" if lead.via == "wikidata" else f"site:{o.result.domain or ''}")[:50]))
             added += 1
             stats["emails_published"] += bool(lead.email)
             stats["linkedin"] += bool(lead.linkedin)
@@ -287,6 +286,10 @@ def run_chunk(db: Session, *, limit: int = 25, apply: bool = False, retry_days: 
     """One chunk end to end. Returns a summary; with apply=False nothing is written and nothing is marked as tried."""
     state = load_state(state_path)
     targets = pick_targets(db, limit, state, retry_days)
+    # The agent treats a target's domain as a trusted founders record. The legacy batch resolves its own fallback.
+    for target in targets:
+        if not target.domain:
+            target.domain = _resolve_target_domain(db, target)
     outcomes = asyncio.run(fetch_chunk(targets, finder, concurrency, delay)) if targets else []
     summary: dict[str, Any] = {"tried": len(outcomes), "with_people": sum(1 for o in outcomes if o.result.leaders),
                                "no_site": sum(1 for o in outcomes if not o.result.domain), "applied": apply, "outcomes": outcomes}

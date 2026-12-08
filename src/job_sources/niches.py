@@ -104,7 +104,7 @@ NICHES: dict[str, tuple[str, ...]] = {
     "Building materials, components and testing": (
         "Lab Technician", "Soil Testing Specialist", "Material Testing Engineer", "Geotechnical Engineer",
         "Quality Control Chemist", "Concrete Technologist", "NDT Inspector", "Specification Manager",
-        "Technical Sales Executive Building Materials", "Architectural Hardware Consultant",
+        "Building Materials Sales Executive", "Architectural Hardware Consultant",
         "Building Systems Engineer", "HVAC Project Engineer",
     ),
     "AI governance, safety and adoption": (
