@@ -169,7 +169,7 @@ def _target(db: Session, job_id: int | None, url: str | None) -> tuple[Job | Non
             raise _err(409, "JOB_CHANGED", "This posting expired. Check the employer listing.")
         safe_url = portals.clean_link(job.url or "")
         if not safe_url:
-            raise links.bad_link()
+            raise _err(422, "UNSUPPORTED_PORTAL", "This posting needs a supported secure employer link.")
         return job, safe_url, job.company, job.title
     clean = portals.clean_link(url or "")
     if clean is None:
