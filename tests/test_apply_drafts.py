@@ -456,13 +456,13 @@ def test_queued_send_stops_after_consent_revocation(ws, monkeypatch):
 
 def test_unverified_attempt_blocks_tracking_url_variant(ws, monkeypatch):
     h, _ = _user(ws)
-    job, d = _ready_draft(ws, monkeypatch, h)
+    _, d = _ready_draft(ws, monkeypatch, h)
     d = _approve(ws, h, d)
     ws.client.post(f"/api/apply/drafts/{d['id']}/submit", headers=h,
                    json={"revision": d["revision"], "confirm": True})
     _stub_engines(monkeypatch, outcome=SimpleNamespace(status="unverified", detail="", receipt={}, clicked=True))
     assert runs.submit(ws.db, d["id"]) == "unverified"
-    dup = ws.client.post("/api/apply/drafts", headers=h, json={"url": job.url + "?utm_source=other"})
+    dup = ws.client.post("/api/apply/drafts", headers=h, json={"url": "https://boards.greenhouse.io/northwind?gh_jid=1&utm_source=other"})
     assert dup.json()["id"] == d["id"]
     assert dup.json()["status"] == "unverified"
 

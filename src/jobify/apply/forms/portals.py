@@ -1,7 +1,7 @@
 """Recognise the ATS behind a posting URL and find its application-form URL."""
 
 import re
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 GREENHOUSE_HOSTS = ("boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io")
 
@@ -118,9 +118,19 @@ def identity(url: str) -> tuple[str, str]:
     """Compare board postings across tracking parameters, form links and Greenhouse host aliases."""
     parsed = urlparse(url or "")
     host = (parsed.hostname or "").lower()
-    if host == "boards.greenhouse.io":
-        host = "job-boards.greenhouse.io"
+    portal = detect(url or "")
     path = parsed.path.rstrip("/")
-    if detect(url) == "workday":
-        path = re.sub(r"^/[a-z]{2}-[A-Z]{2}/", "/", path.split("/apply/")[0])
+    if portal == "greenhouse":
+        if host == "boards.greenhouse.io":
+            host = "job-boards.greenhouse.io"
+        board, _, job_id = path.strip("/").partition("/jobs/")
+        if not job_id and "/" not in board:
+            job_id = parse_qs(parsed.query).get("gh_jid", [""])[0]
+        if job_id.isdecimal():
+            return host, f"/{board}/jobs/{job_id}"
+    if portal == "workday":
+        path = re.sub(r"^/[a-z]{2}-[a-z]{2}/", "/", path.split("/apply/")[0], flags=re.I)
+        site, marker, posting = path.partition("/job/")
+        if marker and "_" in posting.rsplit("/", 1)[-1]:
+            return host, f"{site}/job/{posting.rsplit('_', 1)[-1]}"
     return host, path.removesuffix("/apply").removesuffix("/application")
