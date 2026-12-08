@@ -18,7 +18,7 @@ export const applyService = {
 
   // Application drafts (src/jobify/apply/drafts.py). Signed-in /app only, like the settings above: the review
   // screen and the JobModal button are not mounted in /demo, so these never run there.
-  drafts: (jobId) => get("drafts", jobId ? { query: { jobId } } : undefined),
+  drafts: (jobId, signal) => get("drafts", { query: { jobId }, signal }),
   draft: (id) => get(`drafts/${id}`),
   startDraft: (jobId) => post("drafts", { jobId }),
   saveDraftFields: (id, revision, values) => put(`drafts/${id}/fields`, { revision, values }),
@@ -27,6 +27,7 @@ export const applyService = {
   approveDraft: (id, revision) => post(`drafts/${id}/approve`, { revision }),
   // Charges the credits and queues the one send. `confirm` must be the literal true (the server refuses anything else).
   sendDraft: (id, revision) => post(`drafts/${id}/submit`, { revision, confirm: true }),
+  sendDraftBatch: (items, expectedCredits) => post("drafts/batch-submit", { items, expectedCredits, confirm: true }),
   deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
   // Workday: the one approval. Charges the credits and queues the whole application (login, every page, submit).
   startWorkday: (jobId) => post("workday", { jobId, confirm: true }),

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ExternalLink, FileText, Send } from "lucide-react";
 import { applyService } from "../../services/applyService.js";
-import { BUSY, PORTAL_NAME, STATUS, changedValues, choices, needsAnswer, reviewOrder, sourceLabel } from "../../lib/applyDraft.js";
+import { BUSY, PORTAL_NAME, STATUS, changedValues, choices, isApprovedToSend, needsAnswer, reviewOrder, sourceLabel } from "../../lib/applyDraft.js";
 import { useApp } from "../AppProvider.jsx";
 import { Badge, Button, ConfirmDialog, Dialog, Input, Notice, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
@@ -269,7 +269,8 @@ export default function ApplyDraftPage() {
   const pending = draft ? changedValues(draft.fields, edits) : [];
   const missing = fields.filter((f) => needsAnswer({ ...f, value: valueOf(f) }));
   const editable = draft && ["review", "approved"].includes(draft.status);
-  const approved = draft?.status === "approved" && draft.approvedRevision === draft.revision && pending.length === 0;
+  const approved = draft && isApprovedToSend(draft) && pending.length === 0;
+  const approvalExpired = draft?.status === "approved" && pending.length === 0 && !approved;
 
   async function run(action, fallback) {
     setBusy(true);
@@ -364,7 +365,8 @@ export default function ApplyDraftPage() {
           <>
             {missing.length > 0
               ? <Notice tone="warning" className="rounded-xl text-left">{missing.length === 1 ? "One question needs" : `${missing.length} questions need`} your answer before you can approve.</Notice>
-              : draft.status === "approved" && pending.length === 0 && <Notice tone="success" className="rounded-xl text-left">Approved. Valid until {when(draft.expiresAt)}. Editing an answer means approving again.</Notice>}
+              : approved && <Notice tone="success" className="rounded-xl text-left">Approved until {when(draft.expiresAt)}. Send here or select it in <Link className="underline" to="/app/apply">Apply</Link>.</Notice>}
+            {approvalExpired && <Notice tone="warning" className="rounded-xl text-left">Approve the current answers again before sending.</Notice>}
             <p className="text-small text-muted">
               {fields.filter((field) => field.required).length - missing.length} of {fields.filter((field) => field.required).length} required answers ready
               {" · "}{fields.filter((field) => field.guessed && !field.edited).length} suggested answers to check

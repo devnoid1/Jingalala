@@ -52,6 +52,7 @@ from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credit
 from . import accounts, candidate, links, policy, proof, service
 from .forms import portals
 from .forms.mapping import match_option
+from .schemas import BatchDraftInput
 
 ACTIVE = ("reading", "review", "approved", "submitting", "sending")
 SENDING = ("submitting", "sending")      # queued / the worker has the browser open
@@ -274,8 +275,8 @@ def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, ur
     except HTTPException:
         db.rollback()
         raise
-    if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]):
-        _recover_dispatch(db, d, "failed")
+    if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]) and _recover_dispatch(db, d, "failed"):
+        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
     return to_ui(d, job)
 
 
@@ -390,49 +391,111 @@ def approve(db: Session, user: User, draft_id: int, revision: int) -> dict:
 
 # ── send ─────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _check_approved(db: Session, user: User, d: ApplyDraft, revision: int) -> None:
+    if d.status != "approved" or d.approved_revision != d.revision or revision != d.revision:
+        raise _err(409, "NOT_APPROVED", "Approve the current answers before sending.")
+    now = datetime.utcnow()
+    if d.expires_at is None or d.expires_at <= now:
+        raise _err(409, "APPROVAL_EXPIRED", "Your approval expired. Check the answers and approve again.")
+    policy.check(db, user, d, now)
+    if not d.resume_kind:
+        raise _err(409, "REAPPROVE", "Approve again to save the attachment for this draft.")
+
+
+def _reserve_submission(db: Session, user: User, d: ApplyDraft) -> None:
+    cost = CREDIT_COSTS["auto_apply"]
+    d.status, d.credits_charged, d.error = "submitting", cost, None
+    deduct_credits(db, user.id, cost, action="auto_apply", reference_id=f"apply_draft:{d.id}", commit=False)
+    # Production sessions disable autoflush. The next draft's policy check must count this reservation.
+    db.flush()
+
+
 def request_submit(db: Session, user: User, draft_id: int, revision: int, confirm: bool) -> dict:
     if confirm is not True:
         raise _err(422, "CONFIRM_REQUIRED", "Confirm that you want this application sent.")
     service.lock_user(db, user)
     d = _owned(db, user, draft_id, lock=True)
-    if d.status != "approved" or d.approved_revision != d.revision or revision != d.revision:
-        raise _err(409, "NOT_APPROVED", "Approve the current answers before sending.")
-    if d.expires_at is None or d.expires_at < datetime.utcnow():
-        _clear_approval(d)
-        db.commit()
-        raise _err(409, "APPROVAL_EXPIRED", "Your approval expired. Check the answers and approve again.")
     try:
-        policy.check(db, user, d, datetime.utcnow())
+        _check_approved(db, user, d, revision)
     except HTTPException as exc:
-        if exc.detail.get("code") == "CONSENT_REQUIRED":
+        if exc.detail.get("code") in ("APPROVAL_EXPIRED", "CONSENT_REQUIRED", "REAPPROVE"):
             _clear_approval(d)
             db.commit()
         raise
-    if not d.resume_kind:
-        _clear_approval(d)
+    try:
+        _reserve_submission(db, user, d)
         db.commit()
-        raise _err(409, "REAPPROVE", "Approve again to save the attachment for this draft.")
-    cost = CREDIT_COSTS["auto_apply"]
-    d.status, d.credits_charged, d.error = "submitting", cost, None
-    try:   # one commit: the charge and the status change land together, under the user lock
-        deduct_credits(db, user.id, cost, action="auto_apply", reference_id=f"apply_draft:{d.id}")   # 402 when short
     except HTTPException:
         db.rollback()
         raise
-    if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]):
-        _recover_dispatch(db, d, "approved")
+    if not _dispatch_submission(db, d):
+        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
     return to_ui(d, _job(db, d))
+
+
+def request_batch_submit(db: Session, user: User, items: list[BatchDraftInput], expected_credits: int, confirm: bool) -> dict:
+    """Reserve the selected revisions as a unit. After commit, dispatch each reserved application once."""
+    if confirm is not True:
+        raise _err(422, "CONFIRM_REQUIRED", "Confirm the applications you want to send.")
+    if expected_credits != len(items) * CREDIT_COSTS["auto_apply"]:
+        raise _err(409, "PRICE_CHANGED", "The credit total changed. Review the current total and confirm again.")
+    service.lock_user(db, user)
+    reserved = {}
+    started = (*SENDING, "submitted", "unverified", "failed")
+    try:
+        for item in items:
+            # Approval and editing take the same user lock. Skipping a started draft must
+            # not wait on a worker that is recording a refund for it.
+            d = _owned(db, user, item.draftId)
+            if d.status in started and d.revision == d.approved_revision == item.revision:
+                continue  # replay of an approved revision that was already queued or processed
+            try:
+                _check_approved(db, user, d, item.revision)
+                _reserve_submission(db, user, d)
+            except HTTPException as exc:
+                if exc.status_code == 402:
+                    raise _err(402, "CREDITS_REQUIRED", "You don't have enough credits for the selected applications.") from exc
+                label = " at ".join(value for value in (d.title, d.company) if value) or f"Application {d.id}"
+                raise _err(exc.status_code, exc.detail["code"], f"{label} — {exc.detail['message']}") from exc
+            reserved[d.id] = d
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+
+    results, credits = [], 0
+    for item in items:
+        draft = reserved.get(item.draftId)
+        if draft is None:
+            status = "already_started"
+        elif _dispatch_submission(db, draft):
+            status = "queued"
+            credits += CREDIT_COSTS["auto_apply"]
+        else:
+            status = "queue_failed"
+        results.append({"draftId": item.draftId, "status": status})
+    return {"items": results, "creditsReserved": credits}
+
+
+def _dispatch_submission(db: Session, draft: ApplyDraft) -> bool:
+    if task_dispatch.send("src.tasks.submit_apply_draft", args=[draft.id]):
+        return True
+    return not _recover_dispatch(db, draft, "approved")
 
 
 def _recover_dispatch(db, draft, status):
     # A broker error can occur after delivery. Only roll back a send the worker has not claimed.
+    user = db.get(User, draft.user_id)
+    if user is None:
+        return False
+    service.lock_user(db, user)
     recovered = db.execute(update(ApplyDraft).where(
         ApplyDraft.id == draft.id, ApplyDraft.status == "submitting"
     ).values(status=status, error="Couldn't queue the send.")).rowcount
     if recovered:
         _refund(db, draft, "Could not queue the send")
-        raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
     db.commit()
+    return bool(recovered)
 
 
 def cancel(db: Session, user: User, draft_id: int) -> None:

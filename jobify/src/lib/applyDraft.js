@@ -40,6 +40,14 @@ export function oneTapPortal(url) {
 /** While the worker has the draft, the page polls. */
 export const BUSY = ["reading", "submitting", "sending"];
 
+export const MAX_BATCH_SIZE = 10;
+
+export function isApprovedToSend(draft, now = Date.now()) {
+  return draft.status === "approved"
+    && draft.approvedRevision === draft.revision
+    && Date.parse(draft.expiresAt) > now;
+}
+
 export const STATUS = {
   reading: { label: "Reading the form", tone: "info" },
   review: { label: "Ready for your review", tone: "warning" },
