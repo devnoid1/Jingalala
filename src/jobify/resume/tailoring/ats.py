@@ -62,6 +62,18 @@ PRACTICES: dict[str, str] = {
     "Budget ownership": r"\bbudgets?\b|\bp&l\b",
     "Open source": r"open[- ]source",
     "Generative AI": r"generative ai|\bgen ?ai\b|retrieval[- ]augmented|\brag\b|prompt engineering",
+    # --- Non-Tech Practices & Domains ---
+    "Statutory & tax compliance": r"statutory compliance|tax compliance|\bgst\b|\btds\b|advance tax|tax audit",
+    "Financial auditing & internal controls": r"internal controls?|sox compliance|audit procedures?|audit sampling|variance analysis",
+    "Quality assurance & inspection": r"quality assurance|qa/qc|quality control|non[- ]conformance|\bncr\b|\bcapa\b",
+    "Materials & soil testing": r"soil (?:testing|compaction|investigation)|geotechnical|sieve analysis|slump test|compressive strength",
+    "Non-destructive testing": r"non[- ]destructive testing|\bndt\b|ultrasonic testing|magnetic particle",
+    "Lean & continuous improvement": r"lean manufacturing|\b5s\b|\bkaizen\b|\btpm\b|six sigma|root cause analysis|\brca\b|\boee\b",
+    "Plant safety & EHS": r"occupational health|workplace safety|\behs\b|\bhse\b|factory act|hazard identification",
+    "Supply chain & fleet logistics": r"supply chain|inventory control|route optimization|dispatch management|warehouse operations|\bwms\b",
+    "Dark store & quick commerce": r"dark store|micro[- ]fulfilment|last[- ]mile delivery|order picking|dispatch lead time",
+    "Regulatory standards & accreditation": r"iso 9001|iso 17025|\bnabl\b|astm standards?|is 456|bis standards?",
+    "Vendor & procurement management": r"vendor management|procurement|sourcing|contract negotiation|\brfq\b|purchase order",
 }
 _PRACTICE_RX = {k: re.compile(v, re.I) for k, v in PRACTICES.items()}
 

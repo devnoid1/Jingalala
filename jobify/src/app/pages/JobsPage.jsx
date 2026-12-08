@@ -16,12 +16,21 @@ import { env } from "../../config/env.js";
 import { knownLabel } from "../../lib/networkKnown.js";
 import { useKnownCounts } from "../useKnownCounts.js";
 import JobOutreach from "../JobOutreach.jsx";
+import SectorSelector from "../../components/SectorSelector.jsx";
 import { useSearchParams } from "react-router-dom";
 
 const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
 const CARD = 124; // px: a mobile card plus its gap
 const MAX_OUTREACH_JOBS = 10;
-const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
+const EMPTY = { sector: "", workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
+const SECTORS = [
+  { code: "all", name: "All Roles" },
+  { code: "construction_testing", name: "Construction & Testing" },
+  { code: "bfsi_audit", name: "BFSI & Audit" },
+  { code: "manufacturing_heavy", name: "Manufacturing & Heavy" },
+  { code: "fmcg_quickcommerce", name: "FMCG & Quick Commerce" },
+  { code: "ai_governance", name: "AI Governance" },
+];
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
 function MatchBar({ value, none }) {
@@ -272,6 +281,14 @@ export default function JobsPage() {
           <ListChecks className="h-4 w-4" aria-hidden="true" />{selecting ? "Exit selection" : "Select jobs"}
         </Button>
       </PageHeader>
+
+      <div className="border-b border-line px-4 sm:px-6 py-2.5 bg-cream/40">
+        <SectorSelector
+          sectors={SECTORS}
+          selectedSector={filters.sector}
+          onSelectSector={(s) => setFilters((prev) => ({ ...prev, sector: s }))}
+        />
+      </div>
 
       {live && profile && !profile.complete && (
         <div className="mx-4 sm:mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-cream px-4 py-3 text-small">

@@ -183,6 +183,7 @@ def list_jobs(
     minSalaryUsd: float = Query(default=0, ge=0),
     maxYears: int | None = Query(default=None, ge=0, le=50),
     sort: str = Query(default="match", pattern="^(match|recent|salary|title|network)$"),
+    sector: str = "",
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
@@ -194,6 +195,17 @@ def list_jobs(
             func.lower(Job.title).like(term), func.lower(Job.company).like(term),
             func.lower(Job.location).like(term), func.lower(Job.tags).like(term),
         ))
+    if sector and sector in jj.SECTOR_KEYWORDS:
+        sec_tokens = jj.SECTOR_KEYWORDS[sector]
+        sector_clauses = [
+            or_(
+                func.lower(Job.title).like(f"%{tok}%"),
+                func.lower(Job.company).like(f"%{tok}%"),
+                func.lower(Job.tags).like(f"%{tok}%"),
+            )
+            for tok in sec_tokens[:10]
+        ]
+        query = query.filter(or_(*sector_clauses))
     for skill in skills:  # cheap SQL prefilter; exact match re-checked in filter_and_sort
         query = query.filter(func.lower(Job.tags).like(f"%{skill.strip().lower()}%"))
 
@@ -203,7 +215,8 @@ def list_jobs(
     profile = jj.profile_for(db, user)
     mp = jj.MatchProfile.of(profile)
     filters = {"work_modes": workModes, "types": types, "countries": countries, "skills": skills, "match_only": matchOnly,
-               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": "match" if by_network else sort}
+               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": "match" if by_network else sort,
+               "sector": sector}
 
     # A user's ranked ids are computed once and cached (rank_cache.py): every later page, and every revisit, is one small
     # query for the rows shown. On a miss the scan reads small columns only: no descriptions, no provider blobs.

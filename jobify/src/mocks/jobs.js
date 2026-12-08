@@ -41,7 +41,16 @@ Rust Engineer|Harbor Systems|Remote, USA|4–6 years|$160K–$200K|rust,wasm,lin
 Embedded Software Engineer|Vidyut Labs|Pune, India|3–6 years|₹22L–₹32L|c++,rtos,linux|60|Onsite|Full-time
 Analytics Engineer|Orchard Analytics|New York, USA|3–5 years|$140K–$170K|dbt,sql,python|60|Hybrid|Full-time
 Design Engineer|Foxglove Studio|London, UK|2–4 years|£60K–£80K|react,css,motion|59|Hybrid|Full-time
-Customer Success Engineer|Lumen Works|Remote, USA|2–4 years|$100K–$130K|apis,support,sql|58|Remote|Full-time`;
+Customer Success Engineer|Lumen Works|Remote, USA|2–4 years|$100K–$130K|apis,support,sql|58|Remote|Full-time
+Civil Site QA/QC Engineer|SGS India|Mumbai, India|3–5 years|₹14L–₹22L|civil,soil testing,concrete,ndt,qa/qc|92|Onsite|Full-time
+Chartered Accountant - Statutory Audit|Deloitte India|Bengaluru, India|4–7 years|₹24L–₹36L|ca,statutory audit,indas,gst,tax|90|Hybrid|Full-time
+Geotechnical & Soil Testing Specialist|Bureau Veritas|Chennai, India|4–6 years|₹16L–₹25L|soil testing,cbr,geotechnical,iso 17025|89|Onsite|Full-time
+Plant Quality Assurance Lead|Tata Steel|Jamshedpur, India|5–8 years|₹22L–₹32L|six sigma,lean,kaizen,qa/qc,iso 9001|88|Onsite|Full-time
+Dark Store Operations Manager|Zepto|Gurugram, India|3–5 years|₹18L–₹26L|dark store,wms,inventory,last mile,dispatch|87|Onsite|Full-time
+Senior Internal Auditor|HDFC Bank|Mumbai, India|5–8 years|₹26L–₹38L|internal audit,sox,financial audit,ca,risk|86|Hybrid|Full-time
+NDT Testing & Inspection Engineer|TÜV SÜD|Pune, India|3–6 years|₹15L–₹23L|ndt,ndt level ii,ultrasonic,iso 9712|85|Onsite|Full-time
+Supply Chain & Logistics Lead|Blinkit|Delhi, India|4–6 years|₹20L–₹28L|supply chain,fleet,wms,dispatch,route|84|Hybrid|Full-time
+AI Governance & Compliance Lead|Kavach Security|Hyderabad, India|4–7 years|₹35L–₹48L|ai governance,eu ai act,gdpr,risk,ethics|83|Hybrid|Full-time`;
 
 const COLORS = ["#141414", "#2563EB", "#059669", "#DC2626", "#7C3AED", "#D97706", "#DB2777", "#0891B2"];
 const demoMatch = (score, skills) => ({

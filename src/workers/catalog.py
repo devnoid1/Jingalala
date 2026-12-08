@@ -257,3 +257,18 @@ def backfill_catalog_niches() -> str:
     log.info("[catalog] niche backfill starting: %d queries", len(queries))
     result = chord(scrape_catalog_query.s(q, True) for q in queries)(catalog_refresh_done.s(run_id=run_id))
     return result.id
+
+
+@app.task(name="src.tasks.crawl_nontech_catalog", time_limit=1800, soft_time_limit=1700)
+def crawl_nontech_catalog(sector: str | None = None, limit_companies: int = 50) -> dict:
+    """Scheduled and on-demand task: crawl non-tech enterprise career portals into Job table."""
+    from src.scrapers.nontech_career_crawler import nontech_crawler
+
+    log.info("[nontech_crawler] starting crawl for sector=%s, limit=%d", sector or "All", limit_companies)
+    try:
+        summary = run_async(nontech_crawler.run_crawl(sector=sector, limit_companies=limit_companies))
+        log.info("[nontech_crawler] crawl completed: %s", summary)
+        return summary
+    except Exception as exc:
+        log.error("[nontech_crawler] crawl failed: %s", exc, exc_info=True)
+        return {"status": "error", "error": str(exc)}

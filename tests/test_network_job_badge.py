@@ -100,6 +100,24 @@ async def test_sorting_jobs_by_people_you_know_keeps_match_scores_and_follows_th
 
 
 @pytest.mark.asyncio
+async def test_network_sort_applies_the_sector_filter(app, db, jobs, supabase_auth):  # noqa: F811
+    _, _, rows = jobs
+    known, _, outside_sector, unknown, _ = rows
+    known.title = unknown.title = "Sector fixture finance analyst"
+    outside_sector.title = "Sector fixture software engineer"
+    db.commit()
+
+    headers = supabase_auth.headers("alice", "alice@example.test")
+    async with client(app) as api:
+        response = await api.get("/api/jobs", headers=headers, params={
+            "q": "Sector fixture", "sector": "bfsi_audit", "sort": "network",
+        })
+
+    assert response.status_code == 200, response.text
+    assert [job["id"] for job in response.json()["items"]] == [str(known.id), str(unknown.id)]
+
+
+@pytest.mark.asyncio
 async def test_a_contact_lists_the_owners_applications_at_their_employer(app, db, jobs, supabase_auth):  # noqa: F811
     from src.core.models import Application
     alice, bob, _ = jobs

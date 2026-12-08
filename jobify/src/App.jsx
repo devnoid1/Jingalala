@@ -14,6 +14,7 @@ const ApplySettingsPage = lazy(() => import("./app/pages/ApplySettingsPage.jsx")
 const JobsPage = lazy(() => import("./app/pages/JobsPage.jsx"));
 const ApplicationsPage = lazy(() => import("./app/pages/ApplicationsPage.jsx"));
 const FoundersPage = lazy(() => import("./app/pages/FoundersPage.jsx"));
+const ContactsPage = lazy(() => import("./app/pages/ContactsPage.jsx"));
 const PortfolioPage = lazy(() => import("./app/pages/PortfolioPage.jsx"));
 const ReferralsPage = lazy(() => import("./app/pages/ReferralsPage.jsx"));
 const InterviewPage = lazy(() => import("./app/pages/InterviewPage.jsx"));
@@ -47,6 +48,7 @@ const workspace = (
     <Route path="jobs" element={<JobsPage />} />
     <Route path="applications" element={<ApplicationsPage />} />
     <Route path="founders" element={<FoundersPage />} />
+    <Route path="contacts" element={<ContactsPage />} />
     <Route path="portfolio" element={<PortfolioPage />} />
     <Route path="referrals" element={<ReferralsPage />} />
     <Route path="interview" element={<InterviewPage />} />

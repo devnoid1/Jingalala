@@ -26,7 +26,25 @@ import { cn } from "../../lib/utils.js";
  */
 const MODES = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]];
 
-const STEPS = ["roles", "where"];
+const STEPS = ["sector", "roles", "where"];
+
+const SECTOR_OPTIONS = [
+  { id: "construction_testing", label: "Construction & Testing", sub: "Civil, Materials & Geotechnical Testing" },
+  { id: "bfsi_audit", label: "BFSI & Audit", sub: "Banking, Financial Services, Tax & CA" },
+  { id: "manufacturing_heavy", label: "Manufacturing & Heavy", sub: "Plant, Production, Quality & Lean" },
+  { id: "fmcg_quickcommerce", label: "FMCG & Quick Commerce", sub: "Supply Chain, Dark Stores & Logistics" },
+  { id: "ai_governance", label: "AI Governance", sub: "Ethics, Policy & Model Risk Compliance" },
+  { id: "tech", label: "Software & Technology", sub: "Engineering, Product, Data & Cloud" },
+];
+
+const SECTOR_SUGGESTIONS = {
+  construction_testing: ["Civil Site QA/QC", "Soil Testing Specialist", "NDT Level II Inspector", "Materials Testing Engineer", "Quantity Surveyor"],
+  bfsi_audit: ["Chartered Accountant", "Statutory Auditor", "Internal Auditor", "Credit Analyst", "FP&A Manager"],
+  manufacturing_heavy: ["Plant Quality Lead", "Production Manager", "Lean/Six Sigma Lead", "EHS Safety Manager", "Maintenance Engineer"],
+  fmcg_quickcommerce: ["Dark Store Manager", "Supply Chain Lead", "Fleet Operations Manager", "Warehouse Incharge", "Category Manager"],
+  ai_governance: ["AI Governance Lead", "Responsible AI Manager", "AI Risk Specialist", "AI Policy Lead"],
+  tech: ["Backend Engineer", "Full Stack Developer", "Frontend Engineer", "Product Manager", "Data Scientist"],
+};
 
 function Choice({ selected, onClick, children, sub }) {
   return (
@@ -159,7 +177,7 @@ export default function OnboardingPage() {
 
   // Roles must be answered to press Next (Skip is there for people who'd rather not); the last screen only needs the
   // legal consent: the work-style answers are optional.
-  const canContinue = id === "roles" ? a.roles.length > 0 : a.acceptedTerms;
+  const canContinue = id === "sector" ? Boolean(a.sector) : id === "roles" ? a.roles.length > 0 : a.acceptedTerms;
   // Say where the button goes: an account with no plan yet is taken to the plans page (or its checkout) next, not to jobs.
   const finishLabel = next?.startsWith("/checkout") ? "Continue to payment" : mode === "app" && needsPlan ? "Choose a plan" : "See jobs that fit me";
 
@@ -177,10 +195,47 @@ export default function OnboardingPage() {
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex-1 flex flex-col">
         <main className="flex-1 flex items-center justify-center px-5 pt-8 pb-32">
           <section key={id} className="w-full max-w-[400px] animate-[fadeIn_.25s_ease-out]" aria-live="polite">
+            {id === "sector" && (
+              <Question headingRef={headingRef} title="What industry or domain are you in?"
+                hint="We tailor job discoveries, ATS analysis, and outreach to your specific sector.">
+                <div className="mt-5 grid grid-cols-1 gap-2.5">
+                  {SECTOR_OPTIONS.map((opt) => (
+                    <Choice
+                      key={opt.id}
+                      selected={a.sector === opt.id}
+                      onClick={() => set({ sector: opt.id })}
+                      sub={opt.sub}
+                    >
+                      {opt.label}
+                    </Choice>
+                  ))}
+                </div>
+              </Question>
+            )}
+
             {id === "roles" && (
               <Question headingRef={headingRef} title="What roles are you after?"
-                hint="Two quick questions, then jobs scored for you. Add the job titles you’d say yes to. Required: at least one.">
-                <Chips label="Target roles" items={a.roles} onChange={(roles) => set({ roles })} placeholder="e.g. Backend Engineer" />
+                hint="Add the job titles you’d say yes to. Required: at least one.">
+                <Chips label="Target roles" items={a.roles} onChange={(roles) => set({ roles })} placeholder={a.sector && SECTOR_SUGGESTIONS[a.sector] ? `e.g. ${SECTOR_SUGGESTIONS[a.sector][0]}` : "e.g. Backend Engineer"} />
+                {((a.sector && SECTOR_SUGGESTIONS[a.sector]) || SECTOR_SUGGESTIONS.tech) && (
+                  <div className="mt-3 flex flex-wrap gap-1.5 items-center">
+                    <span className="text-caption text-muted mr-1">Suggested:</span>
+                    {(SECTOR_SUGGESTIONS[a.sector] || SECTOR_SUGGESTIONS.tech).map((suggestion) => {
+                      const has = a.roles.some((r) => r.toLowerCase() === suggestion.toLowerCase());
+                      if (has || a.roles.length >= 5) return null;
+                      return (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => set({ roles: [...a.roles, suggestion] })}
+                          className="text-caption px-2 py-0.5 rounded-full border border-line bg-cream hover:bg-leaf/20 hover:border-brand text-ink transition-colors"
+                        >
+                          + {suggestion}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </Question>
             )}
 
@@ -200,7 +255,7 @@ export default function OnboardingPage() {
 
         <Footer
           onBack={step > 0 ? () => go(-1) : undefined}
-          onSkip={id === "roles" ? () => go(1) : undefined}
+          onSkip={id === "sector" || id === "roles" ? () => go(1) : undefined}
           next={id === "where" ? { label: finishLabel, disabled: !canContinue, busy: saving } : { label: "Next", disabled: !canContinue }} />
       </form>
     </div>
