@@ -42,138 +42,73 @@ _TIMEOUT        = httpx.Timeout(15.0, connect=8.0)
 
 GREENHOUSE_COMPANIES: List[Tuple[str, str]] = [
     # ── India — Fintech ───────────────────────────────────────────────────────
-    ("razorpay",        "Razorpay"),
-    ("cred",            "CRED"),
     ("groww",           "Groww"),
     ("slice",           "Slice"),
-    ("jupiter",         "Jupiter"),
-    ("smallcase",       "Smallcase"),
-    ("cashfree",        "Cashfree Payments"),
-    ("setu",            "Setu"),
-    ("ofbusiness",      "OfBusiness"),
-    ("creditbook",      "CreditBook"),
-    ("freo",            "Freo"),
-    ("zeta-tech",       "Zeta"),
-    ("coinswitch",      "CoinSwitch"),
-    ("wazirx",          "WazirX"),
-    ("unocoin",         "Unocoin"),
-
-    # ── India — SaaS / DevTools ───────────────────────────────────────────────
-    ("freshworks",      "Freshworks"),
-    ("chargebee",       "Chargebee"),
-    ("browserstack",    "BrowserStack"),
-    ("postman",         "Postman"),
-    ("clevertap",       "CleverTap"),
-    ("moengage",        "MoEngage"),
-    ("exotel",          "Exotel"),
-    ("khatabook",       "Khatabook"),
-    ("zoho",            "Zoho"),
-    ("hasura",          "Hasura"),
-    ("rudderstack",     "RudderStack"),
-    ("highlight",       "Highlight"),
-    ("sprinklr",        "Sprinklr"),
-    ("capillarytech",   "Capillary Technologies"),
-    ("unicommerce",     "Unicommerce"),
-    ("shipbob",         "ShipBob"),
-
-    # ── India — E-commerce / Logistics ───────────────────────────────────────
-    ("meesho",          "Meesho"),
-    ("shiprocket",      "Shiprocket"),
-    ("delhivery",       "Delhivery"),
-    ("shadowfax",       "Shadowfax"),
-    ("ecomexpress",     "Ecom Express"),
-    ("moglix",          "Moglix"),
-    ("udaan",           "Udaan"),
-
-    # ── India — Ed-Tech / Health ──────────────────────────────────────────────
-    ("vedantu",         "Vedantu"),
-    ("unacademy",       "Unacademy"),
-    ("practo",          "Practo"),
-    ("portea",          "Portea Medical"),
-    ("healthifyme",     "HealthifyMe"),
-    ("mfine",           "mFine"),
 
     # ── Global — Cloud / Infra ────────────────────────────────────────────────
     ("cloudflare",      "Cloudflare"),
-    ("hashicorp",       "HashiCorp"),
     ("mongodb",         "MongoDB"),
     ("elastic",         "Elastic"),
     ("datadog",         "Datadog"),
-    ("snowflake",       "Snowflake"),
     ("databricks",      "Databricks"),
-    ("confluent",       "Confluent"),
     ("cockroachlabs",   "CockroachDB"),
     ("planetscale",     "PlanetScale"),
-    ("supabase",        "Supabase"),
-    ("neon",            "Neon"),
-    ("turso",           "Turso"),
-    ("render",          "Render"),
-    ("railway",         "Railway"),
-    ("fly",             "Fly.io"),
-    ("digitalocean",    "DigitalOcean"),
-    ("linode",          "Linode / Akamai"),
 
     # ── Global — Developer Tools ──────────────────────────────────────────────
-    ("github",          "GitHub"),
     ("gitlab",          "GitLab"),
-    ("linear",          "Linear"),
-    ("notion",          "Notion"),
     ("figma",           "Figma"),
     ("vercel",          "Vercel"),
     ("netlify",         "Netlify"),
-    ("prisma",          "Prisma"),
-    ("retool",          "Retool"),
     ("airtable",        "Airtable"),
-    ("zapier",          "Zapier"),
-    ("segment",         "Segment"),
     ("mixpanel",        "Mixpanel"),
-    ("amplitude",       "Amplitude"),
-    ("posthog",         "PostHog"),
 
     # ── Global — AI / ML ─────────────────────────────────────────────────────
     ("anthropic",       "Anthropic"),
-    ("openai",          "OpenAI"),
-    ("huggingface",     "Hugging Face"),
-    ("cohere",          "Cohere"),
-    ("mistralai",       "Mistral AI"),
-    ("scale-ai",        "Scale AI"),
-    ("weights-biases",  "Weights & Biases"),
-    ("langchain",       "LangChain"),
-    ("qdrant",          "Qdrant"),
-    ("weaviate",        "Weaviate"),
 
     # ── Global — Fintech ──────────────────────────────────────────────────────
     ("stripe",          "Stripe"),
     ("brex",            "Brex"),
     ("ramp",            "Ramp"),
     ("mercury",         "Mercury"),
-    ("modern-treasury", "Modern Treasury"),
-    ("plaid",           "Plaid"),
-    ("marqeta",         "Marqeta"),
 
     # ── Global — Remote-first / High-growth ──────────────────────────────────
     ("remote",          "Remote.com"),
-    ("deel",            "Deel"),
-    ("rippling",        "Rippling"),
     ("lattice",         "Lattice"),
-    ("leapsome",        "Leapsome"),
-    ("dbt-labs",        "dbt Labs"),
-    ("airbyte",         "Airbyte"),
-    ("meltano",         "Meltano"),
-    ("prefect",         "Prefect"),
-    ("dagster",         "Dagster"),
+
+    # ── Hiring in India (verified live on 2026-11-23, each with open roles in India) ─────
+    ("okta", "Okta"),
+    ("zscaler", "Zscaler"),
+    ("purestorage", "Pure Storage"),
+    ("rubrik", "Rubrik"),
+    ("sigmoid", "Sigmoid"),
+    ("inmobi", "InMobi"),
+    ("zenoti", "Zenoti"),
+    ("razorpaysoftwareprivatelimited", "Razorpay"),
+    ("toast", "Toast"),
+    ("fivetran", "Fivetran"),
+    ("netskope", "Netskope"),
+    ("hackerrank", "HackerRank"),
+    ("twilio", "Twilio"),
+    ("sumologic", "Sumo Logic"),
+    ("glance", "Glance"),
+    ("commvault", "Commvault"),
+    ("druva", "Druva"),
+    ("airbnb", "Airbnb"),
+    ("coinbase", "Coinbase"),
+    ("newrelic", "New Relic"),
+    ("devrev", "DevRev"),
+    ("observeai", "Observe.AI"),
+    ("samsara", "Samsara"),
+    ("coursera", "Coursera"),
+    ("fastly", "Fastly"),
 ]
 
 LEVER_COMPANIES: List[Tuple[str, str]] = [
     # ── India ─────────────────────────────────────────────────────────────────
     ("meesho",          "Meesho"),
 
-    # ── Global — Fintech ──────────────────────────────────────────────────────
-    ("plaid",           "Plaid"),
-
     # ── Global — Sales / Revenue Intelligence ─────────────────────────────────
     ("outreach",        "Outreach"),
-    ("clari",           "Clari"),
     ("highspot",        "Highspot"),
     ("mindtickle",      "MindTickle"),
 
@@ -182,6 +117,18 @@ LEVER_COMPANIES: List[Tuple[str, str]] = [
 
     # ── Global — Health / Consumer ───────────────────────────────────────────
     ("whoop",           "WHOOP"),
+
+    # ── Hiring in India (verified live on 2026-11-23, each with open roles in India) ─────
+    ("brillio-2", "Brillio"),
+    ("paytm", "Paytm"),
+    ("gohighlevel", "HighLevel"),
+    ("zeta", "Zeta"),
+    ("drivetrain", "Drivetrain"),
+    ("levelai", "Level AI"),
+    ("cred", "CRED"),
+    ("shyftlabs", "ShyftLabs"),
+    ("smart-working-solutions", "Smart Working"),
+    ("zimperium", "Zimperium"),
 ]
 
 
@@ -216,7 +163,10 @@ async def _fetch_greenhouse(
     slug:         str,
     display_name: str,
     query:        str,
+    status:       Dict | None = None,
 ) -> List[Dict]:
+    """Roles on one Greenhouse board matching `query` (every role when it is empty). `status["ok"]` becomes True only
+    when the board answered 200 with a job list, so a caller can tell an empty board from a failed one."""
     url = f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true"
     try:
         resp = await client.get(url)
@@ -227,6 +177,8 @@ async def _fetch_greenhouse(
     except Exception as exc:
         log.debug("[Greenhouse] %s (%s): %s", slug, type(exc).__name__, exc)
         return []
+    if status is not None and isinstance(data, dict) and isinstance(data.get("jobs"), list):
+        status["ok"] = True
 
     jobs = []
     for j in data.get("jobs", []):
@@ -275,7 +227,10 @@ async def _fetch_lever(
     slug:         str,
     display_name: str,
     query:        str,
+    status:       Dict | None = None,
 ) -> List[Dict]:
+    """Roles on one Lever board matching `query` (every role when it is empty). `status["ok"]` becomes True only when
+    the board answered 200 with a postings list, so a caller can tell an empty board from a failed one."""
     url = f"https://api.lever.co/v0/postings/{slug}?mode=json"
     try:
         resp = await client.get(url)
@@ -288,6 +243,8 @@ async def _fetch_lever(
     except Exception as exc:
         log.debug("[Lever] %s (%s): %s", slug, type(exc).__name__, exc)
         return []
+    if status is not None and isinstance(postings, list):
+        status["ok"] = True
 
     jobs = []
     for p in postings:

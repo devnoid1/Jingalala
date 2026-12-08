@@ -184,6 +184,61 @@ def _niche_slice(already: list[str]) -> list[str]:
     return [q for q in rotating_slice(settings.catalog_niche_queries_per_run) if q.lower() not in taken]
 
 
+# The first sweep inserts every role not yet stored (~12,000 on a fresh catalog, ~90 s per 3,000 locally); later ones take
+# seconds. Progress is saved board by board, so a sweep cut off by the time limit still keeps what it stored.
+@app.task(name="src.tasks.sweep_ats_boards", ignore_result=True, soft_time_limit=3300, time_limit=3500)
+def sweep_ats_boards() -> dict:
+    """Daily (ATS_SWEEP_HOURS_UTC): every open role on the configured Greenhouse, Lever and Ashby boards, and the roles
+    they no longer list expired (src/job_sources/ats_sweep.py has the rules). Scrape and store only. Never raises."""
+    from src.core.database import SessionLocal
+    from src.job_sources import ats_sweep
+
+    try:
+        with SessionLocal() as db:
+            report = ats_sweep.sweep(db, apply=True, runner=run_async)
+    except Exception:  # noqa: BLE001 - includes the soft time limit; tomorrow's sweep continues
+        log.exception("[ats-sweep] failed")
+        return {"failed": 1}
+    log.info("[ats-sweep] %s", report)
+    try:  # same housekeeping as after a refresh: skills for the new rows, then every cached ranking made unreachable
+        from src.jobify.jobs import rank_cache
+        from src.jobify.jobs.facets import backfill_skill_keys
+
+        with SessionLocal() as db:
+            backfill_skill_keys(db, limit=5000)
+        rank_cache.bump_catalog_version()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("[ats-sweep] post-sweep facets/cache step failed: %s", exc)
+    return report
+
+
+@app.task(name="src.tasks.sweep_hn_hiring", ignore_result=True, soft_time_limit=600, time_limit=660)
+def sweep_hn_hiring() -> dict:
+    """Twice daily (HN_SWEEP_HOURS_UTC): every post of the last HN_HIRING_MONTHS "Who is hiring?" threads, gone ones
+    expired (src/job_sources/hn_hiring.py). Scrape and store only. Never raises."""
+    from src.core.database import SessionLocal
+    from src.job_sources import hn_hiring
+
+    try:
+        with SessionLocal() as db:
+            report = hn_hiring.sweep(db, settings.hn_hiring_months, apply=True, runner=run_async)
+    except Exception:  # noqa: BLE001 - the next run continues
+        log.exception("[hn-sweep] failed")
+        return {"failed": 1}
+    log.info("[hn-sweep] %s", report)
+    if report.get("new") or report.get("expired"):
+        try:
+            from src.jobify.jobs import rank_cache
+            from src.jobify.jobs.facets import backfill_skill_keys
+
+            with SessionLocal() as db:
+                backfill_skill_keys(db, limit=2000)
+            rank_cache.bump_catalog_version()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("[hn-sweep] post-sweep facets/cache step failed: %s", exc)
+    return report
+
+
 @app.task(name="src.tasks.backfill_catalog_niches")
 def backfill_catalog_niches() -> str:
     """Search every job niche once (an admin-triggered backfill), without the pay-per-use sources. Same chord and run

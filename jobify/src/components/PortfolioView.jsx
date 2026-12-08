@@ -212,6 +212,17 @@ export default function PortfolioView({ data, embedded = false }) {
     try { window.localStorage.setItem(THEME_KEY, next); } catch { /* the choice just isn't remembered */ }
   };
 
+  // Inside the app (the preview dialog) the page is one region of a bigger page: no second banner/main/contentinfo landmark, and its
+  // section links scroll within it instead of changing the app's address.
+  const Banner = embedded ? "div" : "header";
+  const Main = embedded ? "div" : "main";
+  const Foot = embedded ? "div" : "footer";
+  const jump = embedded ? (e) => {
+    e.preventDefault();
+    const t = e.currentTarget.getAttribute("href").slice(1);
+    rootRef.current?.querySelector(`[id="${t}"]`)?.scrollIntoView({ behavior: media("(prefers-reduced-motion: reduce)") ? "auto" : "smooth", block: "start" });
+  } : undefined;
+
   const social = [
     github && { href: github, label: "GitHub" },
     linkedin && { href: linkedin, label: "LinkedIn" },
@@ -221,12 +232,12 @@ export default function PortfolioView({ data, embedded = false }) {
 
   return (
     <div ref={rootRef} className={`pf${embedded ? " pf-embedded" : ""}`} data-theme={theme === "auto" ? undefined : theme}>
-      <header className="pf-nav">
+      <Banner className="pf-nav">
         <div className="pf-wrap pf-nav-in">
-          <a className="pf-nav-name" href="#pf-top">{name}</a>
-          <nav className="pf-links" aria-label="Sections">
+          <a className="pf-nav-name" href="#pf-top" onClick={jump}>{name}</a>
+          <nav className="pf-links" aria-label={embedded ? "Portfolio sections (preview)" : "Sections"}>
             {sections.map((s) => (
-              <a key={s.id} href={`#pf-${s.id}`} aria-current={active === s.id ? "true" : undefined}>{s.label}</a>
+              <a key={s.id} href={`#pf-${s.id}`} onClick={jump} aria-current={active === s.id ? "true" : undefined}>{s.label}</a>
             ))}
           </nav>
           <button type="button" className="pf-iconbtn" onClick={toggleTheme} aria-label={dark ? "Switch to the light theme" : "Switch to the dark theme"}>
@@ -234,9 +245,9 @@ export default function PortfolioView({ data, embedded = false }) {
           </button>
         </div>
         <div className="pf-progress" aria-hidden="true" />
-      </header>
+      </Banner>
 
-      <main id="pf-top">
+      <Main id="pf-top">
         <section className="pf-hero" data-pf-hero>
           <div className="pf-scene" ref={sceneRef} aria-hidden="true" />
           <div className="pf-hero-in">
@@ -413,14 +424,14 @@ export default function PortfolioView({ data, embedded = false }) {
             </div>
           </section>
         )}
-      </main>
+      </Main>
 
-      <footer className="pf-footer">
+      <Foot className="pf-footer">
         <div className="pf-wrap pf-footer-in">
           <span>&copy; {new Date().getFullYear()} {name}</span>
           <span>Made with <a href="https://jingalala.work" target="_blank" rel="noopener">Jingalala</a></span>
         </div>
-      </footer>
+      </Foot>
     </div>
   );
 }

@@ -39,7 +39,7 @@ export function MoreMenu({ label = "More", children }) {
 }
 export function MenuItem({ icon: Icon, children, sub, className, ...p }) {
   return (
-    <button type="button" role="menuitem" className={cn("flex w-full items-center gap-2.5 px-3 min-h-10 py-1.5 text-small text-left hover:bg-cream-2 focus-visible:bg-cream-2 disabled:opacity-50", className)} {...p}>
+    <button type="button" role="menuitem" className={cn("flex w-full items-center gap-2.5 px-3 min-h-10 max-md:min-h-11 py-1.5 text-small text-left hover:bg-cream-2 focus-visible:bg-cream-2 disabled:opacity-50", className)} {...p}>
       {Icon && <Icon className="w-4 h-4 shrink-0 text-ink-2" aria-hidden="true" />}
       <span className="min-w-0"><span className="block">{children}</span>{sub && <span className="block truncate text-caption text-muted">{sub}</span>}</span>
     </button>

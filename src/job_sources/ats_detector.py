@@ -12,16 +12,15 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import ParseResult, urlparse
 
 
 @dataclass(frozen=True, slots=True)
 class ATSDetectionResult:
     platform: str
     confidence: float
-    ats_slug: Optional[str] = None
-    endpoint_url: Optional[str] = None
+    ats_slug: str | None = None
+    endpoint_url: str | None = None
     is_direct_feed_available: bool = False
 
 
@@ -147,7 +146,7 @@ def detect_ats_from_url(url: str) -> ATSDetectionResult:
     for platform, patterns in ATS_URL_SIGNATURES.items():
         for pat in patterns:
             if re.search(pat, full_target, re.IGNORECASE):
-                slug = _extract_slug(platform, url, parsed)
+                slug = _extract_slug(platform, parsed)
                 has_api = platform in {"greenhouse", "lever", "ashby", "smartrecruiters", "workday", "taleo", "successfactors"}
                 return ATSDetectionResult(
                     platform=platform,
@@ -183,27 +182,21 @@ def detect_ats_from_html(html_content: str, current_url: str = "") -> ATSDetecti
     return ATSDetectionResult(platform="custom", confidence=0.2, endpoint_url=current_url or None)
 
 
-def _extract_slug(platform: str, url: str, parsed) -> Optional[str]:
+def _extract_slug(platform: str, parsed: ParseResult) -> str | None:
     """Helper to extract organization slug from well-known ATS URL structures."""
     path = parsed.path.strip("/").split("/")
     netloc = parsed.netloc.lower()
 
-    if platform == "greenhouse" and len(path) >= 1:
+    if platform in {"greenhouse", "lever", "ashby", "smartrecruiters"}:
         return path[0]
-    elif platform == "lever" and len(path) >= 1:
-        return path[0]
-    elif platform == "ashby" and len(path) >= 1:
-        return path[0]
-    elif platform == "smartrecruiters" and len(path) >= 1:
-        return path[0]
-    elif platform == "workday":
+    if platform == "workday":
         # pattern: tenant.wdN.myworkdayjobs.com/site
         parts = netloc.split(".")
         if len(parts) >= 4 and "myworkdayjobs" in parts[2]:
             tenant = parts[0]
             site = path[0] if path and path[0] else "External"
             return f"{tenant}|{site}"
-    elif platform == "bamboohr":
+    if platform == "bamboohr":
         # pattern: company.bamboohr.com
         parts = netloc.split(".")
         if len(parts) >= 3 and parts[1] == "bamboohr":
@@ -227,7 +220,7 @@ def candidate_career_urls(domain: str) -> list[str]:
     clean_domain = domain.strip().lower()
     if clean_domain.startswith("www."):
         clean_domain = clean_domain[4:]
-    if clean_domain.startswith("http://") or clean_domain.startswith("https://"):
+    if clean_domain.startswith(("http://", "https://")):
         clean_domain = urlparse(clean_domain).netloc
 
     candidates = [

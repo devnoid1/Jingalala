@@ -1,0 +1,180 @@
+/*
+ * Home page layer (editorial redesign, 2026-11-24). Loaded next to public.css by PublicRoutes.jsx and scoped to `.pub`.
+ *
+ * Direction: a calm, editorial long page in the same Paper & Moss system. Big display type with one highlighted phrase, short
+ * statements, hairlines, tonal panels, and the real product shown large. Nothing here defines a colour: every value is a token
+ * from globals.css (@theme), and every pair used is in the contrast table of docs/design-system/README.md. Display = Bricolage
+ * Grotesque, everything else = Poppins; hierarchy comes from size, weight, tracking and space, never from a third family.
+ *
+ * Motion is opacity and transform only, once, and off under prefers-reduced-motion (components/Appear.jsx, the [data-appear]
+ * rules at the end). Nothing is ever hidden unless a script has run and the element is still below the fold.
+ */
+
+/* ---- editorial type ---------------------------------------------------------------------------------------------- */
+.pub .display-xl { font-size: clamp(2.5rem, 1.3rem + 4.4vw, 4.75rem); line-height: 0.98; letter-spacing: -0.04em; }
+.pub .display-lg { font-size: clamp(2.1rem, 1.25rem + 3.2vw, 3.75rem); line-height: 1.02; letter-spacing: -0.035em; }
+.pub .display-md { font-size: clamp(1.65rem, 1.2rem + 1.7vw, 2.5rem); line-height: 1.06; letter-spacing: -0.035em; }
+.pub .display-sm { font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.65rem); line-height: 1.12; letter-spacing: -0.025em; }
+
+/* A small plain label above a heading: sentence case with a short rule, not an all-caps tracked eyebrow. */
+.pub .label { display: inline-flex; align-items: center; gap: 10px; font-size: var(--text-small); font-weight: 500; line-height: 1.4; color: var(--color-muted); }
+.pub .label::before { content: ""; width: 20px; height: 1px; background: currentColor; flex: none; }
+.pub .label-center::before { display: none; }
+.pub .on-dark .label { color: color-mix(in srgb, var(--color-paper) 72%, transparent); }
+
+.pub .band-air { padding-block: clamp(72px, 9vw, 136px); }
+.pub .band-air-tight { padding-block: clamp(44px, 5.5vw, 84px); }
+.pub .lede { font-size: var(--text-lead); line-height: 1.6; color: var(--color-ink-2); text-wrap: pretty; }
+.pub .btn-sm { min-height: 44px; padding: 0 20px; font-size: var(--text-ui); }
+.pub .more-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--text-ui); font-weight: 500; color: var(--color-ink); text-decoration: none; }
+.pub .more-link svg { transition: transform .18s cubic-bezier(.16, 1, .3, 1); }
+.pub .more-link:hover { color: var(--color-brand); }
+.pub .more-link:hover svg { transform: translateX(3px); }
+.pub .on-dark .more-link { color: var(--color-paper); }
+.pub .on-dark .more-link:hover { color: var(--color-leaf); }
+
+/* Engineering-paper linework behind a product: hairlines in the forest green at low strength, fading out downward. */
+.pub .lined { position: relative; isolation: isolate; }
+.pub .lined::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--color-forest) 11%, transparent) 0 1px, transparent 1px 14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000, color-mix(in srgb, #000 25%, transparent));
+  mask-image: linear-gradient(to bottom, #000, color-mix(in srgb, #000 25%, transparent));
+}
+
+/* ---- navigation: a flat header with one hairline ----------------------------------------------------------------- */
+.pub .nav-shell { position: sticky; top: 0; z-index: 50; background: var(--color-cream); border-bottom: 1px solid var(--color-line); }
+.pub .nav-pill { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: var(--container); height: 68px; margin-inline: auto; padding-inline: var(--gutter); }
+@media (min-width: 1024px) { .pub .nav-pill { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .pub .nav-actions { justify-self: end; } }
+.pub .nav-sheet {
+  position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100dvh - 68px); overflow-y: auto;
+  padding: 4px var(--gutter) 24px; background: var(--color-cream); border-bottom: 1px solid var(--color-line); box-shadow: var(--shadow-lift);
+}
+
+/* ---- hero -------------------------------------------------------------------------------------------------------- */
+.pub .hero-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1px solid var(--color-line-strong); border-radius: 9999px; background: var(--color-paper); font-size: var(--text-small); font-weight: 500; color: var(--color-ink-2); }
+/* The highlighter sweeps in once under the headline. Without animation support it is simply drawn. */
+.pub .hero .marker { background-size: 0% 100%; animation: marker-in .8s cubic-bezier(.16, 1, .3, 1) .35s forwards; }
+@keyframes marker-in { to { background-size: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) { .pub .hero .marker { background-size: 100% 100%; animation: none; } }
+
+/* Short laptop screens: the headline gives up a little size so more of the real product shows above the fold. */
+@media (min-width: 1024px) and (max-height: 800px) { .pub .hero .display-xl { font-size: clamp(2.5rem, 8.4vh, 4.25rem); } }
+
+/* ---- statement ---------------------------------------------------------------------------------------------------- */
+.pub .statement { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.9rem, 1.1rem + 3.1vw, 3.5rem); line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; color: var(--color-ink); }
+/* The tail of the sentence reads quieter (muted: 5.9:1 on paper, still real text). Where the browser can tie it to scroll, it settles to full ink. */
+.pub .statement .dim { color: var(--color-muted); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .pub .statement .dim { animation: dim-to-ink linear both; animation-timeline: view(); animation-range: entry 35% cover 48%; }
+    @keyframes dim-to-ink { from { color: var(--color-muted); } to { color: var(--color-ink); } }
+  }
+}
+
+/* ---- workspace index: chips that open the demo ------------------------------------------------------------------- */
+.pub .chip-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid var(--color-line-strong); border-radius: 9999px;
+  background: var(--color-paper); font-size: var(--text-ui); color: var(--color-ink-2); text-decoration: none;
+  transition: border-color .16s, background-color .16s, color .16s, transform .16s;
+}
+.pub .chip-link:hover { border-color: var(--color-brand); background: var(--color-brand-50); color: var(--color-brand-deep); transform: translateY(-1px); }
+
+/* ---- product chapters --------------------------------------------------------------------------------------------- */
+/* Each chapter is one rounded panel: words on one side, the real capture large on a lined pane on the other. Odd and even
+   chapters swap sides and tone. Phones stack them, text first, with the phone capture of the same screen. */
+.pub .chapter { --tone: var(--color-cream-2); --pane: var(--color-leaf-soft); display: grid; gap: 12px; padding: 12px; border-radius: var(--radius-3xl); background: var(--tone); }
+.pub .chapter[data-tone="paper"] { --tone: var(--color-paper); --pane: var(--color-cream-2); box-shadow: 0 0 0 1px var(--color-line); }
+.pub .chapter-copy { align-self: center; padding: clamp(20px, 4vw, 48px) clamp(12px, 3vw, 40px); }
+.pub .chapter-pane { position: relative; isolation: isolate; display: grid; align-content: center; border-radius: var(--radius-2xl); background: var(--pane); padding: clamp(14px, 2.6vw, 36px); }
+.pub .chapter-pane::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--color-forest) 9%, transparent) 0 1px, transparent 1px 14px);
+}
+.pub .chapter-n { font-variant-numeric: tabular-nums; }
+@media (min-width: 1024px) {
+  .pub .chapter { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 0; }
+  .pub .chapter[data-flip="true"] { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+  .pub .chapter[data-flip="true"] .chapter-copy { order: 2; }
+}
+.pub .chapter .shot-crop { box-shadow: var(--shadow-subtle); transition: box-shadow .3s ease, transform .3s cubic-bezier(.16, 1, .3, 1); }
+@media (hover: hover) { .pub .chapter-pane:hover .shot-crop { box-shadow: var(--shadow-lift); transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .pub .chapter-pane:hover .shot-crop { transform: none; } }
+
+/* A cropped thumbnail of a capture (always the top-left of the real screen, never stretched). */
+.pub .crop { aspect-ratio: 16 / 10; overflow: hidden; background: var(--color-cream-2); }
+.pub .crop picture { display: block; height: 100%; }
+.pub .crop img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+
+/* ---- audience ---------------------------------------------------------------------------------------------------- */
+.pub .audience { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-paper); }
+.pub .audience .crop { border-bottom: 1px solid var(--color-line); }
+.pub .audience .crop img { transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+@media (hover: hover) { .pub .audience:hover .crop img { transform: scale(1.025); } }
+@media (prefers-reduced-motion: reduce) { .pub .audience:hover .crop img { transform: none; } }
+
+/* ---- how it works: six step cards ---------------------------------------------------------------------------------- */
+.pub .step-card { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--color-paper); text-decoration: none; transition: border-color .18s, box-shadow .25s, transform .25s cubic-bezier(.16, 1, .3, 1); }
+.pub .step-card-shot { position: relative; border-bottom: 1px solid var(--color-line); }
+.pub .step-card-shot img { transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+.pub .step-card-n { position: absolute; left: 14px; top: 14px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9999px; background: var(--color-brand); color: var(--color-paper); font-family: var(--font-display); font-size: var(--text-body-lg); font-weight: 600; box-shadow: 0 0 0 3px var(--color-paper); }
+.pub .step-card-body { display: flex; flex: 1; flex-direction: column; padding: 22px 24px 24px; }
+.pub .step-card-body .more-link { margin-top: auto; padding-top: 12px; }
+@media (hover: hover) {
+  .pub .step-card:hover { border-color: var(--color-brand); box-shadow: var(--shadow-subtle); transform: translateY(-3px); }
+  .pub .step-card:hover .step-card-shot img { transform: scale(1.03); }
+  .pub .step-card:hover .more-link { color: var(--color-brand); }
+  .pub .step-card:hover .more-link svg { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) { .pub .step-card:hover, .pub .step-card:hover .step-card-shot img { transform: none; } }
+
+/* ---- manifesto: the page's one dark panel ------------------------------------------------------------------------ */
+.pub .manifesto { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-3xl); background: var(--color-forest); color: var(--color-cream); padding: clamp(28px, 6vw, 80px); }
+.pub .manifesto::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-paper) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-paper) 6%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000, transparent 85%);
+}
+.pub .promise { height: 100%; padding: 26px 26px 28px; border: 1px solid color-mix(in srgb, var(--color-paper) 16%, transparent); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--color-paper) 6%, transparent); transition: border-color .2s, background-color .2s; }
+.pub .promise:hover { border-color: color-mix(in srgb, var(--color-leaf) 55%, transparent); background: color-mix(in srgb, var(--color-paper) 9%, transparent); }
+.pub .promise-links { display: flex; flex-direction: column; justify-content: center; border-style: dashed; background: transparent; }
+.pub .step-card-shot { display: block; }
+
+/* ---- trust / privacy --------------------------------------------------------------------------------------------- */
+.pub .trust-shot { overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-2xl); background: var(--color-paper); box-shadow: var(--shadow-subtle); }
+.pub .trust-shot .crop { aspect-ratio: 4 / 5; }
+.pub .trust-list > li + li { margin-top: 14px; }
+
+/* ---- footer ------------------------------------------------------------------------------------------------------- */
+.pub .site-footer { background: var(--color-forest); color: var(--color-cream); overflow: hidden; }
+.pub .site-footer .footer-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: var(--text-ui); color: color-mix(in srgb, var(--color-paper) 82%, transparent); transition: color .15s; }
+.pub .site-footer .footer-link:hover { color: var(--color-leaf); }
+/* The wordmark is a solid tint of the lime; only the element fades out toward the bottom edge (a mask, not a gradient fill). */
+.pub .site-footer .giant-mark {
+  color: color-mix(in srgb, var(--color-leaf) 58%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 20%, transparent 92%);
+}
+
+/* ---- scroll entrance (components/Appear.jsx) --------------------------------------------------------------------- */
+[data-appear="pending"] { opacity: 0; transform: translateY(26px); }
+[data-appear="pending"][data-appear-variant="frame"] { transform: translateY(40px) scale(0.985); }
+[data-appear="in"] {
+  transition: opacity .7s cubic-bezier(.16, 1, .3, 1) var(--appear-delay, 0ms), transform .8s cubic-bezier(.16, 1, .3, 1) var(--appear-delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) { [data-appear] { opacity: 1 !important; transform: none !important; transition: none !important; } }
+
+/* On the lime stage the outline button takes an ink border (the default hairline is too faint on lime) and the highlighter a white bar. */
+.pub .stage .btn-ghost { border-color: var(--color-ink); }
+.pub .stage .btn-ghost:hover { background: var(--color-paper); }
+.pub .stage .marker { background-image: linear-gradient(transparent 62%, color-mix(in srgb, var(--color-paper) 60%, transparent) 62% 94%, transparent 94%); }
+
+/* Placeholder of a lazy home section (components/deferred.jsx): the measured height of the real section at each width range. */
+.pub .deferred-ph { min-height: var(--h0); }
+@media (min-width: 640px) { .pub .deferred-ph { min-height: var(--h1); } }
+@media (min-width: 768px) { .pub .deferred-ph { min-height: var(--h2); } }
+@media (min-width: 1024px) { .pub .deferred-ph { min-height: var(--h3); } }

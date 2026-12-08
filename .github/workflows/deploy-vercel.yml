@@ -1,0 +1,104 @@
+# Deploy the API (`jobify-api`) and the website (`jingalala`) to Vercel production after every merge to main.
+#
+# Why this exists: the Vercel team is on the Hobby plan, which blocks any Git-triggered deployment whose commit author is not
+# the account owner. PRs merged by a collaborator (including squash merges, which keep the PR author) were silently
+# "Blocked", so nothing reached production. This workflow deploys bundles staged OUTSIDE the repository (no git history, so
+# no commit author) with the owner's token, which Vercel accepts.
+#
+# Order: it runs after the "Deploy" workflow (the worker VM) succeeds, because that step applies database migrations first;
+# the API must never run against a schema missing a column it reads. Manual run: Actions -> Deploy to Vercel -> Run workflow.
+#
+# One-time setup by the account owner (devnoid1): create a Vercel token (vercel.com/account/settings/tokens, scope: the
+# jingalala team) and save it as the repository secret VERCEL_TOKEN. Without it, this workflow does nothing.
+name: Deploy to Vercel
+
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: false
+
+env:
+  # Identifiers, not credentials: useless without VERCEL_TOKEN.
+  VERCEL_ORG_ID: team_goqSkXjkcVA9Nl7xK7FG61IM
+  VERCEL_API_PROJECT_ID: prj_clmNEE5SWSWdJqaDKBP13tje0KCF
+  VERCEL_WEB_PROJECT_ID: prj_HC66lrBoUly8nDt3dAiHbGaHjT6a
+  VERCEL_CLI: vercel@66.6.0
+
+jobs:
+  vercel:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the Vercel token
+        id: token
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::notice::VERCEL_TOKEN is not set: skipping the Vercel deploy (see the header of this workflow)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v7
+        if: steps.token.outputs.ready == 'true'
+        with:
+          node-version: "22"
+
+      - name: Deploy the API
+        if: steps.token.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ env.VERCEL_API_PROJECT_ID }}   # with VERCEL_ORG_ID set, the CLI needs this too
+        run: |
+          stage="$RUNNER_TEMP/jobify-api"
+          bash infra/vercel-api/stage.sh "$stage"
+          mkdir -p "$stage/.vercel"
+          printf '{"orgId":"%s","projectId":"%s"}\n' "$VERCEL_ORG_ID" "$VERCEL_API_PROJECT_ID" > "$stage/.vercel/project.json"
+          cd "$stage"
+          for attempt in 1 2 3; do
+            if npx --yes "$VERCEL_CLI" deploy --prod --yes --token "$VERCEL_TOKEN"; then exit 0; fi
+            echo "Vercel deploy attempt $attempt failed; retrying"; sleep 15
+          done
+          exit 1
+
+      - name: Check the API is ready
+        if: steps.token.outputs.ready == 'true'
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors https://api.jingalala.work/readyz
+
+      - name: Deploy the website
+        if: steps.token.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ env.VERCEL_WEB_PROJECT_ID }}
+        run: |
+          stage="$RUNNER_TEMP/jingalala-web"
+          rm -rf "$stage" && mkdir -p "$stage/.vercel"
+          git archive HEAD | tar -x -C "$stage"         # the tracked files only, no .git
+          printf '{"orgId":"%s","projectId":"%s"}\n' "$VERCEL_ORG_ID" "$VERCEL_WEB_PROJECT_ID" > "$stage/.vercel/project.json"
+          cd "$stage"
+          for attempt in 1 2 3; do
+            if npx --yes "$VERCEL_CLI" deploy --prod --yes --token "$VERCEL_TOKEN"; then exit 0; fi
+            echo "Vercel deploy attempt $attempt failed; retrying"; sleep 15
+          done
+          exit 1
+
+      - name: Check the website
+        if: steps.token.outputs.ready == 'true'
+        run: curl --fail --silent --show-error --output /dev/null --retry 5 --retry-delay 6 --retry-all-errors https://jingalala.work/

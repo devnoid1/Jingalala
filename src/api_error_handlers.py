@@ -286,14 +286,11 @@ async def validation_error_handler(
     """
     trace_id = getattr(request.state, "trace_id", None)
     
-    log.warning(
-        "[%s] Validation Error: %s",
-        trace_id or "no-trace",
-        exc.errors(),
-    )
+    errors = exc.errors()
+    log.warning("[%s] Request validation failed (%d errors)", trace_id or "no-trace", len(errors))
     
     return build_validation_error_response(
-        errors=exc.errors(),
+        errors=errors,
         trace_id=trace_id,
     )
 
@@ -309,11 +306,7 @@ async def pydantic_validation_error_handler(
     """
     trace_id = getattr(request.state, "trace_id", None)
     
-    log.warning(
-        "[%s] Pydantic Validation Error: %s",
-        trace_id or "no-trace",
-        exc.errors(),
-    )
+    log.warning("[%s] Model validation failed (%d errors)", trace_id or "no-trace", exc.error_count())
     
     return build_validation_error_response(
         errors=exc.errors(),

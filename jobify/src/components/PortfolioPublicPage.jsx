@@ -52,6 +52,9 @@ export default function PortfolioPublicPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // A missing, unpublished or failed page should never be indexed under this address.
+  useEffect(() => (state.status === "missing" || state.status === "error" ? setMeta("robots", "noindex") : undefined), [state.status]);
+
   useEffect(() => {
     if (state.status !== "ok") return undefined;
     const before = document.title;

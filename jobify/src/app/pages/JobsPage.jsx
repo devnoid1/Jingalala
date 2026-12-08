@@ -12,6 +12,9 @@ import { cn } from "../../lib/utils.js";
 import { fmtNumber } from "../../lib/format.js";
 import { useMediaQuery, useWindow } from "../../hooks/useWindow.js";
 import JobModal from "../JobModal.jsx";
+import { env } from "../../config/env.js";
+import { knownLabel } from "../../lib/networkKnown.js";
+import { useKnownCounts } from "../useKnownCounts.js";
 import JobOutreach from "../JobOutreach.jsx";
 import SectorSelector from "../../components/SectorSelector.jsx";
 import { useSearchParams } from "react-router-dom";
@@ -167,6 +170,9 @@ export default function JobsPage() {
       .finally(() => { if (generation.current === mine) setLoadingMore(false); });
   }, [hasMore, loadingMore, pages.length, query, toast]);
   const win = useWindow({ count: rows.length, itemSize: desktop ? ROW : CARD });
+  // People you know at each employer (Network). Counts for the rows on screen only; separate from the match %.
+  const knownCount = useKnownCounts(rows.slice(win.start, win.end).map((j) => j.id), env.networkImportPreview && live && mode !== "demo");
+  const companyLine = (j) => (knownLabel(knownCount(j.id)) ? `${j.company} · ${knownLabel(knownCount(j.id))}` : j.company);
   useEffect(() => {
     if (win.end >= rows.length - 10) loadMore();                                                          // near the end: fetch the next chunk
     else if (hasMore && win.end >= rows.length - 25) jobService.prefetchList(query(pages.length + 1));    // getting close: warm it
@@ -265,7 +271,7 @@ export default function JobsPage() {
         </div>
         <label className="sr-only" htmlFor="sort">Sort by</label>
         <Select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 w-[130px] text-small">
-          <option value="match">Best match</option><option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title, A to Z</option>
+          <option value="match">Best match</option>{env.networkImportPreview && live && mode !== "demo" && <option value="network">People you know</option>}<option value="recent">Most recent</option><option value="salary">Salary</option><option value="title">Title, A to Z</option>
         </Select>
         {live && profile?.complete && <Button variant="outline" onClick={openProfile}><Sparkles className="w-3.5 h-3.5" />Profile</Button>}
         <Button variant="outline" onClick={() => { setDraft(filters); setFiltersOpen(true); }}>
@@ -315,7 +321,7 @@ export default function JobsPage() {
                   <div className="h-[59px] overflow-hidden flex flex-col justify-center">
                     <div className="flex items-center gap-3">
                       <Avatar label={j.company[0]} seed={j.company} square size={32} src={j.logo} />
-                      <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-caption text-muted truncate">{j.company}</div></div>
+                      <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-caption text-muted truncate">{companyLine(j)}</div></div>
                     </div>
                   </div>
                 </td>
@@ -341,7 +347,7 @@ export default function JobsPage() {
             <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full min-w-0 h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} seed={j.company} square size={36} src={j.logo} />
-                <div className="min-w-0 flex-1"><div className="font-medium text-ui truncate">{j.title}</div><div className="text-small text-muted truncate">{j.company}</div></div>
+                <div className="min-w-0 flex-1"><div className="font-medium text-ui truncate">{j.title}</div><div className="text-small text-muted truncate">{companyLine(j)}</div></div>
                 <span className="text-small font-semibold">{noMatch ? "Not scored" : `${j.match}%`}</span>
               </div>
               {/* One line only (the row has a fixed height for the virtual list): the location gives way first. */}

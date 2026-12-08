@@ -13,6 +13,7 @@ import importlib
 
 MODEL_MODULES = (
     "src.core.models",
+    "src.core.models.apply",
     "src.answer_bank.models",
     "src.nextraise.models",
     "src.tsenta.models",

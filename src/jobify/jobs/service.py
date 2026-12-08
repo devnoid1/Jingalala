@@ -465,7 +465,7 @@ def light_columns():
     """Only what filtering and scoring read. The description (the bulk of a row) is never loaded for a ranking scan."""
     from sqlalchemy.orm import load_only
 
-    return load_only(Job.title, Job.location, Job.tags, Job.skill_keys, Job.work_mode, Job.has_remote, Job.salary_min,
+    return load_only(Job.title, Job.company, Job.location, Job.tags, Job.skill_keys, Job.work_mode, Job.has_remote, Job.salary_min,
                      Job.salary_max, Job.salary_currency, Job.experience_level, Job.posted_date, Job.fetched_at)
 
 

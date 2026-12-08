@@ -1,7 +1,7 @@
 """nontech sectors, company_registry, hiring_contacts
 
 Revision ID: c7d9e1f3a5b7
-Revises: a3d5f7b9c1e2
+Revises: 8bf4a762d109
 Create Date: 2026-12-02 20:50:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "c7d9e1f3a5b7"
-down_revision: Union[str, None] = "a3d5f7b9c1e2"
+down_revision: Union[str, None] = "8bf4a762d109"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

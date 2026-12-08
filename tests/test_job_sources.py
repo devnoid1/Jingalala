@@ -7,6 +7,8 @@ dedupe, storage of rich fields, registry gating, and the LinkedIn hard rule.
 import asyncio
 import json
 import time
+from dataclasses import replace
+from datetime import datetime
 
 import pytest
 from sqlalchemy import create_engine
@@ -116,6 +118,23 @@ def test_store_keeps_rich_fields_and_skips_existing(db):
     assert store_jobs(db, records) == 0
 
 
+def test_store_records_expiration_from_original_source_and_keeps_listing_details(db):
+    record = JobRecord(
+        job_id="jobdataapi:123", title="Engineer", company="Example",
+        company_website="https://www.example.test:443/", source="jobdataapi",
+    )
+    assert store_jobs(db, [record]) == 1
+    job = db.query(Job).filter_by(job_id=record.job_id).one()
+    assert job.company_domain == "example.test"
+
+    expired = replace(record, expired_at=datetime(2025, 2, 1), title="Updated", company_website=None)
+    assert store_jobs(db, [replace(expired, source="aidevboard")]) == 0
+    assert job.expired_at is None
+    assert store_jobs(db, [expired, record]) == 0
+    assert job.expired_at == expired.expired_at
+    assert job.title == record.title and job.company_website == record.company_website
+
+
 def test_fetch_and_store_end_to_end(db):
     stored, report = asyncio.run(fetch_and_store(db, SearchQuery("dev"), [_source("a", [_row(1), _row(2)])]))
     assert stored == 2 and len(report.records) == 2
@@ -156,3 +175,33 @@ def test_keyed_sources_need_keys_and_names_filter(monkeypatch):
     monkeypatch.setattr(settings, "adzuna_app_id", "id")
     monkeypatch.setattr(settings, "adzuna_app_key", "key")
     assert [s.name for s in enabled_sources("adzuna, remotive")] == ["adzuna", "remotive"]
+
+
+def test_ats_metadata_tracks_the_job_url(db):
+    from src.core.models import Job
+
+    job = Job(job_id="ats-example", title="Engineer", url="https://jobs.lever.co/acme/123")
+    db.add(job)
+    db.commit()
+    assert job.ats_type == "lever"
+    assert job.auto_apply_supported is False
+
+    job.auto_apply_supported = True
+    job.url = "https://jobs.lever.co/acme/456"
+    assert job.ats_type == "lever"
+    assert job.auto_apply_supported is False
+    job.url = "https://jobs.lever.co.example.com/acme/123"
+    assert job.ats_type is None
+    job.url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/123"
+    assert job.ats_type == "workday"
+
+
+def test_ats_classification_recognizes_supported_board_hosts():
+    from src.core.ats import ats_type_for_url
+
+    assert ats_type_for_url("https://ats.rippling.com/acme/jobs/123") == "rippling"
+    assert ats_type_for_url("https://acme.teamtailor.com/jobs/123") == "teamtailor"
+    assert ats_type_for_url("https://JOBS.LEVER.CO.:443/acme/123") == "lever"
+    assert ats_type_for_url("https://acme..teamtailor.com/jobs/123") is None
+    assert ats_type_for_url("https://jobs.lever.co:8443/acme/123") is None
+    assert ats_type_for_url("http://jobs.lever.co/acme/123") is None

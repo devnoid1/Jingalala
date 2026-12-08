@@ -9,6 +9,7 @@ import MobileCta from "./components/MobileCta.jsx";
 import { useScrollToHash } from "./hooks/useScrollToHash.js";
 import { fullTitle, metaFor } from "./data/seo.js";
 import "./styles/public.css";
+import "./styles/home.css";
 
 /**
  * The public marketing + policy pages. This one module is used by the browser app (App.jsx) AND by the static
@@ -53,23 +54,34 @@ const PAGE_BY_PATH = {
 export const preloadPublicPage = (pathname) =>
   PAGE_BY_PATH[pathname.replace(/\/+$/, "") || "/"]?.preload() ?? Promise.resolve();
 
-// Below the fold: placeholders of their real height until near the viewport (components/deferred.jsx).
-const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", minHeight: 900, order: 1 });
-const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", minHeight: 760, order: 2 });
-const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", minHeight: 1440, order: 3 });
-const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", minHeight: 850, order: 4 });
-const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { minHeight: 560, order: 5 });
+// Below the fold: placeholders of their real height until near the viewport (components/deferred.jsx). The heights are the
+// measured desktop heights of each section, so nothing shifts when a section arrives and in-page links still land correctly.
+const Problem = deferred(() => import("./components/Problem.jsx"), { heights: [534, 482, 480, 640], order: 1 });
+const WorkspaceIndex = deferred(() => import("./components/WorkspaceIndex.jsx"), { id: "workspace", heights: [800, 570, 570, 534], order: 2 });
+const Chapters = deferred(() => import("./components/Chapters.jsx"), { id: "product", heights: [6477, 5037, 5700, 3686], order: 3 });
+const Audience = deferred(() => import("./components/Audience.jsx"), { id: "who", heights: [1678, 2052, 780, 958], order: 4 });
+const HowItWorks = deferred(() => import("./components/HowItWorks.jsx"), { id: "how-it-works", heights: [2900, 1580, 1700, 1302], order: 5 });
+const Controls = deferred(() => import("./components/Controls.jsx"), { id: "control", heights: [1976, 1680, 1170, 1108], order: 6 });
+const Trust = deferred(() => import("./components/Trust.jsx"), { id: "privacy-data", heights: [1204, 1465, 1650, 841], order: 7 });
+const FAQ = deferred(() => import("./components/FAQ.jsx"), { id: "faq", heights: [1853, 1643, 1660, 1550], order: 8 });
+const Contact = deferred(() => import("./components/Contact.jsx"), { id: "contact", heights: [1216, 1204, 1208, 860], order: 9 });
+const FinalCTA = deferred(() => import("./components/FinalCTA.jsx"), { heights: [565, 536, 540, 663], order: 10 });
 
 /**
  * Main Jingalala Landing Page
  * 01. Header & Navigation (rendered by layout wrapper)
  * 02. Hero: the headline, the way in, the real job board
- * 03. The path: discover, prepare, apply, track, connect, present (tabbed tour of real demo screens)
- * 04. You stay in control
- * 05. Frequently Asked Questions
- * 06. Get in Touch / Contact Form
- * 07. Final Conversion CTA
- * 08. Footer (rendered by layout wrapper)
+ * 03. The job search (one statement)
+ * 04. Roles, resumes, replies: the workspace and every screen as a chip into the demo
+ * 05. Product chapters: discover, prepare, apply, track, connect, present, each a real capture shown large
+ * 06. Built for everyone who is searching
+ * 07. How it works: the six steps as one numbered path (#how-it-works)
+ * 08. You stay in control (the one dark panel)
+ * 09. Gmail and your data
+ * 10. Frequently Asked Questions
+ * 11. Get in Touch / Contact Form
+ * 12. Final Conversion CTA
+ * 13. Footer (rendered by layout wrapper)
  *
  * Pricing is deliberately NOT a section here: the nav's "Pricing" link opens the dedicated /pricing page, and "Get Started"
  * opens sign-up first (plans are chosen after the account exists; see SIGNUP_PATH in data/routes.js).
@@ -82,8 +94,13 @@ function HomePage() {
   return (
     <main id="main-content">
       <Hero />
+      <Problem />
+      <WorkspaceIndex />
+      <Chapters />
+      <Audience />
       <HowItWorks />
       <Controls />
+      <Trust />
       <FAQ />
       <Contact />
       <FinalCTA />

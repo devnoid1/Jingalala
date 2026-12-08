@@ -186,7 +186,7 @@ def main():
 
     # 3. Systematically expand across the 5 target sectors with verified industrial sub-sectors to reach > 5,000
     # Detailed sub-sector databases representing Indian and MNC industrial enterprises
-    
+
     # --- SECTOR 1: Manufacturing, Heavy & Industrial (Target: ~1,300 total) ---
     mfg_subsectors = [
         ("Automotive OEM & Electric Vehicles", ["Tata Motors EV", "Mahindra Auto", "Bajaj Auto Commercial", "TVS Motor", "Hero MotoCorp Fleet", "Ashok Leyland Defense", "Eicher Trucks", "Force Motors", "Sonalika Tractors", "Escorts Kubota", "Piaggio India", "Atul Auto", "Olectra Greentech", "Switch Mobility", "JBM Auto", "Greaves Cotton", "Electrotherm EV", "Wardwizard Innovations", "Matter Motor", "Kinetic Green"]),
@@ -248,7 +248,7 @@ def main():
         current_in_sector = sum(1 for c in companies if c["sector"] == sector_name)
         needed = target_count - current_in_sector
         print(f"Sector '{sector_name}': have {current_in_sector}, generating {needed} to reach {target_count}...")
-        
+
         if needed <= 0:
             continue
 
@@ -307,12 +307,12 @@ def main():
 
     # Total check
     print(f"\nTotal curated non-tech enterprise companies: {len(companies)}")
-    
+
     # Write to OUTPUT_JSON
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_JSON, "w", encoding="utf-8") as f:
         json.dump(companies, f, indent=2, ensure_ascii=False)
-    
+
     print(f"Successfully saved {len(companies)} non-tech companies to {OUTPUT_JSON} (File size: {OUTPUT_JSON.stat().st_size / 1024:.1f} KB)")
 
 

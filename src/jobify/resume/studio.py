@@ -30,6 +30,7 @@ from src.jobify.resume import sync as resume_sync
 from src.jobify.resume.tailoring import (
     ats,
     ats_review,
+    auto,
     intake,
     pipeline,
     posting_cache,
@@ -522,9 +523,52 @@ def _push_history(row: TailoredResume, why: str) -> list[dict]:
 
 
 def resume_out(row: TailoredResume) -> dict[str, Any]:
-    return {"extracted": json.loads(row.extracted), "match": json.loads(row.match) if row.match else None,
+    match = json.loads(row.match) if row.match else None
+    report = match.get("report") if isinstance(match, dict) else None
+    return {"extracted": json.loads(row.extracted), "match": match, "report": report, "engine": "auto" if report else "ai",
             "units": json.loads(row.units), "canUndo": bool(json.loads(row.history or "[]")),
             "lastReply": row.last_reply, "updatedAt": row.updated_at.isoformat() if row.updated_at else None}
+
+
+def auto_tailor(db: Session, user: User, job_id: int) -> dict[str, Any]:
+    """The one-click resume for one job (tailoring/auto.py): built by rules from the user's own profile, so it is free,
+    instant and needs no model or worker. Saved as this job's resume version; an earlier one stays in undo."""
+    job = _job_or_404(db, job_id)
+    profile, _ = get_profile(db, user)
+    if not profile.usable():
+        raise HTTPException(status_code=422, detail="Upload your resume (or add your name and at least one role with bullets) first.")
+    units, report, extracted = auto.tailor(profile, job.title or "", job.company, posting_text(job))
+    row = db.query(TailoredResume).filter_by(user_id=user.id, job_id=job_id).first()
+    fields = {"extracted": extracted.model_dump_json(),
+              "match": json.dumps({"items": [], "emphasise": [], "gaps": report["missing"], "report": report}),
+              "units": json.dumps(units), "last_reply": None,
+              "history": json.dumps(_push_history(row, "tailored") if row else [])}
+    if row is None:
+        db.add(TailoredResume(user_id=user.id, job_id=job_id, **fields))
+    else:
+        for k, v in fields.items():
+            setattr(row, k, v)
+    db.commit()
+    return get_state(db, user, job_id)
+
+
+VERSIONS_LIMIT = 50
+
+
+def versions(db: Session, user: User) -> dict[str, Any]:
+    """Every resume version the user has (one per job), newest first: for the version dropdown."""
+    rows = (db.query(TailoredResume, Job.title, Job.company).join(Job, Job.id == TailoredResume.job_id)
+            .filter(TailoredResume.user_id == user.id).order_by(TailoredResume.updated_at.desc()).limit(VERSIONS_LIMIT).all())
+    items = []
+    for row, title, company in rows:
+        try:
+            match = json.loads(row.match) if row.match else None
+        except ValueError:
+            match = None
+        items.append({"jobId": row.job_id, "title": title or "", "company": company or "",
+                      "engine": "auto" if isinstance(match, dict) and match.get("report") else "ai",
+                      "updatedAt": row.updated_at.isoformat() if row.updated_at else None})
+    return {"items": items}
 
 
 def get_state(db: Session, user: User, job_id: int) -> dict[str, Any]:

@@ -12,33 +12,35 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "node --test scripts/help-widget.test.mjs scripts/portfolio-view.test.mjs scripts/referral.test.mjs scripts/stale-chunk.test.mjs scripts/auth-flow.test.mjs",
+    "test": "node --test scripts/help-widget.test.mjs scripts/portfolio-view.test.mjs scripts/referral.test.mjs scripts/stale-chunk.test.mjs scripts/network-import-preview.test.mjs scripts/network-batch-upload.test.mjs scripts/network-data.test.mjs scripts/network-referral.test.mjs scripts/network-referral-timeline.test.mjs scripts/network-referral-packet.test.mjs scripts/network-people.test.mjs scripts/network-import-presets.test.mjs scripts/network-known.test.mjs scripts/network-export.test.mjs scripts/network-start.test.mjs scripts/auth-flow.test.mjs",
     "check": "npm run typecheck && npm test && npm run build && node scripts/check-compliance.mjs",
     "clean": "node -e \"for (const d of ['dist','dist-ssr']) require('fs').rmSync(d,{recursive:true,force:true})\"",
     "prerender": "vite build --ssr src/prerender.jsx --outDir dist-ssr && node scripts/prerender.mjs",
     "compliance": "node scripts/check-compliance.mjs --strict"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.119.2",
+    "@zip.js/zip.js": "2.25.0",
     "clsx": "^2.1.1",
-    "gsap": "3.15.0",
+    "gsap": "3.15.1",
     "lucide-react": "^0.577.0",
     "motion": "^14.14.0",
-    "posthog-js": "^1.451.3",
+    "papaparse": "5.7.1",
+    "posthog-js": "^1.455.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "react-router-dom": "^7.18.5",
-    "tailwind-merge": "^3.7.0",
-    "three": "0.186.1"
+    "react-router-dom": "^7.18.7",
+    "tailwind-merge": "^3.7.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }

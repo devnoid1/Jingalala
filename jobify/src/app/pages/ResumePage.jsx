@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Check, FileText, Loader2, Printer, RefreshCw, Send, Undo2, UserPen } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Printer, RefreshCw, Send, Sparkles, Undo2, UserPen } from "lucide-react";
 import { jobService } from "../../services/jobService.js";
 import { resumeService } from "../../services/resumeService.js";
 import { isLive } from "../../lib/apiClient.js";
@@ -9,7 +9,8 @@ import AtsReview from "../AtsReview.jsx";
 import { BusyNotice, queueText, useBusyNotice } from "../BusyNotice.jsx";
 import ProfileEditor from "../ProfileEditor.jsx";
 import ResumeChat from "../resume/ResumeChat.jsx";
-import ResumeDocument, { PrintableResume, THEMES } from "../ResumeDocument.jsx";
+import ResumeDocument, { PrintableResume, THEMES, profileUnits } from "../ResumeDocument.jsx";
+import Dial from "../resume/ScoreDial.jsx";
 import { Badge, Button, Select, Skeleton, Textarea } from "../ui.jsx";
 
 const POLL_MS = 3000;
@@ -101,6 +102,61 @@ function JobHeader({ title, children }) {
   );
 }
 
+/** What the one-click resume changed: the score before and after, each change with its reason, and what's still missing. */
+function ChangesPanel({ report }) {
+  const [open, setOpen] = useState(false);
+  const lines = (report.changes || []).filter((c) => c.kind === "line");
+  const other = (report.changes || []).filter((c) => c.kind !== "line");
+  const gain = Math.max(0, (report.after?.total || 0) - (report.before?.total || 0));
+  const shownLines = open ? lines : lines.slice(0, 4);
+  return (
+    <section aria-label="What changed" className="rounded-xl border border-line p-3">
+      <div className="flex items-center gap-3">
+        <Dial value={report.before.total} size={52} caption="Before" faded />
+        <ArrowRight className="w-4 h-4 shrink-0 text-faint" aria-hidden="true" />
+        <Dial value={report.after.total} size={52} caption="Now" />
+        <p className="text-small min-w-0">{gain ? `ATS match up ${gain} points for this job.` : "Your resume already read well for this job."}</p>
+      </div>
+      <h3 className="mt-3 text-small font-semibold">What changed · {report.changes.length}</h3>
+      <ul className="mt-1.5 flex flex-col gap-2 text-caption">
+        {other.map((c, i) => (
+          <li key={`o${i}`} className="flex gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" aria-hidden="true" /><span><span className="font-medium text-ink-2">{c.where}:</span> {c.why}</span></li>
+        ))}
+        {shownLines.map((c, i) => (
+          <li key={`l${i}`} className="rounded-lg bg-cream-2 p-2">
+            <p className="text-faint">{c.where}</p>
+            <p className="text-muted line-through decoration-faint">{c.before}</p>
+            <p className="text-ink">{c.after}</p>
+            <p className="text-muted">{c.why}</p>
+          </li>
+        ))}
+      </ul>
+      {lines.length > 4 && (
+        <button type="button" className="mt-2 text-caption text-muted underline underline-offset-2" onClick={() => setOpen(!open)}>
+          {open ? "Show fewer" : `Show all ${lines.length} reworded lines`}
+        </button>
+      )}
+      {report.missing?.length > 0 && (
+        <p className="mt-3 text-caption text-muted">
+          Not in your resume: {report.missing.join(", ")}. We never add a skill you haven’t listed. If you have it, add it to your resume (My resume) and rebuild.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Which resume to look at and download: this job's version, your original, or the version made for another job. */
+function VersionPicker({ value, onChange, versions, jobId, hasThis }) {
+  const others = (versions || []).filter((v) => String(v.jobId) !== String(jobId));
+  return (
+    <Select aria-label="Resume version" value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-auto max-w-[260px]">
+      {hasThis && <option value="this">Made for this job</option>}
+      <option value="original">My original resume</option>
+      {others.map((v) => <option key={v.jobId} value={String(v.jobId)}>For {v.title}{v.company ? ` · ${v.company}` : ""}</option>)}
+    </Select>
+  );
+}
+
 function JobResume({ jobId }) {
   const { base, plan, credits, toast, spendCredits } = useApp();
   const navigate = useNavigate();
@@ -111,14 +167,20 @@ function JobResume({ jobId }) {
   const [usable, setUsable] = useState(true);
   const [editing, setEditing] = useState(false);
   const [theme, setTheme] = useState("classic");
-  const [view, setView] = useState("pointers"); // pointers = improve the user’s own resume (default); tailored = full rewrite
+  const [view, setView] = useState("pointers"); // pointers = the free check; tailored = the resume made for this job
   const [profileVersion, setProfileVersion] = useState(0);
   const [request, setRequest] = useState("");
   const [stalled, setStalled] = useState(false); // polling gave up while the run still said queued/running
   const [busy, setBusy] = useState(false);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [versions, setVersions] = useState([]);
+  const [picked, setPicked] = useState("this"); // "this" | "original" | another job's id
+  const [pickedUnits, setPickedUnits] = useState(null);
   const { busy: busyNotice, note: noteBusy, clear: clearBusy } = useBusyNotice();
   const alive = useRef(true);
   const pollId = useRef(0);
+  const opened = useRef(false); // jump to the resume once, when this job already has one
+  const scroller = useRef(null);
   const refundSeen = useRef(new Set()); // refunded runs whose balance has already been refetched
   const costs = state?.costs || resumeService.costs;
 
@@ -132,6 +194,10 @@ function JobResume({ jobId }) {
     setUsable(r.usable);
   }, []);
   useEffect(() => { loadProfile().catch(() => {}); }, [loadProfile]);
+  const loadVersions = useCallback(() => {
+    resumeService.versions().then((r) => alive.current && setVersions(r.items || [])).catch(() => {});
+  }, []);
+  useEffect(() => { loadVersions(); }, [loadVersions]);
 
   const poll = useCallback(async (id, tries = 0, token = ++pollId.current) => {
     if (!alive.current || token !== pollId.current) return;
@@ -140,6 +206,7 @@ function JobResume({ jobId }) {
       if (!alive.current || token !== pollId.current) return;
       setState(s);
       setStalled(false);
+      if (s.resume && !opened.current) { opened.current = true; setView("tailored"); }
       if (s.status === "queued" || s.status === "running") {
         if (tries < POLL_MAX) setTimeout(() => poll(id, tries + 1, token), POLL_MS);
         else setStalled(true); // never leave the spinner up forever
@@ -153,11 +220,22 @@ function JobResume({ jobId }) {
   useEffect(() => {
     setState(null);
     setJob(null);
+    setPicked("this");
+    opened.current = false;
     if (!jobId) return undefined;
     jobService.get(jobId).then((j) => alive.current && setJob(j)).catch(() => {});
     poll(jobId);
     return () => { pollId.current += 1; };
   }, [jobId, poll]);
+
+  useEffect(() => {
+    if (picked === "this") { setPickedUnits(null); return undefined; }
+    if (picked === "original") { setPickedUnits(profileUnits(profile)); return undefined; }
+    let off = false;
+    setPickedUnits(null);
+    resumeService.get(picked).then((s) => !off && setPickedUnits(s.resume?.units || [])).catch(() => !off && setPickedUnits([]));
+    return () => { off = true; };
+  }, [picked, profile]);
 
   const gate = (cost) => {
     if (credits >= cost) return true;
@@ -168,6 +246,23 @@ function JobResume({ jobId }) {
     if (noteBusy(e, retry)) return; // refused before charging: a persistent notice with a retry, not a toast
     if (e?.status === 402) toast(plan ? "Not enough AI credits this month." : "Choose a plan to get AI credits.", "error");
     else toast(e?.message || fallback, "error");
+  };
+
+  // One click, free and instant: every improvement applied, saved as this job's resume (tailoring/auto.py).
+  const autoTailor = async () => {
+    setAutoBusy(true);
+    try {
+      const s = await resumeService.autoTailor(jobId, job);
+      if (!alive.current) return;
+      pollId.current += 1; // a newer state than any poll in flight
+      setState(s);
+      setPicked("this");
+      setView("tailored");
+      opened.current = true;
+      loadVersions();
+      scroller.current?.scrollTo({ top: 0 });
+      toast("Your resume for this job is ready.");
+    } catch (e) { failed(e, "Couldn’t build the resume. Try again."); } finally { setAutoBusy(false); }
   };
 
   const write = async (regenerate = false) => {
@@ -208,53 +303,63 @@ function JobResume({ jobId }) {
 
   const working = busy || (!stalled && (state?.status === "queued" || state?.status === "running"));
   const resume = state?.resume;
+  const isAuto = resume?.engine === "auto";
+  const own = picked === "this" && !!resume; // this job's version: the only one edited here
+  const shownUnits = own ? resume.units : pickedUnits;
+  const showDoc = !!shownUnits && (own || picked !== "this");
   // A refine that failed leaves the earlier resume in place (status stays "done"), so its error must be shown on its own.
   const refineError = resume && !working && state?.task?.kind === "refine" && state.task.status === "failed" ? state.task.error : "";
   const title = job ? `${job.title} · ${job.company}` : "this job";
 
   return (
     <div className="flex flex-col h-full bg-white">
-      <JobHeader title={view === "pointers" ? `Your resume for ${title}` : `Tailored resume for ${title}`}>
+      <JobHeader title={view === "pointers" ? `Your resume for ${title}` : `Resume for ${title}`}>
         <Link to={`${base}/jobs`} className="text-small text-muted hover:text-ink inline-flex items-center gap-1 rounded-lg px-2 h-8 max-md:min-h-11 hover:bg-cream"><ArrowLeft className="w-3.5 h-3.5" />Jobs</Link>
         <div role="tablist" aria-label="How to use your resume for this job" className="inline-flex md:h-8 rounded-lg border border-line p-0.5 bg-cream">
-          {[["pointers", "Improve my resume"], ["tailored", "Full rewrite"]].map(([k, label]) => (
+          {[["pointers", "Check"], ["tailored", "Resume for this job"]].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
               className={`px-3 rounded-md text-caption font-medium ${view === k ? "bg-white shadow-sm text-ink" : "text-muted hover:text-ink"}`}>{label}</button>
           ))}
         </div>
         <Button variant="outline" size="sm" onClick={() => setEditing(true)}><UserPen className="w-3.5 h-3.5" />My resume</Button>
-        {view === "tailored" && resume && (
+        {view === "tailored" && (resume || versions.length > 0) && (
           <>
+            <VersionPicker value={picked} onChange={setPicked} versions={versions} jobId={jobId} hasThis={!!resume} />
             <Select aria-label="Resume theme" value={theme} onChange={(e) => setTheme(e.target.value)} className="h-8 w-auto">
               {Object.entries(THEMES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
             </Select>
-            <Button variant="outline" size="sm" onClick={undo} disabled={!resume.canUndo || working}><Undo2 className="w-3.5 h-3.5" />Undo</Button>
-            <Button variant="outline" size="sm" onClick={() => write(true)} disabled={working}><RefreshCw className="w-3.5 h-3.5" />Rewrite · {costs.tailor}</Button>
-            <Button size="sm" onClick={() => window.print()}><Printer className="w-3.5 h-3.5" />Download PDF</Button>
+            {own && <Button variant="outline" size="sm" onClick={undo} disabled={!resume.canUndo || working}><Undo2 className="w-3.5 h-3.5" />Undo</Button>}
+            {own && (isAuto
+              ? <Button variant="outline" size="sm" onClick={autoTailor} disabled={working || autoBusy}><RefreshCw className="w-3.5 h-3.5" />Rebuild</Button>
+              : <Button variant="outline" size="sm" onClick={() => write(true)} disabled={working}><RefreshCw className="w-3.5 h-3.5" />Rewrite · {costs.tailor}</Button>)}
+            {showDoc && <Button size="sm" onClick={() => window.print()}><Printer className="w-3.5 h-3.5" />Download PDF</Button>}
           </>
         )}
       </JobHeader>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pb-6 pt-2">
-        {view === "pointers" && <AtsReview jobId={jobId} job={job} usable={usable} onEditProfile={addResume} profileVersion={profileVersion} />}
+      <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pb-6 pt-2">
+        {view === "pointers" && <AtsReview jobId={jobId} job={job} usable={usable} onEditProfile={addResume} profileVersion={profileVersion} onAutoTailor={autoTailor} autoBusy={autoBusy} />}
         {view === "tailored" && (<>
         <BusyNotice busy={busyNotice} onClear={clearBusy} className="mb-4" />
         {!state && <div className="max-w-xl"><Skeleton className="h-8 w-64 mb-3" /><Skeleton className="h-40 w-full" /></div>}
 
-        {state && !resume && !working && (
+        {state && !resume && !working && picked === "this" && (
           <div className="max-w-xl rounded-xl border border-line p-5">
-            <h2 className="text-body font-semibold">Write a resume for {title}</h2>
+            <h2 className="text-body font-semibold">Create a resume for {title}</h2>
             <p className="mt-1.5 text-small text-muted">
-              AI reads the posting, compares it with your resume profile, and rewrites your own experience to fit this job. It only uses facts from your profile and flags anything it can’t back.
+              One click builds a complete resume for this job from your own: the most relevant lines first, stronger openings, your skills in the posting’s words, and a headline and summary for this role. Nothing is added that your resume doesn’t say.
             </p>
             {state.status === "failed" && state.task?.error && <p role="alert" className="mt-3 text-small text-danger-deep">{state.task.error}</p>}
             {!usable && <p className="mt-3 text-small text-warning-deep">Add your name and at least one role or project with bullets to your resume profile first.</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               {usable
-                ? <Button onClick={() => write(false)}>Write my resume · {costs.tailor} credits</Button>
+                ? (<>
+                  <Button onClick={autoTailor} disabled={autoBusy}>{autoBusy ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}Create my resume · free</Button>
+                  <Button variant="outline" onClick={() => write(false)}>Write it with AI · {costs.tailor} credits</Button>
+                </>)
                 : <Button onClick={() => setEditing(true)}>Set up your resume profile</Button>}
             </div>
-            <p className="mt-3 text-caption text-muted">{costs.tailor} credits, restored if it can’t be written. Your profile and this posting are sent to a third-party AI model to write it. Nothing is sent to {job?.company || "the employer"}.</p>
+            <p className="mt-3 text-caption text-muted">The free version is built on our servers from your resume, with no AI model. “Write it with AI” sends your profile and this posting to a third-party AI model ({costs.tailor} credits, restored if it can’t be written). Nothing is sent to {job?.company || "the employer"}.</p>
           </div>
         )}
 
@@ -270,35 +375,41 @@ function JobResume({ jobId }) {
 
         {stalled && <p role="alert" className="max-w-xl mb-4 text-small text-warning-deep rounded-xl border border-line p-4">{STALLED}</p>}
 
-        {resume && (
-          <div className="grid gap-5 lg:grid-cols-[minmax(300px,380px)_1fr] items-start">
-            <div className="flex flex-col gap-4">
-              <MatchPanel match={resume.match} />
-              <section aria-label="Ask for changes" className="rounded-xl border border-line p-3">
-                <h3 className="text-small font-semibold mb-1">Ask for a change</h3>
-                <Textarea aria-label="Describe the change" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="e.g. Make the summary shorter, or lead with my API work" className="min-h-[64px] text-small" />
-                <div className="mt-2 flex items-center gap-2">
-                  <Button size="sm" onClick={refine} disabled={working || request.trim().length < 3}><Send className="w-3.5 h-3.5" />Send · {costs.refine} credits</Button>
-                  <span className="text-caption text-muted">Credits are restored if nothing changes.</span>
-                </div>
-                {refineError && <p role="alert" className="mt-2 text-small text-danger-deep">{refineError}</p>}
-                {resume.lastReply && !refineError && <p role="status" className="mt-2 text-small text-ink-2 flex items-start gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" />{resume.lastReply}</p>}
-              </section>
-              <section aria-label="Edit sections" className="rounded-xl border border-line p-3">
-                <h3 className="text-small font-semibold mb-2">Edit sections</h3>
-                {resume.units.filter((u) => u.text.trim() || u.id === "summary").map((u) => (
-                  <UnitEditor key={u.id} unit={u} onSave={saveUnit}
-                    entry={[...(profile?.experience || []).map((x) => ({ key: `experience:${x.id}`, ...x })), ...(profile?.projects || []).map((x) => ({ key: `project:${x.id}`, ...x }))].find((x) => x.key === u.id)} />
-                ))}
-                <p className="text-caption text-muted">Your own edits are free and can be undone. {isLive() ? "" : "(Demo data.)"}</p>
-              </section>
-            </div>
+        {showDoc && (
+          <div className={own ? "grid gap-5 lg:grid-cols-[minmax(300px,380px)_1fr] items-start" : ""}>
+            {own && (
+              <div className="flex flex-col gap-4">
+                {resume.report ? <ChangesPanel report={resume.report} /> : <MatchPanel match={resume.match} />}
+                {!isAuto && (
+                  <section aria-label="Ask for changes" className="rounded-xl border border-line p-3">
+                    <h3 className="text-small font-semibold mb-1">Ask for a change</h3>
+                    <Textarea aria-label="Describe the change" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="e.g. Make the summary shorter, or lead with my API work" className="min-h-[64px] text-small" />
+                    <div className="mt-2 flex items-center gap-2">
+                      <Button size="sm" onClick={refine} disabled={working || request.trim().length < 3}><Send className="w-3.5 h-3.5" />Send · {costs.refine} credits</Button>
+                      <span className="text-caption text-muted">Credits are restored if nothing changes.</span>
+                    </div>
+                    {refineError && <p role="alert" className="mt-2 text-small text-danger-deep">{refineError}</p>}
+                    {resume.lastReply && !refineError && <p role="status" className="mt-2 text-small text-ink-2 flex items-start gap-1.5"><Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-success" />{resume.lastReply}</p>}
+                  </section>
+                )}
+                <section aria-label="Edit sections" className="rounded-xl border border-line p-3">
+                  <h3 className="text-small font-semibold mb-2">Edit sections</h3>
+                  {resume.units.filter((u) => u.text.trim() || u.id === "summary").map((u) => (
+                    <UnitEditor key={u.id} unit={u} onSave={saveUnit}
+                      entry={[...(profile?.experience || []).map((x) => ({ key: `experience:${x.id}`, ...x })), ...(profile?.projects || []).map((x) => ({ key: `project:${x.id}`, ...x }))].find((x) => x.key === u.id)} />
+                  ))}
+                  <p className="text-caption text-muted">Your own edits are free and can be undone. {isLive() ? "" : "(Demo data.)"}</p>
+                </section>
+              </div>
+            )}
             <div className="rounded-xl border border-line bg-cream-2 p-3 overflow-x-auto">
-              <ResumeDocument profile={profile} units={resume.units} theme={theme} className="max-w-[794px] mx-auto shadow-sm min-h-[560px]" />
+              {!own && <p className="max-w-[794px] mx-auto mb-2 text-caption text-muted">{picked === "original" ? "Your resume as you uploaded it." : "The version made for another job. Pick “Made for this job” to edit this job’s version."}</p>}
+              <ResumeDocument profile={profile} units={shownUnits} theme={theme} className="max-w-[794px] mx-auto shadow-sm min-h-[560px]" />
             </div>
-            <PrintableResume profile={profile} units={resume.units} theme={theme} />
+            <PrintableResume profile={profile} units={shownUnits} theme={theme} />
           </div>
         )}
+        {!showDoc && picked !== "this" && <Skeleton className="h-96 max-w-[794px]" />}
         </>)}
       </div>
       <ProfileEditor open={editing} onClose={() => setEditing(false)} onSaved={(r) => { setProfile(r.profile); setUsable(r.usable); setProfileVersion((v) => v + 1); }} />

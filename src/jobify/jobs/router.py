@@ -25,8 +25,10 @@ from src.config import settings
 from src.core.analytics import capture
 from src.core.auth import welcome
 from src.core.auth.supabase_auth import on_user_created
+from src.core.models.network import fold_contact_search
 from src.jobify.jobs import rank_cache
 from src.jobify.jobs import service as jj
+from src.jobify.network import service as network_service
 from src.models import CandidateProfile, Job, User, UserJob
 
 router = APIRouter(prefix="/api", tags=["Jobify"])
@@ -180,7 +182,7 @@ def list_jobs(
     matchOnly: bool = False,
     minSalaryUsd: float = Query(default=0, ge=0),
     maxYears: int | None = Query(default=None, ge=0, le=50),
-    sort: str = Query(default="match", pattern="^(match|recent|salary|title)$"),
+    sort: str = Query(default="match", pattern="^(match|recent|salary|title|network)$"),
     sector: str = "",
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
@@ -207,18 +209,31 @@ def list_jobs(
     for skill in skills:  # cheap SQL prefilter; exact match re-checked in filter_and_sort
         query = query.filter(func.lower(Job.tags).like(f"%{skill.strip().lower()}%"))
 
+    by_network = sort == "network"
+    if by_network and not settings.network_enabled:
+        raise HTTPException(422, "Sorting by people you know isn't available")
     profile = jj.profile_for(db, user)
     mp = jj.MatchProfile.of(profile)
     filters = {"work_modes": workModes, "types": types, "countries": countries, "skills": skills, "match_only": matchOnly,
-               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": sort, "sector": sector}
+               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": "match" if by_network else sort,
+               "sector": sector}
 
     # A user's ranked ids are computed once and cached (rank_cache.py): every later page, and every revisit, is one small
     # query for the rows shown. On a miss the scan reads small columns only: no descriptions, no provider blobs.
-    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle})
+    # "People you know" (Network, opt-in): the match ranking, then a stable re-sort that puts employers where the user has
+    # more saved contacts first. The match % itself is unchanged. The key carries the directory version, so it expires
+    # when contacts or aliases change.
+    extra = {"network": network_service.directory_version(db, user)} if by_network else {}
+    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle, "by": sort, **extra})
     ranked = rank_cache.get(key)
     if ranked is None:
         rows = query.options(jj.light_columns()).order_by(Job.fetched_at.desc()).limit(settings.jobs_scan_rows).all()
         ranked = jj.rank(rows, mp, **filters)
+        if by_network:
+            company = {row.id: row.company for row in rows}
+            counts = network_service.employer_counts(db, user, set(company.values()))
+            known = {job_id: counts.get(fold_contact_search(name), 0) for job_id, name in company.items()}
+            ranked = sorted(ranked, key=lambda item: -known.get(item[0], 0))
         rank_cache.put(key, ranked)
     return jj.page_of(db, ranked, mp, page=page, page_size=pageSize)
 

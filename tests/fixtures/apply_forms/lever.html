@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Fictional employer. Mirrors the structure of a Lever /apply page. -->
+<html><head><meta charset="utf-8"><title>Contoso Data - Apply</title></head>
+<body>
+<form class="application-form" method="post" action="/submit">
+  <ul>
+    <li class="application-question"><div class="application-label">Full name<span class="required">✱</span></div>
+      <div class="application-field"><input name="name" type="text" required></div></li>
+    <li class="application-question"><div class="application-label">Email<span class="required">✱</span></div>
+      <div class="application-field"><input name="email" type="email" required></div></li>
+    <li class="application-question"><div class="application-label">Phone</div>
+      <div class="application-field"><input name="phone" type="text"></div></li>
+    <li class="application-question"><div class="application-label">Current company</div>
+      <div class="application-field"><input name="org" type="text"></div></li>
+    <li class="application-question"><div class="application-label">LinkedIn URL</div>
+      <div class="application-field"><input name="urls[LinkedIn]" type="text"></div></li>
+    <li class="application-question"><div class="application-label">Are you willing to relocate to Pune?<span class="required">✱</span></div>
+      <div class="application-field"><ul>
+        <li><label><input type="radio" name="cards[relocate]" value="Yes" required> Yes</label></li>
+        <li><label><input type="radio" name="cards[relocate]" value="No"> No</label></li></ul></div></li>
+    <li class="application-question"><div class="application-label">What are your salary expectations?</div>
+      <div class="application-field"><input name="cards[salary]" type="text"></div></li>
+    <li class="application-question"><div class="application-field">
+      <label><input type="checkbox" name="consent" required> I agree to the privacy notice ✱</label></div></li>
+  </ul>
+  <button type="submit" class="template-btn-submit">Submit application</button>
+</form>
+</body></html>

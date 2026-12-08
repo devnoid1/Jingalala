@@ -51,6 +51,8 @@ export const POLICY = {
   /** Where a customer manages or cancels a subscription with that provider. Verify it works for your account first. */
   customerPortalUrl: "https://customer.dodopayments.com",
   currency: "USD",
+  /** Imported Network contacts are deleted after this many days without sign-in. Must equal NETWORK_INACTIVE_DAYS on the API (a test checks). */
+  networkRetentionDays: 90,
   supportResponse: "within 1 business day",
   /** Version tag recorded with each checkout (Dodo payment metadata) as proof the customer accepted the no-refund policy. */
   policyVersion: "no-refunds-v1",

@@ -14,6 +14,7 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True)
+    network_import_generation = Column(Integer, nullable=False, server_default="0")
     clerk_user_id = Column(String(255), unique=True, nullable=True, index=True)
     auth_user_id = Column(String(64), unique=True, nullable=True, index=True)  # Supabase Auth user id (the token's `sub`)
     email = Column(String(255), unique=True, nullable=False, index=True)
@@ -29,6 +30,7 @@ class User(Base):
     subscription_status = Column(String(50), default="active")  # active, past_due, canceled
     current_period_end = Column(DateTime, nullable=True)
     analytics_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    last_active_at = Column(DateTime, nullable=True, index=True)   # stamped at most daily on sign-in; Network retention reads it
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

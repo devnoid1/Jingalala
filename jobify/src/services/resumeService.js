@@ -15,6 +15,10 @@ import { api, isLive } from "../lib/apiClient.js";
  *   refine(jobId, request)  -> State           (costs credits; refunded when declined or nothing changes)
  *   editUnit(jobId, id, text) -> resume        (free; the server re-checks facts)
  *   undo(jobId)             -> resume
+ *   autoTailor(jobId, job?) -> State           (free, instant: a complete resume for this job built by rules from the
+ *                              user's own profile; no model. resume.engine = "auto", resume.report = Report)
+ *   versions()              -> { items: [{ jobId, title, company, engine: auto|ai, updatedAt }] }   (newest first)
+ * Report = { before: score, after: score, changes: [{ kind, where, before?, after?, why }], missing: string[], shown: string[] }
  * resume = { extracted, match: { items[], emphasise[], gaps[] } | null, canUndo, lastReply,
  *            units: [{ id, label, text, sources?: (number|null)[], repaired?: number, weak?: string[], unverified?: string[] }] }
  *   sources[i] = index of the profile bullet line i was written from; repaired = lines put back to the profile's wording;
@@ -33,7 +37,7 @@ import { api, isLive } from "../lib/apiClient.js";
  * pointer = { id, kind: rewrite|line|headline|keyword_show|keyword_missing|impact|verbs, title, status, text?,
  *             original?, suggestion?, why?, issues?: string[], keywords?: string[], placeholders?: string[], speaksTo? }
  *
- * Live: /me/resume-profile, /me/resume-tasks/:id, /jobs/:id/resume[/refine|/undo|/units/:unit],
+ * Live: /me/resume-profile, /me/resume-tasks/:id, /jobs/:id/resume[/auto|/refine|/undo|/units/:unit], /me/resumes,
  *       /jobs/:id/ats, /jobs/:id/resume-review[/pointers/:id].
  * /demo or no API: fictional fixtures, the API is never called, nothing is sent anywhere.
  */
@@ -127,6 +131,31 @@ const demoResume = (job) => ({
   lastReply: null,
 });
 
+// The demo's one-click resume: the sample profile with the rules applied, shaped like tailoring/auto.py output.
+const demoAuto = (job) => ({
+  ...demoResume(job),
+  engine: "auto",
+  match: { items: [], emphasise: [], gaps: ["Kubernetes"] },
+  units: [
+    { id: "headline", label: "Headline", text: "Backend Engineer" },
+    { id: "summary", label: "Summary", text: "Backend Engineer with 6+ years of experience in Python, FastAPI and PostgreSQL. Builds fast, reliable APIs." },
+    { id: "experience:e1", label: "Northwind Logistics role", text: "Cut API latency by 40% across 12 services\nLed a team of 4 engineers using FastAPI", sources: [0, 1] },
+    { id: "skills", label: "Skills", text: "Python · FastAPI · PostgreSQL" },
+    { id: "education:d1", label: "B.Tech Computer Science", text: "" },
+    { id: "languages", label: "Languages", text: "English (Fluent)" },
+  ],
+  report: {
+    engine: "auto", before: DEMO_SCORE, after: { ...DEMO_SCORE, total: 70, label: "Good" },
+    changes: [
+      { kind: "headline", where: "Headline", before: "Backend engineer", after: "Backend Engineer", why: "Names the role the way the posting does" },
+      { kind: "line", where: "Northwind Logistics role", before: "Led a team of 4 engineers", after: "Led a team of 4 engineers using FastAPI", why: "Shows FastAPI, which you linked to this role" },
+      { kind: "summary", where: "Summary", before: "Builds fast, reliable APIs.", after: "Backend Engineer with 6+ years of experience in Python, FastAPI and PostgreSQL. Builds fast, reliable APIs.", why: "Leads with this job's title and the skills it asks for that you have" },
+      { kind: "skills", where: "Skills", before: null, after: null, why: "Put the skills this job asks for first: Python, FastAPI, PostgreSQL" },
+    ],
+    missing: ["Kubernetes"], shown: ["Python", "FastAPI"],
+  },
+});
+
 const mock = {
   costs: COSTS,
   async getProfile() {
@@ -164,6 +193,16 @@ const mock = {
     writeStore(`resume:${jobId}`, state);
     return state;
   },
+  async autoTailor(jobId, job) {
+    await wait(300);
+    const prev = readStore(`resume:${jobId}`, null);
+    const state = { status: "done", jobId, costs: COSTS, task: null, resume: { ...demoAuto(job), canUndo: !!prev?.resume, prev: prev?.resume?.units } };
+    writeStore(`resume:${jobId}`, state);
+    const list = readStore("resume:versions", []).filter((v) => String(v.jobId) !== String(jobId));
+    writeStore("resume:versions", [{ jobId, title: job?.title || "Role", company: job?.company || "Company", engine: "auto", updatedAt: new Date().toISOString() }, ...list]);
+    return state;
+  },
+  async versions() { await wait(100); return { items: readStore("resume:versions", []) }; },
   async refine(jobId) {
     await wait(700);
     const state = readStore(`resume:${jobId}`, null);
@@ -226,6 +265,8 @@ const live = {
   refine: (jobId, request) => api(`/jobs/${enc(jobId)}/resume/refine`, { method: "POST", body: { request }, timeout: 30000 }),
   editUnit: (jobId, unitId, text) => api(`/jobs/${enc(jobId)}/resume/units/${encodeURI(unitId)}`, { method: "PATCH", body: { text } }),
   undo: (jobId) => api(`/jobs/${enc(jobId)}/resume/undo`, { method: "POST" }),
+  autoTailor: (jobId) => api(`/jobs/${enc(jobId)}/resume/auto`, { method: "POST" }),
+  versions: () => api("/me/resumes"),
   ats: (jobId) => api(`/jobs/${enc(jobId)}/ats`),
   getReview: (jobId) => api(`/jobs/${enc(jobId)}/resume-review`),
   startReview: (jobId, regen) => api(`/jobs/${enc(jobId)}/resume-review`, { method: "POST", query: regen ? { regenerate: true } : undefined, timeout: 30000 }),
@@ -247,6 +288,8 @@ export const resumeService = {
   refine: (jobId, request) => impl().refine(jobId, request),
   editUnit: (jobId, unitId, text) => impl().editUnit(jobId, unitId, text),
   undo: (jobId) => impl().undo(jobId),
+  autoTailor: (jobId, job) => impl().autoTailor(jobId, job),
+  versions: () => impl().versions(),
   ats: (jobId) => impl().ats(jobId),
   getReview: (jobId) => impl().getReview(jobId),
   startReview: (jobId, regen) => impl().startReview(jobId, regen),

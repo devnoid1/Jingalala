@@ -136,6 +136,14 @@ app.conf.update(
             "task": "src.tasks.sync_gmail_mailboxes",
             "schedule": crontab(minute="30"),
         },
+        "jobify-network-inactive-retention-daily": {
+            "task": "src.tasks.expire_inactive_network_data",
+            "schedule": crontab(minute="20", hour="4"),
+        },
+        "jobify-network-import-expiry-hourly": {
+            "task": "src.tasks.expire_network_imports",
+            "schedule": crontab(minute="50"),
+        },
         "jobify-ghosted-sweep-daily": {
             "task": "src.tasks.sweep_ghosted_applications",
             "schedule": crontab(minute="15", hour="3"),
@@ -175,6 +183,32 @@ def schedule_job_logos(cfg=settings) -> None:
 
 
 schedule_job_logos()
+
+
+def schedule_ats_sweep(cfg=settings) -> None:
+    """Daily employer-board sweep at minute 0 of ATS_SWEEP_HOURS_UTC; an empty value removes the entry."""
+    name = "jobify-ats-board-sweep"
+    if (cfg.ats_sweep_hours_utc or "").strip():
+        app.conf.beat_schedule[name] = {"task": "src.tasks.sweep_ats_boards",
+                                        "schedule": crontab(minute="0", hour=cfg.ats_sweep_hours_utc.strip())}
+    else:
+        app.conf.beat_schedule.pop(name, None)
+
+
+schedule_ats_sweep()
+
+
+def schedule_hn_sweep(cfg=settings) -> None:
+    """Hacker News "Who is hiring?" sweep at minute 20 of HN_SWEEP_HOURS_UTC; an empty value removes the entry."""
+    name = "jobify-hn-hiring-sweep"
+    if (cfg.hn_sweep_hours_utc or "").strip():
+        app.conf.beat_schedule[name] = {"task": "src.tasks.sweep_hn_hiring",
+                                        "schedule": crontab(minute="20", hour=cfg.hn_sweep_hours_utc.strip())}
+    else:
+        app.conf.beat_schedule.pop(name, None)
+
+
+schedule_hn_sweep()
 
 
 def run_async(coro):

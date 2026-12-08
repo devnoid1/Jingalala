@@ -1,7 +1,7 @@
 /*
  * Public-site layer ("Paper & Moss"). Loaded only by PublicRoutes.jsx and scoped to `.pub`, the wrapper of every public
  * page (PublicLayout). It holds STRUCTURE and COMPONENT shapes for the marketing and policy pages: containers, bands,
- * the floating navigation capsule, buttons (10 px radius, same as the app), window-framed product shots, cards, plan cards, reading layout.
+ * the flat navigation header (home.css), buttons (10 px radius, same as the app), window-framed product shots, cards, plan cards, reading layout.
  *
  * Colour is NOT defined here. There is one palette for the whole product (the @theme tokens in globals.css), so a
  * button on the pricing page and a button inside the app are the same green. Never put a hex in this file.
@@ -56,23 +56,10 @@
 .pub .on-dark .link { color: var(--color-paper); text-decoration-color: color-mix(in srgb, var(--color-paper) 40%, transparent); }
 .pub .on-dark .link:hover { color: var(--color-leaf); text-decoration-color: var(--color-leaf); }
 
-/* ---- navigation: a floating pill ---------------------------------------------------------------------------------- */
-.pub .nav-shell { position: sticky; top: 0; z-index: 50; padding: 12px 12px 0; pointer-events: none; }
-.pub .nav-pill {
-  pointer-events: auto; max-width: var(--container); margin-inline: auto; height: 60px;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 8px 0 24px;
-  background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 9999px; box-shadow: var(--shadow-subtle);
-  transition: border-color .2s, box-shadow .2s;
-}
+/* ---- navigation links (the flat header itself is in home.css) ---------------------------------------------------- */
 .pub .nav-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--radius-lg); font-size: var(--text-ui); font-weight: 400; color: var(--color-ink-2); transition: background-color .15s, color .15s; }
 .pub .nav-link:hover { background: var(--color-cream-2); color: var(--color-ink); }
 .pub .nav-link[aria-current="page"] { background: var(--color-brand-100); color: var(--color-brand-deep); font-weight: 500; }
-/* Mobile menu: a sheet that overlays the page under the pill (absolute inside the sticky shell, so it never pushes content). */
-.pub .nav-sheet {
-  pointer-events: auto; position: absolute; left: 12px; right: 12px; top: calc(100% - 2px); max-width: var(--container); margin-inline: auto;
-  padding: 8px 20px 20px; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lift);
-  max-height: calc(100dvh - 96px); overflow-y: auto;
-}
 
 /* ---- product shots and stages ------------------------------------------------------------------------------------ */
 /* A real capture of the demo workspace on a coloured stage. No drawn window chrome: the capture itself carries the
@@ -82,8 +69,9 @@
 .pub .stage-forest { background: var(--color-forest-2); }
 
 .pub .shot { margin: 0; display: grid; justify-items: center; gap: 12px; max-width: 100%; }
-.pub .shot-crop { overflow: hidden; max-width: 100%; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lift); }
-.pub .shot-crop img { display: block; width: 100%; height: auto; }
+.pub .shot-crop { overflow: hidden; width: 100%; max-width: 100%; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lift); }
+.pub .shot-crop img { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); }
+@media (max-width: 639px) { .pub .shot-crop img { aspect-ratio: var(--ar-m); } }
 .pub .shot figcaption { font-size: var(--text-small); line-height: 1.4; color: var(--color-ink); text-align: center; }
 
 /* The hero is one screen: the text block, then the product filling what is left and cut at the fold. Phones keep it natural. */
@@ -104,46 +92,6 @@
   .pub .stage { border-radius: var(--radius-2xl); }
   .pub .shot-crop { border-radius: var(--radius-xl); }
 }
-
-/* Product tour (components/HowItWorks.jsx): six stages, one real capture each. Without JavaScript every panel shows,
-   stacked, and the tab strip is hidden; with it, one panel at a time. */
-.pub .tour-stage { --pad: clamp(14px, 2.4vw, 32px); }
-/* One frame shape for every capture, so switching tabs never moves the page: each image fills it from its top-left. */
-@media (min-width: 640px) {
-  .pub .tour-stage .shot-crop { width: 100%; aspect-ratio: 1208 / 790; }
-  .pub .tour-stage .shot-crop img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
-}
-.pub .tour-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--color-line); scrollbar-width: none; }
-.pub .tour-tabs::-webkit-scrollbar { display: none; }
-.pub .tour-tab {
-  position: relative; flex: none; display: inline-flex; align-items: baseline; gap: 12px; min-height: 56px; padding: 0 20px;
-  background: none; border: 0; cursor: pointer; font-family: var(--font-display); font-size: var(--text-title); font-weight: 600; letter-spacing: -0.02em;
-  color: var(--color-muted); transition: color .15s;
-}
-/* Below lg the six tabs are tighter so all of them fit at 768 px; on phones the strip still scrolls, with the next tab cut as the cue. */
-@media (max-width: 1023px) {
-  .pub .tour-tab { gap: 8px; padding: 0 12px; font-size: var(--text-lead); }
-}
-.pub .tour-tab > span { font-family: var(--font-sans); font-size: var(--text-small); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.pub .tour-tab:hover, .pub .tour-tab[aria-selected="true"] { color: var(--color-ink); }
-.pub .tour-tab::after {
-  content: ""; position: absolute; left: 20px; right: 20px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--color-brand);
-  transform: scaleX(0); transform-origin: left; transition: transform .25s cubic-bezier(.16, 1, .3, 1);
-}
-.pub .tour-tab[aria-selected="true"]::after { transform: scaleX(1); }
-@media (max-width: 1023px) { .pub .tour-tab::after { left: 12px; right: 12px; } }
-/* Phones: the six stages sit in a 3 x 2 grid, all visible at once. A sideways scroller hid half of them with no cue at this width. */
-@media (max-width: 639px) {
-  .pub .tour-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; border-bottom: 0; gap: 0; }
-  .pub .tour-tab { justify-content: center; gap: 6px; padding: 0 4px; min-height: 52px; border-bottom: 1px solid var(--color-line); }
-  .pub .tour-tab::after { left: 0; right: 0; }
-}
-html:not(.js) .pub .tour-tabs { display: none; }
-.js .pub .tour-panels { display: grid; }
-.js .pub .tour-panel { grid-area: 1 / 1; min-width: 0; }
-.js .pub .tour-panel:not([data-active="true"]) { visibility: hidden; }
-html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
-@media (prefers-reduced-motion: reduce) { .pub .tour-tab::after { transition: none; } }
 
 /* ---- cards -------------------------------------------------------------------------------------------------------- */
 .pub .card { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius-xl); }
@@ -172,11 +120,7 @@ html:not(.js) .pub .tour-panel + .tour-panel { margin-top: 64px; }
 .pub .plan-card { border-radius: var(--radius-xl); border-color: var(--color-line); background: var(--color-paper); box-shadow: none; }
 .pub .plan-card:last-child { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand), var(--shadow-lift); }
 .pub .plan-card [role="switch"] { outline-offset: 2px; }
-/* "2 months free with yearly billing" wraps on narrow cards (its nowrap class loses to .font-body's text-wrap): as two lines it is a small
-   rounded chip, not a stretched pill. Same rule for /plans in app.css. */
-.pub .plan-card > div:first-child > span { border-radius: var(--radius-md); line-height: 1.3; text-align: center; padding-block: 4px; }
 .pub .plan-card s { color: var(--color-muted); }
-.pub .plan-card a[href^="/checkout"] { border-radius: var(--radius-lg); min-height: 48px; font-weight: 500; }
 
 /* Touch targets: links inside the shared plan cards reach 44px on phones. */
 @media (max-width: 639px) {

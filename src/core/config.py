@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     reed_api_key: Optional[str] = None              # reed.co.uk/developers
     jooble_api_key: Optional[str] = None            # jooble.org/api/about
     jooble_host: str = "jooble.org"                # keys are per country site, e.g. in.jooble.org
+    jooble_in_api_key: Optional[str] = None         # in.jooble.org/api/about: a second source for India jobs
     findwork_api_key: Optional[str] = None          # findwork.dev/developers
     careeronestop_user_id: Optional[str] = None     # careeronestop.org/Developers
     careeronestop_api_token: Optional[str] = None
@@ -147,6 +148,9 @@ class Settings(BaseSettings):
     enable_api_docs: Optional[bool] = None       # default: on outside production, off in production
     allowed_hosts: str = ""                      # comma-separated Host allow-list; empty = any
     max_request_bytes: int = 2_000_000           # body cap; inbound email gets max_inbound_email_bytes
+    network_enabled: bool = False
+    network_max_contacts: int = 50_000             # saved contacts per account (owner's decision, 22 Nov 2026)
+    network_inactive_days: int = 90                # imported contacts are deleted after this long without sign-in (0 = never)
     max_inbound_email_bytes: int = 25_000_000
     legacy_password_auth_enabled: bool = False   # /api/auth/register|login|refresh in production (Supabase Auth is the login)
     legacy_routes_enabled: bool = False          # production: non-product (legacy main.py) routes for non-admins
@@ -216,6 +220,13 @@ class Settings(BaseSettings):
     # Job niches beyond software engineering (src/job_sources/niches.py): each scheduled refresh also searches this many
     # niche titles, rotating, without the pay-per-use sources. 0 = off. 24 of 95 titles = each one every ~2 days.
     catalog_niche_queries_per_run: int = 24
+    # Daily employer-board sweep (src/job_sources/ats_sweep.py): every role on the configured Greenhouse/Lever/Ashby
+    # boards, closed ones expired. Hours (UTC, crontab syntax) at minute 0; "" turns it off. 1 = 06:30 IST.
+    ats_sweep_hours_utc: str = "1"
+    # Hacker News "Who is hiring?" sweep (src/job_sources/hn_hiring.py): every post of the last HN_HIRING_MONTHS threads,
+    # gone ones expired. Hours (UTC) at minute 20; "" turns it off. Posts arrive all month, so twice a day.
+    hn_sweep_hours_utc: str = "3,15"
+    hn_hiring_months: int = 3
     # One-time fresh-jobs fetch for a new user (and again when their target roles change). Runs on the worker,
     # never in the request, only on free-tier sources, and is bounded by the cooldowns/caps here.
     ondemand_fetch_enabled: bool = True
