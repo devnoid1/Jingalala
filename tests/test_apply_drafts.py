@@ -98,7 +98,8 @@ def _stub_engines(monkeypatch, report=None, outcome=None, seen=None):
         seen["resume_exists"] = bool(cand.resume_path) and Path(cand.resume_path).is_file()
         return report or _report()
 
-    def send(url, approved, sig):
+    def send(url, approved, sig, *, authorize):
+        authorize()
         seen["sent"] = approved
         seen["sig"] = sig
         seen["resume_exists"] = any(f["kind"] == "file" and f["value"] and Path(f["value"]).is_file() for f in approved)
@@ -437,3 +438,70 @@ def test_a_changed_form_or_missing_answer_sends_nothing(site, browser, tmp_path)
     out = send(url, blank, sig, browser=browser)
     assert out.status == "failed" and not out.clicked
     assert posts == []
+
+
+def test_queued_send_stops_after_consent_revocation(ws, monkeypatch):
+    h, user = _user(ws)
+    _, d = _ready_draft(ws, monkeypatch, h)
+    d = _approve(ws, h, d)
+    route = f"/api/apply/drafts/{d['id']}/submit"
+    assert ws.client.post(route, headers=h, json={"revision": d["revision"], "confirm": True}).status_code == 200
+    ws.client.put("/api/apply/consents/auto_apply", headers=h, json={"granted": False, "version": "1"})
+    seen = _stub_engines(monkeypatch)
+    assert runs.submit(ws.db, d["id"]) == "failed"
+    assert "sent" not in seen
+    ws.db.refresh(user)
+    assert user.credits_balance == 50
+
+
+def test_unverified_attempt_blocks_tracking_url_variant(ws, monkeypatch):
+    h, _ = _user(ws)
+    job, d = _ready_draft(ws, monkeypatch, h)
+    d = _approve(ws, h, d)
+    ws.client.post(f"/api/apply/drafts/{d['id']}/submit", headers=h,
+                   json={"revision": d["revision"], "confirm": True})
+    _stub_engines(monkeypatch, outcome=SimpleNamespace(status="unverified", detail="", receipt={}, clicked=True))
+    assert runs.submit(ws.db, d["id"]) == "unverified"
+    dup = ws.client.post("/api/apply/drafts", headers=h, json={"url": job.url + "?utm_source=other"})
+    assert dup.json()["id"] == d["id"]
+    assert dup.json()["status"] == "unverified"
+
+
+def test_saved_attachment_is_private_and_matches_the_upload(ws, monkeypatch):
+    import hashlib
+
+    h, user = _user(ws)
+    other, _ = _user(ws, name="other")
+    _, d = _ready_draft(ws, monkeypatch, h)
+    link = f"/api/apply/drafts/{d['id']}/attachment"
+    assert ws.client.get(link, headers=other).status_code == 404
+    pdf = ws.client.get(link, headers=h).content
+    assert hashlib.sha256(pdf).hexdigest() == d["resumeSha256"]
+    row = ws.db.query(ResumeProfile).filter_by(user_id=user.id).one()
+    row.data = "{}"
+    ws.db.commit()
+    d = _approve(ws, h, d)
+    ws.client.post(f"/api/apply/drafts/{d['id']}/submit", headers=h,
+                   json={"revision": d["revision"], "confirm": True})
+    _, sender, _ = runs._engines()
+    send = sender.send
+
+    def check_attachment(url, approved, signature, *, authorize):
+        assert next(Path(f["value"]).read_bytes() for f in approved if f["kind"] == "file") == pdf
+        return send(url, approved, signature, authorize=authorize)
+
+    monkeypatch.setattr(sender, "send", check_attachment)
+    # The fixture returns a new stub namespace each time; bind the checked one for this run.
+    monkeypatch.setattr(runs, "_engines", lambda: (None, sender, None))
+    assert runs.submit(ws.db, d["id"]) == "submitted"
+
+
+def test_blocklist_is_checked_again_after_queueing(ws, monkeypatch):
+    h, _ = _user(ws)
+    _, d = _ready_draft(ws, monkeypatch, h)
+    d = _approve(ws, h, d)
+    assert ws.client.post(f"/api/apply/drafts/{d['id']}/submit", headers=h,
+                          json={"revision": d["revision"], "confirm": True}).status_code == 200
+    assert ws.client.put("/api/apply/settings", headers=h, json={"blocklist": ["Northwind Labs"]}).status_code == 200
+    assert runs.submit(ws.db, d["id"]) == "failed"
+    assert "blocklist" in ws.client.get(f"/api/apply/drafts/{d['id']}", headers=h).json()["error"]

@@ -45,7 +45,7 @@ def form_url(url: str) -> str:
 FORM_ROOT = {
     "greenhouse": "form#application-form, form#application_form, #application form, form",
     "lever": "form#application-form, form.application-form, form",
-    "ashby": "form, [class*='application-form'], main",
+    "ashby": "body",
     "workday": "[data-automation-id='applyFlowPage'], main, body",
 }
 
@@ -112,3 +112,15 @@ def employer_hint(url: str) -> str:
         slug = parts[1] if host.endswith(".myworkdaysite.com") and len(parts) > 1 and parts[0] == "recruiting" else host.split(".")[0]
     slug = re.sub(r"[^a-z0-9]+", " ", slug.lower()).strip()
     return slug.title() if slug and slug not in ("embed", "job", "jobs", "apply") else ""
+
+
+def identity(url: str) -> tuple[str, str]:
+    """Compare board postings across tracking parameters, form links and Greenhouse host aliases."""
+    parsed = urlparse(url or "")
+    host = (parsed.hostname or "").lower()
+    if host == "boards.greenhouse.io":
+        host = "job-boards.greenhouse.io"
+    path = parsed.path.rstrip("/")
+    if detect(url) == "workday":
+        path = re.sub(r"^/[a-z]{2}-[A-Z]{2}/", "/", path.split("/apply/")[0])
+    return host, path.removesuffix("/apply").removesuffix("/application")

@@ -295,7 +295,8 @@ def _stub(monkeypatch, result, seen=None):
 
     seen = seen if seen is not None else {}
 
-    def apply(url, candidate, login, agreed=None, wait_for_link=None):
+    def apply(url, candidate, login, agreed=None, wait_for_link=None, authorize=None):
+        authorize()
         seen.update(url=url, cand=candidate, login=login, agreed=agreed, waiter=wait_for_link)
         login.status = result.get("account", login.status)
         return workday_apply.Result(**{k: v for k, v in result.items() if k != "account"}, account=login.status)

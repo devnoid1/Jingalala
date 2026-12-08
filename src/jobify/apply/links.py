@@ -51,9 +51,9 @@ def check(db: Session, user: User, raw: str) -> dict:
         out.update(supported=True, flow="review" if portal in portals.SUBMITTABLE else "one_tap",
                    portalName=portals.NAMES[portal])
         mine = scoped(db.query(ApplyDraft), ApplyDraft, user)
-        same = mine.filter(ApplyDraft.job_id == job.id) if job else mine.filter(ApplyDraft.url == url)
-        d = same.order_by(ApplyDraft.id.desc()).first()
-        if d is not None and d.status != "failed":
+        d = next((draft for draft in mine.filter(ApplyDraft.status != "failed").order_by(ApplyDraft.id.desc())
+                  if (job and draft.job_id == job.id) or portals.identity(draft.url) == portals.identity(url)), None)
+        if d is not None:
             out.update(draftId=d.id, draftStatus=d.status)
         return out
     key = portals.unsupported_portal(url)

@@ -59,6 +59,7 @@ READ_SCRIPT = r"""
     const tag = el.tagName.toLowerCase();
     if (tag === "select") return "select";
     if (tag === "textarea") return "textarea";
+    if (el.autocomplete === "tel" || el.classList.contains("iti__tel-input")) return "tel";
     if (el.getAttribute("role") === "combobox") return "combobox";
     const t = (el.type || "text").toLowerCase();
     if (["text","email","tel","url","number","date","radio","checkbox","file"].includes(t)) return t;
@@ -70,9 +71,12 @@ READ_SCRIPT = r"""
   for (const el of controls) {
     const t = (el.type || "").toLowerCase();
     if (["hidden","submit","button","reset","image"].includes(t)) continue;
-    if (el.disabled || !visible(el)) continue;
+    if (el.disabled || el.getAttribute("aria-hidden") === "true" || !visible(el)) continue;
+    if (el.closest(".ashby-application-form-autofill-uploader, .iti__dropdown-content")) continue;
     const kind = kindOf(el);
-    const required = el.required || el.getAttribute("aria-required") === "true";
+    const wrapper = el.closest(".ashby-application-form-field-entry, .field-wrapper");
+    const required = el.required || el.getAttribute("aria-required") === "true" ||
+      !!wrapper?.querySelector('input[aria-hidden="true"][required], label[class*="required"]');
     if (kind === "radio" || kind === "checkbox") {
       const key = el.name || ("__" + n);
       const optLabel = ownLabel(el) || clean(el.value);
@@ -90,7 +94,7 @@ READ_SCRIPT = r"""
     }
     const ref = "f" + (n++);
     el.setAttribute("data-jg-ref", ref);
-    let label = ownLabel(el) || groupLabel(el) || clean(el.placeholder) || clean(el.name);
+    let label = ownLabel(el) || groupLabel(el) || textOf(wrapper?.querySelector("label")) || clean(el.placeholder) || clean(el.name);
     let options = [];
     if (kind === "select") {
       options = [...el.options].map((o) => clean(o.textContent))

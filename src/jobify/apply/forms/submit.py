@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import re
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 from . import portals
 from .dry_run import SAFE_METHODS, _fill_one, _same, _start_browser
@@ -27,7 +28,7 @@ from .fields import FormField, signature
 from .reader import READ_SCRIPT, listbox_options, parse
 
 RECEIPT_TEXT = re.compile(
-    r"thank(s| you)[^.\n]{0,40}(appl(y|ying|ication)|interest|submitting)"
+    r"thank(s| you)[^.\n]{0,40}(appl(y|ying|ication)|submitting)"
     r"|application (was |has been )?(received|submitted|sent|complete)"
     r"|we('ve| have) (received|got) your application"
     r"|successfully (submitted|applied)",
@@ -35,7 +36,6 @@ RECEIPT_TEXT = re.compile(
 )
 PROOF_MAX_BYTES = 400_000                   # a bigger screenshot is dropped; the page text is still kept
 PROOF_TEXT_CHARS = 2000
-RECEIPT_URL = re.compile(r"(confirmation|thank|success|submitted)", re.I)
 SUBMIT_BUTTONS = ("button[type=submit]", "input[type=submit]",
                   "button:has-text('Submit Application')", "button:has-text('Submit application')",
                   "button:has-text('Submit')")
@@ -71,15 +71,16 @@ def _submit_button(page, root: str):
     return None
 
 
-def _receipt(page, before_url: str) -> dict | None:
+def _receipt(page, before_url: str, prior_text: str = "") -> dict | None:
     text = ""
     with contextlib.suppress(Exception):
         text = page.inner_text("body", timeout=3000)
-    m = RECEIPT_TEXT.search(text or "")
-    url_changed = page.url != before_url and RECEIPT_URL.search(page.url or "")
-    if m or url_changed:
-        line = next((ln.strip() for ln in (text or "").splitlines() if m and m.group(0) in ln), "")
-        return {"url": page.url, "text": line[:200]}
+    before, after = urlsplit(before_url), urlsplit(page.url)
+    if before.netloc != after.netloc or before.scheme != after.scheme:
+        return None
+    for line in text.splitlines():
+        if line.strip() not in prior_text and RECEIPT_TEXT.search(line):
+            return {"url": after._replace(query="", fragment="").geturl(), "text": line.strip()[:200]}
     return None
 
 
@@ -96,18 +97,18 @@ def _fill_approved(page, fields: list[FormField], approved: list[dict]) -> str:
     return ""
 
 
-def _await_receipt(page, before_url: str, wait_ms: int) -> dict | None:
+def _await_receipt(page, before_url: str, wait_ms: int, prior_text: str = "") -> dict | None:
     while wait_ms > 0:
         page.wait_for_timeout(1000)
         wait_ms -= 1000
-        got = _receipt(page, before_url)
+        got = _receipt(page, before_url, prior_text)
         if got:
             return got
     return None
 
 
 def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms: int = 30000,
-         browser=None, receipt_wait_ms: int = 20000) -> Outcome:
+         browser=None, receipt_wait_ms: int = 20000, authorize=None) -> Outcome:
     """Submit ``approved`` (the draft's field list with values) to the form at ``url``, at most once."""
     portal = portals.detect(url)
     own = None
@@ -115,6 +116,7 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         own, browser = _start_browser()
     context = browser.new_context(service_workers="block", viewport={"width": 1280, "height": 1800})
     gate = {"blocking": False}
+    attempted = False
 
     def guard(route):
         if gate["blocking"] and route.request.method not in SAFE_METHODS:
@@ -138,14 +140,20 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         if problem or button is None:
             return Outcome("failed", problem or "No submit button was found on the form.")
         before = page.url
+        prior_text = page.inner_text("body", timeout=3000)
+        if authorize:
+            authorize()
+        attempted = True
         gate["blocking"] = False                       # the one moment a write may leave the page
         button.click(timeout=5000)
-        got = _await_receipt(page, before, receipt_wait_ms)
+        got = _await_receipt(page, before, receipt_wait_ms, prior_text)
         proof = capture_proof(page)
         if got:
             return Outcome("submitted", receipt=got, clicked=True, proof=proof)
         return Outcome("unverified", "The form was sent but no confirmation page appeared.", clicked=True, proof=proof)
     except Exception as exc:                           # the outcome carries the error
+        if attempted:
+            return Outcome("unverified", "The submit action was interrupted. Check the employer inbox.", clicked=True)
         return Outcome("failed", f"{type(exc).__name__}: {str(exc)[:200]}")
     finally:
         context.close()

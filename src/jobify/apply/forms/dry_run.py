@@ -63,6 +63,10 @@ def _fill_one(page, f: FormField, value: str) -> str:
     elif f.kind == "file":
         loc.set_input_files(value, timeout=5000)
         return value if page.evaluate(READ_BACK, f.ref) == Path(value).name else ""
+    elif f.kind == "tel":
+        loc.fill("", timeout=5000)
+        loc.press_sequentially(value, delay=20, timeout=5000)
+        loc.blur(timeout=3000)
     elif f.kind == "listbox":
         return _pick_listbox(page, loc, f, value)
     elif f.kind == "combobox":
@@ -88,7 +92,9 @@ def _pick_combobox(page, box, value: str) -> str:
         page.keyboard.press("Escape")
         return ""
     options.nth(texts.index(pick)).click(timeout=5000)
-    return value
+    retained = box.evaluate("""el => el.value || el.closest('[class*="control"]')
+        ?.querySelector('[class*="single-value"], [class*="singleValue"]')?.textContent || ''""")
+    return value if retained.strip() in (pick, value) else ""
 
 
 def _pick_listbox(page, button, f: FormField, value: str) -> str:
@@ -172,7 +178,7 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
     try:
         context.route("**/*", guard)
         page = context.new_page()
-        page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+        page.goto(url if portal == "workday" else portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
         with contextlib.suppress(Exception):          # busy pages never go idle
             page.wait_for_load_state("networkidle", timeout=10000)
         if portal == "workday":
@@ -182,7 +188,7 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
                 return report
         fields = parse(page.evaluate(READ_SCRIPT, portals.FORM_ROOT.get(portal or "", "form")))
         listbox_options(page, fields)
-        if not fields:
+        if not fields or not any(f.label and f.kind != "file" for f in fields):
             report.error = "no form fields found on the page"
             return report
         report.signature = signature(fields)
