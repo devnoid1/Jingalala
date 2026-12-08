@@ -879,6 +879,33 @@ def cmd_founders_enrich(args):
         db.close()
 
 
+def cmd_founders_agent(args):
+    """The founder-finding agent: for employers with open jobs (most jobs first), find the company's website from its own
+    postings, then founders / CTO / engineering leaders on that site, then Wikidata. Dry run unless --apply.
+    Rules: src/jobify/founders/agent.py."""
+    import json
+    from pathlib import Path
+
+    from src.database import SessionLocal
+    from src.jobify.founders import agent
+
+    db = SessionLocal()
+    try:
+        out = agent.run_chunk(db, limit=args.limit, apply=args.apply, retry_days=args.retry_days, state_path=Path(args.state),
+                              concurrency=args.concurrency, delay=args.delay, wiki=not args.no_wikidata)
+        if args.verbose:
+            for f in out["found"]:
+                o = f.outcome
+                people = ", ".join(f"{p.name} ({p.title}{', email' if p.email else ''})" for p in o.result.leaders[:4])
+                print(f"  {o.target.name} [{o.target.jobs} jobs] site={o.result.domain or '-'} ({f.domain_from}) "
+                      f"via {f.people_from}: {people or o.result.note or 'nobody found'}")
+        print(json.dumps({k: v for k, v in out.items() if k != "found"}, indent=1))
+        if not out["applied"]:
+            print("Dry run: nothing saved and nothing marked as tried. Re-run with --apply to save.")
+    finally:
+        db.close()
+
+
 def cmd_job_logos(args):
     """Find company logos for the Jobs page from each employer's OWN Ashby/Lever job board (or a logo the Founders directory
     already has for the exact same name). Dry run unless --apply. Rules: src/jobify/jobs/logo_enrich.py (no guessed websites,
@@ -1065,6 +1092,7 @@ COMMANDS = {
     "vc-seed-100": cmd_vc_seed_100,
     "founders-import": cmd_founders_import,
     "founders-enrich": cmd_founders_enrich,
+    "founders-agent": cmd_founders_agent,
     "founders-dedupe": cmd_founders_dedupe,
     "network-metrics": cmd_network_metrics,
     "referrals": cmd_referrals,
@@ -1177,6 +1205,15 @@ def main():
     p_dedupe.add_argument("--apply", action="store_true", help="Merge the rows (default: only list them)")
     p_dedupe.add_argument("--exclude", action="append", default=[], metavar="NAME",
                           help="Never merge this company (repeatable), e.g. --exclude Neon. An unknown name is an error")
+    p_agent = subparsers.add_parser("founders-agent", help="Founder-finding agent: website from postings, leaders from the site, then Wikidata (dry run unless --apply)")
+    p_agent.add_argument("--limit", type=int, default=25, help="Employers in this chunk (default: 25)")
+    p_agent.add_argument("--apply", action="store_true", help="Save people found and remember which employers were tried")
+    p_agent.add_argument("--retry-days", type=int, default=60, help="Don't retry an employer for this many days (default: 60)")
+    p_agent.add_argument("--state", default="data/.founder_enrich_state.json", help="Tried-employers state file")
+    p_agent.add_argument("--concurrency", type=int, default=4, help="Employers looked up at once (default: 4)")
+    p_agent.add_argument("--delay", type=float, default=1.0, help="Seconds a worker waits between employers (default: 1)")
+    p_agent.add_argument("--no-wikidata", action="store_true", help="Skip the Wikidata step")
+    p_agent.add_argument("--verbose", action="store_true", help="Print every employer and who was found")
     p_enrich = subparsers.add_parser("founders-enrich", help="Find founders for employers with open jobs from their own public sites (dry run unless --apply)")
     p_enrich.add_argument("--limit", type=int, default=25, help="Employers per chunk (default: 25)")
     p_enrich.add_argument("--apply", action="store_true", help="Save what was found and remember which employers were tried")
