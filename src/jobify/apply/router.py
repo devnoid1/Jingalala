@@ -14,6 +14,7 @@ from .schemas import (
     ConsentInput,
     ConsentKind,
     DraftApproveInput,
+    DraftBatchSubmitInput,
     DraftCreate,
     DraftFieldsInput,
     DraftResumeInput,
@@ -123,6 +124,11 @@ def approve_draft(draft_id: int, payload: DraftApproveInput, user: User = CURREN
 def submit_draft(draft_id: int, payload: DraftSubmitInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
     """Sends nothing itself: charges the credits and queues the one send of the approved revision."""
     return drafts.request_submit(db, user, draft_id, payload.revision, payload.confirm)
+
+
+@router.post("/drafts/batch-submit")
+def submit_batch(payload: DraftBatchSubmitInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return drafts.request_batch_submit(db, user, payload.items, payload.expectedCredits, payload.confirm)
 
 
 @router.delete("/drafts/{draft_id:int}", status_code=204)

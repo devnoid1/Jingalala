@@ -43,6 +43,7 @@ GET /api/apply/consents
 PUT /api/apply/consents/{kind}
 GET /api/apply/drafts
 POST /api/apply/drafts
+POST /api/apply/drafts/batch-submit
 DELETE /api/apply/drafts/{draft_id:int}
 GET /api/apply/drafts/{draft_id:int}
 POST /api/apply/drafts/{draft_id:int}/approve

@@ -146,5 +146,25 @@ class DraftSubmitInput(ApplyInput):
     confirm: bool = Field(strict=True)
 
 
+MAX_BATCH_SIZE = 10
+
+
+class BatchDraftInput(ApplyInput):
+    draftId: int = Field(ge=1)
+    revision: int = Field(ge=0)
+
+
+class DraftBatchSubmitInput(ApplyInput):
+    items: list[BatchDraftInput] = Field(min_length=1, max_length=MAX_BATCH_SIZE)
+    expectedCredits: int = Field(ge=0, strict=True)
+    confirm: bool = Field(strict=True)
+
+    @model_validator(mode="after")
+    def unique_drafts(self):
+        if len({item.draftId for item in self.items}) != len(self.items):
+            raise ValueError("Include each draft once.")
+        return self
+
+
 class WorkdayStart(_JobOrLink):
     confirm: bool = Field(strict=True)

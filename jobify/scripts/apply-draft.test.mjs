@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { supportedPortal, reviewOrder, changedValues, choices, needsAnswer, sourceLabel, linkVerdict } = await import("../src/lib/applyDraft.js");
+const { supportedPortal, reviewOrder, changedValues, choices, needsAnswer, isApprovedToSend, sourceLabel, linkVerdict } = await import("../src/lib/applyDraft.js");
 
 test("only the three supported employer forms are offered", () => {
   assert.equal(supportedPortal("https://job-boards.greenhouse.io/acme/jobs/1"), "greenhouse");
@@ -68,4 +68,14 @@ test("a pasted link says which flow applies, or that it isn't supported", () => 
   assert.equal(other.kind, "unsupported");
   assert.match(other.message, /forms on this site/);
   assert.match(linkVerdict({ supported: false, portal: "icims", portalName: "iCIMS" }).message, /iCIMS forms/);
+});
+
+
+test("only unexpired approvals for the current revision can be sent from the queue", () => {
+  const now = Date.parse("2026-12-08T10:00:00Z");
+  const draft = { status: "approved", revision: 2, approvedRevision: 2, expiresAt: "2026-12-08T10:01:00Z" };
+  assert.equal(isApprovedToSend(draft, now), true);
+  assert.equal(isApprovedToSend({ ...draft, revision: 3 }, now), false);
+  assert.equal(isApprovedToSend({ ...draft, status: "unverified" }, now), false);
+  assert.equal(isApprovedToSend(draft, now + 60000), false);
 });
