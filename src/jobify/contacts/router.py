@@ -45,7 +45,7 @@ def get_company_directory(
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
-    """Search and browse verified enterprise employers across FMCG, BFSI, Manufacturing, and Construction."""
+    """Search and browse the reviewed non-tech employer groups."""
     return service.list_companies(
         query=q,
         sector=sector,
@@ -56,17 +56,16 @@ def get_company_directory(
 
 
 @router.get("/companies/contacts")
-async def get_company_contacts(
+def get_company_contacts(
     company: str = Query(..., min_length=1),
     domain: str = Query(..., min_length=3),
     sector: str = Query(default=""),
     user: User = CURRENT_USER,
 ) -> dict[str, Any]:
-    """Retrieve verified HR heads, TA leads, and department managers for a target employer."""
-    contacts = await service.get_hiring_contacts(
+    """Read employer-published leadership evidence for a reviewed company."""
+    contacts = service.get_hiring_contacts(
         company_name=company,
         domain=domain,
-        sector=sector,
     )
     return {
         "company": company,

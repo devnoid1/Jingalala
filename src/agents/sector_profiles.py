@@ -26,6 +26,8 @@ DOMAIN_SKILL_MAPS: dict[str, list[str]] = {
     "manufacturing": ["Six Sigma", "Lean", "TPM", "Kaizen", "SAP PP", "PLC", "SCADA", "ISO 9001", "EHS", "Plant Operations", "Quality Control"],
     "construction_testing": ["AutoCAD", "Revit", "BIM", "Primavera P6", "MS Project", "NDT Level II", "ISO 17025", "Soil Testing", "Material Testing", "QA/QC", "Quantity Surveying"],
     "healthcare_pharma": ["NABH", "JCI", "HIPAA", "Clinical Research", "GCP", "GLP", "Pharmacovigilance", "Hospital Operations", "Medical Coding"],
+    "hospitality": ["Front Office", "Guest Relations", "Property Management Systems", "Housekeeping", "Food Safety", "Hotel Operations"],
+    "ai_governance": ["AI Risk Management", "Model Governance", "Model Validation", "Responsible AI", "AI Policy", "Audit Documentation"],
     "hr": ["SHRM", "CIPD", "SAP HCM", "SuccessFactors", "Workday HCM", "Talent Acquisition", "HRBP", "Compensation & Benefits"],
     "sales": ["CRM", "Salesforce", "Territory Management", "Channel Sales", "Key Account Management", "B2B Sales", "Quota"],
     "legal": ["Contract Drafting", "IP Law", "Regulatory Compliance", "Corporate Law", "Due Diligence"],
@@ -56,6 +58,14 @@ SECTOR_RESUME_RULES: dict[str, dict[str, str]] = {
     "healthcare_pharma": {
         "emphasis": "Highlight clinical/regulatory credentials (NABH, GCP, GLP), patient/lab throughput, and quality accreditation.",
         "format": "Credential-heavy clinical/ops format.",
+    },
+    "hospitality": {
+        "emphasis": "Highlight guest service, shift responsibilities, relevant systems, and evidence of service improvements.",
+        "format": "Role and property experience first, followed by operating skills.",
+    },
+    "ai_governance": {
+        "emphasis": "Highlight model risk assessments, control reviews, policy rollout, and documented remediation outcomes.",
+        "format": "Lead with relevant evidence of governance and risk work.",
     },
     "sales": {
         "emphasis": "Lead with quota attainment %, territory revenue, win rates, and channel/key-account expansion.",
@@ -93,6 +103,14 @@ SECTOR_INTERVIEW_FRAMEWORKS: dict[str, dict[str, list[str]]] = {
         "case_study": ["Patient/sample flow bottleneck", "Quality audit readiness"],
         "behavioral": ["High-stakes clinical/ops escalation", "Multidisciplinary coordination"],
     },
+    "hospitality": {
+        "operations": ["Guest service, shift handovers and service recovery", "Front office and housekeeping coordination"],
+        "case_study": ["Handle a guest complaint during a period of high occupancy"],
+    },
+    "ai_governance": {
+        "technical": ["AI inventory and risk classification", "Control evidence and monitoring for deployed models"],
+        "case_study": ["Review a new AI use case with missing risk documentation"],
+    },
     "sales": {
         "technical": ["Territory planning & beat coverage", "Pipeline hygiene & CRM forecasting", "Distributor/channel ROI"],
         "case_study": ["Cold pitch & objection handling", "Reviving a declining territory"],
@@ -106,6 +124,11 @@ def normalize_sector(raw: str | None) -> str:
     val = (raw or "").strip().lower()
     if not val:
         return ""
+    val = {
+        "bfsi_audit": "bfsi",
+        "manufacturing_heavy": "manufacturing",
+        "manufacturing_industrial": "manufacturing",
+    }.get(val, val)
     aliases = {
         "banking": "bfsi",
         "insurance": "bfsi",

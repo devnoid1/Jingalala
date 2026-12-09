@@ -96,7 +96,7 @@ export default function ContactsPage() {
     contactService
       .getSectors(mode)
       .then((res) => {
-        setSectors(res?.sectors || []);
+        setSectors(Array.isArray(res) ? res : res?.sectors || []);
       })
       .catch(() => {});
   }, [mode]);
@@ -154,16 +154,11 @@ export default function ContactsPage() {
   const handleOpenOutreach = (company, contact = null) => {
     const isHrContact = contact ? contact.department?.toLowerCase() === "hr" : true;
     setPitchForm({
-      candidateName: "Kushall Jain",
+      candidateName: "",
       targetRole: company.key_roles?.[0] || "Specialist",
-      credentials:
-        company.sector === "construction_testing"
-          ? "NDT Level II / ISO 9001 Lead Auditor"
-          : company.sector === "bfsi_audit"
-          ? "Chartered Accountant (CA) / CIA"
-          : "Certified Professional",
-      experienceYears: 4,
-      keyAchievement: "streamlined operations and ensured strict quality compliance",
+      credentials: "",
+      experienceYears: "",
+      keyAchievement: "",
       isHr: isHrContact,
     });
     setGeneratedDraft(null);
@@ -185,7 +180,7 @@ export default function ContactsPage() {
           recipientTitle: outreachModal.contact?.title || (pitchForm.isHr ? "Head of Talent Acquisition" : "Operations Director"),
           recipientEmail: outreachModal.contact?.email || "",
           isHr: pitchForm.isHr,
-          experienceYears: Number(pitchForm.experienceYears) || 3,
+          experienceYears: Number(pitchForm.experienceYears),
           credentials: pitchForm.credentials,
           keyAchievement: pitchForm.keyAchievement,
         },
@@ -209,11 +204,10 @@ export default function ContactsPage() {
     <div className="min-h-full pb-12">
       <PageHeader
         icon={Building2}
-        title="Enterprise Directory & Decision-Makers"
+        title="Non-tech employer directory"
         sub={
           <span className="text-small text-muted hidden md:inline">
-            Direct access to HR leaders and functional managers across 1,000+ non-tech employers
-            {live ? "" : " (demo data)"}
+            {live ? "Employer-published leadership and openings checked in India" : "Employer directory demo"}
           </span>
         }
       >
@@ -274,7 +268,7 @@ export default function ContactsPage() {
                       <h2 className="text-ui font-semibold truncate text-ink">{company.name}</h2>
                       <p className="text-caption text-muted flex items-center gap-1">
                         <MapPin className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{company.hq_location || "India / Global"}</span>
+                        <span className="truncate">{company.country === "IN" ? "India openings" : company.hq_location || "India / Global"}</span>
                       </p>
                     </div>
                   </div>
@@ -393,10 +387,23 @@ export default function ContactsPage() {
               )}
             </div>
 
+            {selectedCompany.openings?.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-ui font-semibold text-ink">Openings checked on {selectedCompany.verified_on}</h3>
+                {selectedCompany.openings.map((opening) => (
+                  <a key={opening.source_id} href={opening.url} target="_blank" rel="noopener noreferrer"
+                    className="block rounded-lg border border-line p-3 hover:border-brand">
+                    <span className="block text-ui font-medium text-ink">{opening.title}</span>
+                    <span className="text-caption text-muted">{opening.location}</span>
+                  </a>
+                ))}
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
-              <h3 className="text-ui font-semibold text-ink">Verified Leadership & HR</h3>
+              <h3 className="text-ui font-semibold text-ink">Employer-published leadership</h3>
               <span className="text-caption text-muted">
-                {companyContacts?.contacts?.length || 0} discovered
+                {companyContacts?.contacts?.length || 0} on file
               </span>
             </div>
 
@@ -410,8 +417,7 @@ export default function ContactsPage() {
 
             {!loadingContacts && companyContacts?.contacts?.length === 0 && (
               <div className="py-8 text-center text-muted text-small">
-                No public decision-makers discovered yet for this domain. You can still initiate a
-                speculative pitch to the talent acquisition desk.
+                Public leadership details are pending review for this employer.
                 <div className="mt-3">
                   <Button
                     size="sm"
@@ -443,20 +449,24 @@ export default function ContactsPage() {
                       tone={contact.department?.toLowerCase() === "hr" ? "info" : "neutral"}
                       className="text-[11px]"
                     >
-                      {contact.department}
+                      {contact.scope || contact.department}
                     </Badge>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-caption pt-1 border-t border-line-soft">
-                    <span className="font-mono text-muted text-[11px] truncate">{contact.email}</span>
-                    {contact.confidence && (
+                    {contact.source_url ? (
+                      <a href={contact.source_url} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
+                        Employer source · {contact.checked_on}
+                      </a>
+                    ) : <span className="font-mono text-muted text-[11px] truncate">{contact.email}</span>}
+                    {!!contact.confidence && (
                       <span className="text-[11px] text-brand font-medium">
                         {contact.confidence}% confidence
                       </span>
                     )}
                   </div>
 
-                  <div className="pt-2 flex items-center gap-2">
+                  {contact.email && <div className="pt-2 flex items-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
@@ -487,7 +497,7 @@ export default function ContactsPage() {
                       <Mail className="w-3 h-3" />
                       Write
                     </Button>
-                  </div>
+                  </div>}
                 </div>
               ))}
           </div>

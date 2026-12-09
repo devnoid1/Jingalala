@@ -87,24 +87,13 @@ async def probe_registry_careers(
     limit: int = Query(default=10, ge=1, le=50),
     _admin: User = Depends(require_admin),
 ) -> Dict[str, Any]:
-    """Probe live career pages and detect ATS platforms for a batch of directory companies."""
+    """Check the reviewed public ATS feeds for a batch of directory companies."""
     from src.company_sources.miners.career_page_miner import bulk_probe_careers
     from src.company_sources.registries.unified_directory import search_directory
 
-    targets = search_directory(sector=sector, limit=limit)
-    domains = [c.domain for c in targets if c.domain]
-    results = await bulk_probe_careers(domains)
+    results = await bulk_probe_careers(search_directory(sector=sector)[:limit])
     return {
         "probed": len(results),
-        "found": sum(1 for r in results if r.careers_url),
-        "results": [
-            {
-                "domain": r.domain,
-                "careers_url": r.careers_url,
-                "ats_platform": r.ats_platform,
-                "ats_slug": r.ats_slug,
-                "confidence": r.confidence,
-            }
-            for r in results
-        ],
+        "found": sum(result["reported_openings"] is not None for result in results),
+        "results": results,
     }

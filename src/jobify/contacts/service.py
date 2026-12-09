@@ -4,14 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.company_sources.registries.unified_directory import (
-    search_directory,
-)
-from src.contact_intelligence.hr_manager_discoverer import HRManagerDiscoverer
-from src.contact_intelligence.proactive_outreach import (
-    ProactiveOutreachComposer,
-    ProactiveOutreachDraft,
-)
 from src.core.models.accounts import User
 
 SECTOR_TAXONOMY: list[dict[str, Any]] = [
@@ -69,16 +61,16 @@ SECTOR_TAXONOMY: list[dict[str, Any]] = [
         "sample_companies": ["Enterprise AI Units", "Global In-House Centers (GICs)", "Big 4 AI Assurance"],
         "sample_roles": ["AI Governance Lead", "Responsible AI Program Manager", "AI Risk Specialist", "Model Evaluator"],
     },
+    {
+        "code": "hospitality",
+        "name": "Hospitality & Hotel Operations",
+        "description": "Guest services, housekeeping, food and beverage, and hotel operations",
+        "icon": "building-2",
+        "priority": 7,
+        "sample_companies": ["Accor"],
+        "sample_roles": ["Guest Service Associate", "Housekeeping Supervisor", "Income Auditor"],
+    },
 ]
-
-SECTOR_CODE_MAP: dict[str, str] = {
-    "fmcg_quickcommerce": "FMCG",
-    "bfsi_audit": "BFSI",
-    "manufacturing_industrial": "Manufacturing",
-    "construction_testing": "Construction",
-    "healthcare_pharma": "Healthcare",
-    "ai_governance": "AI Governance",
-}
 
 
 def list_sectors() -> list[dict[str, Any]]:
@@ -92,9 +84,10 @@ def list_companies(
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
-    """Retrieve companies from the unified multi-sector directory with pagination."""
-    search_sector = SECTOR_CODE_MAP.get(sector.lower(), sector) if sector else None
-    all_matched = search_directory(query=query, sector=search_sector, ats_platform=ats_platform)
+    """Retrieve source-reviewed employer groups with pagination."""
+    from src.company_sources.registries.unified_directory import search_directory
+
+    all_matched = search_directory(query=query, sector=sector, ats_platform=ats_platform)
     total = len(all_matched)
 
     start_idx = (page - 1) * page_size
@@ -110,19 +103,16 @@ def list_companies(
     }
 
 
-async def get_hiring_contacts(
-    company_name: str,
-    domain: str,
-    sector: str = "",
-) -> list[dict[str, Any]]:
-    """Discover HR heads and senior functional managers for a specific company."""
-    discoverer = HRManagerDiscoverer()
-    contacts = await discoverer.discover_company_hiring_contacts(
-        company_name=company_name,
-        domain=domain,
-        target_sector=sector,
-    )
-    return [c.to_dict() for c in contacts]
+def get_hiring_contacts(company_name: str, domain: str) -> list[dict[str, Any]]:
+    """Read public leadership evidence for the reviewed employer identity."""
+    from src.company_sources.registries.unified_directory import get_all_directory_companies
+
+    key = domain.strip().casefold().removeprefix("www.")
+    name = company_name.strip().casefold()
+    for employer in get_all_directory_companies():
+        if employer.domain == key and employer.name.casefold() == name:
+            return [contact.model_dump(mode="json") for contact in employer.decision_makers]
+    return []
 
 
 def draft_proactive_outreach(
@@ -142,8 +132,10 @@ def draft_proactive_outreach(
     candidate_linkedin: str = "",
 ) -> dict[str, Any]:
     """Draft speculative proactive outreach for unposted openings."""
+    from src.contact_intelligence.proactive_outreach import ProactiveOutreachComposer
+
     composer = ProactiveOutreachComposer()
-    draft: ProactiveOutreachDraft = composer.compose_draft(
+    draft = composer.compose_draft(
         candidate_name=candidate_name or user.full_name or "Candidate",
         target_role=target_role,
         target_sector=target_sector,

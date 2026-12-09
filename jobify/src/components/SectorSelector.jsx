@@ -7,6 +7,9 @@ import {
   HardHat,
   ShieldCheck,
   Building2,
+  HeartPulse,
+  Hotel,
+  Laptop,
 } from "lucide-react";
 import { cn } from "../lib/utils.js";
 
@@ -15,8 +18,12 @@ const SECTOR_ICONS = {
   fmcg_quickcommerce: ShoppingBag,
   bfsi_audit: Landmark,
   manufacturing_heavy: Wrench,
+  manufacturing_industrial: Wrench,
   construction_testing: HardHat,
   ai_governance: ShieldCheck,
+  healthcare_pharma: HeartPulse,
+  hospitality: Hotel,
+  tech: Laptop,
 };
 
 export default function SectorSelector({ sectors = [], selectedSector = "", onSelectSector }) {
@@ -30,6 +37,7 @@ export default function SectorSelector({ sectors = [], selectedSector = "", onSe
             <button
               key={s.code}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectSector(s.code === "all" ? "" : s.code)}
               className={cn(
                 "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-small font-medium transition-all border",

@@ -17,20 +17,13 @@ import { knownLabel } from "../../lib/networkKnown.js";
 import { useKnownCounts } from "../useKnownCounts.js";
 import JobOutreach from "../JobOutreach.jsx";
 import SectorSelector from "../../components/SectorSelector.jsx";
+import { JOB_SECTORS, normalizeJobSector } from "../../data/jobSectors.js";
 import { useSearchParams } from "react-router-dom";
 
 const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
 const CARD = 124; // px: a mobile card plus its gap
 const MAX_OUTREACH_JOBS = 10;
-const EMPTY = { sector: "", workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
-const SECTORS = [
-  { code: "all", name: "All Roles" },
-  { code: "construction_testing", name: "Construction & Testing" },
-  { code: "bfsi_audit", name: "BFSI & Audit" },
-  { code: "manufacturing_heavy", name: "Manufacturing & Heavy" },
-  { code: "fmcg_quickcommerce", name: "FMCG & Quick Commerce" },
-  { code: "ai_governance", name: "AI Governance" },
-];
+const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
 
 function MatchBar({ value, none }) {
@@ -87,6 +80,14 @@ export default function JobsPage() {
   const [selectedJobs, setSelectedJobs] = useState([]);
   const [outreachOpen, setOutreachOpen] = useState(false);
   const [params, setParams] = useSearchParams();
+  const sector = normalizeJobSector(params.get("sector"));
+  const sectorName = JOB_SECTORS.find((item) => item.code === sector)?.name;
+  const selectSector = (code) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (code) next.set("sector", code);
+    else next.delete("sector");
+    return next;
+  }, { replace: true });
   const toggleSelection = (job) => setSelectedJobs((jobs) => {
     if (jobs.some(({ id }) => id === job.id)) return jobs.filter(({ id }) => id !== job.id);
     return jobs.length < MAX_OUTREACH_JOBS ? [...jobs, job] : jobs;
@@ -145,7 +146,7 @@ export default function JobsPage() {
 
   useEffect(() => { jobService.getUserState().then(setUser).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(() => setDebounced(q), 200); return () => clearTimeout(t); }, [q]);
-  const query = useCallback((n) => jobService.query({ q: debounced, filters, sort, page: n }), [debounced, filters, sort]);
+  const query = useCallback((n) => jobService.query({ q: debounced, filters: { ...filters, sector }, sort, page: n }), [debounced, filters, sector, sort]);
   const generation = useRef(0);
   useEffect(() => {
     const mine = ++generation.current;
@@ -284,9 +285,9 @@ export default function JobsPage() {
 
       <div className="border-b border-line px-4 sm:px-6 py-2.5 bg-cream/40">
         <SectorSelector
-          sectors={SECTORS}
-          selectedSector={filters.sector}
-          onSelectSector={(s) => setFilters((prev) => ({ ...prev, sector: s }))}
+          sectors={JOB_SECTORS}
+          selectedSector={sector}
+          onSelectSector={selectSector}
         />
       </div>
 
@@ -361,8 +362,9 @@ export default function JobsPage() {
 
       {error && <EmptyState title="Couldn’t load jobs" text="Check your connection and try again. Your search and filters are kept." action={<Button variant="outline" onClick={() => setFilters({ ...filters })}>Try again</Button>} />}
       {total !== null && rows.length === 0 && (
-        <EmptyState icon={Search} title="No roles match your search" text="Try removing filters or searching for a different term."
-          action={<Button variant="outline" onClick={() => { setQ(""); setFilters({ ...EMPTY, matchOnly: false }); }}>Clear search and filters</Button>} />
+        <EmptyState icon={Search} title={sectorName ? `No matching roles in ${sectorName}` : "No roles match your search"}
+          text="Try removing filters or searching for a different term."
+          action={<Button variant="outline" onClick={() => { setQ(""); setFilters(EMPTY); selectSector(""); }}>Clear search and filters</Button>} />
       )}
 
       {selecting ? (

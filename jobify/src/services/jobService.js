@@ -1,4 +1,5 @@
 import { JOBS } from "../mocks/jobs.js";
+import { normalizeJobSector } from "../data/jobSectors.js";
 import { readStore, writeStore, wait } from "../lib/storage.js";
 import { api, isLive } from "../lib/apiClient.js";
 import { invalidate, peek, stableKey, swr } from "../lib/requestCache.js";
@@ -19,7 +20,7 @@ import { invalidate, peek, stableKey, swr } from "../lib/requestCache.js";
 export const CHUNK = 40; // jobs fetched per request while scrolling
 const EMPTY_FILTERS = { sector: "", workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const enc = encodeURIComponent;
-const listKey = (query) => `jobs:list:${stableKey(query)}`;
+const listKey = (query) => `jobs:list:v2:${stableKey(query)}`;
 const parseSalary = (s) => {
   const m = s.match(/([₹$£])([\d.]+)([LK])/);
   if (!m) return 0;
@@ -28,23 +29,15 @@ const parseSalary = (s) => {
 };
 const minYears = (s) => Number((s.match(/\d+/) || [0])[0]);
 
-const SECTOR_MOCK_KEYWORDS = {
-  construction_testing: ["civil", "soil", "concrete", "ndt", "sgs", "bureau veritas", "tüv", "tuv", "qa/qc"],
-  bfsi_audit: ["ca", "audit", "indas", "gst", "tax", "deloitte", "hdfc", "sox", "risk", "finance", "bank"],
-  manufacturing_heavy: ["six sigma", "lean", "kaizen", "tata steel", "plant", "iso 9001"],
-  fmcg_quickcommerce: ["dark store", "wms", "inventory", "last mile", "dispatch", "zepto", "blinkit", "supply chain"],
-  ai_governance: ["ai governance", "eu ai act", "gdpr", "ethics"],
-};
-
 const mock = {
   async list({ q = "", sector = "", workModes = [], types = [], countries = [], skills = [], matchOnly = false, minSalaryUsd = 0, maxYears = null, sort = "match", page = 1, pageSize = 20 } = {}) {
     await wait(250);
     const needle = q.trim().toLowerCase();
-    const secTokens = sector ? SECTOR_MOCK_KEYWORDS[sector] || [sector] : [];
+    const selectedSector = normalizeJobSector(sector);
     let items = JOBS.filter((j) => {
       const hay = `${j.title} ${j.company} ${j.location} ${j.skills.join(" ")}`.toLowerCase();
       if (needle && !hay.includes(needle)) return false;
-      if (secTokens.length && !secTokens.some((tok) => hay.includes(tok.toLowerCase()))) return false;
+      if (selectedSector && j.sector !== selectedSector) return false;
       if (workModes.length && !workModes.includes(j.workMode)) return false;
       if (types.length && !types.includes(j.type)) return false;
       if (countries.length && !countries.includes(j.country)) return false;
@@ -98,7 +91,7 @@ const impl = () => (isLive() ? live : mock);
 
 export const jobService = {
   CHUNK,
-  query: ({ q = "", filters = EMPTY_FILTERS, sort = "match", page = 1 } = {}) => ({ q, ...filters, sort, page, pageSize: CHUNK }),
+  query: ({ q = "", filters = EMPTY_FILTERS, sort = "match", page = 1 } = {}) => ({ q, ...filters, sector: normalizeJobSector(filters.sector), sort, page, pageSize: CHUNK }),
   peekList: (query) => (isLive() ? peek(listKey(query)) : undefined),
   prefetchList: (query) => { if (isLive()) live.list(query).catch(() => {}); },
   prefetchDetail: (id) => { if (isLive()) live.get(id).catch(() => {}); },

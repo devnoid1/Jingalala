@@ -150,7 +150,7 @@ app.conf.update(
         },
         "jobify-nontech-crawler-daily": {
             "task": "src.tasks.crawl_nontech_catalog",
-            "schedule": crontab(minute="45", hour="4,16"),  # twice daily at 10:15 AM and 21:45 PM IST
+            "schedule": crontab(minute="45", hour="4,16"),  # 10:15 and 22:15 IST
         },
     },
 )
