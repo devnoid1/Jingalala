@@ -1,5 +1,6 @@
 """Recognise the ATS behind a posting URL and find its application-form URL."""
 
+import ipaddress
 import re
 from urllib.parse import parse_qs, urlparse
 
@@ -114,12 +115,39 @@ def employer_hint(url: str) -> str:
     return slug.title() if slug and slug not in ("embed", "job", "jobs", "apply") else ""
 
 
+def external_site(url: str) -> bool:
+    """A public HTTPS employer URL. The worker also checks and pins the resolved IP before every request."""
+    try:
+        p = urlparse(url)
+        host = (p.hostname or "").lower().rstrip(".")
+        if (p.scheme != "https" or p.port not in (None, 443) or p.username is not None or p.password is not None
+                or not re.fullmatch(r"[a-z0-9.-]+", host) or "." not in host or chr(92) in url
+                or any(ord(c) < 33 for c in url)):
+            return False
+        if any(_host_is(host, part) for part in ("localhost", "local", "internal", "linkedin.com", "x.com",
+                                                 "twitter.com", "google.com", "facebook.com")):
+            return False
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return not host.split(".")[-1].isdigit()
+        return False
+    except ValueError:
+        return False
+
+
+def application_portal(url: str, requested: bool) -> str | None:
+    return detect(url) or ("employer" if requested and external_site(url) else None)
+
+
 def identity(url: str) -> tuple[str, str]:
     """Compare board postings across tracking parameters, form links and Greenhouse host aliases."""
     parsed = urlparse(url or "")
     host = (parsed.hostname or "").lower()
     portal = detect(url or "")
     path = parsed.path.rstrip("/")
+    if portal is None:
+        return host, parsed.path + ("?" + parsed.query if parsed.query else "")
     if portal == "greenhouse":
         if host == "boards.greenhouse.io":
             host = "job-boards.greenhouse.io"

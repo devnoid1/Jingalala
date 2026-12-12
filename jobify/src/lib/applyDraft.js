@@ -20,7 +20,7 @@ export function supportedPortal(url) {
   return Object.keys(HOSTS).find((p) => HOSTS[p].includes(host)) || null;
 }
 
-export const PORTAL_NAME = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday" };
+export const PORTAL_NAME = { employer: "Employer website", greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday" };
 
 const ONE_TAP_SUFFIXES = { workday: [".myworkdayjobs.com", ".myworkdaysite.com"] };
 
@@ -107,7 +107,7 @@ export function choices(field) {
 export function linkVerdict(check) {
   if (!check) return null;
   const who = check.company || "this employer";
-  if (check.supported && check.draftId) {
+  if ((check.supported || check.canTryEmployerForm) && check.draftId) {
     return { kind: "open", message: `You already have an application for ${who}: ${STATUS[check.draftStatus]?.label || check.draftStatus}.` };
   }
   if (check.supported && check.flow === "one_tap") {
@@ -115,6 +115,9 @@ export function linkVerdict(check) {
   }
   if (check.supported) {
     return { kind: "review", message: `${who} uses ${check.portalName}. Jingalala fills the form from your profile and emails you if an answer is missing.` };
+  }
+  if (check.canTryEmployerForm) {
+    return { kind: "review", message: "Jingalala will look for the application on the original employer posting and email you if a required answer is missing." };
   }
   if (check.portal === "linkedin") {
     return { kind: "linkedin", message: "LinkedIn applications happen on LinkedIn, so apply there yourself. If the posting links to the employer’s own careers page, paste that link instead." };

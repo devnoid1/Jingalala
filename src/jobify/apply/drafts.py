@@ -43,7 +43,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import HTTPException
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session, object_session
 
 from src.api.contract import iso_utc, scoped
@@ -151,6 +151,15 @@ def get(db: Session, user: User, draft_id: int) -> dict:
     return to_ui(d, _job(db, d))
 
 
+def posting_statuses(db: Session, user: User, job_ids: list[int]) -> list[dict]:
+    latest = scoped(db.query(func.max(ApplyDraft.id)), ApplyDraft, user).filter(
+        ApplyDraft.job_id.in_(job_ids)
+    ).group_by(ApplyDraft.job_id).scalar_subquery()
+    rows = scoped(db.query(ApplyDraft.id, ApplyDraft.job_id, ApplyDraft.status, ApplyDraft.updated_at), ApplyDraft, user)
+    return [{"id": row.id, "jobId": row.job_id, "status": row.status, "updatedAt": iso_utc(row.updated_at)}
+            for row in rows.filter(ApplyDraft.id.in_(latest))]
+
+
 def list_for(db: Session, user: User, job_id: int | None = None) -> list[dict]:
     q = scoped(db.query(ApplyDraft), ApplyDraft, user)
     if job_id is not None:
@@ -223,10 +232,10 @@ def create(db: Session, user: User, job_id: int | None = None, url: str | None =
     if not settings.apply_browser_enabled:
         raise _err(503, "APPLY_UNAVAILABLE", "Applying from Jingalala isn't switched on yet.")
     job, url, company, title = _target(db, job_id, url)
-    portal = portals.detect(url)
+    portal = portals.application_portal(url, apply)
     if apply and portal in portals.ONE_TAP:
         return start_workday(db, user, job_id, True, None if job_id else url, requested=True)
-    if portal not in portals.SUBMITTABLE:
+    if portal not in (*portals.SUBMITTABLE, "employer"):
         raise _err(422, "UNSUPPORTED_PORTAL", "This employer's form isn't supported yet. Apply on their site.")
     service.lock_user(db, user)
     if not service.has_consent(db, user, "auto_apply"):

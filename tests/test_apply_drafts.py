@@ -595,3 +595,41 @@ def test_waiting_application_can_attach_profile_resume_and_respects_revocation(w
     assert result["status"] == "failed" and result["resumeSha256"]
     ws.db.refresh(user)
     assert user.credits_balance == 50 and len(ws.queued) == 1
+
+
+def test_employer_application_row_tracks_only_the_signed_in_students_job(ws, monkeypatch):
+    from src.jobify.apply import notify
+    from src.jobify.apply.forms import employer
+    from src.jobify.apply.forms.submit import Outcome
+
+    headers, _ = _user(ws)
+    other, _ = _user(ws, name="other")
+    job = _job(ws, "https://jobs.example.org/openings?position=42")
+    response = ws.client.post("/api/apply/drafts", headers=headers, json={"jobId": job.id, "apply": True})
+    assert response.status_code == 200, response.text
+    draft = response.json()
+    assert draft["portal"] == "employer" and draft["status"] == "reading"
+    path = f"/api/apply/posting-status?jobId={job.id}"
+    assert ws.client.get(path).status_code == 401
+    assert ws.client.get(path, headers=other).json() == {"items": []}
+    report = _report()
+    report.fields = report.fields[:2]
+    monkeypatch.setattr(employer, "preview", lambda url, candidate: report)
+    monkeypatch.setattr(notify, "_send", lambda *_: True)
+    sent = []
+
+    def send(url, answers, fingerprint, authorize):
+        authorize()
+        sent.append((url, fingerprint))
+        return Outcome("submitted", receipt={"text": "Application received"}, clicked=True)
+
+    monkeypatch.setattr(employer, "send", send)
+    assert runs.prepare(ws.db, draft["id"]) == "submitting"
+    assert runs.submit(ws.db, draft["id"]) == "submitted"
+    assert runs.submit(ws.db, draft["id"]) == "skipped"
+    assert sent == [(job.url, report.signature)]
+    checked = ws.client.post("/api/apply/links/check", headers=headers, json={"url": job.url}).json()
+    assert checked["draftId"] == draft["id"] and checked["canTryEmployerForm"]
+    [row] = ws.client.get(path, headers=headers).json()["items"]
+    assert set(row) == {"id", "jobId", "status", "updatedAt"}
+    assert row["id"] == draft["id"] and row["status"] == "submitted"

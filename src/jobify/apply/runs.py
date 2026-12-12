@@ -37,6 +37,14 @@ def _engines():
     return dry_run, submit, default_matcher
 
 
+def _form_sender(portal):
+    if portal == "employer":
+        from .forms import employer
+
+        return employer
+    return _engines()[1]
+
+
 def _workday_engine():
     from .forms import workday_apply
 
@@ -88,8 +96,13 @@ def prepare(db: Session, draft_id: int) -> str:
         drafts.snapshot_resume(db, user, snapshot)
         resume = _attachment(snapshot, folder)
         cand = candidate_mod.build(db, user, resume)
-        dry_run, _, default_matcher = _engines()
-        report = dry_run.run(d.url, cand, matcher=None if d.requested_at else default_matcher(cand.answers))
+        if d.portal == "employer":
+            from .forms import employer
+
+            report = employer.preview(d.url, cand)
+        else:
+            dry_run, _, default_matcher = _engines()
+            report = dry_run.run(d.url, cand, matcher=None if d.requested_at else default_matcher(cand.answers))
         if drafts.store_read(db, d, report, snapshot) and d.requested_at and d.status in ("failed", "awaiting_answers"):
             notify.result(db, d, user)
     except Exception as exc:                                    # the draft carries the error
@@ -147,7 +160,7 @@ def submit(db: Session, draft_id: int) -> str:
             status, detail, receipt, questions, final_page = _send_workday(db, d, user, resume, authorize)
             drafts.finish(db, d, status, detail, receipt, questions=questions, final_page=final_page)
         else:
-            _, submit_mod, _ = _engines()
+            submit_mod = _form_sender(d.portal)
             out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize)
             status = out.status
             if status == "failed" and out.clicked:              # pressed, then broke: it may have arrived

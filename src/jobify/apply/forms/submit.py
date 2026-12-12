@@ -108,7 +108,7 @@ def _await_receipt(page, before_url: str, wait_ms: int, prior_text: str = "") ->
 
 
 def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms: int = 30000,
-         browser=None, receipt_wait_ms: int = 20000, authorize=None) -> Outcome:
+         browser=None, receipt_wait_ms: int = 20000, authorize=None, bind_signature=None) -> Outcome:
     """Submit ``approved`` (the draft's field list with values) to the form at ``url``, at most once."""
     portal = portals.detect(url)
     own = None
@@ -132,7 +132,10 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         root = portals.FORM_ROOT.get(portal or "", "form")
         fields: list[FormField] = parse(page.evaluate(READ_SCRIPT, root))
         listbox_options(page, fields)
-        if not fields or signature(fields) != approved_signature or len(fields) != len(approved):
+        current_signature = signature(fields)
+        if bind_signature is not None:
+            current_signature = bind_signature(current_signature)
+        if not fields or current_signature != approved_signature or len(fields) != len(approved):
             return Outcome("changed", "The employer's form changed since you approved it.")
         gate["blocking"] = True
         problem = _fill_approved(page, fields, approved)
