@@ -11,7 +11,7 @@ const COST = CREDIT_COSTS.find((c) => c.id === "auto_apply")?.credits;
 /* Selecting Apply starts this job with the saved profile. Missing answers arrive by email. */
 export default function ApplyDraftButton({ job }) {
   const oneTap = oneTapPortal(job.url);
-  const portal = supportedPortal(job.url) || oneTap;
+  const portal = supportedPortal(job.url) || oneTap || (job.url ? "employer" : null);
   const navigate = useNavigate();
   const [existing, setExisting] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +47,7 @@ export default function ApplyDraftButton({ job }) {
     <div className="rounded-xl border border-line p-4">
       <p className="text-small font-medium">Apply with Jingalala</p>
       <p className="mt-1 text-small text-muted">
-        We’ll apply to {job.company} on {PORTAL_NAME[portal]} using your profile and résumé.
+        We’ll apply to {job.company} on {portal === "employer" ? "the employer’s website" : PORTAL_NAME[portal]} using your profile and résumé.
         {oneTap && " We’ll create or sign in to your employer account."} We’ll email you if we need an answer and when the application finishes.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -93,6 +93,11 @@ def create_draft(payload: DraftCreate, user: User = CURRENT_USER, db: Session = 
     return drafts.create(db, user, payload.jobId, payload.url, apply=payload.apply)
 
 
+@router.get("/posting-status")
+def posting_status(jobId: list[int] = Query(min_length=1, max_length=100), user: User = CURRENT_USER, db: Session = DB_SESSION):
+    return {"items": drafts.posting_statuses(db, user, jobId)}
+
+
 @router.get("/drafts")
 def list_drafts(jobId: int | None = Query(None, ge=1), user: User = CURRENT_USER, db: Session = DB_SESSION):
     return {"items": drafts.list_for(db, user, jobId)}

@@ -11,6 +11,7 @@ import { Avatar, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, Se
 import { cn } from "../../lib/utils.js";
 import { fmtNumber } from "../../lib/format.js";
 import { useMediaQuery, useWindow } from "../../hooks/useWindow.js";
+import { PostingApply, usePostingApply } from "../PostingApply.jsx";
 import JobModal from "../JobModal.jsx";
 import { env } from "../../config/env.js";
 import { knownLabel } from "../../lib/networkKnown.js";
@@ -21,7 +22,7 @@ import { JOB_SECTORS, normalizeJobSector } from "../../data/jobSectors.js";
 import { useSearchParams } from "react-router-dom";
 
 const ROW = 60;   // px: table rows are fixed-height so only the visible ones need to exist (hooks/useWindow.js)
-const CARD = 124; // px: a mobile card plus its gap
+const CARD = 166; // px: a mobile card plus its gap
 const MAX_OUTREACH_JOBS = 10;
 const EMPTY = { workModes: [], types: [], countries: [], skills: [], minSalaryUsd: 0, maxYears: null, matchOnly: false };
 const modeTone = { Remote: "success", Hybrid: "neutral", Onsite: "neutral" };
@@ -171,6 +172,8 @@ export default function JobsPage() {
       .finally(() => { if (generation.current === mine) setLoadingMore(false); });
   }, [hasMore, loadingMore, pages.length, query, toast]);
   const win = useWindow({ count: rows.length, itemSize: desktop ? ROW : CARD });
+  const applyFlow = usePostingApply({ enabled: env.autoApply && live, demo: mode === "demo", toast, owner: account?.id, visible: rows.slice(win.start, win.end).map((j) => j.id) });
+  const applyAction = (j) => <PostingApply job={j} flow={applyFlow} applied={user.applied.includes(j.id)} openJob={open} />;
   // People you know at each employer (Network). Counts for the rows on screen only; separate from the match %.
   const knownCount = useKnownCounts(rows.slice(win.start, win.end).map((j) => j.id), env.networkImportPreview && live && mode !== "demo");
   const companyLine = (j) => (knownLabel(knownCount(j.id)) ? `${j.company} · ${knownLabel(knownCount(j.id))}` : j.company);
@@ -304,25 +307,25 @@ export default function JobsPage() {
       {desktop && <div className="overflow-x-auto">
         <table className="w-full table-fixed text-small min-w-[960px]">
           <caption className="sr-only">Jobs, best matches first by default. Select a row to open the job.</caption>
-          <colgroup>{selecting && <col className="w-12" />}<col className={selecting ? "w-[21%]" : "w-[26%]"} /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[6%]" /></colgroup>
+          <colgroup>{selecting && <col className="w-12" />}<col className={selecting ? "w-[19%]" : "w-[24%]"} /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[14%]" /><col className="w-[12%]" /><col className="w-[9%]" /><col className="w-[12%]" /></colgroup>
           <thead>
             <tr className="text-left text-caption text-muted border-b border-line bg-cream">
               {selecting && <th scope="col"><span className="sr-only">Select job</span></th>}
-              {["Role", "Location", "Experience", "Skills", "Match", "Work mode", ""].map((h, i) => <th key={i} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right whitespace-nowrap">{h || <span className="sr-only">Open</span>}</th>)}
+              {["Role", "Location", "Experience", "Skills", "Match", "Work mode", "Apply"].map((h, i) => <th key={i} scope="col" className="font-medium px-4 py-3 first:pl-6 last:pr-6 last:text-right whitespace-nowrap">{h || <span className="sr-only">Open</span>}</th>)}
             </tr>
           </thead>
           <tbody>
             {loading && Array.from({ length: 8 }, (_, i) => <tr key={i}><td colSpan={columnCount} className="px-6 py-3"><Skeleton className="h-8" /></td></tr>)}
             {win.padTop > 0 && <tr aria-hidden="true" style={{ height: win.padTop }}><td colSpan={columnCount} className="p-0" /></tr>}
             {rows.slice(win.start, win.end).map((j) => (
-              <tr key={j.id} style={{ height: ROW }} className="border-b border-line-soft hover:bg-cream cursor-pointer"
+              <tr key={j.id} style={{ height: ROW }} className={cn("posting-row border-b border-line-soft hover:bg-cream cursor-pointer", applyFlow.launches[j.id] && "posting-launch")}
                 onClick={() => open(j)} onMouseEnter={() => warm(j.id)} onFocus={() => warm(j.id)}>
                 {selecting && <td>{jobCheckbox(j)}</td>}
                 <td className={cn("px-4", !selecting && "pl-6")}>
                   <div className="h-[59px] overflow-hidden flex flex-col justify-center">
                     <div className="flex items-center gap-3">
                       <Avatar label={j.company[0]} seed={j.company} square size={32} src={j.logo} />
-                      <div className="min-w-0"><div className="font-medium truncate">{j.title}</div><div className="text-caption text-muted truncate">{companyLine(j)}</div></div>
+                      <div className="min-w-0"><button type="button" onClick={(e) => { e.stopPropagation(); open(j); }} className="block max-w-full truncate text-left font-medium hover:underline">{j.title}</button><div className="text-caption text-muted truncate">{companyLine(j)}</div></div>
                     </div>
                   </div>
                 </td>
@@ -331,7 +334,7 @@ export default function JobsPage() {
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div className="flex gap-1.5 flex-nowrap overflow-hidden">{j.skills.slice(0, 2).map((s) => <Badge key={s} className="border border-line bg-white">{s}</Badge>)}{j.skills.length > 2 && <Badge className="border border-line bg-white">+{j.skills.length - 2}</Badge>}</div></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><MatchBar value={j.match} none={noMatch} /></div></td>
                 <td className="px-4"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><Badge tone={modeTone[j.workMode]}>{j.workMode}</Badge></div></div></td>
-                <td className="px-4 pr-6 text-right"><div className="h-[59px] overflow-hidden flex flex-col justify-center"><div><button type="button" className="font-medium hover:underline" onClick={(e) => { e.stopPropagation(); open(j); }} aria-label={`View ${j.title} at ${j.company}`}>View</button></div></div></td>
+                <td className="pl-1 pr-4 text-right">{applyAction(j)}</td>
               </tr>
             ))}
             {win.padBottom > 0 && <tr aria-hidden="true" style={{ height: win.padBottom }}><td colSpan={columnCount} className="p-0" /></tr>}
@@ -343,9 +346,10 @@ export default function JobsPage() {
       {!desktop && <ul className="px-4" style={{ paddingTop: 16 + win.padTop, paddingBottom: 16 + win.padBottom }}>
         {loading && Array.from({ length: 5 }, (_, i) => <li key={i} className="mb-3"><Skeleton className="h-28" /></li>)}
         {rows.slice(win.start, win.end).map((j) => (
-          <li key={j.id} style={{ height: CARD }} className={selecting ? "flex items-start" : undefined}>
+          <li key={j.id} style={{ height: CARD }} className={cn("flex items-start", selecting && "gap-1")}>
             {selecting && jobCheckbox(j)}
-            <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="w-full min-w-0 h-[112px] overflow-hidden text-left rounded-xl border border-line p-4 hover:bg-cream">
+            <div className={cn("posting-card min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-white", applyFlow.launches[j.id] && "posting-launch")}>
+            <button type="button" onClick={() => open(j)} onFocus={() => warm(j.id)} className="block w-full px-4 pt-4 pb-2 text-left hover:bg-cream">
               <div className="flex items-start gap-3">
                 <Avatar label={j.company[0]} seed={j.company} square size={36} src={j.logo} />
                 <div className="min-w-0 flex-1"><div className="font-medium text-ui truncate">{j.title}</div><div className="text-small text-muted truncate">{companyLine(j)}</div></div>
@@ -356,6 +360,8 @@ export default function JobsPage() {
                 <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="w-3 h-3 shrink-0" /><span className="truncate">{j.location}</span></span><span className="shrink-0 whitespace-nowrap">{j.experience}</span><span className="shrink-0 whitespace-nowrap">{j.salary}</span><Badge tone={modeTone[j.workMode]} className="shrink-0">{j.workMode}</Badge>
               </div>
             </button>
+            <div className="flex items-center justify-end px-3 pb-2">{applyAction(j)}</div>
+            </div>
           </li>
         ))}
       </ul>}

@@ -47,14 +47,16 @@ def check(db: Session, user: User, raw: str) -> dict:
         "company": (job.company if job else None) or portals.employer_hint(url) or None,
         "title": job.title if job else None, "draftId": None, "draftStatus": None,
     }
-    if portal in portals.SUBMITTABLE or portal in portals.ONE_TAP:
-        out.update(supported=True, flow="review" if portal in portals.SUBMITTABLE else "one_tap",
-                   portalName=portals.NAMES[portal])
+    out["canTryEmployerForm"] = portal is None and portals.external_site(url)
+    if portal or out["canTryEmployerForm"]:
         mine = scoped(db.query(ApplyDraft), ApplyDraft, user)
         d = next((draft for draft in mine.filter(ApplyDraft.status != "failed").order_by(ApplyDraft.id.desc())
                   if (job and draft.job_id == job.id) or portals.identity(draft.url) == portals.identity(url)), None)
         if d is not None:
             out.update(draftId=d.id, draftStatus=d.status)
+    if portal in portals.SUBMITTABLE or portal in portals.ONE_TAP:
+        out.update(supported=True, flow="review" if portal in portals.SUBMITTABLE else "one_tap",
+                   portalName=portals.NAMES[portal])
         return out
     key = portals.unsupported_portal(url)
     out.update(portal=key, portalName=portals.KNOWN_UNSUPPORTED[key][0] if key else None)

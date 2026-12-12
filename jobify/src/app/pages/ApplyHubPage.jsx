@@ -136,7 +136,7 @@ export default function ApplyHubPage() {
               value={url} onChange={(e) => { setUrl(e.target.value); setCheck(null); }} className="flex-1 min-w-[220px]" maxLength={2000} />
             <Button type="submit" disabled={busy || !url.trim()}><Link2 className="w-4 h-4" />{busy && !check ? "Checking…" : "Check link"}</Button>
           </div>
-          <p className="text-caption text-muted">Jingalala fills Greenhouse, Lever, Ashby and Workday forms. Checking a link is free and sends nothing.</p>
+          <p className="text-caption text-muted">Paste the original posting from an employer or job board. Checking a link is free and sends nothing.</p>
           {problem && (
             <p role="alert" className="text-small text-danger-deep">
               {problem.message}{problem.code === "CONSENT_REQUIRED" && <> <Link className="underline" to="/app/apply-settings">Open Apply settings</Link></>}

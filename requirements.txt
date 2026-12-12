@@ -13,6 +13,7 @@ python-multipart==0.0.34
 
 # HTTP & parsing
 httpx==0.29.0
+urllib3==2.8.0  # Pinned public-IP TLS connections for native employer application forms
 aiohttp==3.14.5
 beautifulsoup4==4.15.0
 lxml==6.2.0

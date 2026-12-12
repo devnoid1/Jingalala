@@ -121,7 +121,7 @@ def _same(kind: str, wanted: str, got: str) -> bool:
 
 
 def _fill_all(page, fields: list[FormField], candidate: Candidate,
-              matcher: AnswerMatcher | None) -> list[FieldResult]:
+              matcher: AnswerMatcher | None, *, inspect_only: bool = False) -> list[FieldResult]:
     out = []
     for f in fields:
         fill = choose(f, candidate, matcher)
@@ -132,6 +132,8 @@ def _fill_all(page, fields: list[FormField], candidate: Candidate,
             res.status = "ask" if f.required else "skipped"
         elif f.kind == "unknown":
             res.status, res.reason = "unsupported", "control type not handled yet"
+        elif inspect_only:
+            res.status, res.value = "filled", fill.value
         else:
             try:
                 got = _fill_one(page, f, fill.value)
@@ -154,11 +156,12 @@ def _start_browser():
 
 def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         timeout_ms: int = 30000, browser=None, matcher: AnswerMatcher | None = None,
-        portal: str | None = None) -> Report:
+        portal: str | None = None, inspect_only: bool = False) -> Report:
     """Dry-run one posting. ``browser`` lets a batch reuse one Chromium; otherwise one is started.
 
     ``matcher`` reuses saved answers for reworded questions; without one, only exact wording counts.
     ``portal`` overrides URL detection (tests serve portal-shaped pages from localhost).
+    ``inspect_only`` maps the answers locally without putting them into page controls.
     """
     portal = portal or portals.detect(url)
     report = Report(url=url, portal=portal, ok=False)
@@ -181,6 +184,9 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         page.goto(url if portal == "workday" else portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
         with contextlib.suppress(Exception):          # busy pages never go idle
             page.wait_for_load_state("networkidle", timeout=10000)
+        if portals.detect(url) in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
+            report.error = "The employer redirected to a different posting."
+            return report
         if portal == "workday":
             stage = workday.open_form(page)
             if stage != "wizard":
@@ -194,7 +200,7 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         report.signature = signature(fields)
         filling["on"] = True
         page.evaluate(LOCK_SCRIPT)
-        report.fields = _fill_all(page, fields, candidate, matcher)
+        report.fields = _fill_all(page, fields, candidate, matcher, inspect_only=inspect_only)
         page.evaluate(LOCK_SCRIPT)                    # buttons a fill revealed are locked too
         if screenshot:
             page.screenshot(path=screenshot, full_page=True)
