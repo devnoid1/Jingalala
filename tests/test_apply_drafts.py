@@ -43,6 +43,10 @@ RESUME = {
 
 @pytest.fixture
 def ws(supabase_auth, monkeypatch):
+    from src.services import catalog_fetch
+
+    # Test users must not trigger a catalog refresh or contact Redis at sign-up.
+    monkeypatch.setattr(catalog_fetch, "claim", lambda *args, **kwargs: False)
     load_all_models()
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
@@ -633,7 +637,7 @@ def test_employer_application_row_tracks_only_the_signed_in_students_job(ws, mon
     checked = ws.client.post("/api/apply/links/check", headers=headers, json={"url": job.url}).json()
     assert checked["draftId"] == draft["id"] and checked["canTryEmployerForm"]
     [row] = ws.client.get(path, headers=headers).json()["items"]
-    assert set(row) == {"id", "jobId", "status", "updatedAt"}
+    assert set(row) == {"id", "jobId", "status", "updatedAt", "noticePending"}
     assert row["id"] == draft["id"] and row["status"] == "submitted"
 
 
@@ -659,3 +663,26 @@ def test_jobs_row_recovers_stale_work_and_refunds_once(ws, monkeypatch, phase, e
     drafts.finish(ws.db, d, "submitted", receipt={"text": "Application received"})
     assert d.status == expected and d.credits_charged == 0 and user.credits_balance == 50
     assert ws.db.query(Application).count() == 0
+
+
+def test_jazzhr_reads_identified_form_and_rejects_unsafe_destinations(browser):
+    from src.jobify.apply.forms import portals
+    from src.jobify.apply.forms.reader import READ_SCRIPT, parse
+
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.fulfill(status=200, content_type="text/html", body="""<html>
+            <form method="post" action="/apply/abc">
+            <label for="resumator-firstname-value">First name*</label><input id="resumator-firstname-value">
+            <label for="resumator-email-value">Email Address*</label><input type="email" id="resumator-email-value">
+            <button type="submit">Submit Application</button></form></html>"""))
+        page.goto("https://northwind.applytojob.com/apply/abc")
+        assert not portals.form_problem(page, "jazzhr")
+        fields = parse(page.evaluate(READ_SCRIPT, portals.FORM_ROOT["jazzhr"]))
+        assert [(field.label, field.required) for field in fields] == [("First name", True), ("Email Address", True)]
+        page.evaluate("document.forms[0].action = 'https://other.example.org/collect'")
+        assert portals.form_problem(page, "jazzhr")
+        page.evaluate("document.forms[0].action = '/apply/abc'; document.forms[0].className = 'captcha'")
+        assert portals.form_problem(page, "jazzhr") == portals.VERIFY
+    finally:
+        page.close()

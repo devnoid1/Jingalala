@@ -17,6 +17,7 @@ from pathlib import Path
 
 from celery import Celery
 from celery.schedules import crontab
+from kombu import Queue
 from celery.signals import setup_logging
 from celery.utils.log import get_task_logger
 
@@ -115,6 +116,7 @@ app.conf.update(
 
     # Resume runs can have their own queue + worker (RESUME_QUEUE, infra/gcp/ecosystem.config.js) so a burst of
     # them can't starve Gmail sync or the catalog refresh. The default is the shared queue.
+    task_queues=(Queue("celery"), Queue("apply", exchange="apply", routing_key="apply")),
     task_routes={"src.tasks.run_resume_task": {"queue": settings.resume_queue}},
 
     # Result TTL
@@ -127,6 +129,9 @@ app.conf.update(
     # Beat schedule. Never schedule anything that sends email or applies (CLAUDE.md §1);
     # tests/test_catalog_refresh.py enforces this.
     beat_schedule={
+        "jobify-relay-apply-handoffs": {
+            "task": "src.tasks.recover_apply_handoffs", "schedule": 120.0, "options": {"expires": 110},
+        },
         "jobify-catalog-refresh-twice-daily": {
             "task": "src.tasks.refresh_job_catalog",
             "schedule": crontab(minute=str(settings.catalog_refresh_minute),

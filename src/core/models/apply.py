@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, Column, DateTime, ForeignKey, Integer, LargeBinary, SmallInteger, String, Text, UniqueConstraint,
+    Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, SmallInteger, String, Text, UniqueConstraint,
 )
 
 from sqlalchemy.orm import deferred
@@ -88,6 +88,7 @@ class ApplyDraft(Base):
     """
 
     __tablename__ = "apply_drafts"
+    __table_args__ = (Index("ix_apply_drafts_handoff", "status", "updated_at"),)
 
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -101,6 +102,8 @@ class ApplyDraft(Base):
     resume_kind = Column(String(16))
     requested_at = Column(DateTime)  # Student selected Apply for this posting. NULL preserves preview-only drafts.
     attempted_at = Column(DateTime)
+    reader_claims = Column(Integer, nullable=False, default=0, server_default="0")
+    notice_pending = Column(Boolean, nullable=False, default=False, server_default="0")
     resume_choice = Column(String(16))      # None/"tailored": the resume made for this job when there is one; "profile": the original
     status = Column(String(16), nullable=False, default="reading")
     fields = Column(Text, nullable=False, default="[]")

@@ -154,6 +154,12 @@ def _start_browser():
     return own, own.chromium.launch(executable_path=os.environ.get("JG_CHROMIUM") or None)
 
 
+def _http_error(status, url, landed):
+    if status in (404, 410) and portals.same_hosted_posting(url, landed):
+        return portals.CLOSED
+    return "The employer blocked the form or is temporarily unavailable. Open the original posting."
+
+
 def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         timeout_ms: int = 30000, browser=None, matcher: AnswerMatcher | None = None,
         portal: str | None = None, inspect_only: bool = False) -> Report:
@@ -181,7 +187,10 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
     try:
         context.route("**/*", guard)
         page = context.new_page()
-        page.goto(url if portal == "workday" else portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+        response = page.goto(url if portal == "workday" else portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+        if response and response.status >= 400:
+            report.error = _http_error(response.status, url, page.url)
+            return report
         with contextlib.suppress(Exception):          # busy pages never go idle
             page.wait_for_load_state("networkidle", timeout=10000)
         if portals.detect(url) in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
@@ -192,10 +201,13 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
             if stage != "wizard":
                 report.error = workday.STOP_REASON.get(stage, workday.STOP_REASON["unknown"])
                 return report
+        if problem := portals.form_problem(page, portal):
+            report.error = problem
+            return report
         fields = parse(page.evaluate(READ_SCRIPT, portals.FORM_ROOT.get(portal or "", "form")))
         listbox_options(page, fields)
         if not fields or not any(f.label and f.kind != "file" for f in fields):
-            report.error = "no form fields found on the page"
+            report.error = "No application form was found. Check that the posting is still open on the employer’s website."
             return report
         report.signature = signature(fields)
         filling["on"] = True

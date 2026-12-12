@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ExternalLink, FileText, Send } from "lucide-react";
 import { applyService } from "../../services/applyService.js";
@@ -206,27 +206,41 @@ export default function ApplyDraftPage() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const current = ++request.current;
     try {
       const d = await applyService.draft(draftId);
+      if (current !== request.current) return null;
       setDraft(d);
       setLoadError("");
       return d;
     } catch (e) {
+      if (current !== request.current) return null;
       setLoadError(e?.status === 404 ? "This application draft doesn’t exist." : "Couldn’t load the application. Try again.");
       return null;
     }
   }, [draftId]);
 
-  useEffect(() => { setDraft(null); setEdits({}); load(); }, [load]);
+  useEffect(() => {
+    setDraft(null);
+    setEdits({});
+    load();
+    return () => { request.current += 1; };
+  }, [load]);
   const polling = draft && BUSY.includes(draft.status);
   useEffect(() => {
     if (!polling) return undefined;
-    const t = setInterval(async () => {
+    let stopped = false;
+    let timer;
+    async function poll() {
       const d = await load();
+      if (stopped) return;
       if (d && !BUSY.includes(d.status)) refreshSubscription?.();
-    }, POLL_MS);
-    return () => clearInterval(t);
+      else timer = setTimeout(poll, POLL_MS);
+    }
+    timer = setTimeout(poll, POLL_MS);
+    return () => { stopped = true; clearTimeout(timer); };
   }, [polling, load, refreshSubscription]);
 
   const fields = useMemo(() => (draft ? reviewOrder(draft.fields) : []), [draft]);
@@ -304,9 +318,9 @@ export default function ApplyDraftPage() {
         )}
         {["submitting", "sending"].includes(draft.status) && (
           <Notice tone="info" className="rounded-xl text-left">
-            {draft.portal === "workday"
-              ? `Your application to ${company} is being submitted: signing in to Workday, filling every page and submitting. This can take a few minutes, and we’ll email you when it’s done. This page updates by itself.`
-              : `Sending your application to ${company}. This page updates by itself.`}
+            {draft.status === "submitting"
+              ? `Your application to ${company} is queued. Your credits are reserved. You can leave this page.`
+              : `Sending your application to ${company}. This page updates automatically.`}
           </Notice>
         )}
 
@@ -332,15 +346,18 @@ export default function ApplyDraftPage() {
 
         {editable && (
           <div className="space-y-3 rounded-xl border border-line bg-white p-4">
-            <p>Apply with your saved details. We’ll email you if a required answer is missing.</p>
+            <p>Apply with your saved details. Any missing questions will appear here.</p>
             <Button disabled={busy} onClick={start}>Apply for me · {draft.cost} credits</Button>
             <Button variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Delete draft</Button>
           </div>
         )}
 
         {["failed", "unverified", "submitted"].includes(draft.status) && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => navigate("/app/jobs")}>Back to jobs</Button>
+            {draft.status === "failed" && draft.portal === "employer" && (
+              <Link className="inline-flex min-h-11 items-center text-small underline" to="/app/apply">Try a direct employer link</Link>
+            )}
             {draft.status === "failed" && <Button variant="ghost" onClick={() => setDeleting(true)}>Delete draft</Button>}
           </div>
         )}

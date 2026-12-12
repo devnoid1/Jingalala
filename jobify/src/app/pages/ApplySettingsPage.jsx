@@ -144,7 +144,7 @@ function ApplySettingsForm() {
     <div className="min-h-full">
       <PageHeader icon={SlidersHorizontal} title="Apply settings" />
       <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 md:p-6">
-        <p className="text-small text-muted">Set up the information you use on application forms. Automatic submissions are still in development.</p>
+        <p className="text-small text-muted">Your résumé supplies your contact details. Add missing information here and choose what Jingalala can do when you select Apply.</p>
         {loadError ? (
           <section className={section}>
             <p role="alert" className="mb-3 text-small text-danger-deep">Couldn’t load your apply settings.</p>

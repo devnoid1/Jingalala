@@ -137,6 +137,27 @@ Operate with `pm2 status`, `pm2 logs jobify-api`, `pm2 monit`; logs also land in
 (rotated by `pm2-logrotate`, 14 kept). Health: `https://app.your-domain.com/readyz`.
 The API refuses to start in production if a required setting is missing and prints which one.
 
+### Rocket Apply
+
+Set `APPLY_BROWSER_ENABLED=true` on the API and the worker. Deploy the database migration
+and workers before rebuilding the web app with `VITE_AUTO_APPLY=true`. The worker needs the
+pinned Playwright package, Chromium and its Ubuntu runtime libraries. On a new Ubuntu worker,
+run `sudo /opt/jobify/.venv/bin/python -m playwright install-deps chromium` after installing
+Playwright. The deployment script installs and starts Chromium as the application user.
+
+The main worker consumes `celery,apply`. Each application message contains only a draft ID
+and the version of its committed state. The reader takes a lease, then hands a complete form
+to the sender or waits for missing answers. One beat instance relays pending messages every
+two minutes once they are three minutes old. A crashed reader gets one more attempt.
+The relay never retries an in-progress submission.
+After ten minutes without progress a send is marked unverified and the reservation released.
+Check the employer receipt before following up on an uncertain delivery.
+
+Configure the inbox domain and SMTP on the worker for immediate candidate notifications.
+If only the API has SMTP, opening Jobs, Apply or the draft requests the outstanding notification
+for the signed-in owner. Delivery is best effort. The application record remains authoritative.
+Workday also requires the inbound mailbox and the same portal encryption key on both services.
+
 ### CI/CD
 
 | Workflow | When | What |

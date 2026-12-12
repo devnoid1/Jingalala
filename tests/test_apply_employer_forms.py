@@ -120,6 +120,7 @@ def test_hosted_adapter_checks_the_actual_posting_before_reading_or_filling():
 
     browser = Mock()
     page = browser.new_context.return_value.new_page.return_value
+    page.goto.return_value.status = 200
     page.url = "https://jobs.ashbyhq.com/example/other-role/application"
     expected = "https://jobs.ashbyhq.com/example/42"
     report = dry_run.run(expected, Candidate(email="student@example.net"), browser=browser, inspect_only=True)
@@ -182,3 +183,20 @@ def test_multipart_application_carries_the_snapshot_and_refuses_external_action(
     assert employer.send(URL, answers, report.signature, lambda: None).status == "submitted"
     assert b"application/pdf" in site.posts[0][2] and b"%PDF-fixture" in site.posts[0][2]
     assert site.posts[0][3].startswith("multipart/form-data;")
+
+
+def test_board_button_resolves_exact_jazzhr_posting_and_rejects_ambiguity(site):
+    target = "https://northwind.applytojob.com/apply/abc123/Backend-Engineer"
+    site.form = f'<button data-apply-url="{target}">Apply now</button>'
+    assert employer._load(site, URL).url == target
+    assert portals.detect(target) == "jazzhr" and portals.employer_hint(target) == "Northwind"
+    assert portals.same_hosted_posting(target, target + "?source=board")
+    assert not portals.same_hosted_posting(target, target.replace("abc123", "xyz789"))
+    assert not portals.detect(target.replace(".com/", ".com.example/"))
+    site.form += '<button data-href="https://jobs.lever.co/other/abc">Apply</button>'
+    assert not employer.preview(URL, Candidate()).ok and not site.posts
+
+
+def test_employer_site_identifies_gone_pages_without_submitting(monkeypatch):
+    monkeypatch.setattr(employer.EmployerSite, "request", lambda *args: (410, {}, b""))
+    assert employer.preview(URL, Candidate()).error == portals.CLOSED

@@ -298,3 +298,13 @@ def test_the_cache_is_off_when_its_ttl_is_zero(monkeypatch):
     monkeypatch.setattr(settings, "jobs_rank_cache_seconds", 0)
     assert rank_cache.get("jobify:rank:anything") is None and rank_cache.catalog_version() == "off"
     rank_cache.put("k", [(1, 2)])                                                # a no-op, not an error
+
+
+def test_ashby_department_and_employment_type_do_not_override_derived_skills():
+    mp = jj.MatchProfile.of(CandidateProfile(skills=json.dumps(["Python", "Django", "Postgres"]),
+                                             target_roles="[]", target_locations="[]", years_of_experience=5))
+    role = job(title="Backend Engineer", skill_keys=json.dumps(["python", "django", "postgresql"]))
+    role.source = "ashby"
+    role.tags = json.dumps(["Engineering", "FullTime"])
+    assert jj.match_breakdown(role, mp)["score"] == jj.match_score(role, mp)
+    assert jj.match_score(role, mp) >= 65

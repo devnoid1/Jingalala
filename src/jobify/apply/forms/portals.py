@@ -8,12 +8,12 @@ GREENHOUSE_HOSTS = ("boards.greenhouse.io", "job-boards.greenhouse.io", "job-boa
 
 
 WORKDAY_SUFFIXES = (".myworkdayjobs.com", ".myworkdaysite.com")
-SUBMITTABLE = ("greenhouse", "lever", "ashby")     # portals with a reviewed draft (read, review, approve, send)
+SUBMITTABLE = ("greenhouse", "lever", "ashby", "jazzhr")     # single-page forms the worker can read and submit
 ONE_TAP = ("workday",)                           # portals sent after one approval per job (drafts.start_workday)
 
 
 def detect(url: str) -> str | None:
-    """'greenhouse' | 'lever' | 'ashby' | 'workday' | None for a public posting URL."""
+    """Return the supported portal for a public posting, or None for other sites."""
     try:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:
@@ -24,9 +24,10 @@ def detect(url: str) -> str | None:
         return "lever"
     if host == "jobs.ashbyhq.com":
         return "ashby"
-    if host.endswith(WORKDAY_SUFFIXES):
-        return "workday"
-    return None
+    if (re.fullmatch(r"[a-z0-9-]+\.applytojob\.com", host)
+            and re.fullmatch(r"/apply/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)?/?", urlparse(url).path)):
+        return "jazzhr"
+    return "workday" if host.endswith(WORKDAY_SUFFIXES) else None
 
 
 def form_url(url: str) -> str:
@@ -47,6 +48,7 @@ FORM_ROOT = {
     "greenhouse": "form#application-form, form#application_form, #application form, form",
     "lever": "form#application-form, form.application-form, form",
     "ashby": "body",
+    "jazzhr": 'form:has(#resumator-email-value)',
     "workday": "[data-automation-id='applyFlowPage'], main, body",
 }
 
@@ -71,7 +73,7 @@ KNOWN_UNSUPPORTED = {
     "linkedin": ("LinkedIn", ("linkedin.com",)),
     "indeed": ("Indeed", ("indeed.com",)),
 }
-NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workday": "Workday"}
+NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "jazzhr": "JazzHR", "workday": "Workday"}
 
 
 def clean_link(url: str) -> str | None:
@@ -109,6 +111,8 @@ def employer_hint(url: str) -> str:
     slug = ""
     if portal in ("greenhouse", "lever", "ashby") and parts:
         slug = parts[0]
+    elif portal == "jazzhr":
+        slug = host.split(".")[0]
     elif portal == "workday":
         slug = parts[1] if host.endswith(".myworkdaysite.com") and len(parts) > 1 and parts[0] == "recruiting" else host.split(".")[0]
     slug = re.sub(r"[^a-z0-9]+", " ", slug.lower()).strip()
@@ -155,6 +159,8 @@ def identity(url: str) -> tuple[str, str]:
     path = parsed.path.rstrip("/")
     if portal is None:
         return host, parsed.path + ("?" + parsed.query if parsed.query else "")
+    if portal == "jazzhr":
+        return host, "/apply/" + path.split("/")[2]
     if portal == "greenhouse":
         if host == "boards.greenhouse.io":
             host = "job-boards.greenhouse.io"
@@ -169,3 +175,25 @@ def identity(url: str) -> tuple[str, str]:
         if marker and "_" in posting.rsplit("/", 1)[-1]:
             return host, f"{site}/job/{posting.rsplit('_', 1)[-1]}"
     return host, path.removesuffix("/apply").removesuffix("/application")
+
+
+CLOSED = "This posting is no longer available. Choose another job."
+VERIFY = "The employer requires a verification step. Finish on the employer’s website."
+
+
+def form_problem(page, portal: str | None) -> str:
+    """JazzHR needs a unique, same-site application form. Never submit a challenge or unrelated form."""
+    if portal != "jazzhr":
+        return ""
+    root = page.locator(FORM_ROOT["jazzhr"])
+    if root.count() != 1 or not root.evaluate("""form => {
+        const target = new URL(form.action, location.href);
+        return form.method.toLowerCase() === 'post' && target.origin === location.origin &&
+            !target.username && !target.password && form.querySelector('#resumator-firstname-value') &&
+            !form.querySelector('[formaction], [formmethod], input[type=password]') &&
+            form.querySelectorAll('button[type=submit],input[type=submit]').length === 1;
+    }"""):
+        return "This employer’s application form could not be verified. Open the original posting."
+    if page.locator('iframe[src*="captcha" i], [class*="captcha" i], [name*="captcha" i], .cf-turnstile').count():
+        return VERIFY
+    return ""

@@ -129,13 +129,18 @@ class PostingRedirectError(ValueError):
 
 
 def _check_destination(url, page):
-    if portals.detect(url) in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
+    portal = portals.detect(url)
+    if portal in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
         raise PostingRedirectError("The employer redirected to a different posting.")
+    if problem := portals.form_problem(page, portal):
+        raise PostingRedirectError(problem)
 
 
 def _open_form(context, url, timeout_ms):
     page = context.new_page()
-    page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+    response = page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+    if response and response.status >= 400:
+        raise PostingRedirectError(portals.CLOSED if response.status in (404, 410) else "The employer could not load the form.")
     with contextlib.suppress(Exception):
         page.wait_for_load_state("networkidle", timeout=10000)
     _check_destination(url, page)

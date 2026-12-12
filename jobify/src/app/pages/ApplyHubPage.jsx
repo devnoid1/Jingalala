@@ -12,7 +12,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateS
 const draftLabel = (draft) => [draft.title, draft.company].filter(Boolean).join(" at ") || `Application ${draft.id}`;
 const revisionKey = (draft) => `${draft.id}:${draft.revision}`;
 
-/* Selecting Apply starts this job with the saved profile. Missing answers arrive by email. */
+/* Selecting Apply starts this job with the saved profile. The application page collects missing answers. */
 export default function ApplyHubPage() {
   const navigate = useNavigate();
   const { refreshSubscription } = useApp();
@@ -133,7 +133,7 @@ export default function ApplyHubPage() {
           <label htmlFor="apply-link" className="block text-small font-medium">Paste a job posting link</label>
           <div className="flex flex-wrap gap-2">
             <Input id="apply-link" type="url" inputMode="url" autoComplete="off" placeholder="https://jobs.lever.co/company/…"
-              value={url} onChange={(e) => { setUrl(e.target.value); setCheck(null); }} className="flex-1 min-w-[220px]" maxLength={2000} />
+              disabled={busy} value={url} onChange={(e) => { setUrl(e.target.value); setCheck(null); }} className="flex-1 min-w-[220px]" maxLength={2000} />
             <Button type="submit" disabled={busy || !url.trim()}><Link2 className="w-4 h-4" />{busy && !check ? "Checking…" : "Check link"}</Button>
           </div>
           <p className="text-caption text-muted">Paste the original posting from an employer or job board. Checking a link is free and sends nothing.</p>
