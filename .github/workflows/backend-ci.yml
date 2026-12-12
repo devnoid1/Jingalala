@@ -127,7 +127,19 @@ jobs:
       - name: Models and migrations agree
         run: alembic check
       - name: Downgrade/upgrade round trip of the latest revision
-        run: alembic downgrade -1 && alembic upgrade head
+        run: |
+          python - <<'PY'
+          from alembic import command
+          from alembic.config import Config
+          from alembic.script import ScriptDirectory
+
+          config = Config("alembic.ini")
+          head = ScriptDirectory.from_config(config).get_revision("head")
+          parents = head.down_revision
+          for parent in parents if isinstance(parents, tuple) else (parents or "base",):
+              command.downgrade(config, parent)
+              command.upgrade(config, "head")
+          PY
 
   security:
     runs-on: ubuntu-latest
