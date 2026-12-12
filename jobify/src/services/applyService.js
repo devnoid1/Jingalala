@@ -20,6 +20,7 @@ export const applyService = {
   // screen and the JobModal button are not mounted in /demo, so these never run there.
   drafts: (jobId, signal) => get("drafts", { query: { jobId }, signal }),
   draft: (id) => get(`drafts/${id}`),
+  applyForJob: (target) => post("drafts", { ...target, apply: true }),
   startDraft: (jobId) => post("drafts", { jobId }),
   saveDraftFields: (id, revision, values) => put(`drafts/${id}/fields`, { revision, values }),
   // "tailored" (the resume made for this job, the default when there is one) or "profile" (the original). Voids the approval.

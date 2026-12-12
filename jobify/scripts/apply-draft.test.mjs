@@ -58,7 +58,7 @@ test("a pasted link says which flow applies, or that it isn't supported", () => 
   assert.equal(linkVerdict(null), null);
   const base = { company: "Acme", portalName: "Greenhouse", supported: true, flow: "review", draftId: null };
   assert.equal(linkVerdict(base).kind, "review");
-  assert.match(linkVerdict(base).message, /check every answer/);
+  assert.match(linkVerdict(base).message, /emails you if an answer is missing/);
   assert.equal(linkVerdict({ ...base, flow: "one_tap", portalName: "Workday" }).kind, "one_tap");
   const open = linkVerdict({ ...base, draftId: 7, draftStatus: "submitted" });
   assert.equal(open.kind, "open");

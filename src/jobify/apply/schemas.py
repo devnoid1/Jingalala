@@ -115,7 +115,7 @@ class _JobOrLink(ApplyInput):
 
 
 class DraftCreate(_JobOrLink):
-    pass
+    apply: bool = Field(default=False, strict=True)
 
 
 class LinkCheck(ApplyInput):

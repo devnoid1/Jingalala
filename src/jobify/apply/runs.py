@@ -84,12 +84,14 @@ def prepare(db: Session, draft_id: int) -> str:
     folder = tempfile.mkdtemp(prefix="jg-apply-")
     try:
         user = db.get(User, d.user_id)
-        drafts.snapshot_resume(db, user, d)
-        resume = _attachment(d, folder)
+        snapshot = ApplyDraft(job_id=d.job_id, resume_choice=d.resume_choice)
+        drafts.snapshot_resume(db, user, snapshot)
+        resume = _attachment(snapshot, folder)
         cand = candidate_mod.build(db, user, resume)
         dry_run, _, default_matcher = _engines()
-        report = dry_run.run(d.url, cand, matcher=default_matcher(cand.answers))
-        drafts.store_read(db, d, report)
+        report = dry_run.run(d.url, cand, matcher=None if d.requested_at else default_matcher(cand.answers))
+        if drafts.store_read(db, d, report, snapshot) and d.requested_at and d.status in ("failed", "awaiting_answers"):
+            notify.result(db, d, user)
     except Exception as exc:                                    # the draft carries the error
         log.warning("apply prepare %s failed: %s", draft_id, exc)
         db.rollback()
@@ -97,6 +99,8 @@ def prepare(db: Session, draft_id: int) -> str:
         if d is not None and d.status == "reading":
             d.status, d.error = "failed", "The form could not be read. Try again later."
             db.commit()
+            if d.requested_at:
+                notify.result(db, d, db.get(User, d.user_id))
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     return d.status if d is not None else "missing"
@@ -138,10 +142,10 @@ def submit(db: Session, draft_id: int) -> str:
         authorize()
         resume = _attachment(d, folder)
         if d.portal == "workday":
-            notify.being_submitted(db, d, user)
+            if not d.requested_at:
+                notify.being_submitted(db, d, user)
             status, detail, receipt, questions, final_page = _send_workday(db, d, user, resume, authorize)
             drafts.finish(db, d, status, detail, receipt, questions=questions, final_page=final_page)
-            notify.result(db, d, user)
         else:
             _, submit_mod, _ = _engines()
             out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize)
@@ -164,4 +168,6 @@ def submit(db: Session, draft_id: int) -> str:
             drafts.finish(db, d, "unverified", "Something went wrong while sending. Check your email from the employer.")
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+    if d is not None and (d.requested_at or d.portal == "workday"):
+        notify.result(db, d, db.get(User, d.user_id))
     return d.status if d is not None else "missing"

@@ -20,7 +20,7 @@ from . import accounts
 from .schemas import AnswerInput, ConsentInput, ConsentKind, EeoInput, ProfileInput, SettingsInput
 
 CONSENT_TEXT = {
-    "auto_apply": "Jingalala may submit applications you approve using your profile and reviewed answers.",
+    "auto_apply": "Jingalala may submit applications for jobs you select using your profile, résumé and saved answers.",
     "portal_accounts": "Jingalala may create employer portal accounts for applications you approve.",
     "eeo": "Jingalala may use the optional demographic answers you explicitly provide for applications you approve.",
 }

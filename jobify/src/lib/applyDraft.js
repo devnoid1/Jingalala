@@ -49,6 +49,7 @@ export function isApprovedToSend(draft, now = Date.now()) {
 }
 
 export const STATUS = {
+  awaiting_answers: { label: "Needs your answer", tone: "warning" },
   reading: { label: "Reading the form", tone: "info" },
   review: { label: "Ready for your review", tone: "warning" },
   approved: { label: "Approved, not sent", tone: "success" },
@@ -110,10 +111,10 @@ export function linkVerdict(check) {
     return { kind: "open", message: `You already have an application for ${who}: ${STATUS[check.draftStatus]?.label || check.draftStatus}.` };
   }
   if (check.supported && check.flow === "one_tap") {
-    return { kind: "one_tap", message: `${who} uses ${check.portalName}. Approve once and Jingalala fills every page and submits, stopping to ask if a question has no answer.` };
+    return { kind: "one_tap", message: `${who} uses ${check.portalName}. Jingalala handles the employer login and emails you if an answer is missing.` };
   }
   if (check.supported) {
-    return { kind: "review", message: `${who} uses ${check.portalName}. Jingalala fills the form from your profile, and you check every answer before anything is sent.` };
+    return { kind: "review", message: `${who} uses ${check.portalName}. Jingalala fills the form from your profile and emails you if an answer is missing.` };
   }
   if (check.portal === "linkedin") {
     return { kind: "linkedin", message: "LinkedIn applications happen on LinkedIn, so apply there yourself. If the posting links to the employer’s own careers page, paste that link instead." };

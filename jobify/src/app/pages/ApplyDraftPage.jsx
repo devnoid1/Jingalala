@@ -2,16 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ExternalLink, FileText, Send } from "lucide-react";
 import { applyService } from "../../services/applyService.js";
-import { BUSY, PORTAL_NAME, STATUS, changedValues, choices, isApprovedToSend, needsAnswer, reviewOrder, sourceLabel } from "../../lib/applyDraft.js";
+import { BUSY, PORTAL_NAME, STATUS, changedValues, choices, needsAnswer, reviewOrder, sourceLabel } from "../../lib/applyDraft.js";
 import { useApp } from "../AppProvider.jsx";
-import { Badge, Button, ConfirmDialog, Dialog, Input, Notice, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
+import { Badge, Button, ConfirmDialog, Input, Notice, PageHeader, Select, Skeleton, Textarea } from "../ui.jsx";
 import { cn } from "../../lib/utils.js";
 
-/*
- * Review one application before anything is sent (src/jobify/apply/drafts.py).
- * Read (server, dry run) -> the candidate edits and approves -> a separate confirm sends it once.
- * The page never sends on its own: "Send" opens a dialog, and only its button calls sendDraft.
- */
+/* Track one application and collect only the answers the worker still needs. */
 
 const POLL_MS = 3000;
 const SAFE_URL = /^https:\/\//i;
@@ -194,40 +190,10 @@ function Outcome({ draft }) {
   if (draft.status === "review" && draft.portal === "workday" && draft.error) return (
     <Notice tone="warning" className="rounded-xl text-left">
       {company}’s Workday form asked something we have no answer for, so we stopped before saving that page. Your credits are back.
-      Answer the questions below, approve, and send again.
+      Select Apply for me to continue with your saved details.
     </Notice>
   );
   return null;
-}
-
-/* Which resume goes with the form: the one made for this job on the Resume page (default when there is one) or the
-   original. Changing it is an edit, so it means approving again. */
-function ResumeChoice({ draft, disabled, onChoose }) {
-  const r = draft.resume;
-  if (!r) return null;
-  if (!r.tailoredAvailable) {
-    return (
-      <div className="rounded-xl border border-line bg-white p-4 text-small">
-        <p className="font-medium">Resume to send</p>
-        <p className="mt-1 text-muted">Your resume, made from your Resume profile.
-          {draft.jobId && <> To send one written for this job, make it on the <Link className="underline" to={`/app/resume/${draft.jobId}`}>Resume page</Link> first.</>}</p>
-      </div>
-    );
-  }
-  return (
-    <fieldset className="rounded-xl border border-line bg-white p-4 text-small">
-      <legend className="px-1 font-medium">Resume to send</legend>
-      {[["tailored", "The resume you made for this job", "The PDF saved with this draft stays fixed when your profile changes."],
-        ["profile", "Your original resume", "Made from your Resume profile, without this job’s changes."]].map(([value, label, hint]) => (
-        <label key={value} className="mt-2 flex items-start gap-2 max-md:min-h-11">
-          <input type="radio" name="resume-choice" className="mt-1 h-4 w-4 accent-brand" disabled={disabled}
-            checked={r.choice === value} onChange={() => onChoose(value)} />
-          <span><span className="font-medium">{label}</span><span className="block text-muted">{hint}</span></span>
-        </label>
-      ))}
-      {draft.jobId && <Link className="mt-2 inline-block underline" to={`/app/resume/${draft.jobId}`}>See it on the Resume page</Link>}
-    </fieldset>
-  );
 }
 
 export default function ApplyDraftPage() {
@@ -238,7 +204,6 @@ export default function ApplyDraftPage() {
   const [loadError, setLoadError] = useState("");
   const [edits, setEdits] = useState({});
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
@@ -269,9 +234,6 @@ export default function ApplyDraftPage() {
   const pending = draft ? changedValues(draft.fields, edits) : [];
   const missing = fields.filter((f) => needsAnswer({ ...f, value: valueOf(f) }));
   const editable = draft && ["review", "approved"].includes(draft.status);
-  const approved = draft && isApprovedToSend(draft) && pending.length === 0;
-  const approvalExpired = draft?.status === "approved" && pending.length === 0 && !approved;
-
   async function run(action, fallback) {
     setBusy(true);
     try {
@@ -284,27 +246,16 @@ export default function ApplyDraftPage() {
     }
   }
 
-  const approve = () => run(async () => {
-    let d = draft;
-    if (pending.length) d = await applyService.saveDraftFields(d.id, d.revision, pending);
-    setDraft(d);
+  const answer = () => run(async () => {
+    setDraft(await applyService.saveDraftFields(draft.id, draft.revision, pending));
     setEdits({});
-    setDraft(await applyService.approveDraft(d.id, d.revision));
-    toast("Answers approved. Send when you’re ready.");
-  }, "Couldn’t approve. Try again.");
-
-  const chooseResume = (choice) => run(async () => {
-    let d = draft;
-    if (pending.length) d = await applyService.saveDraftFields(d.id, d.revision, pending);
-    setEdits({});
-    setDraft(await applyService.setDraftResume(d.id, d.revision, choice));
-  }, "Couldn’t change the resume. Try again.");
-
-  const send = () => run(async () => {
-    setConfirming(false);
-    setDraft(await applyService.sendDraft(draft.id, draft.revision));
     refreshSubscription?.();
-  }, "Couldn’t start sending. Nothing was sent.");
+  }, "Couldn’t save your answers.");
+
+  const start = () => run(async () => {
+    setDraft(await applyService.applyForJob(draft.jobId ? { jobId: draft.jobId } : { url: draft.url }));
+    refreshSubscription?.();
+  }, "Couldn’t start the application.");
 
   const remove = () => run(async () => {
     setDeleting(false);
@@ -325,7 +276,7 @@ export default function ApplyDraftPage() {
 
   return (
     <div className="min-h-full bg-cream">
-      <PageHeader icon={Send} title={["submitted", "unverified"].includes(draft.status) ? "Application details" : "Review application"} sub={<Badge tone={status.tone}>{status.label}</Badge>}>
+      <PageHeader icon={Send} title="Application details" sub={<Badge tone={status.tone}>{status.label}</Badge>}>
         {posting && (
           <a href={posting} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 px-3 items-center gap-1.5 rounded-lg border border-line text-small font-medium hover:bg-cream-2">
             <ExternalLink className="w-3.5 h-3.5" />Employer’s form<span className="sr-only"> (opens in a new tab)</span>
@@ -337,9 +288,7 @@ export default function ApplyDraftPage() {
         <div>
           <h2 className="font-display text-lead">{draft.title || "Application"}{draft.company && <span className="text-muted"> at {draft.company}</span>}</h2>
           <p className="mt-1 text-small text-muted">
-            {["submitted", "unverified"].includes(draft.status) ? PORTAL_NAME[draft.portal] : draft.portal === "workday"
-              ? "Workday form. You approved this application once: Jingalala fills every page and submits, and stops to ask only when a question has no answer."
-              : `${PORTAL_NAME[draft.portal] || "Employer"} form. Nothing is sent until you approve the answers and confirm.`}
+            {PORTAL_NAME[draft.portal]}
           </p>
         </div>
 
@@ -349,7 +298,7 @@ export default function ApplyDraftPage() {
 
         {draft.status === "reading" && (
           <div className="rounded-xl border border-line bg-white p-5" aria-busy="true">
-            <p className="text-small">Reading {company}’s form and filling in what we know from your profile. This takes up to a minute. Nothing is sent.</p>
+            <p className="text-small">Reading {company}’s form and filling in what we know from your profile. {draft.requestedAt ? "We’ll submit when all required answers are available." : "Nothing is sent."}</p>
             <div className="mt-4 space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-2/3" /></div>
           </div>
         )}
@@ -357,36 +306,36 @@ export default function ApplyDraftPage() {
           <Notice tone="info" className="rounded-xl text-left">
             {draft.portal === "workday"
               ? `Your application to ${company} is being submitted: signing in to Workday, filling every page and submitting. This can take a few minutes, and we’ll email you when it’s done. This page updates by itself.`
-              : `Sending your approved answers to ${company}. This page updates by itself.`}
+              : `Sending your application to ${company}. This page updates by itself.`}
           </Notice>
         )}
 
+        {draft.status === "awaiting_answers" && (
+          <div className="space-y-3">
+            <p>Answer these questions to continue. We’ll remember reusable answers for your next application.</p>
+            {fields.filter(needsAnswer).map((f) => (
+              f.kind === "file" && f.source === "profile:resume"
+                ? <div key={f.index} className="space-y-2 rounded-xl border border-line bg-white p-4">
+                    <p>{f.label}</p>
+                    <Link className="underline" to="/app/resume">Add your résumé to your profile</Link>
+                    <Button variant="outline" disabled={busy} onClick={() => setEdits((old) => ({ ...old, [f.index]: "resume" }))}>
+                      {valueOf(f) ? "Profile résumé selected" : "Use my profile résumé"}
+                    </Button>
+                  </div>
+                : <FieldCard key={f.index} field={f} value={valueOf(f)} disabled={busy} resumeUsing={draft.resume?.using}
+                onChange={(v) => setEdits((old) => ({ ...old, [f.index]: v }))} />
+            ))}
+            <Button disabled={busy || !pending.length} onClick={answer}>{missing.length ? "Save answers" : "Save answers and continue"}</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Cancel application</Button>
+          </div>
+        )}
+
         {editable && (
-          <>
-            {missing.length > 0
-              ? <Notice tone="warning" className="rounded-xl text-left">{missing.length === 1 ? "One question needs" : `${missing.length} questions need`} your answer before you can approve.</Notice>
-              : approved && <Notice tone="success" className="rounded-xl text-left">Approved until {when(draft.expiresAt)}. Send here or select it in <Link className="underline" to="/app/apply">Apply</Link>.</Notice>}
-            {approvalExpired && <Notice tone="warning" className="rounded-xl text-left">Approve the current answers again before sending.</Notice>}
-            <p className="text-small text-muted">
-              {fields.filter((field) => field.required).length - missing.length} of {fields.filter((field) => field.required).length} required answers ready
-              {" · "}{fields.filter((field) => field.guessed && !field.edited).length} suggested answers to check
-            </p>
-            <ResumeChoice draft={draft} disabled={busy} onChoose={chooseResume} />
-            <ApplicationRecord draft={draft} />
-            <div className="space-y-3">
-              {fields.map((f) => (
-                <FieldCard key={f.index} field={f} value={valueOf(f)} disabled={busy} resumeUsing={draft.resume?.using}
-                  onChange={(v) => setEdits((old) => ({ ...old, [f.index]: v }))} />
-              ))}
-            </div>
-            <div className="sticky bottom-0 -mx-4 md:mx-0 border-t md:border md:rounded-xl border-line bg-white px-4 py-3 flex flex-wrap items-center gap-2">
-              <Button variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Delete draft</Button>
-              <span className="ml-auto" />
-              {approved
-                ? <Button disabled={busy} onClick={() => setConfirming(true)}><Send className="w-3.5 h-3.5" />Send application · {draft.cost} credits</Button>
-                : <Button disabled={busy || missing.length > 0} onClick={approve}>{pending.length ? "Save and approve answers" : "Approve answers"}</Button>}
-            </div>
-          </>
+          <div className="space-y-3 rounded-xl border border-line bg-white p-4">
+            <p>Apply with your saved details. We’ll email you if a required answer is missing.</p>
+            <Button disabled={busy} onClick={start}>Apply for me · {draft.cost} credits</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Delete draft</Button>
+          </div>
         )}
 
         {["failed", "unverified", "submitted"].includes(draft.status) && (
@@ -397,15 +346,6 @@ export default function ApplyDraftPage() {
         )}
       </div>
 
-      <Dialog open={confirming} onClose={() => setConfirming(false)} title={`Send to ${company}?`} width={440}
-        footer={<><Button variant="outline" onClick={() => setConfirming(false)}>Not yet</Button><Button disabled={busy} onClick={send}>Send now</Button></>}>
-        <div className="space-y-2 text-ui text-ink-2">
-          <p>{draft.portal === "workday"
-            ? `Jingalala will sign in to ${company}’s Workday site, fill every page with your profile and the answers you approved, and press submit once.`
-            : `Jingalala will open ${company}’s form, fill in the answers you approved and press submit once.`}</p>
-          <p>This uses {draft.cost} credits. If the form changed, or we can’t confirm it arrived, nothing more happens and the credits come back.</p>
-        </div>
-      </Dialog>
       <ConfirmDialog open={deleting} title="Delete this draft?" message="Your answers to new questions are kept in your saved answers."
         onConfirm={remove} onClose={() => setDeleting(false)} />
     </div>
