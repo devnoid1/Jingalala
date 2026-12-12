@@ -148,6 +148,10 @@ app.conf.update(
             "task": "src.tasks.sweep_ghosted_applications",
             "schedule": crontab(minute="15", hour="3"),
         },
+        "jobify-nontech-crawler-daily": {
+            "task": "src.tasks.crawl_nontech_catalog",
+            "schedule": crontab(minute="45", hour="4,16"),  # 10:15 and 22:15 IST
+        },
     },
 )
 if settings.api_keepwarm_url:      # only where it is configured (the production worker VM)

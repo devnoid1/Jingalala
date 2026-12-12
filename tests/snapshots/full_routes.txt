@@ -6,6 +6,9 @@ GET /api/action-queue
 POST /api/admin/catalog-niches
 GET /api/admin/catalog-runs
 GET /api/admin/referrals
+POST /api/admin/registry/probe-careers
+GET /api/admin/registry/stats
+POST /api/admin/registry/sync-db
 GET /api/agents/companies
 POST /api/agents/daily
 POST /api/agents/interview-prep
@@ -88,6 +91,8 @@ GET /api/community-intel/company/{company}
 POST /api/community-intel/harvest
 POST /api/comp/compare
 POST /api/comp/simulate
+GET /api/companies/contacts
+GET /api/companies/directory
 GET /api/config/status
 POST /api/config/validate-keys
 DELETE /api/connectors/telegram/pair
@@ -98,6 +103,7 @@ GET /api/connectors/telegram/status
 POST /api/connectors/telegram/test-alert
 POST /api/connectors/telegram/webhook
 GET /api/contacts
+POST /api/contacts/proactive-draft
 POST /api/contacts/search
 GET /api/contacts/{contact_id}
 GET /api/conversations
@@ -315,6 +321,7 @@ POST /api/resume/generate-cover-letter
 POST /api/resume/parse
 GET /api/sandbox/models
 POST /api/sandbox/simulate
+GET /api/sectors
 GET /api/shark-tank-us/companies
 POST /api/shark-tank-us/mine-and-outreach
 GET /api/shark-tank/companies

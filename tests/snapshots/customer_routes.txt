@@ -1,6 +1,9 @@
 POST /api/admin/catalog-niches
 GET /api/admin/catalog-runs
 GET /api/admin/referrals
+POST /api/admin/registry/probe-careers
+GET /api/admin/registry/stats
+POST /api/admin/registry/sync-db
 GET /api/applications
 POST /api/applications
 DELETE /api/applications/{app_id:int}
@@ -49,6 +52,9 @@ POST /api/billing/spend-credits
 GET /api/billing/subscription
 POST /api/billing/webhook
 POST /api/billing/webhook/dodo
+GET /api/companies/contacts
+GET /api/companies/directory
+POST /api/contacts/proactive-draft
 GET /api/conversations
 POST /api/conversations
 DELETE /api/conversations/{conversation_id:int}
@@ -159,5 +165,6 @@ GET /api/portfolio/{username}
 POST /api/rag/ask
 POST /api/rag/reindex-me
 GET /api/rag/status
+GET /api/sectors
 GET /healthz
 GET /readyz

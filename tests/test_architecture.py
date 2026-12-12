@@ -37,6 +37,7 @@ FOUNDATION = (
     "src.auth",                                # old path of src.core.auth (aliases)
     "src.services.credit_service", "src.services.inbound_email_classifier",
     "src.services.task_dispatch", "src.services.catalog_fetch",
+    "src.company_sources", "src.contact_intelligence",
 )
 
 

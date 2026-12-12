@@ -8,10 +8,17 @@
 """
 
 from src.job_sources.base import CallableSource
-from src.job_sources.sources import apis, ats, feeds, rss, scrape
+from src.job_sources.sources import apis, ats, enterprise_ats, feeds, rss, scrape
 from src.job_sources.sources.scrape import JOBSPY_SITES
 
-ALL_SOURCES: tuple[CallableSource, ...] = (*apis.SOURCES, *feeds.SOURCES, *rss.SOURCES, *ats.SOURCES, *scrape.SOURCES)
+ALL_SOURCES: tuple[CallableSource, ...] = (
+    *apis.SOURCES,
+    *feeds.SOURCES,
+    *rss.SOURCES,
+    *ats.SOURCES,
+    *enterprise_ats.SOURCES,
+    *scrape.SOURCES,
+)
 
 _names = [s.name for s in ALL_SOURCES]
 if len(_names) != len(set(_names)):  # source name = provenance + JOB_SOURCES key; must be unique

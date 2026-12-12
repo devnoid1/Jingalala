@@ -193,7 +193,8 @@ def test_admin_endpoint_requires_superuser(run_db, supabase_auth):
     db = run_db()
     app.dependency_overrides[get_db] = lambda: db
     try:
-        client = TestClient(app)
+        from tests.test_resume_studio import ASGITestClient
+        client = ASGITestClient(app)
         assert client.get("/api/admin/catalog-runs").status_code == 401
         h = supabase_auth.headers("user_ops", "ops@example.com")
         assert client.get("/api/admin/catalog-runs", headers=h).status_code == 403

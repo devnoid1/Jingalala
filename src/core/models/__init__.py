@@ -34,6 +34,7 @@ from .rag import RagChunk, RagQuery
 from .referrals import ReferralCode, Referral
 from .interview import InterviewPrep, InterviewAnswer
 from .network import NetworkPerson, NetworkSource, NetworkEvidence, NetworkIdentity, NetworkTag, NetworkPreference, ApplicationReferralEvent
+from .nontech import Sector, CompanyRegistry, HiringContact
 from .legacy import OutreachRecord, ProcessingResult, PipelineMetric, XOAuthToken, DiscoveredEmailCache, TargetCompanyRecord, OutreachFunnelEvent, TelegramConnector, TelegramPushAlertLog
 
 __all__ = [
@@ -86,6 +87,9 @@ __all__ = [
     "ApplicationReferralEvent",
     "NetworkTag",
     "NetworkPreference",
+    "Sector",
+    "CompanyRegistry",
+    "HiringContact",
     "OutreachRecord",
     "ProcessingResult",
     "PipelineMetric",

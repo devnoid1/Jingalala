@@ -32,6 +32,7 @@ import asyncio
 from typing import Any, Dict, List, Optional
 
 from .base import AgentContext, AgentResult, BaseAgent
+from .sector_profiles import SECTOR_RESUME_RULES, normalize_sector, sector_skills_for
 
 try:
     from src.ai.unified_ai_service import UnifiedAIService
@@ -43,19 +44,21 @@ except Exception:  # noqa: BLE001 - repo may not have AI deps/env configured
 class ResumeTailorAgent(BaseAgent):
     name = "resume_tailor"
 
-    def run(self, company: str, job_description: str = "", use_llm: bool = True) -> AgentResult:
-        return self._timed(self._run, company, job_description, use_llm)
+    def run(self, company: str, job_description: str = "", use_llm: bool = True, sector: str = "") -> AgentResult:
+        return self._timed(self._run, company, job_description, use_llm, sector)
 
-    def _run(self, company: str, job_description: str, use_llm: bool) -> AgentResult:
+    def _run(self, company: str, job_description: str, use_llm: bool, sector: str = "") -> AgentResult:
         profile = self.context.profile
         positioning = profile.get("positioning", {})
         differentiators: List[str] = positioning.get("differentiators", [])
         lead_with: List[str] = positioning.get("lead_with", [])
+        resolved_sector = normalize_sector(sector or profile.get("sector") or profile.get("primary_sector"))
+        sector_skills = [s.lower() for s in sector_skills_for(resolved_sector)]
 
         jd_l = job_description.lower()
         ranked = sorted(
             differentiators,
-            key=lambda bullet: self._overlap_score(bullet, jd_l),
+            key=lambda bullet: self._overlap_score(bullet, jd_l) + sum(2 for s in sector_skills if s in bullet.lower()),
             reverse=True,
         )
 
@@ -70,6 +73,7 @@ class ResumeTailorAgent(BaseAgent):
 
         company_cfg = self.context.company(company) or {}
         note = company_cfg.get("why_target_now", "")
+        sector_guidance = SECTOR_RESUME_RULES.get(resolved_sector, {})
 
         return AgentResult(
             agent=self.name,
@@ -77,6 +81,8 @@ class ResumeTailorAgent(BaseAgent):
             summary=f"Tailored resume framing for {company} ({'LLM-polished' if used_llm else 'template'}).",
             data={
                 "company": company,
+                "sector": resolved_sector or "general",
+                "sector_guidance": sector_guidance,
                 "headline": headline,
                 "ordered_bullets": ranked,
                 "used_llm": used_llm,

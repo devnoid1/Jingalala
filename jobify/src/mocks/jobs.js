@@ -41,7 +41,29 @@ Rust Engineer|Harbor Systems|Remote, USA|4–6 years|$160K–$200K|rust,wasm,lin
 Embedded Software Engineer|Vidyut Labs|Pune, India|3–6 years|₹22L–₹32L|c++,rtos,linux|60|Onsite|Full-time
 Analytics Engineer|Orchard Analytics|New York, USA|3–5 years|$140K–$170K|dbt,sql,python|60|Hybrid|Full-time
 Design Engineer|Foxglove Studio|London, UK|2–4 years|£60K–£80K|react,css,motion|59|Hybrid|Full-time
-Customer Success Engineer|Lumen Works|Remote, USA|2–4 years|$100K–$130K|apis,support,sql|58|Remote|Full-time`;
+Customer Success Engineer|Lumen Works|Remote, USA|2–4 years|$100K–$130K|apis,support,sql|58|Remote|Full-time
+Civil Site QA/QC Engineer|SGS India|Mumbai, India|3–5 years|₹14L–₹22L|civil,soil testing,concrete,ndt,qa/qc|92|Onsite|Full-time|construction_testing
+Chartered Accountant - Statutory Audit|Deloitte India|Bengaluru, India|4–7 years|₹24L–₹36L|ca,statutory audit,indas,gst,tax|90|Hybrid|Full-time|bfsi_audit
+Geotechnical & Soil Testing Specialist|Bureau Veritas|Chennai, India|4–6 years|₹16L–₹25L|soil testing,cbr,geotechnical,iso 17025|89|Onsite|Full-time|construction_testing
+Plant Quality Assurance Lead|Tata Steel|Jamshedpur, India|5–8 years|₹22L–₹32L|six sigma,lean,kaizen,qa/qc,iso 9001|88|Onsite|Full-time|manufacturing_industrial
+Dark Store Operations Manager|Zepto|Gurugram, India|3–5 years|₹18L–₹26L|dark store,wms,inventory,last mile,dispatch|87|Onsite|Full-time|fmcg_quickcommerce
+Senior Internal Auditor|HDFC Bank|Mumbai, India|5–8 years|₹26L–₹38L|internal audit,sox,financial audit,ca,risk|86|Hybrid|Full-time|bfsi_audit
+NDT Testing & Inspection Engineer|TÜV SÜD|Pune, India|3–6 years|₹15L–₹23L|ndt,ndt level ii,ultrasonic,iso 9712|85|Onsite|Full-time|construction_testing
+Supply Chain & Logistics Lead|Blinkit|Delhi, India|4–6 years|₹20L–₹28L|supply chain,fleet,wms,dispatch,route|84|Hybrid|Full-time|fmcg_quickcommerce
+AI Governance & Compliance Lead|Kavach Security|Hyderabad, India|4–7 years|₹35L–₹48L|ai governance,eu ai act,gdpr,risk,ethics|83|Hybrid|Full-time|ai_governance
+Clinical Research Associate|Neem Research|Chennai, India|2–4 years|₹7L–₹11L|clinical research,gcp,trial documentation|81|Onsite|Full-time|healthcare_pharma
+Guest Service Associate|Palash House|Jaipur, India|1–3 years|₹3L–₹5L|guest service,front desk,hospitality|80|Onsite|Full-time|hospitality`;
+
+const DEMO_RESPONSIBILITIES = {
+  tech: ["Design, build and ship production features", "Collaborate with product and design", "Improve reliability and performance"],
+  construction_testing: ["Coordinate inspections and material tests at the worksite", "Document findings against project specifications", "Hand over corrective actions to the site team"],
+  bfsi_audit: ["Review financial records and supporting evidence", "Document findings and prepare audit schedules", "Track remediation with finance and operations teams"],
+  manufacturing_industrial: ["Review process checks and quality results on the plant floor", "Investigate defects with production supervisors", "Track corrective actions across shifts"],
+  fmcg_quickcommerce: ["Coordinate inventory, fulfilment and dispatch handoffs", "Track stock availability and order performance", "Resolve delivery exceptions with the operations team"],
+  ai_governance: ["Maintain the AI use case inventory and risk assessments", "Review model documentation and controls", "Coordinate remediation with risk and product teams"],
+  healthcare_pharma: ["Maintain study documents and visit records", "Check site activities against the study protocol", "Escalate discrepancies to the study team"],
+  hospitality: ["Welcome guests and help with check-in and check-out", "Coordinate room requests with housekeeping", "Record and follow up on guest concerns"],
+};
 
 const COLORS = ["#141414", "#2563EB", "#059669", "#DC2626", "#7C3AED", "#D97706", "#DB2777", "#0891B2"];
 const demoMatch = (score, skills) => ({
@@ -55,8 +77,10 @@ const demoMatch = (score, skills) => ({
 const hash = (s) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 
 export const JOBS = ROWS.split("\n").map((row, i) => {
-  const [title, company, location, experience, salary, skills, match, workMode, type] = row.split("|");
+  const [title, company, location, experience, salary, skills, match, workMode, type, sector = "tech"] = row.split("|");
   const skillList = skills.split(",");
+  const responsibilities = DEMO_RESPONSIBILITIES[sector];
+  const overview = `${company} is hiring a ${title}. This is a demo listing.`;
   return {
     id: `job_${i + 1}`,
     title,
@@ -70,16 +94,12 @@ export const JOBS = ROWS.split("\n").map((row, i) => {
     match: Number(match),
     workMode,
     type,
+    sector,
     postedDaysAgo: ((i * 3) % 28) + 1,
-    description: `${company} is hiring a ${title} to work with ${skillList.slice(0, 3).join(", ")}. You will own features end to end, collaborate with a small cross-functional team and ship to production regularly. This is a demo listing used to show the Jingalala interface.`,
-    overview: `${company} is hiring a ${title} to work with ${skillList.slice(0, 3).join(", ")}. You will own features end to end, collaborate with a small cross-functional team and ship to production regularly. This is a demo listing used to show the Jingalala interface.`,
-    responsibilities: [
-      "Design, build and ship production features",
-      "Collaborate with product and design",
-      "Improve reliability and performance",
-      "Review code and mentor teammates",
-    ],
-    requirements: [`Hands-on experience with ${skillList.slice(0, 2).join(" and ")}`, "Clear written communication", "Comfortable owning a feature from idea to release"],
+    description: `${overview} ${responsibilities[0]}.`,
+    overview,
+    responsibilities,
+    requirements: [`Hands-on experience with ${skillList.slice(0, 2).join(" and ")}`, "Clear written communication"],
     benefits: ["Flexible working hours", "Learning budget", "Paid leave plus local public holidays"],
     url: "",
     // Demo only: the live API computes this from the user's profile with the same four weights.

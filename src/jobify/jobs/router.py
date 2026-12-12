@@ -28,6 +28,7 @@ from src.core.auth.supabase_auth import on_user_created
 from src.core.models.network import fold_contact_search
 from src.jobify.jobs import rank_cache
 from src.jobify.jobs import service as jj
+from src.jobify.jobs.sectors import SECTOR_TITLES, TECH_TITLE, normalize_sector
 from src.jobify.network import service as network_service
 from src.models import CandidateProfile, Job, User, UserJob
 
@@ -183,6 +184,7 @@ def list_jobs(
     minSalaryUsd: float = Query(default=0, ge=0),
     maxYears: int | None = Query(default=None, ge=0, le=50),
     sort: str = Query(default="match", pattern="^(match|recent|salary|title|network)$"),
+    sector: str = "",
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
@@ -194,6 +196,16 @@ def list_jobs(
             func.lower(Job.title).like(term), func.lower(Job.company).like(term),
             func.lower(Job.location).like(term), func.lower(Job.tags).like(term),
         ))
+    sector = normalize_sector(sector)
+    if sector:
+        title = func.lower(Job.title)
+        tech = title.regexp_match(TECH_TITLE.pattern)
+        if sector == "tech":
+            query = query.filter(tech)
+        elif sector in SECTOR_TITLES:
+            query = query.filter(title.regexp_match(SECTOR_TITLES[sector].pattern), ~tech)
+        else:
+            raise HTTPException(422, "Unknown job sector")
     for skill in skills:  # cheap SQL prefilter; exact match re-checked in filter_and_sort
         query = query.filter(func.lower(Job.tags).like(f"%{skill.strip().lower()}%"))
 
@@ -203,7 +215,8 @@ def list_jobs(
     profile = jj.profile_for(db, user)
     mp = jj.MatchProfile.of(profile)
     filters = {"work_modes": workModes, "types": types, "countries": countries, "skills": skills, "match_only": matchOnly,
-               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": "match" if by_network else sort}
+               "min_salary_usd": minSalaryUsd, "max_years": maxYears, "sort": "match" if by_network else sort,
+               "sector": sector}
 
     # A user's ranked ids are computed once and cached (rank_cache.py): every later page, and every revisit, is one small
     # query for the rows shown. On a miss the scan reads small columns only: no descriptions, no provider blobs.
@@ -211,7 +224,8 @@ def list_jobs(
     # more saved contacts first. The match % itself is unchanged. The key carries the directory version, so it expires
     # when contacts or aliases change.
     extra = {"network": network_service.directory_version(db, user)} if by_network else {}
-    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle, "by": sort, **extra})
+    sector_rules = {"sector_rules": 1} if sector else {}
+    key = rank_cache.make_key(user.id, mp.fingerprint() if mp else None, {**filters, "q": needle, "by": sort, **extra, **sector_rules})
     ranked = rank_cache.get(key)
     if ranked is None:
         rows = query.options(jj.light_columns()).order_by(Job.fetched_at.desc()).limit(settings.jobs_scan_rows).all()

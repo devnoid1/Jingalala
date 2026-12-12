@@ -26,6 +26,7 @@ from typing import Any
 
 from src.jobify.jobs.logos import company_key, logos_for
 from src.jobify.jobs.sections import MAX_OVERVIEW, split_sections
+from src.jobify.jobs.sectors import matches_sector, normalize_sector
 from src.jobify.resume.tailoring.skills import vocab_key
 from src.models import CandidateProfile, Job, User
 
@@ -388,13 +389,17 @@ def _candidates(
     min_salary_usd: float,
     max_years: int | None,
     sort: str,
+    sector: str = "",
 ) -> list[_Candidate]:
     """Filter + sort rows on derived facts, cheapest checks first. One pass, O(rows)."""
     mp = MatchProfile.of(profile)
     want_skills = [s.lower() for s in skills]
     now = datetime.utcnow()
     out: list[_Candidate] = []
+    sector = normalize_sector(sector)
     for job in rows:
+        if sector and not matches_sector(job.title or "", sector):
+            continue
         mode = job_work_mode(job)
         if work_modes and mode not in work_modes:
             continue

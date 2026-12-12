@@ -97,6 +97,7 @@ def create_app() -> FastAPI:
     from src.jobify.applications.router import router as applications
     from src.jobify.apply.router import router as apply
     from src.jobify.chat.router import router as chat
+    from src.jobify.contacts.router import router as contacts
     from src.jobify.founders.router import router as founders
     from src.jobify.help.router import router as help_assistant
     from src.jobify.mail.gmail_router import router as gmail
@@ -110,7 +111,7 @@ def create_app() -> FastAPI:
     from src.jobify.resume.profile_import_router import router as resume
     from src.jobify.resume.router import router as resume_studio
 
-    for router in (auth_router, billing_router, me_jobs, applications, apply, gmail, inbox, founders, portfolio, chat,
+    for router in (auth_router, billing_router, me_jobs, applications, apply, gmail, inbox, founders, portfolio, chat, contacts,
                    resume, resume_studio, rag, help_assistant, referrals, interview, network, referral_router, ops_router, health_router):
         app.include_router(router)
 

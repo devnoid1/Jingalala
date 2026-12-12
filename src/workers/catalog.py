@@ -21,6 +21,21 @@ from src.core.config import settings
 
 from .app import app, log, run_async
 
+
+def _refresh_catalog_facets(limit: int, label: str) -> None:
+    """Fill missing skill keys and invalidate rankings after an intake run."""
+    try:
+        from src.core.database import SessionLocal
+        from src.jobify.jobs import rank_cache
+        from src.jobify.jobs.facets import backfill_skill_keys
+
+        with SessionLocal() as db:
+            backfill_skill_keys(db, limit=limit)
+        rank_cache.bump_catalog_version()
+    except Exception as exc:  # noqa: BLE001 - housekeeping must never fail the refresh
+        log.warning("[%s] skill backfill or cache invalidation failed: %s", label, exc)
+
+
 # Defaults for both the manual pipeline and the catalog refresh. Production overrides
 # the catalog list with CATALOG_QUERIES (config/profile.yml is personal and not shipped).
 SCRAPE_QUERIES = [
@@ -124,16 +139,7 @@ def catalog_refresh_done(results: list[dict], run_id: int | None = None) -> dict
             summary["status"] = catalog_runs.finish_run(db, run_id, results)
     except Exception as exc:  # noqa: BLE001 - tracking must never fail the refresh
         log.warning("[catalog] could not record run %s: %s", run_id, exc)
-    try:  # new jobs: derive their skills if ingest left any behind, then make every cached ranking unreachable
-        from src.core.database import SessionLocal
-        from src.jobify.jobs import rank_cache
-        from src.jobify.jobs.facets import backfill_skill_keys
-
-        with SessionLocal() as db:
-            backfill_skill_keys(db, limit=2000)
-        rank_cache.bump_catalog_version()
-    except Exception as exc:  # noqa: BLE001 - housekeeping must never fail the refresh
-        log.warning("[catalog] post-refresh facets/cache step failed: %s", exc)
+    _refresh_catalog_facets(2000, "catalog")
     return summary
 
 
@@ -200,15 +206,7 @@ def sweep_ats_boards() -> dict:
         log.exception("[ats-sweep] failed")
         return {"failed": 1}
     log.info("[ats-sweep] %s", report)
-    try:  # same housekeeping as after a refresh: skills for the new rows, then every cached ranking made unreachable
-        from src.jobify.jobs import rank_cache
-        from src.jobify.jobs.facets import backfill_skill_keys
-
-        with SessionLocal() as db:
-            backfill_skill_keys(db, limit=5000)
-        rank_cache.bump_catalog_version()
-    except Exception as exc:  # noqa: BLE001
-        log.warning("[ats-sweep] post-sweep facets/cache step failed: %s", exc)
+    _refresh_catalog_facets(5000, "ats-sweep")
     return report
 
 
@@ -227,15 +225,7 @@ def sweep_hn_hiring() -> dict:
         return {"failed": 1}
     log.info("[hn-sweep] %s", report)
     if report.get("new") or report.get("expired"):
-        try:
-            from src.jobify.jobs import rank_cache
-            from src.jobify.jobs.facets import backfill_skill_keys
-
-            with SessionLocal() as db:
-                backfill_skill_keys(db, limit=2000)
-            rank_cache.bump_catalog_version()
-        except Exception as exc:  # noqa: BLE001
-            log.warning("[hn-sweep] post-sweep facets/cache step failed: %s", exc)
+        _refresh_catalog_facets(2000, "hn-sweep")
     return report
 
 
@@ -257,3 +247,21 @@ def backfill_catalog_niches() -> str:
     log.info("[catalog] niche backfill starting: %d queries", len(queries))
     result = chord(scrape_catalog_query.s(q, True) for q in queries)(catalog_refresh_done.s(run_id=run_id))
     return result.id
+
+
+@app.task(name="src.tasks.crawl_nontech_catalog", time_limit=1800, soft_time_limit=1700)
+def crawl_nontech_catalog(sector: str | None = None, limit_companies: int = 50) -> dict:
+    """Discover and confirm non-tech vacancies from the reviewed public employer feeds."""
+    from src.scrapers.nontech_career_crawler import nontech_crawler
+
+    log.info("[nontech_crawler] starting crawl for sector=%s, limit=%d", sector or "All", limit_companies)
+    try:
+        summary = run_async(nontech_crawler.run_crawl(sector=sector, limit_companies=limit_companies))
+        if any(summary[key] for key in ("jobs_saved", "jobs_expired", "jobs_reopened")):
+            _refresh_catalog_facets(2000, "nontech-crawler")
+        report = log.info if summary["status"] == "success" else log.warning
+        report("[nontech_crawler] crawl completed: %s", summary)
+        return summary
+    except Exception as exc:
+        log.error("[nontech_crawler] crawl failed: %s", exc, exc_info=True)
+        return {"status": "error", "error": str(exc)}

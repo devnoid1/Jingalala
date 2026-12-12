@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from .base import AgentContext, AgentResult, BaseAgent
+from .sector_profiles import NON_TECH_WEIGHTS, is_nontech_sector, normalize_sector, sector_skills_for
 
 WEIGHTS = {
     "role_match": 0.25,
@@ -78,21 +79,26 @@ class FitScorerAgent(BaseAgent):
         comp_range = profile.get("compensation", {})
 
         scored: List[ScoredRole] = []
+        profile_sector = profile.get("sector") or profile.get("primary_sector") or ""
         for role in roles:
             company_cfg = self.context.company(role.get("company", "")) or {}
-            dims = {}
+            role_sector = normalize_sector(role.get("sector") or profile_sector)
+            nontech = is_nontech_sector(role_sector)
+            weights = NON_TECH_WEIGHTS if nontech else WEIGHTS
+            domain_skills = list(dict.fromkeys([*lead_with, *(sector_skills_for(role_sector) if nontech else [])]))
 
-            dims["role_match"] = self._score_role_match(role.get("title", ""), target_roles)
+            dims = {}
+            dims["role_match"] = self._score_role_match(role.get("title", ""), target_roles, nontech=nontech)
             dims["career_level"] = self._score_career_level(role.get("title", ""), profile)
             dims["tech_stack"], matched, gaps = self._score_tech_stack(
-                role.get("description", "") or role.get("title", ""), lead_with
+                role.get("description", "") or role.get("title", ""), domain_skills
             )
             dims["location"] = self._score_location(role.get("location", ""), target_locations)
             dims["company_stage"] = self._score_company_stage(company_cfg)
             dims["growth_potential"] = self._score_growth_potential(company_cfg)
             dims["compensation"] = self._score_compensation(company_cfg, comp_range)
 
-            total = sum(dims[k] * WEIGHTS[k] for k in WEIGHTS)
+            total = sum(dims[k] * weights[k] for k in weights)
             recommendation = (
                 "Apply" if total >= APPLY_THRESHOLD else
                 "Consider" if total >= FLOOR_THRESHOLD else
@@ -126,10 +132,14 @@ class FitScorerAgent(BaseAgent):
     # -- dimension scorers (0-100 each) --------------------------------
 
     @staticmethod
-    def _score_role_match(title: str, target_roles: List[str]) -> float:
+    def _score_role_match(title: str, target_roles: List[str], nontech: bool = False) -> float:
         title_l = title.lower()
         if any(tr in title_l for tr in target_roles):
             return 100.0
+        if nontech:
+            if any(w in title_l for w in ["manager", "analyst", "officer", "lead", "executive", "engineer", "specialist", "consultant", "auditor"]):
+                return 60.0
+            return 20.0
         # partial credit for generic "software engineer" / "developer"
         if any(w in title_l for w in ["engineer", "developer", "sde"]):
             return 60.0

@@ -55,6 +55,17 @@ def test_a_customer_quote_is_not_read_as_the_companys_leader():
     assert names == {"Priya Sharma", "Anne Cole"}            # "Platform" is a unit, not another company
 
 
+def test_alternative_labels_keep_the_company_checks():
+    html = """<script type="application/ld+json">
+    {"@type": "Organization", "founder": [{"@type": "Person", "name": "June Lee"}]}
+    </script>
+    <img alt="PRIYA SHARMA, CTO">
+    <img aria-label="Seth McMillan, Engineering Manager, Substack">
+    <div><img alt="Dax Dasilva, CEO"><a href="/customers/lightspeed">Read the story</a></div>"""
+    found = sl.extract_leaders(html, "https://stripe.com/team", "Stripe")
+    assert [(lead.name, lead.title) for lead in found] == [("Priya Sharma", "CTO"), ("June Lee", "Founder")]
+
+
 # ── the website ──────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.fixture
@@ -146,6 +157,24 @@ def fake_lookup(monkeypatch, people_from="wikidata"):
         leaders = [sl.Leader("Jane Founder", "Founder", 1, "https://www.wikidata.org/wiki/Q1", via=people_from)]
         return agent.Found(enrich.Outcome(t, sl.SiteResult("acme.io", leaders)), "posting", people_from)
     monkeypatch.setattr(agent, "look_up", look)
+
+
+def test_chunk_verifies_job_website_before_using_it(db, monkeypatch, tmp_path):
+    add_job(db, "Acme Robotics", "https://jobs.lever.co/acme/123", site="https://unrelated.example")
+    finder_domains = []
+
+    async def wrong_homepage(client, url):
+        return url, "<title>A Different Company</title>"
+
+    async def find_leaders(company, domain):
+        finder_domains.append(domain)
+        return sl.SiteResult()
+
+    monkeypatch.setattr(sl, "safe_get", wrong_homepage)
+    monkeypatch.setattr(sl, "find_leaders", find_leaders)
+    result = agent.run_chunk(db, state_path=tmp_path / "state.json", delay=0, wiki=False)
+    assert finder_domains == [None]
+    assert result["website_from"] == {"none": 1}
 
 
 def test_dry_run_writes_nothing_and_apply_saves_unverified_people(db, monkeypatch, tmp_path):

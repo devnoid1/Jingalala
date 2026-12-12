@@ -86,7 +86,7 @@ def test_the_refresh_adds_a_niche_slice_that_skips_paid_sources(monkeypatch, run
 
 
 def test_the_real_slice_never_repeats_a_configured_query(monkeypatch):
-    monkeypatch.setattr(settings, "catalog_niche_queries_per_run", 200)
+    monkeypatch.setattr(settings, "catalog_niche_queries_per_run", len(niches.all_queries()))
     out = catalog_worker._niche_slice(["product manager", "AI Engineer"])
     assert "Product Manager" not in out and "AI Engineer" not in out and len(out) == len(niches.all_queries()) - 2
 

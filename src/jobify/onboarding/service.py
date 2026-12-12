@@ -40,6 +40,7 @@ def _texts(values: list[str], limit: int, size: int) -> list[str]:
 
 
 class Answers(BaseModel):
+    sector: str | None = None                   # primary industry sector chosen by user
     stage: Stage | None = None
     level: Level | None = None
     roles: list[str] = Field(default_factory=list, max_length=20)

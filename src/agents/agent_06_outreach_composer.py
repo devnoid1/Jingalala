@@ -34,6 +34,7 @@ import asyncio
 from typing import Any, Dict, List
 
 from .base import AgentContext, AgentResult, BaseAgent
+from .sector_profiles import is_nontech_sector, normalize_sector
 
 try:
     from src.personalization.models import CompanyProfile, ContactProfile
@@ -50,16 +51,55 @@ class OutreachComposerAgent(BaseAgent):
     name = "outreach_composer"
 
     def run(self, company: str, role_title: str, jd_text: str = "",
-            contact_name: str = "Hiring Manager") -> AgentResult:
-        return self._timed(self._run, company, role_title, jd_text, contact_name)
+            contact_name: str = "Hiring Manager", sector: str = "", outreach_style: str = "auto") -> AgentResult:
+        return self._timed(self._run, company, role_title, jd_text, contact_name, sector, outreach_style)
 
-    def _run(self, company: str, role_title: str, jd_text: str, contact_name: str) -> AgentResult:
+    def _run(self, company: str, role_title: str, jd_text: str, contact_name: str,
+             sector: str = "", outreach_style: str = "auto") -> AgentResult:
+        resolved_sector = normalize_sector(sector or self.context.profile.get("sector") or "")
+        use_hr_style = outreach_style == "hr" or (outreach_style == "auto" and is_nontech_sector(resolved_sector))
+        if use_hr_style:
+            return self._compose_hr_template(company, role_title, jd_text, contact_name, resolved_sector)
         if _STACK_AVAILABLE:
             try:
                 return self._compose_full_stack(company, role_title, jd_text, contact_name)
             except Exception:  # noqa: BLE001
                 self.log.warning("Full personalization stack failed, falling back to template", exc_info=True)
         return self._compose_template(company, role_title, jd_text, contact_name)
+
+    def _compose_hr_template(self, company: str, role_title: str, jd_text: str,
+                             contact_name: str, sector: str) -> AgentResult:
+        """Concise 3-5 sentence HR-appropriate outreach leading with role + credentials."""
+        profile = self.context.profile
+        narrative = profile.get("narrative", {})
+        positioning = profile.get("positioning", {})
+        lead_with = positioning.get("lead_with", [])
+        credential = ", ".join(lead_with[:3]) if lead_with else positioning.get("headline", "relevant domain experience")
+        one_liner = narrative.get("one_liner", "")
+        candidate_name = profile.get("candidate", {}).get("name", "")
+        first_name = (contact_name or "Hiring Manager").split()[0]
+
+        subject = f"Re: {role_title} — {company}"
+        body = (
+            f"Hi {first_name},\n\n"
+            f"I noticed the {role_title} opening at {company}. With {credential}, "
+            f"{one_liner or 'I have a strong track record in this function.'}\n\n"
+            f"Would a brief 10-minute conversation make sense? I have attached my updated CV for reference.\n\n"
+            f"Best regards,\n{candidate_name}"
+        )
+        return AgentResult(
+            agent=self.name,
+            ok=True,
+            summary=f"Composed concise HR-style outreach for {company} ({role_title}, sector={sector or 'general'}).",
+            data={
+                "subject": subject,
+                "body": body,
+                "subject_variants": [subject],
+                "hooks_used": [f"role:{role_title}", f"sector:{sector}"],
+                "used_full_stack": False,
+                "outreach_style": "hr",
+            },
+        )
 
     # -- Tier 1: real integration with HookGenerator + EmailComposer -----
 
