@@ -13,6 +13,7 @@ queued jobs and the beat schedule keep working across refactors.
     src/workers/app.py              the Celery app, its settings and the beat schedule
     src/workers/catalog.py          the shared job catalog refresh (twice daily) and scrape_query
     src/workers/resume.py           paid resume runs (import / tailor / refine / review)
+    src/workers/apply.py            auto-apply: read a form for review, send an approved one (never scheduled)
     src/workers/mail.py             Gmail sync (hourly, read-only)
     src/workers/applications.py     the daily ghosted sweep
     src/workers/ops.py              keep the serverless API warm
@@ -26,6 +27,7 @@ from __future__ import annotations
 from src.core.config import settings
 from src.workers.app import ROOT, app, log
 from src.workers.applications import sweep_ghosted_applications
+from src.workers.apply import prepare_apply_draft, submit_apply_draft
 from src.workers.network import expire_inactive_network_data, expire_network_imports
 from src.workers.catalog import (
     SCRAPE_QUERIES,
@@ -56,10 +58,10 @@ from src.workers.resume import run_resume_task
 __all__ = [
     "ROOT", "SCRAPE_QUERIES", "_scrape", "app", "backfill_catalog_niches", "catalog_queries", "catalog_refresh_done",
     "crawl_nontech_catalog", "enrich_founders", "enrich_job_logos", "expire_inactive_network_data",
-    "expire_network_imports", "keep_api_warm", "log",
+    "expire_network_imports", "keep_api_warm", "log", "prepare_apply_draft",
     "refresh_job_catalog", "regenerate_tracker", "run_full_pipeline", "run_llm_pipeline", "run_resume_task",
     "score_new_jobs", "scrape_catalog_query", "scrape_query", "send_outreach", "settings",
-    "sweep_ats_boards", "sweep_ghosted_applications", "sweep_hn_hiring", "sync_gmail_mailboxes",
+    "submit_apply_draft", "sweep_ats_boards", "sweep_ghosted_applications", "sweep_hn_hiring", "sync_gmail_mailboxes",
 ]
 
 

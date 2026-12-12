@@ -55,6 +55,20 @@ echo "== backend dependencies"
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r requirements.txt
 
+.venv/bin/python -c 'from src.core.config import settings; print(int(settings.apply_browser_enabled))' > "$STATE/apply-enabled"
+if grep -qx 1 "$STATE/apply-enabled"; then
+  echo "== application browser"
+  .venv/bin/pip install --quiet "$(grep '^playwright==' requirements-scrapers.txt | cut -d' ' -f1)"
+  .venv/bin/python -m playwright install chromium
+  .venv/bin/python - <<'PYTHON'
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as runner:
+    browser = runner.chromium.launch()
+    browser.close()
+PYTHON
+fi
+
 if [ "$ROLE" = "api" ]; then
   echo "== frontend build (VITE_* values are baked in at build time)"
   set -a; [ -f jobify/.env.production ] && . jobify/.env.production; set +a

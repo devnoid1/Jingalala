@@ -19,6 +19,8 @@ export const env = Object.freeze({
   newsletterEndpoint: import.meta.env.VITE_NEWSLETTER_ENDPOINT || "",
   supportEmail: import.meta.env.VITE_SUPPORT_EMAIL || "",
   networkImportPreview: import.meta.env.VITE_NETWORK_IMPORT_PREVIEW === "true",
+  // Shows "Apply with Jingalala" on supported job forms. Turn on together with APPLY_BROWSER_ENABLED on the API.
+  autoApply: import.meta.env.VITE_AUTO_APPLY === "true",
   isProd: import.meta.env.PROD,
   // Set VITE_PAYMENTS_LIVE=true only when the payment provider is in live mode. Until then the UI says
   // payments are in test mode (no real charge).

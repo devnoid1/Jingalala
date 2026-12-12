@@ -5,6 +5,10 @@ can find it again, and returns its label, kind, required flag and options. Label
 order: ``<label for>``, a wrapping ``<label>``, ``aria-labelledby``, ``aria-label``, the group's
 ``<legend>``, the nearest preceding label-like element in the field's container, the placeholder,
 then the control's name. A trailing ``*`` (Lever: ``✱``) marks the field required and is removed.
+
+Dropdowns drawn as a button that opens a list (``aria-haspopup="listbox"``, Workday's every select)
+are kind ``listbox``; their options exist only once opened, so ``listbox_options`` opens each one,
+reads ``[role=option]`` and closes it again (a click, never a write).
 """
 
 from .fields import FormField
@@ -45,7 +49,9 @@ READ_SCRIPT = r"""
     let box = el.parentElement;
     for (let i = 0; box && i < 5; i++, box = box.parentElement) {
       const l = box.querySelector(":scope > label, :scope > .application-label, :scope > [class*='label'], :scope > legend, :scope > div > label");
-      if (l && !l.contains(el) && textOf(l)) return textOf(l);
+      // never another control's label: one pointing elsewhere with for=, or one wrapping another control
+      const others = l && ((l.htmlFor && l.htmlFor !== el.id) || l.querySelector("input,select,textarea,button"));
+      if (l && !l.contains(el) && !others && textOf(l)) return textOf(l);
     }
     return "";
   };
@@ -53,6 +59,7 @@ READ_SCRIPT = r"""
     const tag = el.tagName.toLowerCase();
     if (tag === "select") return "select";
     if (tag === "textarea") return "textarea";
+    if (el.autocomplete === "tel" || el.classList.contains("iti__tel-input")) return "tel";
     if (el.getAttribute("role") === "combobox") return "combobox";
     const t = (el.type || "text").toLowerCase();
     if (["text","email","tel","url","number","date","radio","checkbox","file"].includes(t)) return t;
@@ -64,9 +71,12 @@ READ_SCRIPT = r"""
   for (const el of controls) {
     const t = (el.type || "").toLowerCase();
     if (["hidden","submit","button","reset","image"].includes(t)) continue;
-    if (el.disabled || !visible(el)) continue;
+    if (el.disabled || el.getAttribute("aria-hidden") === "true" || !visible(el)) continue;
+    if (el.closest(".ashby-application-form-autofill-uploader, .iti__dropdown-content")) continue;
     const kind = kindOf(el);
-    const required = el.required || el.getAttribute("aria-required") === "true";
+    const wrapper = el.closest(".ashby-application-form-field-entry, .field-wrapper");
+    const required = el.required || el.getAttribute("aria-required") === "true" ||
+      !!wrapper?.querySelector('input[aria-hidden="true"][required], label[class*="required"]');
     if (kind === "radio" || kind === "checkbox") {
       const key = el.name || ("__" + n);
       const optLabel = ownLabel(el) || clean(el.value);
@@ -84,13 +94,23 @@ READ_SCRIPT = r"""
     }
     const ref = "f" + (n++);
     el.setAttribute("data-jg-ref", ref);
-    let label = ownLabel(el) || groupLabel(el) || clean(el.placeholder) || clean(el.name);
+    let label = ownLabel(el) || groupLabel(el) || textOf(wrapper?.querySelector("label")) || clean(el.placeholder) || clean(el.name);
     let options = [];
     if (kind === "select") {
       options = [...el.options].map((o) => clean(o.textContent))
         .filter((o) => o && !/^(select|choose|please select|--)/i.test(o));
     }
     out.push({ ref, label, kind, required, options, name: el.name || "" });
+  }
+  for (const el of root.querySelectorAll('button[aria-haspopup="listbox"]')) {
+    if (el.disabled || !visible(el)) continue;
+    const ref = "f" + (n++);
+    el.setAttribute("data-jg-ref", ref);
+    const box = el.closest("[data-automation-id^='formField-'], .field, fieldset") || el.parentElement;
+    const lab = box && box.querySelector("label, legend");
+    const label = ownLabel(el) || textOf(lab) || groupLabel(el);
+    const required = el.getAttribute("aria-required") === "true" || /[*✱]\s*$/.test(label);
+    out.push({ ref, label, kind: "listbox", required, options: [], name: el.name || "" });
   }
   for (const f of out) {
     if (/[*✱]\s*$/.test(f.label)) { f.required = true; f.label = clean(f.label.replace(/[*✱]\s*$/, "")); }
@@ -107,3 +127,23 @@ def parse(raw: list[dict]) -> list[FormField]:
                       required=bool(r.get("required")), options=list(r.get("options") or []),
                       name=r.get("name") or "")
             for r in raw]
+
+
+PLACEHOLDER_OPTION = ("select one", "select", "choose one", "please select", "--")
+
+
+def listbox_options(page, fields: list[FormField]) -> None:
+    """Fill in the options of every ``listbox`` field by opening it and reading the list."""
+    for f in fields:
+        if f.kind != "listbox":
+            continue
+        button = page.locator(f'[data-jg-ref="{f.ref}"]').first
+        try:
+            button.click(timeout=3000)
+            page.locator("[role=listbox] [role=option], [role=option]").first.wait_for(timeout=3000)
+            texts = [t.strip() for t in page.locator("[role=listbox] [role=option], [role=option]").all_inner_texts()]
+            f.options = [t for t in dict.fromkeys(texts) if t and t.lower() not in PLACEHOLDER_OPTION]
+        except Exception:                             # no list appeared: the filler will ask
+            f.options = []
+        finally:
+            page.keyboard.press("Escape")

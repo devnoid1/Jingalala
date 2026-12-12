@@ -3,7 +3,7 @@
 <html><head><meta charset="utf-8"><title>Northwind Labs - Backend Engineer</title></head>
 <body>
 <h1>Backend Engineer</h1>
-<form id="application-form" method="post" action="/submit">
+<form id="application-form" method="post" action="/submit" enctype="multipart/form-data">
   <div class="field"><label for="first_name">First Name *</label><input id="first_name" name="first_name" required aria-required="true"></div>
   <div class="field"><label for="last_name">Last Name *</label><input id="last_name" name="last_name" required></div>
   <div class="field"><label for="email">Email *</label><input id="email" type="email" name="email" required></div>
@@ -11,16 +11,16 @@
   <div class="field"><label for="resume">Resume/CV *</label><input id="resume" type="file" name="resume" style="display:none" required></div>
   <div class="field"><label for="q_linkedin">LinkedIn Profile</label><input id="q_linkedin" name="q_linkedin"></div>
   <div class="field"><label for="q_city">Location (City) *</label>
-    <input id="q_city" role="combobox" aria-required="true" aria-autocomplete="list" autocomplete="off">
+    <input id="q_city" name="q_city" role="combobox" aria-required="true" aria-autocomplete="list" autocomplete="off">
     <ul id="city_list" role="listbox"></ul></div>
   <div class="field"><label for="q_auth">Are you legally authorized to work in India? *</label>
-    <select id="q_auth" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+    <select id="q_auth" name="q_auth" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
   <div class="field"><label for="q_spon">Will you now or in the future require visa sponsorship? *</label>
-    <select id="q_spon" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
-  <div class="field"><label for="q_why">Why do you want to work at Northwind Labs? *</label><textarea id="q_why" required></textarea></div>
+    <select id="q_spon" name="q_spon" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+  <div class="field"><label for="q_why">Why do you want to work at Northwind Labs? *</label><textarea id="q_why" name="q_why" required></textarea></div>
   <h3>Voluntary Self-Identification</h3>
   <div class="field"><label for="gender">Gender</label>
-    <select id="gender"><option value="">Select...</option><option>Male</option><option>Female</option><option>Decline To Self Identify</option></select></div>
+    <select id="gender" name="gender"><option value="">Select...</option><option>Male</option><option>Female</option><option>Decline To Self Identify</option></select></div>
   <button type="submit">Submit Application</button>
 </form>
 <script>

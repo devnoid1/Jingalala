@@ -51,12 +51,14 @@ def deduct_credits(
     action: str,
     reference_id: Optional[str] = None,
     notes: Optional[str] = None,
+    *,
+    commit: bool = True,
 ) -> int:
     """
     Atomically deduct credits for an action.
     If credits are insufficient and user is not on 'unlimited' tier / superuser,
     raises HTTP 402 PAYMENT REQUIRED.
-    Returns remaining balance.
+    Returns remaining balance. With commit=False, the caller owns the transaction.
     """
     if amount <= 0:
         return get_user_credits(db, user_id)
@@ -78,7 +80,8 @@ def deduct_credits(
             notes=notes or f"Unlimited tier deduction for {action}",
         )
         db.add(tx)
-        db.commit()
+        if commit:
+            db.commit()
         return new_balance
 
     if (user.credits_balance or 0) < amount:
@@ -108,8 +111,9 @@ def deduct_credits(
         notes=notes,
     )
     db.add(tx)
-    db.commit()
-    db.refresh(user)
+    if commit:
+        db.commit()
+        db.refresh(user)
     
     log.info(f"Deducted {amount} credits for user {user_id} ({action}). New balance: {new_balance}")
     return new_balance

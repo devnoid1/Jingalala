@@ -16,10 +16,11 @@ from src.core.models import User
 from src.core.models.apply import ApplyAnswer, ApplyConsent, ApplyProfile, ApplySettings
 from src.jobify.jobs.logos import company_key
 
+from . import accounts
 from .schemas import AnswerInput, ConsentInput, ConsentKind, EeoInput, ProfileInput, SettingsInput
 
 CONSENT_TEXT = {
-    "auto_apply": "Jingalala may submit applications you approve using your profile and reviewed answers.",
+    "auto_apply": "Jingalala may submit applications for jobs you select using your profile, résumé and saved answers.",
     "portal_accounts": "Jingalala may create employer portal accounts for applications you approve.",
     "eeo": "Jingalala may use the optional demographic answers you explicitly provide for applications you approve.",
 }
@@ -148,6 +149,8 @@ def save_consent(db: Session, user: User, kind: ConsentKind, payload: ConsentInp
             row.revoked_at = now
         if kind == "eeo":
             scoped(db.query(ApplyProfile), ApplyProfile, user).update({ApplyProfile.eeo_encrypted: None})
+        if kind == "portal_accounts":                        # forget every stored employer login
+            accounts.forget_all(db, user)
     db.commit()
     return next(item for item in consents(db, user) if item["kind"] == kind)
 
