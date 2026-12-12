@@ -9,6 +9,7 @@ draft; it never carries answers or the portal password.
 
 from __future__ import annotations
 
+import json
 import logging
 from email.message import EmailMessage
 from email.utils import make_msgid
@@ -25,13 +26,16 @@ log = logging.getLogger(__name__)
 
 RESULT = {
     "submitted": ("Your application to {company} was submitted",
-                  "Jingalala submitted your application for {title} at {company}. Workday confirmed it."),
+                  "Jingalala submitted your application for {title} at {company}. The employer confirmed receipt."),
     "unverified": ("Check your application to {company}",
-                   "Jingalala sent your application for {title} at {company}, but Workday showed no confirmation. "
+                   "Jingalala could not verify delivery of your application for {title} at {company}. "
                    "Check your email from {company} before trying again. Your credits are back."),
     "review": ("{company} asks a question only you can answer",
                "Workday's application for {title} at {company} asks something Jingalala has no answer for. "
                "Nothing on that page was saved and your credits are back. Answer it, then send again."),
+    "awaiting_answers": ("Your application to {company} needs an answer",
+                         "Answer the questions below using the private application link. "
+                         "Jingalala will save reusable answers to your profile and continue your application."),
     "failed": ("Your application to {company} wasn't sent",
                "Jingalala couldn't finish your application for {title} at {company}. Your credits are back."),
 }
@@ -73,4 +77,8 @@ def result(db: Session, d: ApplyDraft, user: User | None) -> bool:
         return False
     subject, body = RESULT[d.status]
     n = _names(db, d)
-    return _send(user, subject.format(**n), body.format(**n), d)
+    message = body.format(**n)
+    if d.status == "awaiting_answers":
+        questions = [f["label"] for f in json.loads(d.fields) if f.get("required") and not f.get("value")]
+        message += "\n\n" + "\n".join(f"- {label}" for label in questions)
+    return _send(user, subject.format(**n), message, d)

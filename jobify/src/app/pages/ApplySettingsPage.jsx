@@ -181,8 +181,6 @@ function ApplySettingsForm() {
             }}>
               <h2 className="text-body font-semibold">Preferences</h2>
               <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Field label="Approval mode" value={settings.mode} onChange={(value) => updateSettings("mode", value)}
-                  options={[["review", "Review each"], ["swipe_approves", "Swipe to approve"], ["batch", "Approve a reviewed batch"]]} />
                 {[["min_match", "Minimum match (%)", 50, 100], ["daily_cap", "Applications per day", 1, 100],
                   ["cooldown_days", "Days between applications to a company", 0, 365],
                   ["quiet_start_hour", "Quiet hours start (0–23)", 0, 23], ["quiet_end_hour", "Quiet hours end (0–23)", 0, 23]]

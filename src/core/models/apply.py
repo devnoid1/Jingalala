@@ -99,6 +99,7 @@ class ApplyDraft(Base):
     resume_bytes = deferred(Column(LargeBinary))
     resume_sha256 = Column(String(64))
     resume_kind = Column(String(16))
+    requested_at = Column(DateTime)  # Student selected Apply for this posting. NULL preserves preview-only drafts.
     attempted_at = Column(DateTime)
     resume_choice = Column(String(16))      # None/"tailored": the resume made for this job when there is one; "profile": the original
     status = Column(String(16), nullable=False, default="reading")

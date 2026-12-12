@@ -12,13 +12,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateS
 const draftLabel = (draft) => [draft.title, draft.company].filter(Boolean).join(" at ") || `Application ${draft.id}`;
 const revisionKey = (draft) => `${draft.id}:${draft.revision}`;
 
-/*
- * Apply from any job link (/app/apply). Paste a posting link: the server names the portal without opening the
- * page (POST /apply/links/check). Greenhouse, Lever and Ashby start a free read and open the review screen;
- * Workday asks for the one approval in a dialog; anything else says so plainly (the server notes the host so
- * the owner can see which portals people need). Below: every application Jingalala read or sent.
- * Mounted only on /app with VITE_AUTO_APPLY on, so /demo never calls the API.
- */
+/* Selecting Apply starts this job with the saved profile. Missing answers arrive by email. */
 export default function ApplyHubPage() {
   const navigate = useNavigate();
   const { refreshSubscription } = useApp();
@@ -26,7 +20,6 @@ export default function ApplyHubPage() {
   const [check, setCheck] = useState(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
-  const [confirming, setConfirming] = useState(false);
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [drafts, setDrafts] = useState(null);
   const [listError, setListError] = useState(false);
@@ -84,24 +77,20 @@ export default function ApplyHubPage() {
     setBusy(true);
     setProblem(null);
     try {
-      const draft = check.flow === "one_tap"
-        ? await applyService.startWorkdayFromLink(check.url)
-        : await applyService.startDraftFromLink(check.url);
+      const draft = await applyService.applyForJob({ url: check.url });
       navigate(`/app/apply/${draft.id}`);
     } catch (err) {
       setProblem({ code: err?.code, message: err?.message || "Couldn’t start. Try again." });
     } finally {
       setBusy(false);
-      setConfirming(false);
     }
   }
 
-  const attention = (drafts || []).filter((d) => ["review", "approved", "unverified", "failed"].includes(d.status));
+  const attention = (drafts || []).filter((d) => ["awaiting_answers", "review", "approved", "unverified", "failed"].includes(d.status));
   const ready = (drafts || []).filter((draft) => isApprovedToSend(draft));
   const selectedDrafts = ready.filter((draft) => selected.includes(revisionKey(draft)));
   const selectedKeys = selectedDrafts.map(revisionKey);
   const verdict = linkVerdict(check);
-  const company = check?.company || "this employer";
 
   function toggleDraft(draft) {
     const key = revisionKey(draft);
@@ -160,8 +149,7 @@ export default function ApplyHubPage() {
             <p>{verdict.message}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {verdict.kind === "open" && <Link to={`/app/apply/${check.draftId}`} className="underline font-medium">Open your application</Link>}
-              {verdict.kind === "review" && <Button size="sm" disabled={busy} onClick={start}><Send className="w-3.5 h-3.5" />{busy ? "Starting…" : "Fill the form for me"}</Button>}
-              {verdict.kind === "one_tap" && <Button size="sm" disabled={busy} onClick={() => setConfirming(true)}><Send className="w-3.5 h-3.5" />Apply for me</Button>}
+              {["review", "one_tap"].includes(verdict.kind) && <Button size="sm" disabled={busy} onClick={start}><Send className="w-3.5 h-3.5" />{busy ? "Starting…" : `Apply for me · ${COST} credits`}</Button>}
               {["linkedin", "unsupported"].includes(verdict.kind) && (
                 <a href={check.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline font-medium">
                   Open the posting<ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -270,16 +258,6 @@ export default function ApplyHubPage() {
         </Dialog>
       )}
 
-      {check?.flow === "one_tap" && (
-        <Dialog open={confirming} onClose={() => setConfirming(false)} title={`Apply to ${company}?`} width={460}
-          footer={<><Button variant="outline" onClick={() => setConfirming(false)}>Not yet</Button><Button disabled={busy} onClick={start}>{busy ? "Starting…" : "Yes, apply for me"}</Button></>}>
-          <div className="space-y-2 text-ui text-ink-2">
-            <p>Jingalala will create or use your {company} Workday login (with your Jingalala inbox address), fill every page with your profile and saved answers, and submit. You won’t be asked to review each page.</p>
-            <p>We’ll email you that your application is being submitted, and again when it’s done. If a question has no answer, or a page asks you to accept an agreement, we stop before saving that page and ask you.</p>
-            <p>This uses {COST} credits. If it isn’t submitted, or we can’t confirm it arrived, the credits come back.</p>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

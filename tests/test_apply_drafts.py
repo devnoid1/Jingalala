@@ -505,3 +505,93 @@ def test_blocklist_is_checked_again_after_queueing(ws, monkeypatch):
     assert ws.client.put("/api/apply/settings", headers=h, json={"blocklist": ["Northwind Labs"]}).status_code == 200
     assert runs.submit(ws.db, d["id"]) == "failed"
     assert "blocklist" in ws.client.get(f"/api/apply/drafts/{d['id']}", headers=h).json()["error"]
+
+
+@pytest.mark.parametrize("url", [GH_URL, "https://jobs.ashbyhq.com/northwind/abc", "https://jobs.lever.co/northwind/123"])
+def test_apply_request_continues_once_and_emails_the_result(ws, monkeypatch, url):
+    from src.jobify.apply import notify
+
+    h, user = _user(ws)
+    job = _job(ws, url)
+    report = _report()
+    report.fields = report.fields[:2]
+    _stub_engines(monkeypatch, report)
+    mail = []
+    monkeypatch.setattr(notify, "_send", lambda recipient, subject, body, d: mail.append((recipient.id, subject)))
+    request = {"jobId": job.id, "apply": True}
+    draft = ws.client.post("/api/apply/drafts", headers=h, json=request).json()
+    assert draft["requestedAt"]
+    assert ws.client.post("/api/apply/drafts", headers=h, json=request).json()["id"] == draft["id"]
+    assert runs.prepare(ws.db, draft["id"]) == "submitting"
+    assert runs.prepare(ws.db, draft["id"]) == "skipped"
+    assert runs.submit(ws.db, draft["id"]) == "submitted"
+    assert runs.submit(ws.db, draft["id"]) == "skipped"
+    assert len(ws.queued) == 2
+    assert len(mail) == 1 and mail[0][0] == user.id
+    ws.db.refresh(user)
+    assert user.credits_balance == 40
+
+
+def test_requested_application_emails_missing_questions_and_resumes_after_answers(ws, monkeypatch):
+    from src.jobify.apply import notify
+
+    h, user = _user(ws)
+    job = _job(ws)
+    _stub_engines(monkeypatch)
+    mail = []
+    monkeypatch.setattr(notify, "_send", lambda recipient, subject, body, d: mail.append((recipient.id, body)))
+    d = ws.client.post("/api/apply/drafts", headers=h, json={"url": job.url, "apply": True}).json()
+    assert runs.prepare(ws.db, d["id"]) == "awaiting_answers"
+    path = f"/api/apply/drafts/{d['id']}"
+    draft = ws.client.get(path, headers=h).json()
+    assert draft["missing"] == [draft["fields"][i]["label"] for i in (2, 3)]
+    assert len(mail) == 1 and all(label in mail[0][1] for label in draft["missing"])
+    assert len(ws.queued) == 1 and user.credits_balance == 50
+    for i, answer in [(2, "Yes"), (3, "I like the role.")]:
+        payload = {"revision": draft["revision"], "values": [{"index": i, "value": answer}]}
+        response = ws.client.put(path + "/fields", headers=h, json=payload)
+        assert response.status_code == 200, response.text
+        draft = response.json()
+        assert draft["status"] == ("awaiting_answers" if i == 2 else "submitting")
+        assert ws.db.query(ApplyAnswer).filter_by(user_id=user.id, answer_text=answer, approved=True).one()
+    assert ws.client.put(path + "/fields", headers=h, json=payload).status_code == 409
+    assert len(ws.queued) == 2
+    assert runs.submit(ws.db, d["id"]) == "submitted"
+
+
+def test_existing_preview_requires_apply_click_before_automatic_send(ws, monkeypatch):
+    h, _ = _user(ws)
+    job, preview = _ready_draft(ws, monkeypatch, h)
+    assert preview["status"] == "review" and not preview["requestedAt"]
+    report = _report()
+    report.fields = report.fields[:2]
+    _stub_engines(monkeypatch, report)
+    d = ws.client.post("/api/apply/drafts", headers=h, json={"jobId": job.id, "apply": True}).json()
+    assert d["id"] == preview["id"] and d["requestedAt"]
+    assert runs.prepare(ws.db, d["id"]) == "submitting"
+    assert sum(name == "src.tasks.submit_apply_draft" for name, _ in ws.queued) == 1
+
+
+def test_waiting_application_can_attach_profile_resume_and_respects_revocation(ws, monkeypatch):
+    from src.jobify.apply import notify
+
+    h, user = _user(ws)
+    job = _job(ws)
+    report = _report()
+    field = report.fields[1]
+    field.value, field.status = None, "ask"
+    report.fields = [field]
+    _stub_engines(monkeypatch, report)
+    monkeypatch.setattr(notify, "_send", lambda *_: True)
+    d = ws.client.post("/api/apply/drafts", headers=h, json={"jobId": job.id, "apply": True}).json()
+    assert runs.prepare(ws.db, d["id"]) == "awaiting_answers"
+    path = f"/api/apply/drafts/{d['id']}"
+    d = ws.client.get(path, headers=h).json()
+    h2, _ = _user(ws, name="other")
+    payload = {"revision": d["revision"], "values": [{"index": 0, "value": "resume"}]}
+    assert ws.client.put(path + "/fields", headers=h2, json=payload).status_code == 404
+    assert ws.client.put("/api/apply/consents/auto_apply", headers=h, json={"granted": False, "version": "1"}).status_code == 200
+    result = ws.client.put(path + "/fields", headers=h, json=payload).json()
+    assert result["status"] == "failed" and result["resumeSha256"]
+    ws.db.refresh(user)
+    assert user.credits_balance == 50 and len(ws.queued) == 1

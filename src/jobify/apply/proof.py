@@ -122,7 +122,8 @@ def confirm_from_email(db: Session, user_id: int, row) -> ApplyDraft | None:
         receipt = json.loads(d.receipt) if d.receipt else {}
         receipt["email"] = {"subject": (row.subject or "")[:200], "from": (row.sender_email or "")[:200],
                             "at": (row.received_at or datetime.utcnow()).isoformat()}
-        if d.status == "unverified":
+        newly_confirmed = d.status == "unverified"
+        if newly_confirmed:
             from . import drafts  # drafts imports this module
 
             now = datetime.utcnow()
@@ -130,6 +131,12 @@ def confirm_from_email(db: Session, user_id: int, row) -> ApplyDraft | None:
             drafts.record_applied(db, d, now)
         d.receipt = json.dumps(receipt)
         db.commit()
+        if newly_confirmed and d.requested_at:
+            from src.core.models import User
+
+            from . import notify
+
+            notify.result(db, d, db.get(User, user_id))
         return d
     except Exception:
         log.warning("apply confirmation check failed for user %s", user_id, exc_info=True)

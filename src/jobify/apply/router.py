@@ -90,7 +90,7 @@ def put_answer(payload: AnswerInput, user: User = CURRENT_USER, db: Session = DB
 
 @router.post("/drafts")
 def create_draft(payload: DraftCreate, user: User = CURRENT_USER, db: Session = DB_SESSION):
-    return drafts.create(db, user, payload.jobId, payload.url)
+    return drafts.create(db, user, payload.jobId, payload.url, apply=payload.apply)
 
 
 @router.get("/drafts")

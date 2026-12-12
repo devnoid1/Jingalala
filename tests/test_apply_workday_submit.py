@@ -362,11 +362,13 @@ def test_send_submits_records_the_application_and_notifies(ws, vault, monkeypatc
     assert runs.submit(ws.db, d["id"]) == "skipped"                          # never a second send
 
 
-def test_needs_round_trip_restores_credits_and_sends_the_answers(ws, vault, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("requested", [False, True])
+def test_needs_round_trip_restores_credits_and_sends_the_answers(ws, vault, monkeypatch, requested):  # noqa: F811
     h, user = _user(ws)
     _consent(ws, h)
     job = _job(ws, WD_URL)
-    d = ws.client.post("/api/apply/workday", headers=h, json={"jobId": job.id, "confirm": True}).json()
+    path, target = ("/api/apply/drafts", {"apply": True}) if requested else ("/api/apply/workday", {"confirm": True})
+    d = ws.client.post(path, headers=h, json={"jobId": job.id, **target}).json()
     questions = [
         {"label": WHY, "kind": "textarea", "required": True, "status": "ask", "source": "", "value": None, "reason": "",
          "guessed": False, "matched": "", "options": []},
@@ -377,19 +379,23 @@ def test_needs_round_trip_restores_credits_and_sends_the_answers(ws, vault, monk
     ]
     _stub(monkeypatch, {"status": "needs", "detail": "Workday asks a question Jingalala has no answer for.",
                         "questions": questions, "account": "verified", "pages": 1})
-    assert runs.submit(ws.db, d["id"]) == "review"
+    assert runs.submit(ws.db, d["id"]) == ("awaiting_answers" if requested else "review")
     ws.db.refresh(user)
     assert user.credits_balance == 50                                         # restored
     d = ws.client.get(f"/api/apply/drafts/{d['id']}", headers=h).json()
     assert d["missing"] == [WHY, CERTIFY] and d["error"]
     d = ws.client.put(f"/api/apply/drafts/{d['id']}/fields", headers=h, json={"revision": d["revision"], "values": [
         {"index": 0, "value": "Your billing platform."}, {"index": 1, "value": CERTIFY}]}).json()
-    d = ws.client.post(f"/api/apply/drafts/{d['id']}/approve", headers=h, json={"revision": d["revision"]}).json()
-    assert d["status"] == "approved"
+    if requested:
+        assert d["status"] == "submitting"
+    else:
+        d = ws.client.post(f"/api/apply/drafts/{d['id']}/approve", headers=h, json={"revision": d["revision"]}).json()
+        assert d["status"] == "approved"
     assert ws.db.query(ApplyAnswer).filter_by(user_id=user.id, question_text=WHY).one().approved   # saved for next time
     assert ws.db.query(ApplyAnswer).filter_by(user_id=user.id, question_text=CERTIFY).first() is None  # ticks never saved
-    r = ws.client.post(f"/api/apply/drafts/{d['id']}/submit", headers=h, json={"revision": d["revision"], "confirm": True})
-    assert r.status_code == 200, r.text
+    if not requested:
+        r = ws.client.post(f"/api/apply/drafts/{d['id']}/submit", headers=h, json={"revision": d["revision"], "confirm": True})
+        assert r.status_code == 200, r.text
     seen = _stub(monkeypatch, {"status": "submitted", "receipt": {"text": "Thank you for applying"}, "clicked": True})
     assert runs.submit(ws.db, d["id"]) == "submitted"
     assert seen["cand"].answers[WHY] == "Your billing platform." and seen["agreed"] == {CERTIFY}
