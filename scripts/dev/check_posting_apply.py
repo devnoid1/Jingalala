@@ -27,6 +27,8 @@ def capture(page, name, mobile):
 def check(browser, mobile, captures):
     context = browser.new_context(viewport={"width": 360 if mobile else 1440, "height": 640 if mobile else 790},
                                   device_scale_factor=2 if mobile else 1)
+    if not captures:
+        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(URL + "/") else route.abort())
     page = context.new_page()
     writes, errors = [], []
     page.on("request", lambda req: writes.append(req.url) if req.method == "POST" and "/api/apply" in req.url else None)
@@ -72,15 +74,22 @@ import {MemoryRouter} from 'react-router-dom';
 import {PostingApply,usePostingApply} from '../src/app/PostingApply.jsx';
 import {applyService} from '../src/services/applyService.js';
 const jobs = [{id:"1",title:"Designer",company:"Example",url:"https://careers.example.org/1"}, {id:"2",title:"Engineer",company:"Example",url:"https://careers.example.org/2"}];
-window.fixture = {sends:0, records:{}};
+window.fixture = {sends:0, records:{}, hold: false};
 applyService.applyForJob = async ({jobId}) => {
   window.fixture.sends++;
-  const d = {id:Number(jobId)+10,jobId,status:"reading",updatedAt:"1"};
-  window.fixture.records[jobId] = d;
+  const d = {id:Number(jobId)+10,jobId,status:"reading",updatedAt:"2026-01-01T00:00:00Z"};
+  window.fixture.records[jobId] = {...d};
   await new Promise(r => setTimeout(r, 80));
   return d;
 };
-applyService.postingStatus = async () => ({items:Object.values(window.fixture.records)});
+applyService.postingStatus = async () => {
+  const items = Object.values(window.fixture.records).map(d => ({...d}));
+  if (window.fixture.hold && items.some(d => d.jobId === "1")) {
+    window.fixture.hold = false;
+    await new Promise(resolve => { window.fixture.release = resolve; });
+  }
+  return {items};
+};
 function Rows(){
   const flow=usePostingApply({enabled:true,demo:false,owner:"fixture",visible:["1","2"],toast:()=>{}});
   return jobs.map(job=><PostingApply key={job.id} job={job} flow={flow} />);
@@ -88,11 +97,14 @@ function Rows(){
 createRoot(document.getElementById('root')).render(<MemoryRouter><Rows/></MemoryRouter>);
 """, encoding="utf-8")
         page = browser.new_page()
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(URL + "/") else route.abort())
         page.goto(URL + "/" + path.name + "/")
         first = page.get_by_role("button", name="Apply for Designer", exact=False)
         expect(first).to_be_visible()
+        page.evaluate("window.fixture.hold = true")
         first.evaluate("(b) => { b.click(); b.click(); }")
         expect(page.get_by_role("link", name="Preparing · Designer at Example")).to_have_attribute("href", "/app/apply/11")
+        page.wait_for_function("typeof window.fixture.release === 'function'")
         page.get_by_role("button", name="Apply for Engineer", exact=False).click()
         page.evaluate("""() => {
           window.fixture.records[1].status = 'awaiting_answers';
@@ -100,6 +112,11 @@ createRoot(document.getElementById('root')).render(<MemoryRouter><Rows/></Memory
         }""")
         expect(page.get_by_role("link", name="Answer · Designer at Example")).to_be_visible(timeout=10000)
         expect(page.get_by_role("link", name="Applied · Engineer at Example")).to_have_attribute("href", "/app/apply/12")
+        page.evaluate("""async () => {
+          window.fixture.release();
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""")
+        expect(page.get_by_role("link", name="Answer · Designer at Example")).to_be_visible()
         assert page.evaluate("window.fixture.sends") == 2
         page.close()
 

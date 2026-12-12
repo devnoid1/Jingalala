@@ -93,9 +93,10 @@ def _report(ok=True):
 def _stub_engines(monkeypatch, report=None, outcome=None, seen=None):
     seen = seen if seen is not None else {}
 
-    def run(url, cand, matcher=None):
+    def run(url, cand, matcher=None, *, inspect_only=False):
         seen["cand"] = cand
         seen["resume_exists"] = bool(cand.resume_path) and Path(cand.resume_path).is_file()
+        seen["inspect_only"] = inspect_only
         return report or _report()
 
     def send(url, approved, sig, *, authorize):
@@ -515,7 +516,7 @@ def test_apply_request_continues_once_and_emails_the_result(ws, monkeypatch, url
     job = _job(ws, url)
     report = _report()
     report.fields = report.fields[:2]
-    _stub_engines(monkeypatch, report)
+    seen = _stub_engines(monkeypatch, report)
     mail = []
     monkeypatch.setattr(notify, "_send", lambda recipient, subject, body, d: mail.append((recipient.id, subject)))
     request = {"jobId": job.id, "apply": True}
@@ -523,6 +524,7 @@ def test_apply_request_continues_once_and_emails_the_result(ws, monkeypatch, url
     assert draft["requestedAt"]
     assert ws.client.post("/api/apply/drafts", headers=h, json=request).json()["id"] == draft["id"]
     assert runs.prepare(ws.db, draft["id"]) == "submitting"
+    assert seen["inspect_only"]
     assert runs.prepare(ws.db, draft["id"]) == "skipped"
     assert runs.submit(ws.db, draft["id"]) == "submitted"
     assert runs.submit(ws.db, draft["id"]) == "skipped"
@@ -633,3 +635,27 @@ def test_employer_application_row_tracks_only_the_signed_in_students_job(ws, mon
     [row] = ws.client.get(path, headers=headers).json()["items"]
     assert set(row) == {"id", "jobId", "status", "updatedAt"}
     assert row["id"] == draft["id"] and row["status"] == "submitted"
+
+
+@pytest.mark.parametrize(("phase", "expected"), [("reading", "failed"), ("submitting", "failed"), ("sending", "unverified")])
+def test_jobs_row_recovers_stale_work_and_refunds_once(ws, monkeypatch, phase, expected):
+    from src.jobify.apply import drafts
+
+    headers, user = _user(ws)
+    job = _job(ws)
+    started = ws.client.post("/api/apply/drafts", headers=headers, json={"jobId": job.id, "apply": True}).json()
+    d = ws.db.get(ApplyDraft, started["id"])
+    if phase != "reading":
+        report = _report()
+        report.fields = report.fields[:2]
+        _stub_engines(monkeypatch, report)
+        assert runs.prepare(ws.db, d.id) == "submitting"
+    d.status, d.updated_at = phase, datetime.utcnow() - timedelta(minutes=11)
+    ws.db.commit()
+
+    path = f"/api/apply/posting-status?jobId={job.id}"
+    for _ in range(2):
+        assert ws.client.get(path, headers=headers).json()["items"][0]["status"] == expected
+    drafts.finish(ws.db, d, "submitted", receipt={"text": "Application received"})
+    assert d.status == expected and d.credits_charged == 0 and user.credits_balance == 50
+    assert ws.db.query(Application).count() == 0

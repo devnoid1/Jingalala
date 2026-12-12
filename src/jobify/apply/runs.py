@@ -102,7 +102,8 @@ def prepare(db: Session, draft_id: int) -> str:
             report = employer.preview(d.url, cand)
         else:
             dry_run, _, default_matcher = _engines()
-            report = dry_run.run(d.url, cand, matcher=None if d.requested_at else default_matcher(cand.answers))
+            report = dry_run.run(d.url, cand, matcher=None if d.requested_at else default_matcher(cand.answers),
+                                 inspect_only=bool(d.requested_at))
         if drafts.store_read(db, d, report, snapshot) and d.requested_at and d.status in ("failed", "awaiting_answers"):
             notify.result(db, d, user)
     except Exception as exc:                                    # the draft carries the error

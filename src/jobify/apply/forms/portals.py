@@ -140,6 +140,13 @@ def application_portal(url: str, requested: bool) -> str | None:
     return detect(url) or ("employer" if requested and external_site(url) else None)
 
 
+def same_hosted_posting(expected: str, landed: str) -> bool:
+    """Check the browser's landing page before passing candidate data to a hosted form."""
+    portal = detect(expected)
+    return (portal in SUBMITTABLE and detect(landed) == portal and external_site(landed)
+            and identity(expected) == identity(landed))
+
+
 def identity(url: str) -> tuple[str, str]:
     """Compare board postings across tracking parameters, form links and Greenhouse host aliases."""
     parsed = urlparse(url or "")

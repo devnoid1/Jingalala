@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup
 from . import portals
 from .fields import FieldResult, FormField, Report, signature
 from .mapping import choose
-from .submit import RECEIPT_TEXT, Outcome
+from .submit import Outcome, confirmation_line
 
 LIMIT = 2_000_000
 MANUAL = "Open the original posting to finish. This employer uses a form Jingalala could not verify."
@@ -67,8 +67,8 @@ class EmployerSite:
             status, headers, data = self.request(url)
             if status in (301, 302, 303, 307, 308) and headers.get("location"):
                 url = urljoin(url, headers["location"])
-                if allow_hosted and portals.clean_link(url) == url and portals.detect(url) in portals.SUBMITTABLE:
-                    return url, None
+                if allow_hosted and (hosted := _hosted_url(url)):
+                    return hosted, None
                 continue
             if status != 200 or "html" not in headers.get("content-type", "").lower():
                 break
@@ -78,6 +78,7 @@ class EmployerSite:
 
 @dataclass
 class NativeForm:
+    url: str
     action: str
     enctype: str
     fields: list
@@ -87,7 +88,7 @@ class NativeForm:
 
     def fingerprint(self):
         references = [(name, value) for name, value in self.hidden if re.search(r"job|posting|req(uisition)?_?id|vacancy", name, re.I)]
-        shape = [self.action, self.enctype, signature(self.fields), self.controls, references]
+        shape = [self.url, self.action, self.enctype, signature(self.fields), self.controls, references]
         return hashlib.sha256(json.dumps(shape, sort_keys=True).encode()).hexdigest()
 
 
@@ -141,6 +142,8 @@ def _controls(form):
         if duplicate is not None:
             if kind != "radio" or fields[duplicate].kind != kind or fields[duplicate].label != label.rstrip(" *"):
                 raise ValueError(MANUAL)
+            if controls[duplicate][1].keys() & options.keys():
+                raise ValueError(MANUAL)
             controls[duplicate][1].update(options)
             fields[duplicate].options.extend(options)
             fields[duplicate].required |= required
@@ -155,8 +158,18 @@ def _controls(form):
 def _choices(el, kind, label):
     options = {}
     if kind == "select":
-        options = {o.get_text(" ", strip=True): o.get("value", o.get_text(strip=True)) for o in el.find_all("option")
-                   if not o.has_attr("disabled") and o.get("value") != ""}
+        for option in el.find_all("option"):
+            if option.has_attr("disabled") or option.find_parent("optgroup", disabled=True):
+                continue
+            caption = option.get_text(" ", strip=True)
+            value = option.get("value", caption)
+            if not value:
+                continue
+            if not caption or caption in options:
+                raise ValueError(MANUAL)
+            options[caption] = value
+        if not options:
+            raise ValueError(MANUAL)
     if kind in ("checkbox", "radio"):
         options = {label: el.get("value", "on")}
     if kind == "radio":
@@ -176,7 +189,10 @@ def _parse(url, doc):
     fields, controls, hidden = _controls(form)
     if button.get("name"):
         hidden.append((button["name"], button.get("value", "")))
-    return NativeForm(action, form.get("enctype", "application/x-www-form-urlencoded").lower(), fields, controls, hidden, doc.get_text(" ", strip=True))
+    if {name for name, _ in hidden} & {name for name, _ in controls}:
+        raise ValueError(MANUAL)
+    enctype = form.get("enctype", "application/x-www-form-urlencoded").lower()
+    return NativeForm(url.split("#", 1)[0], action, enctype, fields, controls, hidden, doc.get_text(" ", strip=True))
 
 
 def _load(site, url):
@@ -194,6 +210,12 @@ class HostedForm:
         return hashlib.sha256(json.dumps([self.url, signature_value]).encode()).hexdigest()
 
 
+def _hosted_url(url):
+    if portals.external_site(url) and portals.detect(url) in portals.SUBMITTABLE:
+        return portals.clean_link(url)
+    return None
+
+
 def _destination(site, url, doc, *, follow):
     try:
         return _parse(url, doc)
@@ -204,11 +226,12 @@ def _destination(site, url, doc, *, follow):
         if len(links) != 1:
             raise
         target = links.pop()
-        if portals.clean_link(target) == target and portals.detect(target) in portals.SUBMITTABLE:
-            return HostedForm(target)
+        if hosted := _hosted_url(target):
+            return HostedForm(hosted)
         if not follow or target.split("#")[0] == url.split("#")[0]:
             raise
-        return _destination(site, *site.page(target), follow=False)
+        resolved, page = site.page(target, allow_hosted=True)
+        return HostedForm(resolved) if page is None else _destination(site, resolved, page, follow=False)
 
 
 def preview(url, candidate):
@@ -218,7 +241,7 @@ def preview(url, candidate):
         if isinstance(form, HostedForm):
             from . import dry_run
 
-            report = dry_run.run(form.url, candidate)
+            report = dry_run.run(form.url, candidate, inspect_only=True)
             report.url, report.portal = url, "employer"
             report.signature = form.fingerprint(report.signature)
             return report
@@ -275,16 +298,31 @@ def send(url, answers, fingerprint, authorize):
         receipt_url = form.action
         if status in (302, 303) and headers.get("location"):
             receipt_url, doc = site.page(urljoin(form.action, headers["location"]))
-        elif 200 <= status < 300:
+        elif 200 <= status < 300 and "html" in headers.get("content-type", "").lower():
             doc = BeautifulSoup(data, "html.parser")
         else:
             raise ValueError(MANUAL)
-        for tag in doc.select("script,style,template,[hidden]"):
-            tag.decompose()
-        for line in doc.stripped_strings:
-            if line not in form.before and RECEIPT_TEXT.search(line):
-                return Outcome("submitted", receipt={"url": receipt_url.split("?")[0], "text": line[:200]}, clicked=True)
+        text = _confirmation(doc, form.before)
+        if text:
+            clean_receipt = urlsplit(receipt_url)._replace(query="", fragment="").geturl()
+            return Outcome("submitted", receipt={"url": clean_receipt, "text": text}, clicked=True)
     except (OSError, KeyError, ValueError, urllib3.exceptions.HTTPError):
         if not attempted:
             return Outcome("failed", MANUAL)
     return Outcome("unverified", "Check your email for the employer’s confirmation.", clicked=True)
+
+
+def _confirmation(doc, before):
+    for tag in doc.select('script,style,template,noscript,[hidden],[aria-hidden="true"]'):
+        tag.decompose()
+    for tag in doc.select('[style]'):
+        if tag.attrs and re.search(r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important)?\s*(?:;|$)",
+                                   tag["style"], re.I):
+            tag.decompose()
+    if doc.select_one('form[method="post" i] :is(button[type="submit"], button:not([type]), input[type="submit"])'):
+        # A returned application form can be a failed validation page with a pre-rendered success message.
+        return None
+    for node in doc.find_all(["h1", "h2", "h3", "p", "div", "main", "body"]):
+        if text := confirmation_line(" ".join(node.stripped_strings), before):
+            return text
+    return None

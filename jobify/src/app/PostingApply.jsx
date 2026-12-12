@@ -14,6 +14,12 @@ function employerLink(url) {
 const COST = CREDIT_COSTS.find((item) => item.id === "auto_apply").credits;
 const labels = { reading: "Preparing", submitting: "Queued", sending: "Sending", awaiting_answers: "Answer",
   submitted: "Applied", unverified: "Check delivery", failed: "Details", review: "Continue", approved: "Continue" };
+const working = new Set(["reading", "sending", "submitting"]);
+
+function newer(record, incoming) {
+  return !record?.id || incoming.id > record.id ||
+    (incoming.id === record.id && Date.parse(incoming.updatedAt) >= Date.parse(record.updatedAt));
+}
 
 export function usePostingApply({ enabled, demo, toast, owner, visible }) {
   const [records, setRecords] = useState({});
@@ -38,23 +44,25 @@ export function usePostingApply({ enabled, demo, toast, owner, visible }) {
     if (!visibleKey) return undefined;
     const controller = new AbortController();
     let timer;
+    let request = 0;
     function schedule(ms = 5000) {
       clearTimeout(timer);
       timer = setTimeout(refresh, ms);
     }
     async function refresh() {
+      const current = ++request;
       try {
         const { items } = await applyService.postingStatus(visibleKey.split(","), controller.signal);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || current !== request) return;
         setRecords((old) => {
           const next = { ...old };
           for (const d of items) {
-            if (!next[d.jobId]?.updatedAt || next[d.jobId].updatedAt <= d.updatedAt) next[d.jobId] = d;
+            if (next[d.jobId]?.status !== "starting" && newer(next[d.jobId], d)) next[d.jobId] = d;
           }
           return next;
         });
-        if (items.some((d) => ["reading", "sending", "submitting"].includes(d.status))) schedule();
-      } catch { if (!controller.signal.aborted) schedule(10000); }
+        if (items.some((d) => working.has(d.status))) schedule();
+      } catch { if (!controller.signal.aborted && current === request) schedule(10000); }
     }
     watch.current = schedule;
     schedule(150);
@@ -70,11 +78,12 @@ export function usePostingApply({ enabled, demo, toast, owner, visible }) {
       const d = demo ? { status: "reading" } : await applyService.applyForJob({ jobId: job.id });
       if (current !== session.current) return;
       record(d);
-      if (["reading", "sending", "submitting"].includes(d.status)) {
+      if (!demo) watch.current?.(0);
+      if (working.has(d.status)) {
         setLaunches((old) => ({ ...old, [job.id]: true }));
         later(() => setLaunches((old) => ({ ...old, [job.id]: false })), 1200);
         if (demo) later(() => record({ status: "demo_done" }), 1200);
-        else { watch.current?.(); toast(`Application started for ${job.title} at ${job.company}.`); }
+        else toast(`Application started for ${job.title} at ${job.company}.`);
       }
     } catch (err) {
       if (current !== session.current) return;

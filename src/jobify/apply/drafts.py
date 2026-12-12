@@ -130,17 +130,23 @@ def _job(db: Session, d: ApplyDraft) -> Job | None:
 
 
 def _expire_stuck(db: Session, d: ApplyDraft) -> None:
-    """A send whose worker died is never retried: report it unverified and restore the credits."""
-    if not (d.status in SENDING and d.updated_at and datetime.utcnow() - d.updated_at > STUCK_AFTER):
+    """Recover lost tasks and treat a send that may have left as unverified."""
+    if not (d.status in ("reading", *SENDING) and d.updated_at and datetime.utcnow() - d.updated_at > STUCK_AFTER):
         return
+    service.lock_user(db, db.get(User, d.user_id))
     db.refresh(d, with_for_update=True)                 # the worker may be writing its result right now
     if d.updated_at and datetime.utcnow() - d.updated_at <= STUCK_AFTER:
         db.commit()
         return
-    if d.status == "submitting":                        # never picked up: the browser was never opened
+    if d.status == "reading":
+        d.status, d.error = "failed", "The form reader did not report back. Nothing was sent."
+        db.commit()
+    elif d.status == "submitting":                     # never picked up: the browser was never opened
         finish(db, d, "failed", "The send never started. Nothing was sent and your credits are back.")
     elif d.status == "sending":
         finish(db, d, "unverified", "The send did not report back. Check your email from the employer before trying again.")
+    else:
+        db.commit()
 
 
 # ── read ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -156,8 +162,16 @@ def posting_statuses(db: Session, user: User, job_ids: list[int]) -> list[dict]:
         ApplyDraft.job_id.in_(job_ids)
     ).group_by(ApplyDraft.job_id).scalar_subquery()
     rows = scoped(db.query(ApplyDraft.id, ApplyDraft.job_id, ApplyDraft.status, ApplyDraft.updated_at), ApplyDraft, user)
-    return [{"id": row.id, "jobId": row.job_id, "status": row.status, "updatedAt": iso_utc(row.updated_at)}
-            for row in rows.filter(ApplyDraft.id.in_(latest))]
+    cutoff = datetime.utcnow() - STUCK_AFTER
+    items = []
+    for row in rows.filter(ApplyDraft.id.in_(latest)).all():
+        current = row
+        if row.status in ("reading", *SENDING) and row.updated_at and row.updated_at < cutoff:
+            current = _owned(db, user, row.id)
+            _expire_stuck(db, current)
+        items.append({"id": current.id, "jobId": current.job_id, "status": current.status,
+                      "updatedAt": iso_utc(current.updated_at)})
+    return items
 
 
 def list_for(db: Session, user: User, job_id: int | None = None) -> list[dict]:
@@ -679,7 +693,10 @@ def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: d
     ``needs`` (Workday): a page asked something unanswered, so nothing on it was saved; the draft goes back
     to ``review`` holding that page's ``questions``.
     """
+    service.lock_user(db, db.get(User, d.user_id))
+    db.refresh(d, with_for_update=True)
     if d.status not in SENDING:
+        db.commit()
         return
     now = datetime.utcnow()
     if status in ("submitted", "unverified"):    # the page after the click, kept as the candidate's record

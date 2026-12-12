@@ -1,8 +1,10 @@
 """Exercise the employer form lifecycle with a fictional site and no external submissions."""
+from unittest.mock import Mock
 from urllib.parse import parse_qs
 
 import pytest
 from bs4 import BeautifulSoup
+from fastapi import HTTPException
 
 from src.jobify.apply.forms import employer, portals
 from src.jobify.apply.forms.mapping import Candidate
@@ -22,13 +24,15 @@ def site(monkeypatch):
         def __init__(self):
             self.form, self.posts = FORM, []
             self.receipt = b"<p>Thank you for applying</p>"
+            self.headers = {"content-type": "text/html; charset=utf-8"}
+            self.destination = URL
 
         def page(self, url, **_):
-            return url, BeautifulSoup(self.form, "html.parser")
+            return self.destination, BeautifulSoup(self.form, "html.parser")
 
         def request(self, url, method, body, content):
             self.posts.append((url, method, body, content))
-            return 200, {}, self.receipt
+            return 200, self.headers, self.receipt
 
     fixture = FixtureSite()
     monkeypatch.setattr(employer, "EmployerSite", lambda url: fixture)
@@ -59,6 +63,14 @@ def test_change_and_uncertain_delivery(site):
     assert len(site.posts) == 1
 
 
+def test_native_application_refuses_a_different_landing_page_with_the_same_form(site):
+    report = employer.preview(URL, Candidate())
+    site.destination = "https://careers.example.org/jobs/43"
+    answers = [{"value": "s@example.net"}, {"value": "Bengaluru"}]
+    result = employer.send(URL, answers, report.signature, lambda: None)
+    assert result.status == "changed" and not site.posts
+
+
 @pytest.mark.parametrize("markup", [FORM.replace("/applications", "https://another.example.org/send"),
                                    FORM.replace("Submit application", "Subscribe"), FORM + FORM,
                                    FORM.replace('type="email"', 'type="password"')])
@@ -72,8 +84,13 @@ def test_linked_hosted_form_binds_the_destination(site, monkeypatch):
     from src.jobify.apply.forms import dry_run, submit
 
     destination = "https://jobs.ashbyhq.com/example/42"
-    site.form = f'<a href="{destination}">Apply now</a>'
-    monkeypatch.setattr(dry_run, "run", lambda url, candidate: employer.Report(url=url, portal="ashby", ok=True, signature="same-fields"))
+    site.form = f'<a href="{destination}#application">Apply now</a>'
+
+    def inspect(url, candidate, *, inspect_only):
+        assert url == destination and inspect_only
+        return employer.Report(url=url, portal="ashby", ok=True, signature="same-fields")
+
+    monkeypatch.setattr(dry_run, "run", inspect)
     report = employer.preview(URL, Candidate())
     assert report.ok and report.url == URL
     def check(url, answers, expected, authorize, bind_signature):
@@ -82,6 +99,59 @@ def test_linked_hosted_form_binds_the_destination(site, monkeypatch):
     assert employer.send(URL, [], report.signature, lambda: None) == "ok"
     site.form = site.form.replace("/42", "/24")
     assert employer.send(URL, [], report.signature, lambda: None) == "changed"
+
+
+def test_same_origin_apply_link_can_redirect_to_the_hosted_form(monkeypatch):
+    site = employer.EmployerSite(URL)
+    hosted = "https://jobs.ashbyhq.com/example/42"
+
+    def request(url):
+        if url == URL:
+            return 200, {"content-type": "text/html"}, b'<a href="/apply/42">Apply now</a>'
+        assert url == "https://careers.example.org/apply/42"
+        return 302, {"location": hosted}, b""
+
+    monkeypatch.setattr(site, "request", request)
+    assert employer._load(site, URL) == employer.HostedForm(hosted)
+
+
+def test_hosted_adapter_checks_the_actual_posting_before_reading_or_filling():
+    from src.jobify.apply.forms import dry_run, submit
+
+    browser = Mock()
+    page = browser.new_context.return_value.new_page.return_value
+    page.url = "https://jobs.ashbyhq.com/example/other-role/application"
+    expected = "https://jobs.ashbyhq.com/example/42"
+    report = dry_run.run(expected, Candidate(email="student@example.net"), browser=browser, inspect_only=True)
+    result = submit.send(expected, [{"value": "student@example.net"}], "signature", browser=browser)
+    assert not report.ok and "different posting" in report.error
+    assert result.status == "changed" and not result.clicked
+    page.evaluate.assert_not_called()
+
+
+@pytest.mark.parametrize("receipt", [
+    b"<p>Could not confirm that your application was submitted.</p>",
+    b'<p hidden>Thank you for applying</p>',
+    b'<p style="display: none !important">Thank you for applying</p>',
+    FORM.encode() + b"<p>Thank you for applying</p>",
+])
+def test_native_application_needs_a_new_confirmation(site, receipt):
+    site.receipt = receipt
+    report = employer.preview(URL, Candidate())
+    result = employer.send(URL, [{"value": "s@example.net"}, {"value": "Bengaluru"}], report.signature, lambda: None)
+    assert result.status == "unverified" and result.clicked and not result.receipt
+    assert len(site.posts) == 1
+
+
+def test_native_application_checks_final_authorization_before_writing(site):
+    report = employer.preview(URL, Candidate())
+
+    def revoked():
+        raise HTTPException(409, "Permission changed")
+
+    with pytest.raises(HTTPException, match="Permission changed"):
+        employer.send(URL, [{"value": "s@example.net"}, {"value": "Bengaluru"}], report.signature, revoked)
+    assert not site.posts
 
 
 @pytest.mark.parametrize("url", ["http://example.org", "https://localhost/path", "https://127.0.0.1/",

@@ -34,6 +34,13 @@ RECEIPT_TEXT = re.compile(
     r"|successfully (submitted|applied)",
     re.I,
 )
+CONFIRMATION = re.compile(
+    r"(?:thank you|thanks) for (?:applying(?: to [^.!?]+)?|(?:submitting )?your application)"
+    r"|(?:your )?application (?:(?:was|has been) )?(?:successfully )?(?:received|submitted)(?: successfully)?"
+    r"|we(?:['’]ve| have) received your application"
+    r"|you (?:have )?successfully (?:applied|submitted your application)",
+    re.I,
+)
 PROOF_MAX_BYTES = 400_000                   # a bigger screenshot is dropped; the page text is still kept
 PROOF_TEXT_CHARS = 2000
 SUBMIT_BUTTONS = ("button[type=submit]", "input[type=submit]",
@@ -79,8 +86,18 @@ def _receipt(page, before_url: str, prior_text: str = "") -> dict | None:
     if before.netloc != after.netloc or before.scheme != after.scheme:
         return None
     for line in text.splitlines():
-        if line.strip() not in prior_text and RECEIPT_TEXT.search(line):
-            return {"url": after._replace(query="", fragment="").geturl(), "text": line.strip()[:200]}
+        if confirmation := confirmation_line(line, prior_text):
+            return {"url": after._replace(query="", fragment="").geturl(), "text": confirmation}
+    return None
+
+
+def confirmation_line(text: str, before: str) -> str | None:
+    normalized = " ".join(text.split())
+    line = re.split(r"(?<=[.!])\s+", normalized, maxsplit=1)[0]
+    phrase = line.rstrip(".! ")
+    if (len(line) <= 200 and CONFIRMATION.fullmatch(phrase)
+            and phrase.casefold() not in " ".join(before.split()).casefold()):
+        return line
     return None
 
 
@@ -107,6 +124,24 @@ def _await_receipt(page, before_url: str, wait_ms: int, prior_text: str = "") ->
     return None
 
 
+class PostingRedirectError(ValueError):
+    pass
+
+
+def _check_destination(url, page):
+    if portals.detect(url) in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
+        raise PostingRedirectError("The employer redirected to a different posting.")
+
+
+def _open_form(context, url, timeout_ms):
+    page = context.new_page()
+    page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
+    with contextlib.suppress(Exception):
+        page.wait_for_load_state("networkidle", timeout=10000)
+    _check_destination(url, page)
+    return page
+
+
 def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms: int = 30000,
          browser=None, receipt_wait_ms: int = 20000, authorize=None, bind_signature=None) -> Outcome:
     """Submit ``approved`` (the draft's field list with values) to the form at ``url``, at most once."""
@@ -125,10 +160,7 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
 
     try:
         context.route("**/*", guard)
-        page = context.new_page()
-        page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
-        with contextlib.suppress(Exception):
-            page.wait_for_load_state("networkidle", timeout=10000)
+        page = _open_form(context, url, timeout_ms)
         root = portals.FORM_ROOT.get(portal or "", "form")
         fields: list[FormField] = parse(page.evaluate(READ_SCRIPT, root))
         listbox_options(page, fields)
@@ -138,6 +170,8 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         if not fields or current_signature != approved_signature or len(fields) != len(approved):
             return Outcome("changed", "The employer's form changed since you approved it.")
         gate["blocking"] = True
+        if authorize and portal in portals.SUBMITTABLE:
+            authorize()
         problem = _fill_approved(page, fields, approved)
         button = None if problem else _submit_button(page, root)
         if problem or button is None:
@@ -146,14 +180,16 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         prior_text = page.inner_text("body", timeout=3000)
         if authorize:
             authorize()
+        _check_destination(url, page)
         attempted = True
         gate["blocking"] = False                       # the one moment a write may leave the page
         button.click(timeout=5000)
         got = _await_receipt(page, before, receipt_wait_ms, prior_text)
         proof = capture_proof(page)
-        if got:
-            return Outcome("submitted", receipt=got, clicked=True, proof=proof)
-        return Outcome("unverified", "The form was sent but no confirmation page appeared.", clicked=True, proof=proof)
+        return (Outcome("submitted", receipt=got, clicked=True, proof=proof) if got else
+                Outcome("unverified", "The form was sent but no confirmation page appeared.", clicked=True, proof=proof))
+    except PostingRedirectError as exc:
+        return Outcome("changed", str(exc))
     except Exception as exc:                           # the outcome carries the error
         if attempted:
             return Outcome("unverified", "The submit action was interrupted. Check the employer inbox.", clicked=True)
