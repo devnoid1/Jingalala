@@ -846,6 +846,42 @@ def test_ashby_upload_cannot_authorize_application_mutation(tmp_path):
     assert not gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
 
 
+def test_ashby_multipart_upload_requires_authorized_handle(tmp_path):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    posting = "https://jobs.ashbyhq.com/example/abc"
+    doc = tmp_path / "Resume.pdf"
+    doc.write_bytes(b"example")
+    gate = ResumeUpload(posting)
+    gate.begin(doc)
+
+    class Request:
+        method = "POST"
+        frame = SimpleNamespace(url=posting)
+        url = "https://ashbyhq-infra-prd-main-app-uploaded-files-us-east-1.s3.us-east-1.amazonaws.com/"
+        headers = {"content-type": "multipart/form-data; boundary=example"}
+
+    transfer = Request()
+    assert not gate.allow(transfer)
+    handle = Request()
+    handle.url = "https://jobs.ashbyhq.com/api/non-user-graphql"
+    handle.headers = {"content-type": "application/json"}
+    handle.post_data_json = {"operationName": "ApiCreateFileUploadHandle", "variables": {
+        "filename": doc.name, "contentLength": doc.stat().st_size, "contentType": "application/pdf",
+    }}
+    assert gate.allow(handle)
+    gate.completed(SimpleNamespace(request=handle, ok=True))
+    wrong = Request()
+    wrong.url = Request.url.replace("us-east-1", "us-west-2")
+    assert not gate.allow(wrong)
+    wrong.url = Request.url + "applications"
+    assert not gate.allow(wrong)
+    assert gate.allow(transfer)
+    assert not gate.allow(Request())
+    gate.completed(SimpleNamespace(request=transfer, ok=True))
+    assert gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
+
+
 def test_phone_country_required_and_dial_code_readback(browser):
     from src.jobify.apply.forms import dry_run
     from src.jobify.apply.forms.mapping import Candidate
@@ -903,5 +939,54 @@ def test_text_recheck_restores_a_cleared_name_and_stops_on_conflict(browser):
         assert page.locator("input").input_value() == "Different"
         page.locator("input").evaluate("el => { el.value=''; el.oninput=()=>el.value=''; }")
         assert "changed" in submit._check_text_values(page, fields, values)
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("count", [7, 8, 9])
+def test_greenhouse_code_only_for_one_matching_application(browser, count):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    supplied = []
+    try:
+        html = ("A verification code was sent to candidate@example.com. "
+                "To submit your application, enter the 8-character code. "
+                '<label for="first">Security code</label><input id="first" maxlength="1">'
+                + '<input maxlength="1">' * (count - 1)
+                + '<button onclick="document.body.innerText=\'Thank you for applying.\'">Submit application</button>')
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=html))
+        page.goto(GH_URL)
+
+        def provide(url, email):
+            supplied.append((url, email))
+            return "Ab123456"
+
+        recipient = "candidate@example.com"
+        for url, email in [(GH_URL + "7", recipient), (GH_URL, "candidate@example.co")]:
+            assert not submit._confirm_application(page, url, GH_URL, "", email, provide, 1000)
+        assert not supplied
+        receipt = submit._confirm_application(page, GH_URL, GH_URL, "", recipient, provide, 1000)
+        assert supplied == [(GH_URL, recipient)]
+        if count == 8:
+            assert receipt == {"url": GH_URL, "text": "Thank you for applying."}
+        else:
+            assert not receipt and page.locator("#first").input_value() == ""
+    finally:
+        page.close()
+
+
+def test_greenhouse_code_refuses_login_and_interactive_challenges(browser):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=""))
+        page.goto(GH_URL)
+        text = ("A verification code was sent to candidate@example.com. "
+                "To submit your application, enter the 8-character code. Security code")
+        for unsafe in ('<input type="password">', '<iframe src="/captcha"></iframe>'):
+            page.set_content(text + unsafe)
+            assert not submit._pending_code(page, GH_URL, "candidate@example.com")
     finally:
         page.close()

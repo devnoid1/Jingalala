@@ -10,7 +10,9 @@ The order of checks is the safety story:
    here with ``failed``: nothing is sent.
 3. Only an authorized profile PDF may be staged while filling. Submission remains blocked
    until the single click on the form's own submit button. That click is never retried.
-4. A receipt is the confirmation page (thank-you text or a confirmation URL). Without one the
+4. Only an explicit per-send provider can complete a Greenhouse application email step, once.
+   The default never reads a mailbox. A code is never stored in the draft.
+5. A receipt is the confirmation page (thank-you text or a confirmation URL). Without one the
    result is ``unverified``: the application may or may not have arrived, the credits are
    restored, and the candidate is told to check the employer's email before trying again.
 """
@@ -120,6 +122,12 @@ def _receipt(page, before_url: str, prior_text: str = "") -> dict | None:
 
 def confirmation_line(text: str, before: str) -> str | None:
     normalized = " ".join(text.split())
+    # Some hosted boards acknowledge an application with two sentences and a spelling error.
+    # A generic thank-you or a description of the review process alone is insufficient.
+    if (re.fullmatch(r"Thank you for your? interest in joining our team[.!] We will review your application "
+                     r"as soon as possible and get back to you with an update[.!]?", normalized, re.I)
+            and "we will review your application" not in " ".join(before.split()).casefold()):
+        return normalized
     line = re.split(r"(?<=[.!])\s+", normalized, maxsplit=1)[0]
     phrase = line.rstrip(".! ")
     if (len(line) <= 200 and CONFIRMATION.fullmatch(phrase)
@@ -190,6 +198,61 @@ def _application_verification(text: str) -> bool:
             and "security code" in body)
 
 
+
+def _enter_application_code(page, value: str) -> bool:
+    """Enter a candidate-provided Greenhouse application code. Refuse partial or ambiguous fields."""
+    box = page.get_by_label(re.compile("^Security code", re.I))
+    if (not re.fullmatch(r"[a-zA-Z0-9]{8}", value) or box.count() != 1
+            or not box.is_editable() or box.input_value()):
+        return False
+    if box.evaluate("el => el.maxLength") == 1:
+        boxes = page.locator('input[maxlength="1"]:visible')
+        if boxes.count() != len(value) or not box.evaluate("""el => el === Array.from(
+            document.querySelectorAll('input')).filter(e => e.maxLength === 1 && e.getClientRects().length)[0]"""):
+            return False
+        for i, char in enumerate(value):
+            bit = boxes.nth(i)
+            if not bit.is_editable() or bit.input_value():
+                return False
+            bit.press_sequentially(char, delay=60, timeout=1500)
+        return boxes.evaluate_all("els => els.map(e => e.value).join('')") == value
+    if box.evaluate("el => el.maxLength") != len(value):
+        return False
+    box.fill(value, timeout=4000)
+    return box.input_value() == value
+
+
+def _pending_code(page, url: str, email: str) -> bool:
+    if urlsplit(url).scheme != "https" or urlsplit(page.url).netloc != urlsplit(url).netloc:
+        return False
+    if not email or portals.detect(url) != "greenhouse" or not portals.same_hosted_posting(url, page.url):
+        return False
+    text = " ".join(page.inner_text("body", timeout=3000).split())
+    recipient = re.search(r"A verification code was sent to (\S+)", text)
+    if not _application_verification(text) or not recipient or recipient[1].rstrip(".") != email:
+        return False
+    return not (page.locator("input[type=password]:visible").count()
+                or page.locator('iframe[src*="captcha"]:visible').evaluate_all(
+                    "els => els.some(el => !el.closest('.grecaptcha-badge'))"))
+
+
+def _confirm_application(page, url, before, prior_text, email, provider, wait_ms):
+    """Optional per-send handoff. Provider receives the exact job URL and recipient for a fresh match.
+
+    Never retry a code or save a screenshot after entering it. No login or challenge handler.
+    """
+    if not _pending_code(page, url, email):
+        return None
+    code = provider(url, email)
+    if not code or not _pending_code(page, url, email) or not _enter_application_code(page, code):
+        return None
+    button = page.get_by_role("button", name=re.compile("^Submit application$", re.I))
+    if button.count() != 1 or not button.is_enabled() or not _pending_code(page, url, email):
+        return None
+    button.click(timeout=5000)
+    return _await_receipt(page, before, wait_ms, prior_text)
+
+
 def _uncertain_reason(page, proof):
     """Never turn a missing receipt into a retry, even if a validation message is visible."""
     if _application_verification(proof.get("text") or ""):
@@ -226,8 +289,27 @@ def _open_form(context, url, timeout_ms):
     return page
 
 
+def _after_click(page, url, before, prior_text, fields, approved, receipt_wait_ms, application_code):
+    """A second click is only allowed to confirm the existing application email step."""
+    got = _await_receipt(page, before, receipt_wait_ms, prior_text)
+    if not got and application_code and portals.detect(url) == "greenhouse":
+        emails = [item["value"] for f, item in zip(fields, approved, strict=True)
+                  if f.label.strip().casefold() == "email" and item.get("value")]
+        if len(emails) == 1 and _pending_code(page, url, emails[0]):
+            got = _confirm_application(page, url, before, prior_text, emails[0], application_code, receipt_wait_ms)
+            if not got:
+                return Outcome("unverified", "Email verification did not produce a receipt. Check your inbox.",
+                               clicked=True)
+            # A confirmation dialog can sit on top of the entered code. Keep only receipt text.
+            return Outcome("submitted", receipt=got, clicked=True, proof={"text": got["text"]})
+    proof = capture_proof(page)
+    return (Outcome("submitted", receipt=got, clicked=True, proof=proof) if got else
+            Outcome("unverified", _uncertain_reason(page, proof), clicked=True, proof=proof))
+
+
 def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms: int = 30000,
-         browser=None, receipt_wait_ms: int = 20000, authorize=None, bind_signature=None) -> Outcome:
+         browser=None, receipt_wait_ms: int = 20000, authorize=None, bind_signature=None,
+         application_code=None) -> Outcome:
     """Submit ``approved`` (the draft's field list with values) to the form at ``url``, at most once."""
     portal = portals.detect(url)
     own = None
@@ -273,10 +355,8 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         attempted = True
         gate["blocking"] = False                       # the one moment a write may leave the page
         button.click(timeout=5000)
-        got = _await_receipt(page, before, receipt_wait_ms, prior_text)
-        proof = capture_proof(page)
-        return (Outcome("submitted", receipt=got, clicked=True, proof=proof) if got else
-                Outcome("unverified", _uncertain_reason(page, proof), clicked=True, proof=proof))
+        return _after_click(page, url, before, prior_text, fields, approved, receipt_wait_ms,
+                            application_code if authorize else None)
     except PostingRedirectError as exc:
         return Outcome("changed", str(exc))
     except Exception as exc:                           # the outcome carries the error

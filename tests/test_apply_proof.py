@@ -134,3 +134,16 @@ def test_a_sent_application_gets_the_email_as_extra_proof(ws):  # noqa: F811
     assert proof.confirm_from_email(ws.db, user.id, _row(sender_verified=True, body_text="Northwind Labs received your application for R1")).id == d.id
     ws.db.refresh(d)
     assert d.status == "submitted" and json.loads(d.receipt)["email"]["from"] == "noreply@myworkday.com"
+
+
+def test_only_new_and_complete_review_confirmation_counts():
+    from src.jobify.apply.forms.submit import confirmation_line
+
+    message = ("Thank you for you interest in joining our team. "
+               "We will review your application as soon as possible and get back to you with an update.")
+    assert confirmation_line(message, "Submit application") == message
+    assert confirmation_line(message.replace("you interest", "your interest"), "")
+    assert not confirmation_line(message.split(". ")[0], "")
+    assert not confirmation_line(message.split(". ")[1], "")
+    assert not confirmation_line(message, message)
+    assert not confirmation_line(message + " Please complete your application first.", "")

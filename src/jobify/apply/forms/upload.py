@@ -48,6 +48,10 @@ class ResumeUpload:
                     and params.get("filename") == self.path.name and params.get("contentLength") == self.path.stat().st_size
                     and params.get("contentType") == "application/pdf"):
                 return "handle"
+        if ("handle" in self.used and req.method == "POST" and media == "multipart/form-data"
+                and target.hostname == "ashbyhq-infra-prd-main-app-uploaded-files-us-east-1.s3.us-east-1.amazonaws.com"
+                and target.path == "/" and not target.query):
+            return "file"
         if ("handle" in self.used and req.method == "PUT" and media == "application/pdf"
                 and (target.hostname or "").endswith(".ashbyhq.com") and req.post_data_buffer == self.path.read_bytes()):
             return "file"
