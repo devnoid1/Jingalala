@@ -268,3 +268,21 @@ def test_reworded_saved_answer_is_filled_and_flagged(site, browser):
     assert salary.status == "filled" and salary.guessed
     assert salary.matched == "What are your compensation expectations?"
     assert rep.summary["guessed"] == 1 and writes == []
+
+
+def test_visa_answers_are_specific_to_the_jurisdiction():
+    c = cand()
+    assert choose(field("Are you legally authorized to work in India?"), c).value == "Yes"
+    assert choose(field("Are you legally authorized to work in the United States?"), c).value is None
+    assert choose(field("Will you require sponsorship to work in the US?"), c).value is None
+
+
+def test_pending_application_code_is_distinct_from_a_receipt_or_login():
+    from src.jobify.apply.forms import submit
+
+    challenge = ("A verification code was sent to test@example.com.\n"
+                 "To submit your application, enter the 8-character code to confirm you're a human.\nSecurity code")
+    assert "email code" in submit._uncertain_reason(None, {"text": challenge})
+    assert not submit.confirmation_line(challenge, "")
+    assert not submit._application_verification(challenge.replace("submit your application", "sign in"))
+    assert not submit._application_verification("Security code")

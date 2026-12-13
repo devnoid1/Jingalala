@@ -8,8 +8,8 @@ The order of checks is the safety story:
    draft goes back for review.
 2. Every approved value is filled and read back. One field that does not hold its value stops
    here with ``failed``: nothing is sent.
-3. Write requests stay blocked until the single click on the form's own submit button. There is
-   no retry: whatever happens after the click, the click is never repeated.
+3. Only an authorized profile PDF may be staged while filling. Submission remains blocked
+   until the single click on the form's own submit button. That click is never retried.
 4. A receipt is the confirmation page (thank-you text or a confirmation URL). Without one the
    result is ``unverified``: the application may or may not have arrived, the credits are
    restored, and the candidate is told to check the employer's email before trying again.
@@ -23,9 +23,10 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from . import portals
-from .dry_run import SAFE_METHODS, _fill_one, _same, _start_browser
+from .dry_run import SAFE_METHODS, _fill_one, _same, _start_browser, wait_for_application
 from .fields import FormField, signature
 from .reader import READ_SCRIPT, listbox_options, parse
+from .upload import ResumeUpload
 
 RECEIPT_TEXT = re.compile(
     r"thank(s| you)[^.\n]{0,40}(appl(y|ying|ication)|submitting)"
@@ -65,17 +66,43 @@ def capture_proof(page) -> dict:
         if image and len(image) > PROOF_MAX_BYTES:
             image = None
     with contextlib.suppress(Exception):
-        text = (page.inner_text("body", timeout=3000) or "")[:PROOF_TEXT_CHARS]
+        body = page.inner_text("body", timeout=3000) or ""
+        text = body[:PROOF_TEXT_CHARS]
+        if len(body) > PROOF_TEXT_CHARS:
+            # Long job descriptions on hosted boards can bury the form's validation message.
+            start = PROOF_TEXT_CHARS // 4
+            text = body[:start] + "\n...\n" + body[-(PROOF_TEXT_CHARS - start - 5):]
     return {"image": image, "text": text} if (image or text) else {}
 
 
 def _submit_button(page, root: str):
     form = page.locator(root).first
+    # Some sites default every button to type=submit, including upload widgets.
+    explicit = form.get_by_role("button", name=re.compile(r"^submit (my |your )?application$", re.I))
+    if explicit.count():
+        return explicit.first if explicit.count() == 1 else None
     for sel in SUBMIT_BUTTONS:
-        loc = form.locator(sel)
+        # Lever has a hidden submit control ahead of the real application button.
+        # Do not click hidden controls or guess between multiple visible destinations.
+        loc = form.locator(f"{sel}:visible")
+        if loc.count() > 1:
+            return None
         if loc.count():
             return loc.first
     return None
+
+
+def _actionable_button(page, root, problem):
+    if problem:
+        return None, problem
+    button = _submit_button(page, root)
+    if button is None:
+        return None, "No unique submit button was found on the form."
+    try:
+        button.click(trial=True, timeout=5000)
+    except Exception:
+        return None, "The submit button was unavailable. Nothing was sent."
+    return button, ""
 
 
 def _receipt(page, before_url: str, prior_text: str = "") -> dict | None:
@@ -101,7 +128,7 @@ def confirmation_line(text: str, before: str) -> str | None:
     return None
 
 
-def _fill_approved(page, fields: list[FormField], approved: list[dict]) -> str:
+def _fill_approved(page, fields: list[FormField], approved: list[dict], upload=None) -> str:
     """Fill every approved value and read it back; the first problem, or "" when all hold."""
     for f, item in zip(fields, approved, strict=True):
         value = item.get("value")
@@ -109,8 +136,40 @@ def _fill_approved(page, fields: list[FormField], approved: list[dict]) -> str:
             if f.required:
                 return f"'{f.label}' has no approved answer."
             continue
-        if not _same(f.kind, value, _fill_one(page, f, value)):
+        staging = upload is not None and f.kind == "file" and item.get("source") == "profile:resume"
+        if staging:
+            upload.begin(value)
+        retained = _fill_one(page, f, value)
+        if staging and not upload.finish(page):
+            return "The employer could not verify the resume upload. The application was not submitted."
+        if not _same(f.kind, value, retained):
             return f"'{f.label}' did not keep its value."
+    return ""
+
+
+def _check_text_values(page, fields, approved) -> str:
+    """Uploads and dependent questions can reset earlier controls on a reactive form.
+    Restore only a blank, previously filled control. Refuse conflicting values or a second reset.
+    """
+    for check in range(2):
+        values = page.evaluate("""() => Object.fromEntries(
+          [...document.querySelectorAll('input[data-jg-ref], textarea[data-jg-ref]')]
+            .filter(el => !el.disabled && el.getClientRects().length)
+            .map(el => [el.dataset.jgRef, el.value]))""")
+        restored = False
+        for control, item in zip(fields, approved, strict=True):
+            value = item.get("value")
+            if not value or control.kind not in ("text", "email", "tel", "number", "url", "textarea", "date"):
+                continue
+            got = values.get(control.ref)
+            if got is not None and _same(control.kind, value, got):
+                continue
+            if check or got != "" or not _same(control.kind, value, _fill_one(page, control, value)):
+                return f"'{control.label}' changed before submission. Nothing was sent."
+            restored = True
+        if not restored:
+            return ""
+        page.wait_for_timeout(300)
     return ""
 
 
@@ -122,6 +181,25 @@ def _await_receipt(page, before_url: str, wait_ms: int, prior_text: str = "") ->
         if got:
             return got
     return None
+
+
+def _application_verification(text: str) -> bool:
+    body = " ".join(text.casefold().split())
+    return ("a verification code was sent to" in body
+            and "to submit your application, enter the 8-character code" in body
+            and "security code" in body)
+
+
+def _uncertain_reason(page, proof):
+    """Never turn a missing receipt into a retry, even if a validation message is visible."""
+    if _application_verification(proof.get("text") or ""):
+        return "The employer requested an email code before submission. No application receipt was found."
+    if "failed to upload" in (proof.get("text") or "").lower():
+        return "The site reported an upload error. Check with the employer before trying again."
+    with contextlib.suppress(Exception):
+        if page.locator('[aria-invalid="true"]:visible, input:invalid:visible').count():
+            return "The form still shows a field error. Check with the employer before trying again."
+    return "The employer did not confirm receipt. Check your email before trying again."
 
 
 class PostingRedirectError(ValueError):
@@ -143,6 +221,7 @@ def _open_form(context, url, timeout_ms):
         raise PostingRedirectError(portals.CLOSED if response.status in (404, 410) else "The employer could not load the form.")
     with contextlib.suppress(Exception):
         page.wait_for_load_state("networkidle", timeout=10000)
+    wait_for_application(page, portals.detect(url), timeout_ms)
     _check_destination(url, page)
     return page
 
@@ -157,9 +236,14 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
     context = browser.new_context(service_workers="block", viewport={"width": 1280, "height": 1800})
     gate = {"blocking": False}
     attempted = False
+    upload = ResumeUpload(url) if authorize and portal in ("greenhouse", "lever", "ashby") else None
+    if upload:
+        context.on("response", upload.completed)
 
     def guard(route):
         if gate["blocking"] and route.request.method not in SAFE_METHODS:
+            if upload and upload.allow(route.request):
+                return route.continue_()
             return route.abort("blockedbyclient")
         return route.continue_()
 
@@ -177,10 +261,10 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         gate["blocking"] = True
         if authorize and portal in portals.SUBMITTABLE:
             authorize()
-        problem = _fill_approved(page, fields, approved)
-        button = None if problem else _submit_button(page, root)
-        if problem or button is None:
-            return Outcome("failed", problem or "No submit button was found on the form.")
+        problem = _fill_approved(page, fields, approved, upload)
+        button, problem = _actionable_button(page, root, problem)
+        if problem := problem or _check_text_values(page, fields, approved):
+            return Outcome("failed", problem)
         before = page.url
         prior_text = page.inner_text("body", timeout=3000)
         if authorize:
@@ -192,7 +276,7 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         got = _await_receipt(page, before, receipt_wait_ms, prior_text)
         proof = capture_proof(page)
         return (Outcome("submitted", receipt=got, clicked=True, proof=proof) if got else
-                Outcome("unverified", "The form was sent but no confirmation page appeared.", clicked=True, proof=proof))
+                Outcome("unverified", _uncertain_reason(page, proof), clicked=True, proof=proof))
     except PostingRedirectError as exc:
         return Outcome("changed", str(exc))
     except Exception as exc:                           # the outcome carries the error

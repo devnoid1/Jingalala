@@ -686,3 +686,222 @@ def test_jazzhr_reads_identified_form_and_rejects_unsafe_destinations(browser):
         assert portals.form_problem(page, "jazzhr") == portals.VERIFY
     finally:
         page.close()
+
+
+def test_lever_ignores_upload_messages_and_hidden_submit(browser):
+    from src.jobify.apply.forms import dry_run, submit
+    from src.jobify.apply.forms.mapping import Candidate, choose
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+        <form class="application-form">
+          <label><span class="application-label">Resume/CV ✱</span>
+            <input type=file name=resume><span>ATTACH RESUME/CV</span><span>Analyzing resume...</span></label>
+          <label><div class="application-label">Current location ✱</div><input name=location>
+            <span>No location found. Try entering a different location</span></label>
+          <button type=submit hidden></button><button type=button>SUBMIT APPLICATION</button>
+        </form>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "form"))
+        assert [(f.label, f.required) for f in fields] == [("Resume/CV", True), ("Current location", True)]
+        assert choose(fields[0], Candidate(resume_path="Resume.pdf")).source == "profile:resume"
+        button = submit._submit_button(page, "form")
+        assert button.inner_text() == "SUBMIT APPLICATION"
+        button.click(trial=True, timeout=1000)
+        page.locator("button:visible").evaluate("b => b.remove()")
+        assert submit._submit_button(page, "form") is None
+    finally:
+        page.close()
+
+
+def test_ashby_waits_for_hydrated_form(browser):
+    from src.jobify.apply.forms import dry_run
+
+    page = browser.new_page()
+    try:
+        page.set_content("""<body><script>
+          setTimeout(() => document.body.innerHTML = '<input type=email>', 100)
+        </script></body>""")
+        dry_run.wait_for_application(page, "ashby", 3000)
+        assert page.locator("input[type=email]").is_visible()
+    finally:
+        page.close()
+
+
+def test_ashby_yesno_retains_negative_answer_and_never_hits_submit(browser):
+    from src.jobify.apply.forms import dry_run, submit
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+          <form onsubmit="window.sent=true;return false">
+            <button type=submit>Upload file</button>
+            <div class="ashby-application-form-field-entry">
+              <label class="ashby-application-form-question-title _required">Can you relocate?</label>
+              <div class="ashby-application-form-input-yesno">
+                <button data-option=yes aria-pressed=false>Yes</button>
+                <button data-option=no aria-pressed=false
+                  onclick="event.preventDefault();this.setAttribute('aria-pressed','true')">No</button>
+                <input type=checkbox hidden>
+              </div>
+            </div>
+            <button type=submit>Submit application</button>
+          </form>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "body"))
+        assert len(fields) == 1 and fields[0].required
+        assert fields[0].label == "Can you relocate?" and fields[0].options == ["Yes", "No"]
+        assert submit._submit_button(page, "body").inner_text() == "Submit application"
+        page.evaluate(dry_run.LOCK_SCRIPT)
+        assert dry_run._fill_one(page, fields[0], "No") == "No"
+        assert not page.evaluate("Boolean(window.sent)")
+    finally:
+        page.close()
+
+
+def test_generic_attach_does_not_confuse_cover_letter_with_resume(browser):
+    from src.jobify.apply.forms import dry_run
+    from src.jobify.apply.forms.mapping import Candidate, choose
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+            <label for=resume>Attach</label><input id=resume type=file>
+            <label for=cover_letter>Attach</label><input id=cover_letter type=file>
+            <label for=other>Attach</label><input id=other type=file>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "body"))
+        c = Candidate(resume_path="Resume.pdf")
+        assert [choose(f, c).value for f in fields] == ["Resume.pdf", None, None]
+    finally:
+        page.close()
+
+
+def test_greenhouse_attachment_must_be_in_resume_wrapper(browser):
+    from src.jobify.apply.forms.dry_run import _read_attachment
+
+    page = browser.new_page()
+    try:
+        page.set_content('<div class="file-upload" aria-labelledby="upload-label-cover_letter">Resume.pdf</div>')
+        assert not _read_attachment(page, "f0", "Resume.pdf")
+        page.set_content('<div class="file-upload" aria-labelledby="upload-label-resume"><span>Resume.pdf</span></div>')
+        assert _read_attachment(page, "f0", "Resume.pdf") == "Resume.pdf"
+    finally:
+        page.close()
+
+
+def test_file_staging_allows_only_one_upload_before_click(tmp_path):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    class Request:
+        method = "POST"
+        frame = SimpleNamespace(url=GH_URL)
+        headers = {"content-type": "multipart/form-data"}
+        url = "https://grnhse-prod-jben-us-west-2.s3.us-west-2.amazonaws.com/"
+
+    gate = ResumeUpload(GH_URL)
+    req = Request()
+    assert not gate.allow(req)
+    gate.begin(tmp_path / "Resume.pdf")
+    for destination in [GH_URL, "https://example.com/", Request.url + "applications"]:
+        wrong = Request()
+        wrong.url = destination
+        assert not gate.allow(wrong)
+    assert gate.allow(req) and not gate.allow(Request())
+    gate.completed(SimpleNamespace(request=req, ok=True))
+    assert gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None)) and gate.path is None
+
+
+@pytest.mark.parametrize("posting", [GH_URL, "https://jobs.lever.co/example/abc", "https://jobs.ashbyhq.com/example/abc"])
+def test_staging_requires_a_completed_transfer(tmp_path, posting):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    gate = ResumeUpload(posting)
+    gate.begin(tmp_path / "Resume.pdf")
+    assert not gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
+    assert gate.path is None
+
+
+def test_ashby_upload_cannot_authorize_application_mutation(tmp_path):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    posting = "https://jobs.ashbyhq.com/example/abc"
+    doc = tmp_path / "Resume.pdf"
+    doc.write_bytes(b"example")
+
+    class Request:
+        method = "POST"
+        frame = SimpleNamespace(url=posting)
+        url = "https://jobs.ashbyhq.com/api/non-user-graphql"
+        headers = {"content-type": "application/json"}
+        post_data_json = {"operationName": "Apply", "variables": {
+            "filename": doc.name, "contentLength": doc.stat().st_size, "contentType": "application/pdf",
+        }}
+
+    req = Request()
+    gate = ResumeUpload(posting)
+    gate.begin(doc)
+    assert not gate.allow(req)
+    req.post_data_json["operationName"] = "ApiCreateFileUploadHandle"
+    assert gate.allow(req)
+    gate.completed(SimpleNamespace(request=req, ok=True))
+    assert not gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
+
+
+def test_phone_country_required_and_dial_code_readback(browser):
+    from src.jobify.apply.forms import dry_run
+    from src.jobify.apply.forms.mapping import Candidate
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+            <form>
+            <label for=country>Country</label>
+            <div class=select__control><input id=country role=combobox>
+              <span id=code></span></div>
+            <div role=option>British Indian Ocean Territory +246</div>
+            <div role=option onclick="document.querySelector('#code').innerText='+91'">India +91</div>
+            <label for=telephone>Phone</label><input id=telephone type=tel>
+            <div class=file-upload aria-required=true>
+              <label for=resume>Attach</label><input type=file id=resume>
+            </div></form>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "form"))
+        results = dry_run._fill_all(page, fields, Candidate(phone="5550100"), None, inspect_only=True)
+        assert results[0].required and results[0].status == "ask"
+        assert fields[2].label == "Resume" and fields[2].required
+        assert dry_run._fill_one(page, fields[0], "India") == "India"
+        assert page.locator("#code").inner_text() == "+91"
+    finally:
+        page.close()
+
+
+def test_receipt_preserves_form_errors_after_long_job_description(browser):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    try:
+        page.set_content("<h1>Software developer</h1>" + ("Details " * 500) + "<p>Resume.pdf failed to upload</p>")
+        proof = submit.capture_proof(page)
+        assert len(proof["text"]) <= submit.PROOF_TEXT_CHARS
+        assert "Software developer" in proof["text"]
+        assert "upload error" in submit._uncertain_reason(page, proof)
+        assert submit._receipt(page, page.url) is None
+    finally:
+        page.close()
+
+
+def test_text_recheck_restores_a_cleared_name_and_stops_on_conflict(browser):
+    from src.jobify.apply.forms import dry_run, submit
+
+    page = browser.new_page()
+    try:
+        page.set_content('<form><label>First Name<input name=given required></label></form>')
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "form"))
+        values = [{"value": "Sample"}]
+        assert submit._check_text_values(page, fields, values) == ""
+        assert page.locator("input").input_value() == "Sample"
+        page.locator("input").fill("Different")
+        assert "changed" in submit._check_text_values(page, fields, values)
+        assert page.locator("input").input_value() == "Different"
+        page.locator("input").evaluate("el => { el.value=''; el.oninput=()=>el.value=''; }")
+        assert "changed" in submit._check_text_values(page, fields, values)
+    finally:
+        page.close()

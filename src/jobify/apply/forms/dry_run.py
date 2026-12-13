@@ -27,6 +27,7 @@ LOCK_SCRIPT = r"""
   document.addEventListener("submit", (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
   for (const b of document.querySelectorAll("button, input[type=submit], input[type=button]")) {
     const t = (b.innerText || b.value || "").trim();
+    if (b.closest(".ashby-application-form-input-yesno")) continue;
     if (b.type === "submit" || /\b(submit|apply|send application|save and continue|continue)\b/i.test(t)) b.disabled = true;
   }
   return true;
@@ -54,7 +55,12 @@ def _fill_one(page, f: FormField, value: str) -> str:
     sel = f'[data-jg-ref="{f.ref}"]'
     if f.kind in ("radio", "checkbox"):
         i = f.options.index(value)
-        page.locator(f'{sel}[data-jg-opt="{i}"]').set_checked(True, force=True, timeout=5000)
+        option = page.locator(f'{sel}[data-jg-opt="{i}"]')
+        if option.evaluate("el => el.matches('.ashby-application-form-input-yesno button[aria-pressed]')"):
+            if option.get_attribute("aria-pressed") != "true":
+                option.click(timeout=5000)
+            return value if option.get_attribute("aria-pressed") == "true" else ""
+        option.set_checked(True, force=True, timeout=5000)
         got = page.evaluate(READ_BACK, f.ref) or ""
         return value if str(i) in got.split(",") else got
     loc = page.locator(sel).first
@@ -62,7 +68,7 @@ def _fill_one(page, f: FormField, value: str) -> str:
         loc.select_option(label=value, timeout=5000)
     elif f.kind == "file":
         loc.set_input_files(value, timeout=5000)
-        return value if page.evaluate(READ_BACK, f.ref) == Path(value).name else ""
+        return _read_attachment(page, f.ref, value)
     elif f.kind == "tel":
         loc.fill("", timeout=5000)
         loc.press_sequentially(value, delay=20, timeout=5000)
@@ -76,22 +82,50 @@ def _fill_one(page, f: FormField, value: str) -> str:
     return page.evaluate(READ_BACK, f.ref) or ""
 
 
+def _read_attachment(page, ref: str, value: str) -> str:
+    """Greenhouse replaces the input with an upload progress bar, then a file name."""
+    filename = Path(value).name
+    if page.evaluate(READ_BACK, ref) == filename:
+        return value
+    wrapper = page.locator('.file-upload[aria-labelledby="upload-label-resume"]')
+    if wrapper.count() != 1:
+        return ""
+    try:
+        wrapper.get_by_text(filename, exact=True).wait_for(state="visible", timeout=10000)
+    except Exception:
+        return ""
+    return value
+
+
 def _pick_combobox(page, box, value: str) -> str:
     """Type into a search box and click the one suggestion that means ``value``."""
     box.click(timeout=5000)
     box.fill(value, timeout=5000)
-    options = page.locator("[role=option]")
+    options = page.locator("[role=option]:visible")
     try:
         options.first.wait_for(timeout=3000)
     except Exception:                                 # no list appeared
         page.keyboard.press("Escape")
         return ""
-    texts = [t.strip() for t in options.all_inner_texts()]
-    pick = match_option(value, texts)
-    if pick is None:
+    # The previous/default list can still be visible while the query is debounced.
+    for _ in range(12):
+        page.wait_for_timeout(200)
+        texts = [t.strip() for t in options.all_inner_texts()]
+        pick = match_option(value, texts)
+        if pick is not None:
+            break
+    else:
         page.keyboard.press("Escape")
         return ""
     options.nth(texts.index(pick)).click(timeout=5000)
+    # Calling-code selectors show only the dial prefix after an option is chosen.
+    country = re.fullmatch(r"(.+?)\s*(\+\d{1,4})", pick)
+    if country and country[1].casefold() == value.strip().casefold() and box.get_attribute("id") == "country":
+        for _ in range(10):
+            shown = box.evaluate("""el => el.closest('[class*="control"]')?.innerText || ''""")
+            if shown.strip() == country[2]:
+                return value
+            page.wait_for_timeout(100)
     retained = box.evaluate("""el => el.value || el.closest('[class*="control"]')
         ?.querySelector('[class*="single-value"], [class*="singleValue"]')?.textContent || ''""")
     return value if retained.strip() in (pick, value) else ""
@@ -144,7 +178,21 @@ def _fill_all(page, fields: list[FormField], candidate: Candidate,
             except Exception as exc:                  # one field never stops the run
                 res.status, res.reason = "failed", f"{type(exc).__name__}: {str(exc)[:160]}"
         out.append(res)
+    # Greenhouse requires a dial country as soon as a phone number is supplied.
+    if any(f.kind == "tel" and f.value for f in out):
+        for f in out:
+            if f.kind == "combobox" and f.label.strip().lower() == "country" and not f.value:
+                f.required, f.status = True, "ask"
     return out
+
+
+def wait_for_application(page, portal: str | None, timeout_ms: int) -> None:
+    """Ashby can go idle before the application component mounts."""
+    if portal == "ashby":
+        with contextlib.suppress(Exception):
+            page.locator('input[type=email], input[name="_systemfield_email"]').first.wait_for(
+                state="visible", timeout=min(timeout_ms, 10000)
+            )
 
 
 def _start_browser():
@@ -193,6 +241,7 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
             return report
         with contextlib.suppress(Exception):          # busy pages never go idle
             page.wait_for_load_state("networkidle", timeout=10000)
+        wait_for_application(page, portal, timeout_ms)
         if portals.detect(url) in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
             report.error = "The employer redirected to a different posting."
             return report

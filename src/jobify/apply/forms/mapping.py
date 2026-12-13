@@ -16,7 +16,7 @@ from datetime import date
 
 from src.core.application_questions import normalize_question
 
-from .answers import AnswerMatcher
+from .answers import AnswerMatcher, _places
 from .fields import Fill, FormField
 from .options import match_meaning
 
@@ -169,6 +169,9 @@ def _pick(label: str, f: FormField, c: Candidate, matcher: AnswerMatcher | None)
         return Fill(None, "", "cover letters are written by the candidate")
     rule = _rule_fill(label, c)
     if rule is not None and rule.value is not None:
+        # Named locations require an exact saved answer. Residence alone cannot establish eligibility.
+        if rule.source in ("profile:sponsorship", "profile:work_auth") and _places(f.label):
+            return Fill(None, "", "confirm eligibility for the named location")
         return rule
     steps = (lambda: _similar_fill(f.label, matcher), lambda: rule, lambda: _eeo_fill(label, f))
     fill = next((x for x in (step() for step in steps) if x is not None), None)   # lazy: no model call after a hit
