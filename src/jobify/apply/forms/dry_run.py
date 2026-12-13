@@ -16,8 +16,8 @@ from pathlib import Path
 
 from . import portals, workday
 from .answers import AnswerMatcher
-from .fields import FieldResult, FormField, Report, signature
-from .mapping import Candidate, choose, match_option
+from .fields import FieldResult, Fill, FormField, Report, signature
+from .mapping import Candidate, answer_index, choose, match_option
 from .reader import READ_SCRIPT, listbox_options, parse
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -154,11 +154,35 @@ def _same(kind: str, wanted: str, got: str) -> bool:
     return wanted.strip() == (got or "").strip()
 
 
+def _education_years(fields, candidate):
+    """Only interpret ambiguous year controls inside a single, identified education group."""
+    labels = [f.label.strip().casefold().rstrip("*").strip() for f in fields]
+    one_school = labels.count("school") == 1 and labels.count("degree") == 1
+    out = {}
+    for i, label in enumerate(labels):
+        if label not in ("start date year", "end date year"):
+            continue
+        key = "education_start" if label.startswith("start") else "graduation_year"
+        nearby = labels[max(i - 7, 0):i]
+        year = candidate.details.get(key)
+        if (year and one_school and labels.count(label) == 1 and "school" in nearby and "degree" in nearby
+                and not any("company" in s or "employer" in s for s in nearby[nearby.index("degree"):])
+                and fields[i].kind in ("text", "number")):
+            out[fields[i].ref] = Fill(str(year), f"profile:{key}")
+        else:
+            out[fields[i].ref] = Fill(None, "", "confirm which dates this question refers to")
+    return out
+
+
 def _fill_all(page, fields: list[FormField], candidate: Candidate,
               matcher: AnswerMatcher | None, *, inspect_only: bool = False) -> list[FieldResult]:
     out = []
+    index = answer_index(candidate)
+    years = _education_years(fields, candidate)
     for f in fields:
-        fill = choose(f, candidate, matcher)
+        fill = choose(f, candidate, matcher, index=index)
+        if f.ref in years and fill.source != "answers":
+            fill = years[f.ref]
         res = FieldResult(label=f.label, kind=f.kind, required=f.required, status="ask",
                           source=fill.source, reason=fill.reason, guessed=fill.guessed, matched=fill.matched,
                           options=list(f.options))
@@ -187,12 +211,18 @@ def _fill_all(page, fields: list[FormField], candidate: Candidate,
 
 
 def wait_for_application(page, portal: str | None, timeout_ms: int) -> None:
-    """Ashby can go idle before the application component mounts."""
-    if portal == "ashby":
+    """Wait on actual form controls instead of analytics traffic on known hosted boards."""
+    if portal in ("ashby", "greenhouse", "lever"):
         with contextlib.suppress(Exception):
-            page.locator('input[type=email], input[name="_systemfield_email"]').first.wait_for(
-                state="visible", timeout=min(timeout_ms, 10000)
+            page.locator('input[type=email]:visible, input[name="_systemfield_email"]:visible, '
+                         'input#email:visible, input[name="email"]:visible').first.wait_for(
+                state="visible", timeout=min(timeout_ms, 6500)
             )
+            # Allow a React hydration pass before tagging inputs or reading a signature.
+            page.wait_for_timeout(250)
+            return
+    with contextlib.suppress(Exception):
+        page.wait_for_load_state("networkidle", timeout=min(2500, timeout_ms))
 
 
 def _start_browser():
@@ -239,8 +269,6 @@ def run(url: str, candidate: Candidate, *, screenshot: str | None = None,
         if response and response.status >= 400:
             report.error = _http_error(response.status, url, page.url)
             return report
-        with contextlib.suppress(Exception):          # busy pages never go idle
-            page.wait_for_load_state("networkidle", timeout=10000)
         wait_for_application(page, portal, timeout_ms)
         if portals.detect(url) in portals.SUBMITTABLE and not portals.same_hosted_posting(url, page.url):
             report.error = "The employer redirected to a different posting."

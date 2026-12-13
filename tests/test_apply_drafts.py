@@ -990,3 +990,24 @@ def test_greenhouse_code_refuses_login_and_interactive_challenges(browser):
             assert not submit._pending_code(page, GH_URL, "candidate@example.com")
     finally:
         page.close()
+
+def test_email_step_skips_remaining_receipt_delay(browser):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=(
+            "A verification code was sent to candidate@example.com. "
+            "To submit your application, enter the 8-character code. Security code"
+            '<input maxlength="1">'
+        )))
+        page.goto(GH_URL)
+        delays = []
+        page.wait_for_timeout = delays.append
+        assert submit._await_receipt(page, GH_URL, 20000, stop_for_code=True) is None
+        assert delays == [250]
+        delays.clear()
+        assert submit._await_receipt(page, GH_URL, 1550) is None
+        assert sum(delays) == 1550
+    finally:
+        page.close()

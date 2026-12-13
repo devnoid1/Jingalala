@@ -181,13 +181,21 @@ def _check_text_values(page, fields, approved) -> str:
     return ""
 
 
-def _await_receipt(page, before_url: str, wait_ms: int, prior_text: str = "") -> dict | None:
-    while wait_ms > 0:
-        page.wait_for_timeout(1000)
-        wait_ms -= 1000
+def _await_receipt(page, before_url: str, wait_ms: int, prior_text: str = "", *, stop_for_code=False) -> dict | None:
+    # A pending verification cannot issue a receipt until the code is entered. Let the handoff
+    # start immediately, while still giving a submitted form the entire confirmation window.
+    elapsed = 0
+    while elapsed < wait_ms:
+        delay = min(250 if elapsed < 2000 else 1000, wait_ms - elapsed)
+        page.wait_for_timeout(delay)
+        elapsed += delay
         got = _receipt(page, before_url, prior_text)
         if got:
             return got
+        if stop_for_code and page.locator('input[maxlength="1"]:visible, input[maxlength="8"]:visible').count():
+            with contextlib.suppress(Exception):
+                if _application_verification(page.inner_text("body", timeout=1000)):
+                    return None
     return None
 
 
@@ -196,7 +204,6 @@ def _application_verification(text: str) -> bool:
     return ("a verification code was sent to" in body
             and "to submit your application, enter the 8-character code" in body
             and "security code" in body)
-
 
 
 def _enter_application_code(page, value: str) -> bool:
@@ -223,7 +230,7 @@ def _enter_application_code(page, value: str) -> bool:
 
 
 def _pending_code(page, url: str, email: str) -> bool:
-    if urlsplit(url).scheme != "https" or urlsplit(page.url).netloc != urlsplit(url).netloc:
+    if urlsplit(page.url).scheme != "https" or urlsplit(url).scheme != "https" or urlsplit(page.url).netloc != urlsplit(url).netloc:
         return False
     if not email or portals.detect(url) != "greenhouse" or not portals.same_hosted_posting(url, page.url):
         return False
@@ -282,8 +289,6 @@ def _open_form(context, url, timeout_ms):
     response = page.goto(portals.form_url(url), wait_until="domcontentloaded", timeout=timeout_ms)
     if response and response.status >= 400:
         raise PostingRedirectError(portals.CLOSED if response.status in (404, 410) else "The employer could not load the form.")
-    with contextlib.suppress(Exception):
-        page.wait_for_load_state("networkidle", timeout=10000)
     wait_for_application(page, portals.detect(url), timeout_ms)
     _check_destination(url, page)
     return page
@@ -291,7 +296,8 @@ def _open_form(context, url, timeout_ms):
 
 def _after_click(page, url, before, prior_text, fields, approved, receipt_wait_ms, application_code):
     """A second click is only allowed to confirm the existing application email step."""
-    got = _await_receipt(page, before, receipt_wait_ms, prior_text)
+    got = _await_receipt(page, before, receipt_wait_ms, prior_text,
+                         stop_for_code=portals.detect(url) == "greenhouse")
     if not got and application_code and portals.detect(url) == "greenhouse":
         emails = [item["value"] for f, item in zip(fields, approved, strict=True)
                   if f.label.strip().casefold() == "email" and item.get("value")]

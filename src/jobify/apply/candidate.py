@@ -107,7 +107,7 @@ def build(db: Session, user: User, resume_path: str = "") -> Candidate:
     current = next((e for e in resume.get("experience") or [] if isinstance(e, dict) and e.get("current")), {})
     first, _, last = str(basics.get("name") or "").strip().partition(" ")
     website = str(basics.get("website") or "")
-    email = str(basics.get("email") or "") or (user.email or "")
+    email = str(apply.get("application_email") or basics.get("email") or user.email or "")
     if is_placeholder_email(email):
         email = ""
     start = apply.get("start_date")
@@ -115,20 +115,24 @@ def build(db: Session, user: User, resume_path: str = "") -> Candidate:
         a.question_text: a.answer_text
         for a in scoped(db.query(ApplyAnswer), ApplyAnswer, user).filter(ApplyAnswer.approved.is_(True))
     }
+    city = apply.get("city") or basics.get("city") or ""
+    country = apply.get("country") or basics.get("country") or ""
     return Candidate(
+        details={**apply, "city": city},
         first_name=first, last_name=last.strip(), email=email,
         phone=str(apply.get("phone") or basics.get("phone") or ""),
-        location=str(apply.get("address") or ", ".join(p for p in (basics.get("city"), basics.get("country")) if p)),
-        country=str(basics.get("country") or ""),
-        linkedin=_link(str(basics.get("linkedin") or ""), "linkedin."),
-        github=_link(website, "github.com"),
-        website="" if _link(website, "github.com") else website,
-        current_company=str(current.get("company") or ""), current_title=str(current.get("role") or ""),
+        location=", ".join(p for p in (city, country) if p),
+        country=country,
+        linkedin=apply.get("linkedin") or _link(str(basics.get("linkedin") or ""), "linkedin."),
+        github=apply.get("github") or _link(website, "github.com"),
+        website=apply.get("website") or ("" if _link(website, "github.com") else website),
+        current_company=str(apply.get("current_company") or current.get("company") or ""),
+        current_title=str(apply.get("current_title") or current.get("role") or ""),
         work_auth=str(apply.get("work_auth") or ""),
         sponsorship=apply.get("sponsorship"), relocate=apply.get("relocate"),
         notice_days=apply.get("notice_days"), salary=str(apply.get("salary") or ""),
         start_date=date.fromisoformat(start) if start else None,
-        degree=highest_degree([str(e.get("degree") or "") for e in resume.get("education") or [] if isinstance(e, dict)]),
+        degree=apply.get("degree") or highest_degree([str(e.get("degree") or "") for e in resume.get("education") or [] if isinstance(e, dict)]),
         resume_path=resume_path, answers=answers,
     )
 

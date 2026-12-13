@@ -286,3 +286,59 @@ def test_pending_application_code_is_distinct_from_a_receipt_or_login():
     assert not submit.confirmation_line(challenge, "")
     assert not submit._application_verification(challenge.replace("submit your application", "sign in"))
     assert not submit._application_verification("Security code")
+
+
+@pytest.mark.parametrize(("label", "expected"), [
+    ("ZIP Code/Postal Code", "012345"), ("State/Province", "Example State"),
+    ("Mailing address", "Private Street"), ("Current city", "Example City"),
+    ("In what country are you located?", "India"), ("Are you serving your notice period?", "No"),
+    ("Notice period in days", "0"), ("Have you resigned from your current employer?", None),
+    ("School", "Example University"), ("Discipline", "Engineering"), ("Graduation year", "2022"),
+    ("What is your last working date?", "2026-08-01"), ("Total years of experience", "3"),
+    ("Are you legally authorized to work in India?", "Yes"), ("Are you authorized to work in the US?", None),
+    ("Will you require visa sponsorship to work in the United States in the future?", "Yes"),
+    ("Will you need visa sponsorship to work in India?", "No"), ("Can you work US Eastern hours from India?", "Yes"),
+    ("Can you work US Pacific hours from India?", None), ("Are you open to hybrid work?", "Yes"),
+    ("Current CTC", "1200000"), ("What is your expected CTC in INR?", "1800000"),
+    ("Current variable compensation", "0"), ("Current fixed compensation", None),
+    ("What is your current total annual compensation?", "1200000"), ("Expected CTC in LPA", None),
+    ("Expected CTC in USD", None), ("Are you serving notice period? If so, what is your last day?", None),
+    ("How many years of experience do you have with Rust?", None), ("Have you previously worked at Example?", None),
+])
+def test_screening_answers_respect_scope_and_units(label, expected):
+    c = Candidate(country="India", location="Example City, India", notice_days=0, salary="INR 1800000",
+                  details={"postal_code": "012345", "region": "Example State", "city": "Example City",
+                           "address": "Private Street", "serving_notice": False, "last_working_date": "2026-08-01",
+                           "school": "Example University", "discipline": "Engineering", "graduation_year": 2022,
+                           "experience_years": 3, "india_work_auth": True, "india_sponsorship": False,
+                           "us_future_sponsorship": True, "eastern_hours": True, "hybrid": True,
+                           "current_ctc": 1200000, "expected_ctc": 1800000, "variable_ctc": 0})
+    assert choose(field(label), c).value == expected
+
+
+def test_education_years_are_scoped_and_saved_answers_win():
+    from src.jobify.apply.forms.dry_run import _fill_all
+
+    c = Candidate(details={"education_start": 2016, "graduation_year": 2020}, start_date=date(2030, 1, 1))
+    questions = [FormField(str(i), label, "text") for i, label in enumerate(
+        ("School", "Degree", "Discipline", "Start date year", "End date year"))]
+    def values(fields):
+        return [item.value for item in _fill_all(None, fields, c, None, inspect_only=True)]
+    assert values(questions)[-2:] == ["2016", "2020"]
+    assert values(questions[-2:]) == [None, None]
+    c.answers["End date year"] = "2019"
+    assert values(questions)[-1] == "2019"
+
+
+def test_profile_answers_do_not_leak_across_similar_screening_topics():
+    c = Candidate(details={"currently_employed": False, "rotational_shifts": True, "preferred_location": "Example",
+                           "expected_annual_salary": 80000, "current_ctc": 100000, "ai_tools": "Example IDE",
+                           "job_change_reason": "Returning to engineering"})
+    assert choose(field("Are you currently employed?"), c).value == "No"
+    assert choose(field("Are you currently employed by Example?"), c).value is None
+    assert choose(field("Are you ready to work in 24*7 rotational shift timings?"), c).value == "Yes"
+    assert choose(field("What is your preferred location?"), c).value == "Example"
+    assert choose(field("Current Annual Salary"), c).value is None
+    assert choose(field("What is your Expected Annual Salary?"), c).value == "80000"
+    assert choose(field("Reason for job change"), c).value == "Returning to engineering"
+    assert choose(field("What AI tools do you use in your daily work? How frequently?"), c).value == "Daily: Example IDE"

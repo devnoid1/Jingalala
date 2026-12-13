@@ -19,6 +19,7 @@ from src.core.application_questions import normalize_question
 from .answers import AnswerMatcher, _places
 from .fields import Fill, FormField
 from .options import match_meaning
+from .screening import screening
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Candidate:
     degree: str = ""                  # the highest degree on their resume, as they wrote it ("B.Tech")
     resume_path: str = ""
     answers: dict[str, str] = field(default_factory=dict)
+    details: dict = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Candidate":
@@ -160,13 +162,15 @@ def _similar_fill(question: str, matcher: AnswerMatcher | None) -> Fill | None:
     return None
 
 
-def _pick(label: str, f: FormField, c: Candidate, matcher: AnswerMatcher | None) -> Fill:
+def _pick(label: str, f: FormField, c: Candidate, matcher: AnswerMatcher | None, index) -> Fill:
     """The value before the field's type is considered (``value`` None = nothing usable)."""
-    answer = {normalize_question(q): a for q, a in c.answers.items()}.get(label)
+    answer = index.get(label)
     if answer:
         return Fill(answer, "answers")
     if COVER.search(label):
         return Fill(None, "", "cover letters are written by the candidate")
+    if detail := screening(label, f, c):
+        return detail
     rule = _rule_fill(label, c)
     if rule is not None and rule.value is not None:
         # Named locations require an exact saved answer. Residence alone cannot establish eligibility.
@@ -206,9 +210,14 @@ def _fit(f: FormField, pick: Fill) -> Fill:
     return pick
 
 
-def choose(f: FormField, c: Candidate, matcher: AnswerMatcher | None = None) -> Fill:
+def answer_index(c: Candidate) -> dict[str, str]:
+    """Each form gets one snapshot, including any edits made since the last run."""
+    return {normalize_question(q): a for q, a in c.answers.items()}
+
+
+def choose(f: FormField, c: Candidate, matcher: AnswerMatcher | None = None, *, index=None) -> Fill:
     label = normalize_question(f.label)
     if not label:
         return Fill(None, "", "the field has no label")
-    pick = _pick(label, f, c, matcher)
+    pick = _pick(label, f, c, matcher, answer_index(c) if index is None else index)
     return pick if pick.value is None else _fit(f, pick)

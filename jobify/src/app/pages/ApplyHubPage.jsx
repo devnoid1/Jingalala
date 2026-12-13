@@ -127,7 +127,9 @@ export default function ApplyHubPage() {
 
   return (
     <div>
-      <PageHeader icon={Send} title="Apply" />
+      <PageHeader icon={Send} title="Apply">
+        <Link className="inline-flex min-h-11 items-center text-small font-medium text-brand hover:underline" to="/app/apply-settings">Edit application profile</Link>
+      </PageHeader>
       <div className="mx-auto max-w-3xl p-4 md:p-6 space-y-6">
         <form onSubmit={onCheck} className="rounded-xl border border-line bg-white p-4 space-y-3">
           <label htmlFor="apply-link" className="block text-small font-medium">Paste a job posting link</label>
