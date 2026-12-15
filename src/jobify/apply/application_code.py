@@ -8,7 +8,6 @@ or timeout is an uncertain send, never permission to open a second application.
 import secrets
 import time
 
-import redis
 from fastapi import HTTPException
 
 from src.core.config import settings
@@ -22,6 +21,9 @@ return redis.call('PUBLISH', KEYS[1] .. ':' .. ARGV[1], ARGV[2])
 
 
 def _client():
+    # The customer API also imports the draft routes on cold start.
+    import redis
+
     return redis.Redis.from_url(settings.redis_url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2)
 
 
@@ -36,22 +38,26 @@ def pending(drafts):
     keys = {d.id: key for d in drafts if (key := _key(d))}
     if not keys:
         return {}
+    from redis import RedisError
+
     try:
         with _client() as client:
             values = client.mget(list(keys.values()))
             return {i: value for i, value in zip(keys, values, strict=True) if value}
-    except (redis.RedisError, ValueError):
+    except (RedisError, ValueError):
         return {}
 
 
 def deliver(draft, payload):
     key = _key(draft)
     if key:
+        from redis import RedisError
+
         try:
             with _client() as client:
                 if client.eval(_DELIVER, 1, key, payload.challenge, payload.code) == 1:
                     return
-        except (redis.RedisError, ValueError):
+        except (RedisError, ValueError):
             pass
     raise HTTPException(409, {"code": "CODE_CLOSED", "message": "The application is no longer waiting for a code."})
 
