@@ -23,6 +23,42 @@ function download(blob, name) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+function ApplicationConfirmation({ draft }) {
+  const [code, setCode] = useState("");
+  const [state, setState] = useState("ready");
+  const valid = /^[A-Za-z0-9]{8}$/.test(code);
+
+  async function confirm(event) {
+    event.preventDefault();
+    if (!valid || state !== "ready") return;
+    setState("sending");
+    setCode("");
+    try {
+      await applyService.confirmApplication(draft.id, draft.applicationChallenge, code);
+      setState("sent");
+    } catch {
+      setState("unknown");
+    }
+  }
+
+  if (state !== "ready") return (
+    <Notice tone="info">{state === "unknown" ? "Couldn’t confirm delivery of the code. Wait for the application status." : "Waiting for the employer’s receipt…"}</Notice>
+  );
+  return (
+    <form className="space-y-3 rounded-xl border border-line bg-cream p-4" onSubmit={confirm}>
+      <label htmlFor="application-code" className="font-medium">Confirm this Greenhouse application</label>
+      <p id="code-help" className="text-small text-muted">
+        Enter the 8-character code Greenhouse emailed for this application. The form waits up to two minutes. Never enter a sign-in code.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input id="application-code" aria-describedby="code-help" autoComplete="off" autoCapitalize="none"
+          spellCheck={false} className="max-w-48" value={code} onChange={(e) => setCode(e.target.value.trim())} />
+        <Button type="submit" disabled={!valid}>Confirm application</Button>
+      </div>
+    </form>
+  );
+}
+
 function ApplicationRecord({ draft }) {
   const [problem, setProblem] = useState("");
   const finished = ["submitted", "unverified"].includes(draft.status);
@@ -316,10 +352,11 @@ export default function ApplyDraftPage() {
             <div className="mt-4 space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-2/3" /></div>
           </div>
         )}
-        {["submitting", "sending"].includes(draft.status) && (
+        {draft.applicationChallenge && <ApplicationConfirmation key={draft.applicationChallenge} draft={draft} />}
+        {!draft.applicationChallenge && ["submitting", "sending"].includes(draft.status) && (
           <Notice tone="info" className="rounded-xl text-left">
             {draft.status === "submitting"
-              ? `Your application to ${company} is queued. Your credits are reserved. You can leave this page.`
+              ? `Your application to ${company} is queued. Your credits are reserved. Stay here in case the employer asks for a code.`
               : `Sending your application to ${company}. This page updates automatically.`}
           </Notice>
         )}

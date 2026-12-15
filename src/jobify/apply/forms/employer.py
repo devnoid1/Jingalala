@@ -296,7 +296,7 @@ def _encode(form, answers):
     return body, content
 
 
-def send(url, answers, fingerprint, authorize):
+def send(url, answers, fingerprint, authorize, *, application_code=None):
     attempted = False
     try:
         site = EmployerSite(url)
@@ -304,7 +304,8 @@ def send(url, answers, fingerprint, authorize):
         if isinstance(form, HostedForm):
             from . import submit
 
-            return submit.send(form.url, answers, fingerprint, authorize=authorize, bind_signature=form.fingerprint)
+            return submit.send(form.url, answers, fingerprint, authorize=authorize, bind_signature=form.fingerprint,
+                               application_code=application_code if portals.detect(form.url) == "greenhouse" else None)
         if form.fingerprint() != fingerprint or len(answers) != len(form.fields):
             return Outcome("changed", "The employer changed the application form.")
         body, content = _encode(form, answers)

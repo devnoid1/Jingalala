@@ -21,6 +21,7 @@ import re
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session, object_session
 
 from src.api.contract import scoped
@@ -47,7 +48,7 @@ def store(db: Session, d: ApplyDraft, proof: dict | None) -> None:
     """Keep the final page for ``d`` (the caller commits). An empty proof stores nothing."""
     if not proof or not (proof.get("image") or proof.get("text")):
         return
-    row = db.query(ApplyProof).filter_by(draft_id=d.id).one_or_none()
+    row = db.query(ApplyProof).filter_by(draft_id=d.id, user_id=d.user_id).one_or_none()
     if row is None:
         row = ApplyProof(draft_id=d.id, user_id=d.user_id)
         db.add(row)
@@ -56,12 +57,14 @@ def store(db: Session, d: ApplyDraft, proof: dict | None) -> None:
 
 def has_proof(d: ApplyDraft) -> bool:
     db = object_session(d)
-    return bool(db and d.id and db.query(ApplyProof.id).filter_by(draft_id=d.id).first())
+    """The UI uses this flag to request a JPEG. A text-only receipt has no screenshot."""
+    return bool(db and d.id and db.query(ApplyProof.id).filter_by(draft_id=d.id, user_id=d.user_id)
+                .filter(func.length(ApplyProof.image) > 0).first())
 
 
 def image(db: Session, user: User, draft_id: int) -> bytes:
     d = scoped(db.query(ApplyDraft), ApplyDraft, user).filter(ApplyDraft.id == draft_id).one_or_none()
-    row = db.query(ApplyProof).filter_by(draft_id=d.id).one_or_none() if d else None
+    row = db.query(ApplyProof).filter_by(draft_id=d.id, user_id=d.user_id).one_or_none() if d else None
     if row is None or not row.image:
         raise HTTPException(404, {"code": "NOT_FOUND", "message": "No screenshot for this application."})
     return row.image

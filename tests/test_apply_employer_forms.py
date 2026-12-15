@@ -93,12 +93,26 @@ def test_linked_hosted_form_binds_the_destination(site, monkeypatch):
     monkeypatch.setattr(dry_run, "run", inspect)
     report = employer.preview(URL, Candidate())
     assert report.ok and report.url == URL
-    def check(url, answers, expected, authorize, bind_signature):
+    def check(url, answers, expected, authorize, bind_signature, application_code):
+        assert application_code is None
         return "ok" if bind_signature("same-fields") == expected else "changed"
     monkeypatch.setattr(submit, "send", check)
     assert employer.send(URL, [], report.signature, lambda: None) == "ok"
     site.form = site.form.replace("/42", "/24")
     assert employer.send(URL, [], report.signature, lambda: None) == "changed"
+
+
+def test_hosted_greenhouse_forwards_application_handoff(site, monkeypatch):
+    from src.jobify.apply.forms import submit
+
+    target = "https://job-boards.greenhouse.io/northwind/jobs/1"
+    site.form = f'<a href="{target}">Apply now</a>'
+    send = Mock()
+    monkeypatch.setattr(submit, "send", send)
+    provider = Mock()
+    employer.send(URL, [], "bound", lambda: None, application_code=provider)
+    assert send.call_args.args[0] == target
+    assert send.call_args.kwargs["application_code"] is provider
 
 
 def test_same_origin_apply_link_can_redirect_to_the_hosted_form(monkeypatch):

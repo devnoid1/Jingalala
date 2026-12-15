@@ -67,6 +67,16 @@ def test_final_page_is_stored_and_served_to_its_owner_only(ws):  # noqa: F811
     assert ws.client.get(f"/api/apply/drafts/{d.id}/proof").status_code == 401
 
 
+def test_text_receipt_does_not_offer_a_missing_screenshot(ws):
+    h, alice = _user(ws)
+    d = _sent_draft(ws, alice, _job(ws), "submitted")
+    for image in (None, b""):
+        proof.store(ws.db, d, {"text": "Application received", "image": image})
+        ws.db.commit()
+        assert ws.db.query(ApplyProof).one().page_text == "Application received"
+        assert ws.client.get(f"/api/apply/drafts/{d.id}", headers=h).json()["hasProof"] is False
+
+
 def test_a_failed_send_keeps_no_proof(ws):  # noqa: F811
     _, alice = _user(ws)
     d = ApplyDraft(user_id=alice.id, url="https://x", portal="greenhouse", status="sending", fields="[]")

@@ -53,7 +53,7 @@ from src.core.models import Application, Job, User, UserJob
 from src.core.models.apply import ApplyAnswer, ApplyDraft
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import accounts, candidate, handoff, links, notify, policy, proof, service
+from . import accounts, application_code, candidate, handoff, links, notify, policy, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 from .schemas import BatchDraftInput
@@ -154,7 +154,11 @@ def _expire_stuck(db: Session, d: ApplyDraft) -> None:
 def get(db: Session, user: User, draft_id: int) -> dict:
     d = _owned(db, user, draft_id)
     _expire_stuck(db, d)
-    return to_ui(d, _job(db, d))
+    return {**to_ui(d, _job(db, d)), "applicationChallenge": application_code.pending([d]).get(d.id)}
+
+
+def deliver_application_code(db, user, draft_id, payload):
+    application_code.deliver(_owned(db, user, draft_id), payload)
 
 
 def deliver_notice(db: Session, user: User, draft_id: int) -> bool:
@@ -166,16 +170,20 @@ def posting_statuses(db: Session, user: User, job_ids: list[int]) -> list[dict]:
     latest = scoped(db.query(func.max(ApplyDraft.id)), ApplyDraft, user).filter(
         ApplyDraft.job_id.in_(job_ids)
     ).group_by(ApplyDraft.job_id).scalar_subquery()
-    columns = (ApplyDraft.id, ApplyDraft.job_id, ApplyDraft.status, ApplyDraft.updated_at, ApplyDraft.notice_pending)
+    columns = (ApplyDraft.id, ApplyDraft.job_id, ApplyDraft.status, ApplyDraft.updated_at, ApplyDraft.notice_pending,
+               ApplyDraft.user_id, ApplyDraft.attempted_at, ApplyDraft.portal)
     rows = scoped(db.query(*columns), ApplyDraft, user)
     cutoff = datetime.utcnow() - STUCK_AFTER
     items = []
-    for row in rows.filter(ApplyDraft.id.in_(latest)).all():
+    visible = rows.filter(ApplyDraft.id.in_(latest)).all()
+    waiting = application_code.pending(visible)
+    for row in visible:
         current = row
         if row.status in ("reading", *SENDING) and row.updated_at and row.updated_at < cutoff:
             current = _owned(db, user, row.id)
             _expire_stuck(db, current)
-        items.append({"id": current.id, "jobId": current.job_id, "status": current.status,
+        items.append({**({"needsCode": True} if current.status == "sending" and current.id in waiting else {}),
+                      "id": current.id, "jobId": current.job_id, "status": current.status,
                       "updatedAt": iso_utc(current.updated_at), **({"noticePending": True} if current.notice_pending else {})})
     return items
 
@@ -187,7 +195,8 @@ def list_for(db: Session, user: User, job_id: int | None = None) -> list[dict]:
     rows = q.order_by(ApplyDraft.id.desc()).limit(50).all()
     for d in rows:
         _expire_stuck(db, d)
-    return [to_ui(d, _job(db, d)) for d in rows]
+    waiting = application_code.pending(rows)
+    return [{**to_ui(d, _job(db, d)), "needsCode": d.id in waiting} for d in rows]
 
 
 # ── create ───────────────────────────────────────────────────────────────────────────────────────────────

@@ -56,7 +56,7 @@
     },
     {
       "id": "auto_apply",
-      "label": "Submit an approved application (planned)",
+      "label": "Submit a selected application",
       "credits": 10
     },
     {

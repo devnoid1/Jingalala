@@ -23,7 +23,7 @@ from src.core.config import settings
 from src.core.models import User
 from src.core.models.apply import ApplyDraft, PortalAccount
 
-from . import accounts, drafts, handoff, notify, policy, service
+from . import accounts, application_code, drafts, handoff, notify, policy, service
 from . import candidate as candidate_mod
 
 log = logging.getLogger(__name__)
@@ -138,7 +138,8 @@ def _attachment(d, folder):
 
 
 def submit(db: Session, draft_id: int, version: str | None = None) -> str:
-    if handoff.claim(db, draft_id, "submitting", version) is None:
+    lease = handoff.claim(db, draft_id, "submitting", version)
+    if lease is None:
         return "skipped"
     d = db.get(ApplyDraft, draft_id)
     folder = tempfile.mkdtemp(prefix="jg-apply-")
@@ -149,7 +150,7 @@ def submit(db: Session, draft_id: int, version: str | None = None) -> str:
             # Reload across slow browser steps. Never hold a database lock while waiting for a portal.
             db.expire_all()
             service.lock_user(db, user)
-            if d.status != "sending" or not d.resume_kind:
+            if d.status != "sending" or d.attempted_at != lease or not d.resume_kind:
                 raise HTTPException(409, {"message": "The draft needs a fresh review."})
             policy.check(db, user, d, datetime.utcnow())
             db.commit()
@@ -163,7 +164,8 @@ def submit(db: Session, draft_id: int, version: str | None = None) -> str:
             drafts.finish(db, d, status, detail, receipt, questions=questions, final_page=final_page)
         else:
             submit_mod = _form_sender(d.portal)
-            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize)
+            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize,
+                                  application_code=application_code.provider(d))
             status = out.status
             if status == "failed" and out.clicked:              # pressed, then broke: it may have arrived
                 status = "unverified"

@@ -243,7 +243,7 @@ def _pending_code(page, url: str, email: str) -> bool:
                     "els => els.some(el => !el.closest('.grecaptcha-badge'))"))
 
 
-def _confirm_application(page, url, before, prior_text, email, provider, wait_ms):
+def _confirm_application(page, url, before, prior_text, email, provider, wait_ms, authorize):
     """Optional per-send handoff. Provider receives the exact job URL and recipient for a fresh match.
 
     Never retry a code or save a screenshot after entering it. No login or challenge handler.
@@ -251,10 +251,16 @@ def _confirm_application(page, url, before, prior_text, email, provider, wait_ms
     if not _pending_code(page, url, email):
         return None
     code = provider(url, email)
-    if not code or not _pending_code(page, url, email) or not _enter_application_code(page, code):
+    if not code:
+        return None
+    authorize()  # The candidate may have revoked consent while the browser waited.
+    if not _pending_code(page, url, email) or not _enter_application_code(page, code):
         return None
     button = page.get_by_role("button", name=re.compile("^Submit application$", re.I))
     if button.count() != 1 or not button.is_enabled() or not _pending_code(page, url, email):
+        return None
+    authorize()
+    if not _pending_code(page, url, email):
         return None
     button.click(timeout=5000)
     return _await_receipt(page, before, wait_ms, prior_text)
@@ -294,7 +300,7 @@ def _open_form(context, url, timeout_ms):
     return page
 
 
-def _after_click(page, url, before, prior_text, fields, approved, receipt_wait_ms, application_code):
+def _after_click(page, url, before, prior_text, fields, approved, receipt_wait_ms, application_code, authorize):
     """A second click is only allowed to confirm the existing application email step."""
     got = _await_receipt(page, before, receipt_wait_ms, prior_text,
                          stop_for_code=portals.detect(url) == "greenhouse")
@@ -302,7 +308,7 @@ def _after_click(page, url, before, prior_text, fields, approved, receipt_wait_m
         emails = [item["value"] for f, item in zip(fields, approved, strict=True)
                   if f.label.strip().casefold() == "email" and item.get("value")]
         if len(emails) == 1 and _pending_code(page, url, emails[0]):
-            got = _confirm_application(page, url, before, prior_text, emails[0], application_code, receipt_wait_ms)
+            got = _confirm_application(page, url, before, prior_text, emails[0], application_code, receipt_wait_ms, authorize)
             if not got:
                 return Outcome("unverified", "Email verification did not produce a receipt. Check your inbox.",
                                clicked=True)
@@ -362,7 +368,7 @@ def send(url: str, approved: list[dict], approved_signature: str, *, timeout_ms:
         gate["blocking"] = False                       # the one moment a write may leave the page
         button.click(timeout=5000)
         return _after_click(page, url, before, prior_text, fields, approved, receipt_wait_ms,
-                            application_code if authorize else None)
+                            application_code if authorize else None, authorize)
     except PostingRedirectError as exc:
         return Outcome("changed", str(exc))
     except Exception as exc:                           # the outcome carries the error

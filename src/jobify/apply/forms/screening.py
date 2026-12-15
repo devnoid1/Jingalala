@@ -64,18 +64,32 @@ def _explicit(key, value):
 def _eligibility(label, details):
     # Only accept the complete question and a single explicitly named jurisdiction.
     match = re.fullmatch(r"(?:are you (?:currently )?(?:legally )?(?:authori[sz]ed|eligible|allowed) to work in "
-                         r"|(?:do|will) you (?:now or in the future )?(?:need|require) (?:visa )?sponsorship "
+                         r"|(?:do|will) you (?:now or in the future |currently |now )?(?:need|require) (?:visa )?sponsorship "
                          r"(?:to work )?in )(?:the )?(india|us|usa|united states)( in the future)?", label)
     if not match:
         return None
     country = "india" if match[1] == "india" else "us"
     if label.startswith("are "):
         key = country + "_work_auth"
-    elif country == "us" and match[2] and "now or" not in label:
-        key = "us_future_sponsorship"
+        if details.get(key) is None:
+            # Preserve the matching engine's explanation for a rejected cross-country answer.
+            return None
+    elif country == "us" and "now or" not in label:
+        key = "us_future_sponsorship" if match[2] else "us_current_sponsorship"
     else:
         key = country + "_sponsorship"
-    return _explicit(key, details[key]) if details.get(key) is not None else None
+    return _explicit(key, details.get(key))
+
+
+PAY = re.compile(r"\b(?:ctc|compensation|pay|salary|wage|wages)\b", re.I)
+OTHER_UNITS = re.compile(
+    r"[$€£¥₩₽₺₱₦]|/\s*(?:month|mo|hour|hr|week|day)\b|\b(?:usd|eur|gbp|aud|cad|sgd|aed|jpy|chf|cny|hkd|dollars?|pounds?|euros?|"
+    r"lpa|lakhs?|lacs?|crores?|thousands?|millions?|monthly|hourly|daily|weekly|"
+    r"per\s+(?:month|mo|hour|hr|week|day))\b", re.I)
+
+
+def incompatible_pay(question):
+    return bool(PAY.search(question) and OTHER_UNITS.search(question))
 
 
 def _money_key(label):
@@ -105,10 +119,6 @@ def _profile_field(label, f, c):
         return _explicit("location", c.location)
     if label in ("how soon you can join us", "how soon can you join"):
         return _explicit("start_date", c.start_date)
-    if re.search(r"\b(?:ctc|compensation|pay|annual salary)\b", label) and (
-            re.search(r"\b(?:usd|eur|gbp|lpa|lakh|lakhs|monthly|hourly|per month)\b", label)
-            or any(mark in f.label for mark in "$€£")):
-        return Fill(None, "", "pay units differ from the annual INR profile")
     key = INDEX.get(label)
     if not key and re.search(r"\b(?:ctc|compensation|pay|salary)\b", label):
         key = _money_key(label)

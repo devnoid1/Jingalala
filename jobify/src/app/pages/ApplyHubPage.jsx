@@ -86,7 +86,7 @@ export default function ApplyHubPage() {
     }
   }
 
-  const attention = (drafts || []).filter((d) => ["awaiting_answers", "review", "approved", "unverified", "failed"].includes(d.status));
+  const attention = (drafts || []).filter((d) => d.needsCode || ["awaiting_answers", "review", "approved", "unverified", "failed"].includes(d.status));
   const ready = (drafts || []).filter((draft) => isApprovedToSend(draft));
   const selectedDrafts = ready.filter((draft) => selected.includes(revisionKey(draft)));
   const selectedKeys = selectedDrafts.map(revisionKey);
@@ -234,7 +234,7 @@ export default function ApplyHubPage() {
                         <span className="text-small text-muted">{d.title || ""}</span>
                         <span className="ml-auto text-caption text-muted">{when(d.submittedAt || d.createdAt)}</span>
                         {d.status === "review" && d.missing?.length > 0 && <span className="text-caption">{d.missing.length} required</span>}
-                        <Badge tone={STATUS[d.status]?.tone}>{STATUS[d.status]?.label || d.status}</Badge>
+                        <Badge tone={STATUS[d.status]?.tone}>{d.needsCode ? "Enter code" : STATUS[d.status]?.label || d.status}</Badge>
                       </Link>
                     </li>
                   ))}

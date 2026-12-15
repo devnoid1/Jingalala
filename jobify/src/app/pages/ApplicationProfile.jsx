@@ -29,6 +29,7 @@ const groups = [
   [Globe2, "Work authorization & visas", "Keep answers for India and the US separate. Only set a general answer if it applies wherever you apply.", [
     ["india_work_auth", "Authorized to work in India?", "choice"], ["india_sponsorship", "Need sponsorship in India?", "choice"],
     ["us_work_auth", "Authorized to work in the US?", "choice"], ["us_sponsorship", "Need US sponsorship now or later?", "choice"],
+    ["us_current_sponsorship", "Need US sponsorship right now?", "choice"],
     ["us_future_sponsorship", "Need US sponsorship in the future?", "choice"],
     ["work_auth", "General work authorization"], ["sponsorship", "General sponsorship required?", "choice"],
   ]],

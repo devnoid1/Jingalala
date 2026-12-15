@@ -25,6 +25,11 @@ class ApplyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ApplicationCodeInput(ApplyInput):
+    challenge: str = Field(pattern=r"^[a-f0-9]{32}$")
+    code: str = Field(pattern=r"^[A-Za-z0-9]{8}$", repr=False)
+
+
 class ProfileInput(ApplyInput):
     application_email: str | None = Field(None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     phone: ShortText | None = None
@@ -57,6 +62,7 @@ class ProfileInput(ApplyInput):
     india_sponsorship: bool | None = None
     us_work_auth: bool | None = None
     us_sponsorship: bool | None = None
+    us_current_sponsorship: bool | None = None
     us_future_sponsorship: bool | None = None
     hybrid: bool | None = None
     onsite: bool | None = None

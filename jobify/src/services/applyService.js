@@ -43,6 +43,7 @@ export const applyService = {
   approveDraft: (id, revision) => post(`drafts/${id}/approve`, { revision }),
   // Charges the credits and queues the one send. `confirm` must be the literal true (the server refuses anything else).
   sendDraft: (id, revision) => post(`drafts/${id}/submit`, { revision, confirm: true }),
+  confirmApplication: (id, challenge, code) => post(`drafts/${id}/application-code`, { challenge, code }),
   sendDraftBatch: (items, expectedCredits) => post("drafts/batch-submit", { items, expectedCredits, confirm: true }),
   deleteDraft: (id) => api(`/apply/drafts/${id}`, { method: "DELETE" }),
   // Workday: the one approval. Charges the credits and queues the whole application (login, every page, submit).

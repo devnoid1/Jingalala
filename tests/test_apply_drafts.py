@@ -103,7 +103,8 @@ def _stub_engines(monkeypatch, report=None, outcome=None, seen=None):
         seen["inspect_only"] = inspect_only
         return report or _report()
 
-    def send(url, approved, sig, *, authorize):
+    def send(url, approved, sig, *, authorize, application_code=None):
+        seen["provider"] = application_code
         authorize()
         seen["sent"] = approved
         seen["sig"] = sig
@@ -250,6 +251,7 @@ def test_send_needs_confirmation_and_charges_once(ws, monkeypatch):
 
     seen = _stub_engines(monkeypatch)
     assert runs.submit(ws.db, d["id"]) == "submitted"
+    assert callable(seen["provider"])
     assert seen["sig"] == "sig-1" and seen["resume_exists"]
     assert [f["value"] for f in seen["sent"]][3] == "I like the team's work on billing."
     assert runs.submit(ws.db, d["id"]) == "skipped"                 # a redelivered task never sends again
@@ -491,7 +493,7 @@ def test_saved_attachment_is_private_and_matches_the_upload(ws, monkeypatch):
     _, sender, _ = runs._engines()
     send = sender.send
 
-    def check_attachment(url, approved, signature, *, authorize):
+    def check_attachment(url, approved, signature, *, authorize, application_code=None):
         assert next(Path(f["value"]).read_bytes() for f in approved if f["kind"] == "file") == pdf
         return send(url, approved, signature, authorize=authorize)
 
@@ -624,7 +626,7 @@ def test_employer_application_row_tracks_only_the_signed_in_students_job(ws, mon
     monkeypatch.setattr(notify, "_send", lambda *_: True)
     sent = []
 
-    def send(url, answers, fingerprint, authorize):
+    def send(url, answers, fingerprint, authorize, application_code=None):
         authorize()
         sent.append((url, fingerprint))
         return Outcome("submitted", receipt={"text": "Application received"}, clicked=True)
@@ -943,6 +945,86 @@ def test_text_recheck_restores_a_cleared_name_and_stops_on_conflict(browser):
         page.close()
 
 
+def test_greenhouse_handoff_is_private_bound_to_the_attempt_and_single_use(ws, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from src.jobify.apply import application_code
+
+    h, owner = _user(ws)
+    other, _ = _user(ws, "other")
+    d = ApplyDraft(user_id=owner.id, job_id=_job(ws).id, url=GH_URL, portal="greenhouse",
+                   fields="[]", status="sending", attempted_at=datetime.utcnow())
+    ws.db.add(d)
+    ws.db.commit()
+    path = f"/api/apply/drafts/{d.id}"
+    endpoint = path + "/application-code"
+    cache = {}
+    bus = MagicMock()
+    bus.__enter__.return_value = bus
+    channel = bus.pubsub.return_value.__enter__.return_value
+    monkeypatch.setattr(application_code, "_client", lambda: bus)
+    bus.mget.side_effect = lambda keys: [cache.get(key) for key in keys]
+
+    def put(key, value, ex, nx):
+        assert nx and ex == 120 and not cache
+        cache[key] = value
+        return True
+
+    def deliver(script, count, key, nonce, value):
+        assert count == 1 and script == application_code._DELIVER
+        if cache.get(key) != nonce:
+            return 0
+        channel.subscribe.assert_called_once_with(f"{key}:{nonce}")
+        del cache[key]
+        return 1
+
+    def message(timeout):
+        if not cache:
+            return {"type": "subscribe"}
+        challenge = ws.client.get(path, headers=h).json()["applicationChallenge"]
+        status = ws.client.get(f"/api/apply/posting-status?jobId={d.job_id}", headers=h).json()["items"][0]
+        assert status["needsCode"] and challenge not in str(status)
+        payload = {"challenge": challenge, "code": "Ab123456"}
+        assert ws.client.post(endpoint, headers=other, json=payload).status_code == 404
+        assert ws.client.post(endpoint, headers=h, json={**payload, "code": "short"}).status_code == 422
+        assert ws.client.post(endpoint, headers=h, json={**payload, "challenge": "0" * 32}).status_code == 409
+        assert ws.client.post(endpoint, headers=h, json=payload).status_code == 204
+        assert ws.client.post(endpoint, headers=h, json=payload).status_code == 409
+        assert not ws.client.get(path, headers=h).json()["applicationChallenge"]
+        return {"type": "message", "data": payload["code"]}
+
+    bus.set.side_effect = put
+    bus.eval.side_effect = deliver
+    channel.get_message.side_effect = message
+    assert application_code.provider(d)(GH_URL, "candidate@example.com") == "Ab123456"
+    assert not cache and d.fields == "[]"
+    d.status = "unverified"
+    assert application_code.provider(d) is None
+
+
+@pytest.mark.parametrize("denied_at", [1, 2])
+def test_greenhouse_rechecks_permission_after_wait_and_before_confirmation(monkeypatch, denied_at):
+    from unittest.mock import Mock
+
+    from fastapi import HTTPException
+
+    from src.jobify.apply.forms import submit
+
+    page = Mock()
+    button = page.get_by_role.return_value
+    button.count.return_value = 1
+    monkeypatch.setattr(submit, "_pending_code", lambda *_: True)
+    enter = Mock(return_value=True)
+    monkeypatch.setattr(submit, "_enter_application_code", enter)
+    provider = Mock(return_value="Ab123456")
+    authorize = Mock(side_effect=[None] * (denied_at - 1) + [HTTPException(409)])
+    with pytest.raises(HTTPException):
+        submit._confirm_application(page, GH_URL, GH_URL, "", "candidate@example.com", provider, 1000, authorize)
+    provider.assert_called_once()
+    assert enter.call_count == denied_at - 1
+    button.click.assert_not_called()
+
+
 @pytest.mark.parametrize("count", [7, 8, 9])
 def test_greenhouse_code_only_for_one_matching_application(browser, count):
     from src.jobify.apply.forms import submit
@@ -964,9 +1046,9 @@ def test_greenhouse_code_only_for_one_matching_application(browser, count):
 
         recipient = "candidate@example.com"
         for url, email in [(GH_URL + "7", recipient), (GH_URL, "candidate@example.co")]:
-            assert not submit._confirm_application(page, url, GH_URL, "", email, provide, 1000)
+            assert not submit._confirm_application(page, url, GH_URL, "", email, provide, 1000, lambda: None)
         assert not supplied
-        receipt = submit._confirm_application(page, GH_URL, GH_URL, "", recipient, provide, 1000)
+        receipt = submit._confirm_application(page, GH_URL, GH_URL, "", recipient, provide, 1000, lambda: None)
         assert supplied == [(GH_URL, recipient)]
         if count == 8:
             assert receipt == {"url": GH_URL, "text": "Thank you for applying."}

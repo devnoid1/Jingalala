@@ -316,6 +316,31 @@ def test_screening_answers_respect_scope_and_units(label, expected):
     assert choose(field(label), c).value == expected
 
 
+def test_pay_units_survive_saved_answer_lookup_and_generic_rules():
+    c = Candidate(salary="INR 100000", answers={"Current CTC (₹)": "95000"}, details={"current_ctc": 90000})
+    for label in ("Current CTC ($)", "Expected salary (USD)", "Expected salary (£)", "Expected salary /hr",
+                  "Expected salary in LPA", "Expected salary monthly", "Expected salary (CAD)"):
+        assert choose(field(label), c).value is None
+    assert choose(field("Current CTC (₹)"), c).value == "95000"
+    c.answers = {"Current CTC ($)": "1200"}
+    assert choose(field("Current CTC ($)"), c).value == "1200"
+    assert choose(field("Current CTC (₹)"), c).value == "90000"
+    c.salary = "USD 60000"
+    assert choose(field("Expected salary (INR)"), c).value is None
+    assert choose(field("What are your salary expectations?"), c).value == "USD 60000"
+
+
+def test_us_sponsorship_timeframes_are_separate():
+    c = Candidate(sponsorship=True, details={"us_sponsorship": True, "us_future_sponsorship": True})
+    now = field("Do you require sponsorship to work in the US?")
+    assert choose(now, c).value is None
+    c.details["us_current_sponsorship"] = False
+    assert choose(now, c).value == "No"
+    assert choose(field("Do you currently need sponsorship in the US?"), c).value == "No"
+    assert choose(field("Will you need sponsorship in the US in the future?"), c).value == "Yes"
+    assert choose(field("Will you now or in the future need sponsorship in the US?"), c).value == "Yes"
+
+
 def test_education_years_are_scoped_and_saved_answers_win():
     from src.jobify.apply.forms.dry_run import _fill_all
 
