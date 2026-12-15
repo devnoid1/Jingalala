@@ -67,6 +67,16 @@ def test_final_page_is_stored_and_served_to_its_owner_only(ws):  # noqa: F811
     assert ws.client.get(f"/api/apply/drafts/{d.id}/proof").status_code == 401
 
 
+def test_text_receipt_does_not_offer_a_missing_screenshot(ws):
+    h, alice = _user(ws)
+    d = _sent_draft(ws, alice, _job(ws), "submitted")
+    for image in (None, b""):
+        proof.store(ws.db, d, {"text": "Application received", "image": image})
+        ws.db.commit()
+        assert ws.db.query(ApplyProof).one().page_text == "Application received"
+        assert ws.client.get(f"/api/apply/drafts/{d.id}", headers=h).json()["hasProof"] is False
+
+
 def test_a_failed_send_keeps_no_proof(ws):  # noqa: F811
     _, alice = _user(ws)
     d = ApplyDraft(user_id=alice.id, url="https://x", portal="greenhouse", status="sending", fields="[]")
@@ -134,3 +144,16 @@ def test_a_sent_application_gets_the_email_as_extra_proof(ws):  # noqa: F811
     assert proof.confirm_from_email(ws.db, user.id, _row(sender_verified=True, body_text="Northwind Labs received your application for R1")).id == d.id
     ws.db.refresh(d)
     assert d.status == "submitted" and json.loads(d.receipt)["email"]["from"] == "noreply@myworkday.com"
+
+
+def test_only_new_and_complete_review_confirmation_counts():
+    from src.jobify.apply.forms.submit import confirmation_line
+
+    message = ("Thank you for you interest in joining our team. "
+               "We will review your application as soon as possible and get back to you with an update.")
+    assert confirmation_line(message, "Submit application") == message
+    assert confirmation_line(message.replace("you interest", "your interest"), "")
+    assert not confirmation_line(message.split(". ")[0], "")
+    assert not confirmation_line(message.split(". ")[1], "")
+    assert not confirmation_line(message, message)
+    assert not confirmation_line(message + " Please complete your application first.", "")

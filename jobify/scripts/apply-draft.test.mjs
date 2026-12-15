@@ -8,6 +8,8 @@ test("only the three supported employer forms are offered", () => {
   assert.equal(supportedPortal("https://job-boards.greenhouse.io/acme/jobs/1"), "greenhouse");
   assert.equal(supportedPortal("https://jobs.lever.co/acme/abc"), "lever");
   assert.equal(supportedPortal("https://jobs.ashbyhq.com/acme/uuid"), "ashby");
+  assert.equal(supportedPortal("https://acme.applytojob.com/apply/abc/Engineer"), "jazzhr");
+  assert.equal(supportedPortal("https://acme.applytojob.com.example/apply/abc"), null);
   for (const url of ["https://acme.com/careers", "https://jobs.lever.co.evil.com/x", "javascript:alert(1)", "", undefined]) {
     assert.equal(supportedPortal(url), null, String(url));
   }
@@ -58,7 +60,7 @@ test("a pasted link says which flow applies, or that it isn't supported", () => 
   assert.equal(linkVerdict(null), null);
   const base = { company: "Acme", portalName: "Greenhouse", supported: true, flow: "review", draftId: null };
   assert.equal(linkVerdict(base).kind, "review");
-  assert.match(linkVerdict(base).message, /emails you if an answer is missing/);
+  assert.match(linkVerdict(base).message, /asks for missing answers here/);
   assert.equal(linkVerdict({ ...base, flow: "one_tap", portalName: "Workday" }).kind, "one_tap");
   const open = linkVerdict({ ...base, draftId: 7, draftStatus: "submitted" });
   assert.equal(open.kind, "open");

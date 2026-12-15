@@ -14,6 +14,7 @@ import logging
 from email.message import EmailMessage
 from email.utils import make_msgid
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from src.core.auth.supabase_auth import is_placeholder_email
@@ -82,3 +83,25 @@ def result(db: Session, d: ApplyDraft, user: User | None) -> bool:
         questions = [f["label"] for f in json.loads(d.fields) if f.get("required") and not f.get("value")]
         message += "\n\n" + "\n".join(f"- {label}" for label in questions)
     return _send(user, subject.format(**n), message, d)
+
+
+def defer_to_api(d: ApplyDraft) -> bool:
+    """For split deployments, commit an owner-only notification alongside the result.
+
+    Only defer when SMTP is absent, never on ambiguous transport errors. A pending
+    notice concerns this state only and is discarded when the candidate answers.
+    """
+    return bool(d.requested_at and d.status in RESULT and not inbox.sending_configured())
+
+
+def claim_notice(db: Session, d: ApplyDraft, user: User) -> bool:
+    """At most one logged-in session may request delivery to the account address."""
+    if not d.notice_pending or d.status not in RESULT or not inbox.sending_configured():
+        return False
+    status, revision = d.status, d.revision
+    changed = db.execute(update(ApplyDraft).where(
+        ApplyDraft.id == d.id, ApplyDraft.user_id == user.id, ApplyDraft.notice_pending.is_(True),
+        ApplyDraft.status == d.status, ApplyDraft.revision == d.revision, ApplyDraft.requested_at.is_not(None),
+    ).values(notice_pending=False)).rowcount
+    db.commit()
+    return bool(changed and d.status == status and d.revision == revision)

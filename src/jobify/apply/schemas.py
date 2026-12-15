@@ -25,8 +25,77 @@ class ApplyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ApplicationCodeInput(ApplyInput):
+    challenge: str = Field(pattern=r"^[a-f0-9]{32}$")
+    code: str = Field(pattern=r"^[A-Za-z0-9]{8}$", repr=False)
+
+
 class ProfileInput(ApplyInput):
+    application_email: str | None = Field(None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     phone: ShortText | None = None
+    city: ShortText | None = None
+    region: ShortText | None = None
+    country: ShortText | None = None
+    postal_code: str | None = Field(None, min_length=1, max_length=20, pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]*$")
+    preferred_location: ShortText | None = None
+    currently_employed: bool | None = None
+    rotational_shifts: bool | None = None
+    job_change_reason: ShortText | None = None
+    ai_tools: ShortText | None = None
+    current_annual_salary: int | None = Field(None, ge=0, le=9999999999)
+    expected_annual_salary: int | None = Field(None, ge=0, le=9999999999)
+    current_company: ShortText | None = None
+    current_title: ShortText | None = None
+    experience_years: int | None = Field(None, ge=0, le=80)
+    linkedin: ShortText | None = None
+    github: ShortText | None = None
+    website: ShortText | None = None
+    school: ShortText | None = None
+    degree: ShortText | None = None
+    discipline: ShortText | None = None
+    education_start: int | None = Field(None, ge=1900, le=2100)
+    graduation_year: int | None = Field(None, ge=1900, le=2100)
+    serving_notice: bool | None = None
+    resigned: bool | None = None
+    last_working_date: date | None = None
+    india_work_auth: bool | None = None
+    india_sponsorship: bool | None = None
+    us_work_auth: bool | None = None
+    us_sponsorship: bool | None = None
+    us_current_sponsorship: bool | None = None
+    us_future_sponsorship: bool | None = None
+    hybrid: bool | None = None
+    onsite: bool | None = None
+    eastern_hours: bool | None = None
+    pacific_hours: bool | None = None
+    current_ctc: int | None = Field(None, ge=0, le=9999999999)
+    expected_ctc: int | None = Field(None, ge=0, le=9999999999)
+    fixed_ctc: int | None = Field(None, ge=0, le=9999999999)
+    variable_ctc: int | None = Field(None, ge=0, le=9999999999)
+
+    @field_validator("linkedin", "github", "website")
+    @classmethod
+    def profile_url(cls, value, info):
+        from urllib.parse import urlsplit
+
+        if value is None:
+            return None
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").removeprefix("www.")
+        if (parsed.scheme != "https" or not host or parsed.username or parsed.password or parsed.port not in (443, None)
+                or any(ch.isspace() for ch in value)):
+            raise ValueError("Enter a complete HTTPS URL")
+        expected = {"linkedin": "linkedin.com", "github": "github.com"}.get(info.field_name)
+        if expected and (host != expected or not parsed.path.strip("/")):
+            raise ValueError(f"Enter a profile link on {expected}")
+        return value
+
+    @model_validator(mode="after")
+    def check_education(self):
+        if self.education_start and self.graduation_year and self.education_start > self.graduation_year:
+            raise ValueError("Graduation year must be on or after start year")
+        return self
+
     address: ShortText | None = None
     work_auth: ShortText | None = None
     sponsorship: bool | None = None

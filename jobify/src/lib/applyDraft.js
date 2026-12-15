@@ -17,10 +17,11 @@ export function supportedPortal(url) {
   } catch {
     return null;
   }
+  if (/^[a-z0-9-]+\.applytojob\.com$/.test(host) && /^\/apply\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)?\/?$/.test(new URL(url).pathname)) return "jazzhr";
   return Object.keys(HOSTS).find((p) => HOSTS[p].includes(host)) || null;
 }
 
-export const PORTAL_NAME = { employer: "Employer website", greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday" };
+export const PORTAL_NAME = { employer: "Employer website", jazzhr: "JazzHR", greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday" };
 
 const ONE_TAP_SUFFIXES = { workday: [".myworkdayjobs.com", ".myworkdaysite.com"] };
 
@@ -53,7 +54,7 @@ export const STATUS = {
   reading: { label: "Reading the form", tone: "info" },
   review: { label: "Ready for your review", tone: "warning" },
   approved: { label: "Approved, not sent", tone: "success" },
-  submitting: { label: "Sending", tone: "info" },
+  submitting: { label: "Queued", tone: "info" },
   sending: { label: "Sending", tone: "info" },
   submitted: { label: "Sent", tone: "success" },
   unverified: { label: "Check delivery", tone: "warning" },
@@ -111,13 +112,13 @@ export function linkVerdict(check) {
     return { kind: "open", message: `You already have an application for ${who}: ${STATUS[check.draftStatus]?.label || check.draftStatus}.` };
   }
   if (check.supported && check.flow === "one_tap") {
-    return { kind: "one_tap", message: `${who} uses ${check.portalName}. Jingalala handles the employer login and emails you if an answer is missing.` };
+    return { kind: "one_tap", message: `${who} uses ${check.portalName}. Jingalala handles the employer login and asks for missing answers here.` };
   }
   if (check.supported) {
-    return { kind: "review", message: `${who} uses ${check.portalName}. Jingalala fills the form from your profile and emails you if an answer is missing.` };
+    return { kind: "review", message: `${who} uses ${check.portalName}. Jingalala fills the form from your profile and asks for missing answers here.` };
   }
   if (check.canTryEmployerForm) {
-    return { kind: "review", message: "Jingalala will look for the application on the original employer posting and email you if a required answer is missing." };
+    return { kind: "review", message: "Jingalala will look for the application on the original employer posting and ask for missing answers here." };
   }
   if (check.portal === "linkedin") {
     return { kind: "linkedin", message: "LinkedIn applications happen on LinkedIn, so apply there yourself. If the posting links to the employer’s own careers page, paste that link instead." };

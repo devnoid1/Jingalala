@@ -43,6 +43,10 @@ RESUME = {
 
 @pytest.fixture
 def ws(supabase_auth, monkeypatch):
+    from src.services import catalog_fetch
+
+    # Test users must not trigger a catalog refresh or contact Redis at sign-up.
+    monkeypatch.setattr(catalog_fetch, "claim", lambda *args, **kwargs: False)
     load_all_models()
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
@@ -99,7 +103,8 @@ def _stub_engines(monkeypatch, report=None, outcome=None, seen=None):
         seen["inspect_only"] = inspect_only
         return report or _report()
 
-    def send(url, approved, sig, *, authorize):
+    def send(url, approved, sig, *, authorize, application_code=None):
+        seen["provider"] = application_code
         authorize()
         seen["sent"] = approved
         seen["sig"] = sig
@@ -246,6 +251,7 @@ def test_send_needs_confirmation_and_charges_once(ws, monkeypatch):
 
     seen = _stub_engines(monkeypatch)
     assert runs.submit(ws.db, d["id"]) == "submitted"
+    assert callable(seen["provider"])
     assert seen["sig"] == "sig-1" and seen["resume_exists"]
     assert [f["value"] for f in seen["sent"]][3] == "I like the team's work on billing."
     assert runs.submit(ws.db, d["id"]) == "skipped"                 # a redelivered task never sends again
@@ -487,7 +493,7 @@ def test_saved_attachment_is_private_and_matches_the_upload(ws, monkeypatch):
     _, sender, _ = runs._engines()
     send = sender.send
 
-    def check_attachment(url, approved, signature, *, authorize):
+    def check_attachment(url, approved, signature, *, authorize, application_code=None):
         assert next(Path(f["value"]).read_bytes() for f in approved if f["kind"] == "file") == pdf
         return send(url, approved, signature, authorize=authorize)
 
@@ -620,7 +626,7 @@ def test_employer_application_row_tracks_only_the_signed_in_students_job(ws, mon
     monkeypatch.setattr(notify, "_send", lambda *_: True)
     sent = []
 
-    def send(url, answers, fingerprint, authorize):
+    def send(url, answers, fingerprint, authorize, application_code=None):
         authorize()
         sent.append((url, fingerprint))
         return Outcome("submitted", receipt={"text": "Application received"}, clicked=True)
@@ -633,7 +639,7 @@ def test_employer_application_row_tracks_only_the_signed_in_students_job(ws, mon
     checked = ws.client.post("/api/apply/links/check", headers=headers, json={"url": job.url}).json()
     assert checked["draftId"] == draft["id"] and checked["canTryEmployerForm"]
     [row] = ws.client.get(path, headers=headers).json()["items"]
-    assert set(row) == {"id", "jobId", "status", "updatedAt"}
+    assert set(row) == {"id", "jobId", "status", "updatedAt", "noticePending"}
     assert row["id"] == draft["id"] and row["status"] == "submitted"
 
 
@@ -659,3 +665,431 @@ def test_jobs_row_recovers_stale_work_and_refunds_once(ws, monkeypatch, phase, e
     drafts.finish(ws.db, d, "submitted", receipt={"text": "Application received"})
     assert d.status == expected and d.credits_charged == 0 and user.credits_balance == 50
     assert ws.db.query(Application).count() == 0
+
+
+def test_jazzhr_reads_identified_form_and_rejects_unsafe_destinations(browser):
+    from src.jobify.apply.forms import portals
+    from src.jobify.apply.forms.reader import READ_SCRIPT, parse
+
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.fulfill(status=200, content_type="text/html", body="""<html>
+            <form method="post" action="/apply/abc">
+            <label for="resumator-firstname-value">First name*</label><input id="resumator-firstname-value">
+            <label for="resumator-email-value">Email Address*</label><input type="email" id="resumator-email-value">
+            <button type="submit">Submit Application</button></form></html>"""))
+        page.goto("https://northwind.applytojob.com/apply/abc")
+        assert not portals.form_problem(page, "jazzhr")
+        fields = parse(page.evaluate(READ_SCRIPT, portals.FORM_ROOT["jazzhr"]))
+        assert [(field.label, field.required) for field in fields] == [("First name", True), ("Email Address", True)]
+        page.evaluate("document.forms[0].action = 'https://other.example.org/collect'")
+        assert portals.form_problem(page, "jazzhr")
+        page.evaluate("document.forms[0].action = '/apply/abc'; document.forms[0].className = 'captcha'")
+        assert portals.form_problem(page, "jazzhr") == portals.VERIFY
+    finally:
+        page.close()
+
+
+def test_lever_ignores_upload_messages_and_hidden_submit(browser):
+    from src.jobify.apply.forms import dry_run, submit
+    from src.jobify.apply.forms.mapping import Candidate, choose
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+        <form class="application-form">
+          <label><span class="application-label">Resume/CV ✱</span>
+            <input type=file name=resume><span>ATTACH RESUME/CV</span><span>Analyzing resume...</span></label>
+          <label><div class="application-label">Current location ✱</div><input name=location>
+            <span>No location found. Try entering a different location</span></label>
+          <button type=submit hidden></button><button type=button>SUBMIT APPLICATION</button>
+        </form>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "form"))
+        assert [(f.label, f.required) for f in fields] == [("Resume/CV", True), ("Current location", True)]
+        assert choose(fields[0], Candidate(resume_path="Resume.pdf")).source == "profile:resume"
+        button = submit._submit_button(page, "form")
+        assert button.inner_text() == "SUBMIT APPLICATION"
+        button.click(trial=True, timeout=1000)
+        page.locator("button:visible").evaluate("b => b.remove()")
+        assert submit._submit_button(page, "form") is None
+    finally:
+        page.close()
+
+
+def test_ashby_waits_for_hydrated_form(browser):
+    from src.jobify.apply.forms import dry_run
+
+    page = browser.new_page()
+    try:
+        page.set_content("""<body><script>
+          setTimeout(() => document.body.innerHTML = '<input type=email>', 100)
+        </script></body>""")
+        dry_run.wait_for_application(page, "ashby", 3000)
+        assert page.locator("input[type=email]").is_visible()
+    finally:
+        page.close()
+
+
+def test_ashby_yesno_retains_negative_answer_and_never_hits_submit(browser):
+    from src.jobify.apply.forms import dry_run, submit
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+          <form onsubmit="window.sent=true;return false">
+            <button type=submit>Upload file</button>
+            <div class="ashby-application-form-field-entry">
+              <label class="ashby-application-form-question-title _required">Can you relocate?</label>
+              <div class="ashby-application-form-input-yesno">
+                <button data-option=yes aria-pressed=false>Yes</button>
+                <button data-option=no aria-pressed=false
+                  onclick="event.preventDefault();this.setAttribute('aria-pressed','true')">No</button>
+                <input type=checkbox hidden>
+              </div>
+            </div>
+            <button type=submit>Submit application</button>
+          </form>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "body"))
+        assert len(fields) == 1 and fields[0].required
+        assert fields[0].label == "Can you relocate?" and fields[0].options == ["Yes", "No"]
+        assert submit._submit_button(page, "body").inner_text() == "Submit application"
+        page.evaluate(dry_run.LOCK_SCRIPT)
+        assert dry_run._fill_one(page, fields[0], "No") == "No"
+        assert not page.evaluate("Boolean(window.sent)")
+    finally:
+        page.close()
+
+
+def test_generic_attach_does_not_confuse_cover_letter_with_resume(browser):
+    from src.jobify.apply.forms import dry_run
+    from src.jobify.apply.forms.mapping import Candidate, choose
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+            <label for=resume>Attach</label><input id=resume type=file>
+            <label for=cover_letter>Attach</label><input id=cover_letter type=file>
+            <label for=other>Attach</label><input id=other type=file>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "body"))
+        c = Candidate(resume_path="Resume.pdf")
+        assert [choose(f, c).value for f in fields] == ["Resume.pdf", None, None]
+    finally:
+        page.close()
+
+
+def test_greenhouse_attachment_must_be_in_resume_wrapper(browser):
+    from src.jobify.apply.forms.dry_run import _read_attachment
+
+    page = browser.new_page()
+    try:
+        page.set_content('<div class="file-upload" aria-labelledby="upload-label-cover_letter">Resume.pdf</div>')
+        assert not _read_attachment(page, "f0", "Resume.pdf")
+        page.set_content('<div class="file-upload" aria-labelledby="upload-label-resume"><span>Resume.pdf</span></div>')
+        assert _read_attachment(page, "f0", "Resume.pdf") == "Resume.pdf"
+    finally:
+        page.close()
+
+
+def test_file_staging_allows_only_one_upload_before_click(tmp_path):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    class Request:
+        method = "POST"
+        frame = SimpleNamespace(url=GH_URL)
+        headers = {"content-type": "multipart/form-data"}
+        url = "https://grnhse-prod-jben-us-west-2.s3.us-west-2.amazonaws.com/"
+
+    gate = ResumeUpload(GH_URL)
+    req = Request()
+    assert not gate.allow(req)
+    gate.begin(tmp_path / "Resume.pdf")
+    for destination in [GH_URL, "https://example.com/", Request.url + "applications"]:
+        wrong = Request()
+        wrong.url = destination
+        assert not gate.allow(wrong)
+    assert gate.allow(req) and not gate.allow(Request())
+    gate.completed(SimpleNamespace(request=req, ok=True))
+    assert gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None)) and gate.path is None
+
+
+@pytest.mark.parametrize("posting", [GH_URL, "https://jobs.lever.co/example/abc", "https://jobs.ashbyhq.com/example/abc"])
+def test_staging_requires_a_completed_transfer(tmp_path, posting):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    gate = ResumeUpload(posting)
+    gate.begin(tmp_path / "Resume.pdf")
+    assert not gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
+    assert gate.path is None
+
+
+def test_ashby_upload_cannot_authorize_application_mutation(tmp_path):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    posting = "https://jobs.ashbyhq.com/example/abc"
+    doc = tmp_path / "Resume.pdf"
+    doc.write_bytes(b"example")
+
+    class Request:
+        method = "POST"
+        frame = SimpleNamespace(url=posting)
+        url = "https://jobs.ashbyhq.com/api/non-user-graphql"
+        headers = {"content-type": "application/json"}
+        post_data_json = {"operationName": "Apply", "variables": {
+            "filename": doc.name, "contentLength": doc.stat().st_size, "contentType": "application/pdf",
+        }}
+
+    req = Request()
+    gate = ResumeUpload(posting)
+    gate.begin(doc)
+    assert not gate.allow(req)
+    req.post_data_json["operationName"] = "ApiCreateFileUploadHandle"
+    assert gate.allow(req)
+    gate.completed(SimpleNamespace(request=req, ok=True))
+    assert not gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
+
+
+def test_ashby_multipart_upload_requires_authorized_handle(tmp_path):
+    from src.jobify.apply.forms.upload import ResumeUpload
+
+    posting = "https://jobs.ashbyhq.com/example/abc"
+    doc = tmp_path / "Resume.pdf"
+    doc.write_bytes(b"example")
+    gate = ResumeUpload(posting)
+    gate.begin(doc)
+
+    class Request:
+        method = "POST"
+        frame = SimpleNamespace(url=posting)
+        url = "https://ashbyhq-infra-prd-main-app-uploaded-files-us-east-1.s3.us-east-1.amazonaws.com/"
+        headers = {"content-type": "multipart/form-data; boundary=example"}
+
+    transfer = Request()
+    assert not gate.allow(transfer)
+    handle = Request()
+    handle.url = "https://jobs.ashbyhq.com/api/non-user-graphql"
+    handle.headers = {"content-type": "application/json"}
+    handle.post_data_json = {"operationName": "ApiCreateFileUploadHandle", "variables": {
+        "filename": doc.name, "contentLength": doc.stat().st_size, "contentType": "application/pdf",
+    }}
+    assert gate.allow(handle)
+    gate.completed(SimpleNamespace(request=handle, ok=True))
+    wrong = Request()
+    wrong.url = Request.url.replace("us-east-1", "us-west-2")
+    assert not gate.allow(wrong)
+    wrong.url = Request.url + "applications"
+    assert not gate.allow(wrong)
+    assert gate.allow(transfer)
+    assert not gate.allow(Request())
+    gate.completed(SimpleNamespace(request=transfer, ok=True))
+    assert gate.finish(SimpleNamespace(wait_for_timeout=lambda _: None))
+
+
+def test_phone_country_required_and_dial_code_readback(browser):
+    from src.jobify.apply.forms import dry_run
+    from src.jobify.apply.forms.mapping import Candidate
+
+    page = browser.new_page()
+    try:
+        page.set_content("""
+            <form>
+            <label for=country>Country</label>
+            <div class=select__control><input id=country role=combobox>
+              <span id=code></span></div>
+            <div role=option>British Indian Ocean Territory +246</div>
+            <div role=option onclick="document.querySelector('#code').innerText='+91'">India +91</div>
+            <label for=telephone>Phone</label><input id=telephone type=tel>
+            <div class=file-upload aria-required=true>
+              <label for=resume>Attach</label><input type=file id=resume>
+            </div></form>""")
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "form"))
+        results = dry_run._fill_all(page, fields, Candidate(phone="5550100"), None, inspect_only=True)
+        assert results[0].required and results[0].status == "ask"
+        assert fields[2].label == "Resume" and fields[2].required
+        assert dry_run._fill_one(page, fields[0], "India") == "India"
+        assert page.locator("#code").inner_text() == "+91"
+    finally:
+        page.close()
+
+
+def test_receipt_preserves_form_errors_after_long_job_description(browser):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    try:
+        page.set_content("<h1>Software developer</h1>" + ("Details " * 500) + "<p>Resume.pdf failed to upload</p>")
+        proof = submit.capture_proof(page)
+        assert len(proof["text"]) <= submit.PROOF_TEXT_CHARS
+        assert "Software developer" in proof["text"]
+        assert "upload error" in submit._uncertain_reason(page, proof)
+        assert submit._receipt(page, page.url) is None
+    finally:
+        page.close()
+
+
+def test_text_recheck_restores_a_cleared_name_and_stops_on_conflict(browser):
+    from src.jobify.apply.forms import dry_run, submit
+
+    page = browser.new_page()
+    try:
+        page.set_content('<form><label>First Name<input name=given required></label></form>')
+        fields = dry_run.parse(page.evaluate(dry_run.READ_SCRIPT, "form"))
+        values = [{"value": "Sample"}]
+        assert submit._check_text_values(page, fields, values) == ""
+        assert page.locator("input").input_value() == "Sample"
+        page.locator("input").fill("Different")
+        assert "changed" in submit._check_text_values(page, fields, values)
+        assert page.locator("input").input_value() == "Different"
+        page.locator("input").evaluate("el => { el.value=''; el.oninput=()=>el.value=''; }")
+        assert "changed" in submit._check_text_values(page, fields, values)
+    finally:
+        page.close()
+
+
+def test_greenhouse_handoff_is_private_bound_to_the_attempt_and_single_use(ws, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from src.jobify.apply import application_code
+
+    h, owner = _user(ws)
+    other, _ = _user(ws, "other")
+    d = ApplyDraft(user_id=owner.id, job_id=_job(ws).id, url=GH_URL, portal="greenhouse",
+                   fields="[]", status="sending", attempted_at=datetime.utcnow())
+    ws.db.add(d)
+    ws.db.commit()
+    path = f"/api/apply/drafts/{d.id}"
+    endpoint = path + "/application-code"
+    cache = {}
+    bus = MagicMock()
+    bus.__enter__.return_value = bus
+    channel = bus.pubsub.return_value.__enter__.return_value
+    monkeypatch.setattr(application_code, "_client", lambda: bus)
+    bus.mget.side_effect = lambda keys: [cache.get(key) for key in keys]
+
+    def put(key, value, ex, nx):
+        assert nx and ex == 120 and not cache
+        cache[key] = value
+        return True
+
+    def deliver(script, count, key, nonce, value):
+        assert count == 1 and script == application_code._DELIVER
+        if cache.get(key) != nonce:
+            return 0
+        channel.subscribe.assert_called_once_with(f"{key}:{nonce}")
+        del cache[key]
+        return 1
+
+    def message(timeout):
+        if not cache:
+            return {"type": "subscribe"}
+        challenge = ws.client.get(path, headers=h).json()["applicationChallenge"]
+        status = ws.client.get(f"/api/apply/posting-status?jobId={d.job_id}", headers=h).json()["items"][0]
+        assert status["needsCode"] and challenge not in str(status)
+        payload = {"challenge": challenge, "code": "Ab123456"}
+        assert ws.client.post(endpoint, headers=other, json=payload).status_code == 404
+        assert ws.client.post(endpoint, headers=h, json={**payload, "code": "short"}).status_code == 422
+        assert ws.client.post(endpoint, headers=h, json={**payload, "challenge": "0" * 32}).status_code == 409
+        assert ws.client.post(endpoint, headers=h, json=payload).status_code == 204
+        assert ws.client.post(endpoint, headers=h, json=payload).status_code == 409
+        assert not ws.client.get(path, headers=h).json()["applicationChallenge"]
+        return {"type": "message", "data": payload["code"]}
+
+    bus.set.side_effect = put
+    bus.eval.side_effect = deliver
+    channel.get_message.side_effect = message
+    assert application_code.provider(d)(GH_URL, "candidate@example.com") == "Ab123456"
+    assert not cache and d.fields == "[]"
+    d.status = "unverified"
+    assert application_code.provider(d) is None
+
+
+@pytest.mark.parametrize("denied_at", [1, 2])
+def test_greenhouse_rechecks_permission_after_wait_and_before_confirmation(monkeypatch, denied_at):
+    from unittest.mock import Mock
+
+    from fastapi import HTTPException
+
+    from src.jobify.apply.forms import submit
+
+    page = Mock()
+    button = page.get_by_role.return_value
+    button.count.return_value = 1
+    monkeypatch.setattr(submit, "_pending_code", lambda *_: True)
+    enter = Mock(return_value=True)
+    monkeypatch.setattr(submit, "_enter_application_code", enter)
+    provider = Mock(return_value="Ab123456")
+    authorize = Mock(side_effect=[None] * (denied_at - 1) + [HTTPException(409)])
+    with pytest.raises(HTTPException):
+        submit._confirm_application(page, GH_URL, GH_URL, "", "candidate@example.com", provider, 1000, authorize)
+    provider.assert_called_once()
+    assert enter.call_count == denied_at - 1
+    button.click.assert_not_called()
+
+
+@pytest.mark.parametrize("count", [7, 8, 9])
+def test_greenhouse_code_only_for_one_matching_application(browser, count):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    supplied = []
+    try:
+        html = ("A verification code was sent to candidate@example.com. "
+                "To submit your application, enter the 8-character code. "
+                '<label for="first">Security code</label><input id="first" maxlength="1">'
+                + '<input maxlength="1">' * (count - 1)
+                + '<button onclick="document.body.innerText=\'Thank you for applying.\'">Submit application</button>')
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=html))
+        page.goto(GH_URL)
+
+        def provide(url, email):
+            supplied.append((url, email))
+            return "Ab123456"
+
+        recipient = "candidate@example.com"
+        for url, email in [(GH_URL + "7", recipient), (GH_URL, "candidate@example.co")]:
+            assert not submit._confirm_application(page, url, GH_URL, "", email, provide, 1000, lambda: None)
+        assert not supplied
+        receipt = submit._confirm_application(page, GH_URL, GH_URL, "", recipient, provide, 1000, lambda: None)
+        assert supplied == [(GH_URL, recipient)]
+        if count == 8:
+            assert receipt == {"url": GH_URL, "text": "Thank you for applying."}
+        else:
+            assert not receipt and page.locator("#first").input_value() == ""
+    finally:
+        page.close()
+
+
+def test_greenhouse_code_refuses_login_and_interactive_challenges(browser):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=""))
+        page.goto(GH_URL)
+        text = ("A verification code was sent to candidate@example.com. "
+                "To submit your application, enter the 8-character code. Security code")
+        for unsafe in ('<input type="password">', '<iframe src="/captcha"></iframe>'):
+            page.set_content(text + unsafe)
+            assert not submit._pending_code(page, GH_URL, "candidate@example.com")
+    finally:
+        page.close()
+
+def test_email_step_skips_remaining_receipt_delay(browser):
+    from src.jobify.apply.forms import submit
+
+    page = browser.new_page()
+    try:
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=(
+            "A verification code was sent to candidate@example.com. "
+            "To submit your application, enter the 8-character code. Security code"
+            '<input maxlength="1">'
+        )))
+        page.goto(GH_URL)
+        delays = []
+        page.wait_for_timeout = delays.append
+        assert submit._await_receipt(page, GH_URL, 20000, stop_for_code=True) is None
+        assert delays == [250]
+        delays.clear()
+        assert submit._await_receipt(page, GH_URL, 1550) is None
+        assert sum(delays) == 1550
+    finally:
+        page.close()

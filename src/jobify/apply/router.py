@@ -11,6 +11,7 @@ from src.core.models import User
 from . import accounts, drafts, links, proof, service
 from .schemas import (
     AnswerInput,
+    ApplicationCodeInput,
     ConsentInput,
     ConsentKind,
     DraftApproveInput,
@@ -93,6 +94,12 @@ def create_draft(payload: DraftCreate, user: User = CURRENT_USER, db: Session = 
     return drafts.create(db, user, payload.jobId, payload.url, apply=payload.apply)
 
 
+@router.post("/drafts/{draft_id:int}/notice")
+def deliver_notice(draft_id: int, user: User = CURRENT_USER, db: Session = DB_SESSION):
+    """When only the API has SMTP, deliver a pending worker result to its owner."""
+    return {"sent": drafts.deliver_notice(db, user, draft_id)}
+
+
 @router.get("/posting-status")
 def posting_status(jobId: list[int] = Query(min_length=1, max_length=100), user: User = CURRENT_USER, db: Session = DB_SESSION):
     return {"items": drafts.posting_statuses(db, user, jobId)}
@@ -118,6 +125,12 @@ def put_draft_fields(draft_id: int, payload: DraftFieldsInput, user: User = CURR
 def put_draft_resume(draft_id: int, payload: DraftResumeInput, user: User = CURRENT_USER, db: Session = DB_SESSION):
     """Send the resume made for this job (default when there is one) or the original; voids the approval."""
     return drafts.set_resume(db, user, draft_id, payload.revision, payload.choice)
+
+
+@router.post("/drafts/{draft_id:int}/application-code", status_code=204)
+def application_code(draft_id: int, payload: ApplicationCodeInput, user: User = CURRENT_USER, db: Session = DB_SESSION) -> Response:
+    drafts.deliver_application_code(db, user, draft_id, payload)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/drafts/{draft_id:int}/approve")

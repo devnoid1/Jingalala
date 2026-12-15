@@ -47,6 +47,13 @@ def save_profile(db: Session, user: User, payload: ProfileInput) -> ProfileInput
     if row is None:
         row = ApplyProfile(user_id=user.id)
         db.add(row)
+    elif row.data:
+        # Older clients only know the original fields. Explicit null still clears an answer.
+        current = ProfileInput.model_validate_json(row.data).model_dump()
+        try:
+            payload = ProfileInput.model_validate({**current, **payload.model_dump(exclude_unset=True)})
+        except ValidationError as exc:
+            raise HTTPException(422, "Check your profile fields and education dates.") from exc
     row.data = payload.model_dump_json()
     db.commit()
     return payload

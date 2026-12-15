@@ -23,7 +23,7 @@ from src.core.config import settings
 from src.core.models import User
 from src.core.models.apply import ApplyDraft, PortalAccount
 
-from . import accounts, drafts, notify, policy, service
+from . import accounts, application_code, drafts, handoff, notify, policy, service
 from . import candidate as candidate_mod
 
 log = logging.getLogger(__name__)
@@ -85,7 +85,10 @@ def _send_workday(db: Session, d: ApplyDraft, user: User, resume: str, authorize
     return status, out.detail, out.receipt, out.questions, getattr(out, "proof", {})
 
 
-def prepare(db: Session, draft_id: int) -> str:
+def prepare(db: Session, draft_id: int, version: str | None = None) -> str:
+    lease = handoff.claim(db, draft_id, "reading", version)
+    if lease is None:
+        return "skipped"
     d = db.get(ApplyDraft, draft_id)
     if d is None or d.status != "reading":
         return "skipped"
@@ -104,17 +107,19 @@ def prepare(db: Session, draft_id: int) -> str:
             dry_run, _, default_matcher = _engines()
             report = dry_run.run(d.url, cand, matcher=None if d.requested_at else default_matcher(cand.answers),
                                  inspect_only=bool(d.requested_at))
-        if drafts.store_read(db, d, report, snapshot) and d.requested_at and d.status in ("failed", "awaiting_answers"):
+        if drafts.store_read(db, d, report, snapshot, lease=lease) and d.requested_at and d.status in ("failed", "awaiting_answers"):
             notify.result(db, d, user)
     except Exception as exc:                                    # the draft carries the error
         log.warning("apply prepare %s failed: %s", draft_id, exc)
         db.rollback()
         d = db.get(ApplyDraft, draft_id)
-        if d is not None and d.status == "reading":
-            d.status, d.error = "failed", "The form could not be read. Try again later."
-            db.commit()
-            if d.requested_at:
-                notify.result(db, d, db.get(User, d.user_id))
+        changed = db.execute(update(ApplyDraft).where(
+            ApplyDraft.id == draft_id, ApplyDraft.status == "reading", ApplyDraft.updated_at == lease
+        ).values(status="failed", error="The form could not be read. Try again later.",
+                 notice_pending=bool(d is not None and d.requested_at and not notify.inbox.sending_configured()))).rowcount
+        db.commit()
+        if changed and d is not None and d.requested_at:
+            notify.result(db, d, db.get(User, d.user_id))
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     return d.status if d is not None else "missing"
@@ -132,12 +137,9 @@ def _attachment(d, folder):
     return str(path)
 
 
-def submit(db: Session, draft_id: int) -> str:
-    claimed = db.execute(update(ApplyDraft).where(
-        ApplyDraft.id == draft_id, ApplyDraft.status == "submitting"
-    ).values(status="sending", attempted_at=datetime.utcnow())).rowcount
-    db.commit()
-    if not claimed:
+def submit(db: Session, draft_id: int, version: str | None = None) -> str:
+    lease = handoff.claim(db, draft_id, "submitting", version)
+    if lease is None:
         return "skipped"
     d = db.get(ApplyDraft, draft_id)
     folder = tempfile.mkdtemp(prefix="jg-apply-")
@@ -148,7 +150,7 @@ def submit(db: Session, draft_id: int) -> str:
             # Reload across slow browser steps. Never hold a database lock while waiting for a portal.
             db.expire_all()
             service.lock_user(db, user)
-            if d.status != "sending" or not d.resume_kind:
+            if d.status != "sending" or d.attempted_at != lease or not d.resume_kind:
                 raise HTTPException(409, {"message": "The draft needs a fresh review."})
             policy.check(db, user, d, datetime.utcnow())
             db.commit()
@@ -162,7 +164,8 @@ def submit(db: Session, draft_id: int) -> str:
             drafts.finish(db, d, status, detail, receipt, questions=questions, final_page=final_page)
         else:
             submit_mod = _form_sender(d.portal)
-            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize)
+            out = submit_mod.send(d.url, drafts.fields_to_send(d, resume), d.signature or "", authorize=authorize,
+                                  application_code=application_code.provider(d))
             status = out.status
             if status == "failed" and out.clicked:              # pressed, then broke: it may have arrived
                 status = "unverified"

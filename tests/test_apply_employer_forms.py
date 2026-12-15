@@ -93,12 +93,26 @@ def test_linked_hosted_form_binds_the_destination(site, monkeypatch):
     monkeypatch.setattr(dry_run, "run", inspect)
     report = employer.preview(URL, Candidate())
     assert report.ok and report.url == URL
-    def check(url, answers, expected, authorize, bind_signature):
+    def check(url, answers, expected, authorize, bind_signature, application_code):
+        assert application_code is None
         return "ok" if bind_signature("same-fields") == expected else "changed"
     monkeypatch.setattr(submit, "send", check)
     assert employer.send(URL, [], report.signature, lambda: None) == "ok"
     site.form = site.form.replace("/42", "/24")
     assert employer.send(URL, [], report.signature, lambda: None) == "changed"
+
+
+def test_hosted_greenhouse_forwards_application_handoff(site, monkeypatch):
+    from src.jobify.apply.forms import submit
+
+    target = "https://job-boards.greenhouse.io/northwind/jobs/1"
+    site.form = f'<a href="{target}">Apply now</a>'
+    send = Mock()
+    monkeypatch.setattr(submit, "send", send)
+    provider = Mock()
+    employer.send(URL, [], "bound", lambda: None, application_code=provider)
+    assert send.call_args.args[0] == target
+    assert send.call_args.kwargs["application_code"] is provider
 
 
 def test_same_origin_apply_link_can_redirect_to_the_hosted_form(monkeypatch):
@@ -120,6 +134,7 @@ def test_hosted_adapter_checks_the_actual_posting_before_reading_or_filling():
 
     browser = Mock()
     page = browser.new_context.return_value.new_page.return_value
+    page.goto.return_value.status = 200
     page.url = "https://jobs.ashbyhq.com/example/other-role/application"
     expected = "https://jobs.ashbyhq.com/example/42"
     report = dry_run.run(expected, Candidate(email="student@example.net"), browser=browser, inspect_only=True)
@@ -182,3 +197,20 @@ def test_multipart_application_carries_the_snapshot_and_refuses_external_action(
     assert employer.send(URL, answers, report.signature, lambda: None).status == "submitted"
     assert b"application/pdf" in site.posts[0][2] and b"%PDF-fixture" in site.posts[0][2]
     assert site.posts[0][3].startswith("multipart/form-data;")
+
+
+def test_board_button_resolves_exact_jazzhr_posting_and_rejects_ambiguity(site):
+    target = "https://northwind.applytojob.com/apply/abc123/Backend-Engineer"
+    site.form = f'<button data-apply-url="{target}">Apply now</button>'
+    assert employer._load(site, URL).url == target
+    assert portals.detect(target) == "jazzhr" and portals.employer_hint(target) == "Northwind"
+    assert portals.same_hosted_posting(target, target + "?source=board")
+    assert not portals.same_hosted_posting(target, target.replace("abc123", "xyz789"))
+    assert not portals.detect(target.replace(".com/", ".com.example/"))
+    site.form += '<button data-href="https://jobs.lever.co/other/abc">Apply</button>'
+    assert not employer.preview(URL, Candidate()).ok and not site.posts
+
+
+def test_employer_site_identifies_gone_pages_without_submitting(monkeypatch):
+    monkeypatch.setattr(employer.EmployerSite, "request", lambda *args: (410, {}, b""))
+    assert employer.preview(URL, Candidate()).error == portals.CLOSED

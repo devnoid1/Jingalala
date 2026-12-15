@@ -101,8 +101,9 @@ export function PostingApply({ job, flow, applied, openJob }) {
   const name = `${job.title} at ${job.company}`;
   const attrs = { className: "posting-apply", onClick: (e) => e.stopPropagation() };
   if (d?.id && labels[d.status]) {
+    const label = d.needsCode ? "Enter code" : labels[d.status];
     const Icon = flow.launches[job.id] ? Rocket : d.status === "submitted" ? Check : d.status === "awaiting_answers" ? CircleHelp : ArrowUpRight;
-    return <Link {...attrs} to={`/app/apply/${d.id}`} aria-label={`${labels[d.status]} · ${name}`}><Icon />{labels[d.status]}</Link>;
+    return <Link {...attrs} to={`/app/apply/${d.id}`} aria-label={`${label} · ${name}`}><Icon />{label}</Link>;
   }
   if (applied || d?.code === "ALREADY_APPLIED" || d?.status === "demo_done") return <span className="posting-apply done"><Check />{d?.status === "demo_done" ? "Demo sent" : "Applied"}</span>;
   if (d?.code === "CONSENT_REQUIRED") return <Link {...attrs} to="/app/apply-settings">Set up Apply</Link>;

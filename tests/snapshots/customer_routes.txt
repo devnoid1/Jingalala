@@ -22,9 +22,11 @@ POST /api/apply/drafts
 POST /api/apply/drafts/batch-submit
 DELETE /api/apply/drafts/{draft_id:int}
 GET /api/apply/drafts/{draft_id:int}
+POST /api/apply/drafts/{draft_id:int}/application-code
 POST /api/apply/drafts/{draft_id:int}/approve
 GET /api/apply/drafts/{draft_id:int}/attachment
 PUT /api/apply/drafts/{draft_id:int}/fields
+POST /api/apply/drafts/{draft_id:int}/notice
 GET /api/apply/drafts/{draft_id:int}/proof
 PUT /api/apply/drafts/{draft_id:int}/resume
 POST /api/apply/drafts/{draft_id:int}/submit

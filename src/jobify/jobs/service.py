@@ -232,6 +232,10 @@ WEIGHTS = {"skills": 0.60, "role": 0.20, "experience": 0.10, "location": 0.10}
 
 def _components(job: Job, mp: MatchProfile, want: list[str], need: int | None, mode: str, country: str) -> dict[str, float]:
     """Each match signal as 0..1, from precomputed job facts (see module docstring for the weights)."""
+    # Ashby tags are department, team and employment type, not skill requirements.
+    # Use the same extracted skills as the explanation when no tag is a technology.
+    if want and (job.source or "").lower() == "ashby" and job_skill_keys(job):
+        want = []
     if want:
         skills = len(mp.skills.intersection(want)) / len(want)
     elif mp.skills:
@@ -435,7 +439,7 @@ def light_columns():
     """Only what filtering and scoring read. The description (the bulk of a row) is never loaded for a ranking scan."""
     from sqlalchemy.orm import load_only
 
-    return load_only(Job.title, Job.company, Job.location, Job.tags, Job.skill_keys, Job.work_mode, Job.has_remote, Job.salary_min,
+    return load_only(Job.title, Job.company, Job.source, Job.location, Job.tags, Job.skill_keys, Job.work_mode, Job.has_remote, Job.salary_min,
                      Job.salary_max, Job.salary_currency, Job.experience_level, Job.posted_date, Job.fetched_at)
 
 
@@ -450,7 +454,7 @@ def page_of(db: Any, ranked: list[tuple[int, int]], profile: CandidateProfile | 
 
     start = (page - 1) * page_size
     ids = [i for i, _ in ranked[start:start + page_size]]
-    found = ({j.id: j for j in db.query(Job).filter(Job.id.in_(ids)).options(defer(Job.provider_payload), defer(Job.provider_sources), defer(Job.description))}
+    found = ({j.id: j for j in db.query(Job).filter(Job.id.in_(ids), Job.expired_at.is_(None)).options(defer(Job.provider_payload), defer(Job.provider_sources), defer(Job.description))}
              if ids else {})
     mp = MatchProfile.of(profile)
     logos = logos_for(db, [j.company for j in found.values()])

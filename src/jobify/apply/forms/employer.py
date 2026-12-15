@@ -28,6 +28,10 @@ MANUAL = "Open the original posting to finish. This employer uses a form Jingala
 APPLY = re.compile(r"^(apply( now| here| for (this|the) (job|role|position))?|submit( (my|your))? application|send application)$", re.I)
 
 
+class ClosedPostingError(ValueError):
+    pass
+
+
 class EmployerSite:
     def __init__(self, url):
         self.host = urlsplit(url).hostname
@@ -70,6 +74,8 @@ class EmployerSite:
                 if allow_hosted and (hosted := _hosted_url(url)):
                     return hosted, None
                 continue
+            if status in (404, 410):
+                raise ClosedPostingError(portals.CLOSED)
             if status != 200 or "html" not in headers.get("content-type", "").lower():
                 break
             return url, BeautifulSoup(data, "html.parser")
@@ -221,6 +227,14 @@ def _destination(site, url, doc, *, follow):
         return _parse(url, doc)
     except ValueError:
         links = {urljoin(url, a["href"]) for a in doc.select("a[href]") if APPLY.fullmatch(a.get_text(" ", strip=True))}
+        # Job boards often put the destination in a data attribute instead of an anchor.
+        # Follow only one unambiguous, supported ATS link. Never run JavaScript from a board.
+        for button in doc.select("button[data-apply-url],button[data-href],a[data-apply-url]"):
+            caption = button.get("aria-label") or button.get_text(" ", strip=True)
+            if APPLY.fullmatch(caption) or caption.casefold() == "apply for this job on the company's website":
+                target = urljoin(url, button.get("data-apply-url") or button.get("data-href"))
+                if _hosted_url(target):
+                    links.add(target)
         links.update(urljoin(url, frame["src"]) for frame in doc.select("iframe[src]")
                      if portals.detect(urljoin(url, frame["src"])) in portals.SUBMITTABLE)
         if len(links) != 1:
@@ -251,6 +265,8 @@ def preview(url, candidate):
             report.fields.append(FieldResult(f.label, f.kind, f.required, status, pick.source, pick.value,
                                              pick.reason, options=f.options))
         report.ok, report.signature = True, form.fingerprint()
+    except ClosedPostingError:
+        report.error = portals.CLOSED
     except (OSError, ValueError, urllib3.exceptions.HTTPError):
         report.error = MANUAL
     return report
@@ -280,7 +296,7 @@ def _encode(form, answers):
     return body, content
 
 
-def send(url, answers, fingerprint, authorize):
+def send(url, answers, fingerprint, authorize, *, application_code=None):
     attempted = False
     try:
         site = EmployerSite(url)
@@ -288,7 +304,8 @@ def send(url, answers, fingerprint, authorize):
         if isinstance(form, HostedForm):
             from . import submit
 
-            return submit.send(form.url, answers, fingerprint, authorize=authorize, bind_signature=form.fingerprint)
+            return submit.send(form.url, answers, fingerprint, authorize=authorize, bind_signature=form.fingerprint,
+                               application_code=application_code if portals.detect(form.url) == "greenhouse" else None)
         if form.fingerprint() != fingerprint or len(answers) != len(form.fields):
             return Outcome("changed", "The employer changed the application form.")
         body, content = _encode(form, answers)

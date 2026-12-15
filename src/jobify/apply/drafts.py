@@ -1,4 +1,4 @@
-"""Application drafts: read a form, let the candidate review it, send it only after their approval.
+"""Application drafts for one-click requests and legacy previews.
 
 New requests from Apply use the student's saved profile and exact answers. After a read, a complete form
 is queued immediately. Missing required fields enter ``awaiting_answers``; saving the last answer queues the
@@ -12,7 +12,7 @@ Legacy preview lifecycle (``ApplyDraft.status``)::
        v         |          v                        |-> failed       (nothing was sent: credits restored)
      failed      +-- edits / expiry                  '-> reading      (the form changed: read again, credits restored)
 
-Rules this module enforces (CLAUDE.md section 1: never apply without explicit approval):
+Legacy preview rules
 
 - Reading is a dry run (``forms.dry_run``): the browser never submits. It costs nothing.
 - Any edit raises ``revision`` and clears the approval, so an approval always covers exactly the
@@ -20,17 +20,17 @@ Rules this module enforces (CLAUDE.md section 1: never apply without explicit ap
   ``APPLY_APPROVAL_HOURS``.
 - Sending needs a second explicit call with ``confirm: true`` and the approved revision. It charges
   ``CREDIT_COSTS["auto_apply"]`` once; any result other than ``submitted`` restores them.
-- A draft is sent at most once. Nothing here or in the worker retries a send; a draft stuck in
-  ``submitting`` becomes ``unverified`` and is never re-sent.
+- The relay may republish a queued message until a worker claims it. An abandoned
+  ``submitting`` reservation becomes ``failed``. An abandoned ``sending`` attempt
+  becomes ``unverified`` and is never re-sent.
 - Approved edits to free-text questions go to the answer bank as approved answers, so the next form
   that asks the same question is filled from them.
 
 Workday (``start_workday``, owner's decision 2026-12-04) has no field review: the candidate confirms the
 job once, which charges the credits and queues the send at once (``submitting``). The worker creates or
 signs in to the portal account, fills every page and submits. When a page asks something the candidate's
-data doesn't answer, the run stops before saving that page with ``needs``: the draft goes to ``review``
-holding that page's questions, the credits are restored, and after answering and approving the candidate
-sends again with ``request_submit``.
+data doesn't answer, the run stops before saving that page and releases the reservation.
+Requested applications resume once the student answers. Legacy drafts return to review.
 """
 
 from __future__ import annotations
@@ -51,10 +51,9 @@ from src.core.application_questions import normalize_question
 from src.core.config import settings
 from src.core.models import Application, Job, User, UserJob
 from src.core.models.apply import ApplyAnswer, ApplyDraft
-from src.services import task_dispatch
 from src.services.credit_service import CREDIT_COSTS, add_credits, deduct_credits
 
-from . import accounts, candidate, links, notify, policy, proof, service
+from . import accounts, application_code, candidate, handoff, links, notify, policy, proof, service
 from .forms import portals
 from .forms.mapping import match_option
 from .schemas import BatchDraftInput
@@ -63,7 +62,7 @@ ACTIVE = ("awaiting_answers", "reading", "review", "approved", "submitting", "se
 SENDING = ("submitting", "sending")      # queued / the worker has the browser open
 CHOICE_KINDS = ("select", "radio", "combobox", "checkbox", "listbox")
 MAX_READING = 3                                   # drafts being read at once, per user
-STUCK_AFTER = timedelta(minutes=10)               # a send still "submitting" after this is reported as unverified
+STUCK_AFTER = handoff.STUCK_AFTER
 RESUME_MARK = "resume"                           # stored instead of the worker's temp path; replaced at send time
 MAX_VALUE = 4000
 
@@ -99,7 +98,7 @@ def to_ui(d: ApplyDraft, job: Job | None = None) -> dict:
         "company": (job.company if job else None) or d.company, "title": (job.title if job else None) or d.title,
         "revision": d.revision, "approvedRevision": d.approved_revision,
         "approvedAt": iso_utc(d.approved_at), "expiresAt": iso_utc(d.expires_at),
-        "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
+        "noticePending": bool(d.notice_pending), "submittedAt": iso_utc(d.submitted_at), "receipt": receipt, "error": d.error,
         "creditsCharged": d.credits_charged, "cost": CREDIT_COSTS["auto_apply"], "hasProof": proof.has_proof(d),
         "createdAt": iso_utc(d.created_at), "updatedAt": iso_utc(d.updated_at),
         "resumeSha256": d.resume_sha256, "attemptedAt": iso_utc(d.attempted_at),
@@ -140,6 +139,7 @@ def _expire_stuck(db: Session, d: ApplyDraft) -> None:
         return
     if d.status == "reading":
         d.status, d.error = "failed", "The form reader did not report back. Nothing was sent."
+        d.notice_pending = bool(d.requested_at)
         db.commit()
     elif d.status == "submitting":                     # never picked up: the browser was never opened
         finish(db, d, "failed", "The send never started. Nothing was sent and your credits are back.")
@@ -154,23 +154,37 @@ def _expire_stuck(db: Session, d: ApplyDraft) -> None:
 def get(db: Session, user: User, draft_id: int) -> dict:
     d = _owned(db, user, draft_id)
     _expire_stuck(db, d)
-    return to_ui(d, _job(db, d))
+    return {**to_ui(d, _job(db, d)), "applicationChallenge": application_code.pending([d]).get(d.id)}
+
+
+def deliver_application_code(db, user, draft_id, payload):
+    application_code.deliver(_owned(db, user, draft_id), payload)
+
+
+def deliver_notice(db: Session, user: User, draft_id: int) -> bool:
+    draft = _owned(db, user, draft_id, lock=True)
+    return notify.claim_notice(db, draft, user) and notify.result(db, draft, user)
 
 
 def posting_statuses(db: Session, user: User, job_ids: list[int]) -> list[dict]:
     latest = scoped(db.query(func.max(ApplyDraft.id)), ApplyDraft, user).filter(
         ApplyDraft.job_id.in_(job_ids)
     ).group_by(ApplyDraft.job_id).scalar_subquery()
-    rows = scoped(db.query(ApplyDraft.id, ApplyDraft.job_id, ApplyDraft.status, ApplyDraft.updated_at), ApplyDraft, user)
+    columns = (ApplyDraft.id, ApplyDraft.job_id, ApplyDraft.status, ApplyDraft.updated_at, ApplyDraft.notice_pending,
+               ApplyDraft.user_id, ApplyDraft.attempted_at, ApplyDraft.portal)
+    rows = scoped(db.query(*columns), ApplyDraft, user)
     cutoff = datetime.utcnow() - STUCK_AFTER
     items = []
-    for row in rows.filter(ApplyDraft.id.in_(latest)).all():
+    visible = rows.filter(ApplyDraft.id.in_(latest)).all()
+    waiting = application_code.pending(visible)
+    for row in visible:
         current = row
         if row.status in ("reading", *SENDING) and row.updated_at and row.updated_at < cutoff:
             current = _owned(db, user, row.id)
             _expire_stuck(db, current)
-        items.append({"id": current.id, "jobId": current.job_id, "status": current.status,
-                      "updatedAt": iso_utc(current.updated_at)})
+        items.append({**({"needsCode": True} if current.status == "sending" and current.id in waiting else {}),
+                      "id": current.id, "jobId": current.job_id, "status": current.status,
+                      "updatedAt": iso_utc(current.updated_at), **({"noticePending": True} if current.notice_pending else {})})
     return items
 
 
@@ -181,7 +195,8 @@ def list_for(db: Session, user: User, job_id: int | None = None) -> list[dict]:
     rows = q.order_by(ApplyDraft.id.desc()).limit(50).all()
     for d in rows:
         _expire_stuck(db, d)
-    return [to_ui(d, _job(db, d)) for d in rows]
+    waiting = application_code.pending(rows)
+    return [{**to_ui(d, _job(db, d)), "needsCode": d.id in waiting} for d in rows]
 
 
 # ── create ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -269,9 +284,10 @@ def create(db: Session, user: User, job_id: int | None = None, url: str | None =
         _clear_approval(d)
         d.status, d.fields, d.signature, d.error = "reading", "[]", None, None
         d.revision += 1
+    d.reader_claims = 0
     d.requested_at = datetime.utcnow() if apply else None
     db.commit()
-    if not task_dispatch.send("src.tasks.prepare_apply_draft", args=[d.id]):
+    if not handoff.publish(d, "reading") and not apply:
         waiting = db.query(ApplyDraft).filter_by(id=d.id, status="reading")
         if existing is None:
             removed = waiting.delete()
@@ -327,7 +343,7 @@ def start_workday(db: Session, user: User, job_id: int | None, confirm: bool, ur
     except HTTPException:
         db.rollback()
         raise
-    if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]) and _recover_dispatch(db, d, "failed"):
+    if not handoff.publish(d, "submitting") and not requested and _recover_dispatch(db, d, "failed"):
         raise _err(503, "BUSY", "Couldn't start sending. Nothing was sent and your credits are back.")
     return to_ui(d, job)
 
@@ -390,6 +406,7 @@ def update_fields(db: Session, user: User, draft_id: int, revision: int, values:
     d.revision += 1
     _clear_approval(d)
     if answering:
+        d.notice_pending = False
         _save_answers(db, user, [fields[item["index"]] for item in values])
         if not missing_required(fields):
             queue_requested(db, user, d)
@@ -462,6 +479,7 @@ def approve(db: Session, user: User, draft_id: int, revision: int) -> dict:
 def queue_requested(db: Session, user: User, d: ApplyDraft) -> None:
     """Continue the student's request for this job under the caller's user and draft locks."""
     now = datetime.utcnow()
+    d.notice_pending = False
     d.approved_at, d.approved_revision = d.requested_at, d.revision
     d.expires_at = now + timedelta(hours=settings.apply_approval_hours)
     try:
@@ -471,11 +489,11 @@ def queue_requested(db: Session, user: User, d: ApplyDraft) -> None:
     except HTTPException as exc:
         # Retain newly supplied answers even if the application is blocked by preferences or balance.
         d.status, d.credits_charged = "failed", 0
+        d.notice_pending = notify.defer_to_api(d)
         d.error = exc.detail.get("message", "Could not start the application.") if isinstance(exc.detail, dict) else str(exc.detail)
         db.commit()
         return
-    if not task_dispatch.send("src.tasks.submit_apply_draft", args=[d.id]):
-        _recover_dispatch(db, d, "failed")
+    handoff.publish(d, "submitting")
 
 
 def _check_approved(db: Session, user: User, d: ApplyDraft, revision: int) -> None:
@@ -565,7 +583,7 @@ def request_batch_submit(db: Session, user: User, items: list[BatchDraftInput], 
 
 
 def _dispatch_submission(db: Session, draft: ApplyDraft) -> bool:
-    if task_dispatch.send("src.tasks.submit_apply_draft", args=[draft.id]):
+    if handoff.publish(draft, "submitting"):
         return True
     return not _recover_dispatch(db, draft, "approved")
 
@@ -596,18 +614,23 @@ def cancel(db: Session, user: User, draft_id: int) -> None:
 
 # ── results from the worker ──────────────────────────────────────────────────────────────────────────────
 
-def store_read(db: Session, d: ApplyDraft, report, snapshot=None) -> bool:
+def store_read(db: Session, d: ApplyDraft, report, snapshot=None, *, lease=None) -> bool:
     """Save a dry-run report as the draft's fields (``forms.dry_run.Report``)."""
     user = db.get(User, d.user_id)
     service.lock_user(db, user)
     db.refresh(d, with_for_update=True)
-    if d.status != "reading":
+    if d.status != "reading" or (lease is not None and d.updated_at != lease):
         db.commit()
         return False
     if snapshot is not None:
         d.resume_bytes, d.resume_kind, d.resume_sha256 = snapshot.resume_bytes, snapshot.resume_kind, snapshot.resume_sha256
     if not report.ok:
+        # Never mark a shared listing expired on a blocked page or a failed third-party redirect.
+        if report.error == portals.CLOSED and d.job_id and d.portal in portals.SUBMITTABLE:
+            db.execute(update(Job).where(Job.id == d.job_id, Job.url == d.url, Job.expired_at.is_(None))
+                       .values(expired_at=datetime.utcnow()))
         d.status, d.error = "failed", (report.error or "The form could not be read.")[:500]
+        d.notice_pending = notify.defer_to_api(d)
         db.commit()
         return True
     fields = []
@@ -629,6 +652,7 @@ def store_read(db: Session, d: ApplyDraft, report, snapshot=None) -> bool:
         d.status = "awaiting_answers"
     elif d.requested_at:
         d.status, d.error = "failed", "No usable employer form was found."
+    d.notice_pending = notify.defer_to_api(d)
     db.commit()
     return True
 
@@ -705,6 +729,7 @@ def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: d
         d.receipt = json.dumps(receipt or {})
     if status == "submitted":
         d.status, d.submitted_at, d.error = "submitted", now, None
+        d.notice_pending = notify.defer_to_api(d)
         record_applied(db, d, now)
         db.commit()
         return
@@ -715,14 +740,15 @@ def finish(db: Session, d: ApplyDraft, status: str, detail: str = "", receipt: d
     elif status == "changed" and d.requested_at and d.revision > 1:
         d.status = "failed"
     elif status == "changed":                    # read the new form; the candidate reviews it again
+        d.reader_claims = 0
         d.status, d.signature, d.fields = "reading", None, "[]"
         d.revision += 1
         _clear_approval(d)
     else:
         d.status = "unverified" if status == "unverified" else "failed"
     d.error = (detail or "Nothing was sent.")[:500]
+    d.notice_pending = notify.defer_to_api(d)
     _refund(db, d, d.error)
     db.commit()
-    if status == "changed" and d.status == "reading" and not task_dispatch.send("src.tasks.prepare_apply_draft", args=[d.id]):
-        d.status, d.error = "failed", "The employer's form changed. Start again from the job."
-        db.commit()
+    if status == "changed" and d.status == "reading":
+        handoff.publish(d, "reading")

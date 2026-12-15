@@ -1,3 +1,4 @@
+import { ApplicationProfile } from "./ApplicationProfile.jsx";
 import React, { useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { applyService } from "../../services/applyService.js";
@@ -23,11 +24,6 @@ function Field({ label, value, onChange, options, type = "text", ...props }) {
   );
 }
 
-const profileFields = [
-  ["phone", "Phone", "tel"], ["address", "Mailing address"], ["work_auth", "Work authorization"],
-  ["salary", "Salary expectation and currency"], ["start_date", "Earliest start date", "date"], ["notice_days", "Notice period (days)", "number"],
-];
-const binaryOptions = [["", "Choose an answer"], ["true", "Yes"], ["false", "No"]];
 const optionalNumber = (value) => value === "" ? null : Number(value);
 const demographicFields = [
   ["gender", "Gender"], ["race_ethnicity", "Race or ethnicity"],
@@ -144,7 +140,7 @@ function ApplySettingsForm() {
     <div className="min-h-full">
       <PageHeader icon={SlidersHorizontal} title="Apply settings" />
       <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 md:p-6">
-        <p className="text-small text-muted">Set up the information you use on application forms. Automatic submissions are still in development.</p>
+        <p className="text-small text-muted">Save common answers once. Jingalala asks you for any missing required details when you apply.</p>
         {loadError ? (
           <section className={section}>
             <p role="alert" className="mb-3 text-small text-danger-deep">Couldn’t load your apply settings.</p>
@@ -152,24 +148,11 @@ function ApplySettingsForm() {
           </section>
         ) : (!profile || !settings || !answers) ? <Skeleton className="h-48 w-full" /> : (
           <>
-            <form className={section} onSubmit={(e) => {
-              e.preventDefault();
-              save(async () => setProfile(await applyService.saveProfile(profile)), "Apply profile saved.");
-            }}>
-              <h2 className="text-body font-semibold">Apply profile</h2>
-              <p className="mt-1 text-small text-muted">Your work history and skills come from your Resume profile.</p>
-              <fieldset disabled={busy} className="mt-4 grid gap-3 sm:grid-cols-2">
-                {profileFields.map(([key, label, type]) => (
-                  <Field key={key} label={label} value={profile[key]} type={type} min={0} max={key === "notice_days" ? 365 : undefined}
-                    maxLength={255} onChange={(value) => updateProfile(key, type === "number" ? optionalNumber(value) : value || null)} />
-                ))}
-                {[["sponsorship", "Will you need sponsorship?"], ["relocate", "Are you willing to relocate?"]].map(([key, label]) => (
-                  <Field key={key} label={label} value={profile[key] === null ? "" : String(profile[key])}
-                    options={binaryOptions} onChange={(value) => updateProfile(key, value === "" ? null : value === "true")} />
-                ))}
-              </fieldset>
-              <Button type="submit" disabled={busy} className="mt-4">Save profile</Button>
-            </form>
+            <ApplicationProfile profile={profile} busy={busy} update={updateProfile}
+              submit={(complete) => save(async () => {
+                setProfile(await applyService.saveProfile(profile));
+                complete();
+              }, "Application profile saved.")} />
 
             <form className={section} onSubmit={(e) => {
               e.preventDefault();

@@ -72,7 +72,7 @@ READ_SCRIPT = r"""
     const t = (el.type || "").toLowerCase();
     if (["hidden","submit","button","reset","image"].includes(t)) continue;
     if (el.disabled || el.getAttribute("aria-hidden") === "true" || !visible(el)) continue;
-    if (el.closest(".ashby-application-form-autofill-uploader, .iti__dropdown-content")) continue;
+    if (el.closest(".ashby-application-form-autofill-uploader, .ashby-application-form-input-yesno, .iti__dropdown-content")) continue;
     const kind = kindOf(el);
     const wrapper = el.closest(".ashby-application-form-field-entry, .field-wrapper");
     const required = el.required || el.getAttribute("aria-required") === "true" ||
@@ -82,7 +82,8 @@ READ_SCRIPT = r"""
       const optLabel = ownLabel(el) || clean(el.value);
       if (!groups.has(key)) {
         const ref = "f" + (n++);
-        const g = { ref, label: groupLabel(el) || optLabel, kind, required, options: [], name: el.name || "" };
+        const question = textOf(wrapper?.querySelector(".ashby-application-form-question-title"));
+        const g = { ref, label: question || groupLabel(el) || optLabel, kind, required, options: [], name: el.name || "" };
         groups.set(key, g); out.push(g);
       }
       const g = groups.get(key);
@@ -95,12 +96,46 @@ READ_SCRIPT = r"""
     const ref = "f" + (n++);
     el.setAttribute("data-jg-ref", ref);
     let label = ownLabel(el) || groupLabel(el) || textOf(wrapper?.querySelector("label")) || clean(el.placeholder) || clean(el.name);
+    // Lever wraps its upload status and location suggestions inside the label.
+    // Use the field caption alone so the required star and the form signature stay stable.
+    if ((el.name === "resume" && kind === "file") || el.name === "location") {
+      const caption = el.closest("label")?.querySelector(".application-label");
+      if (caption && !caption.contains(el) && textOf(caption)) label = textOf(caption);
+    }
+    // Greenhouse uses the same "Attach" label for the CV and the cover letter.
+    // An arbitrary file control must never receive the CV.
+    if (kind === "file" && /^attach$/i.test(label)) {
+      const upload = el.closest(".file-upload");
+      if (el.id === "resume") label = "Resume";
+      if (el.id === "cover_letter") label = "Cover Letter";
+      if (upload?.getAttribute("aria-required") === "true" ||
+          /[*✱]/.test(textOf(upload?.querySelector(".upload-label")))) label += "*";
+    }
     let options = [];
     if (kind === "select") {
       options = [...el.options].map((o) => clean(o.textContent))
         .filter((o) => o && !/^(select|choose|please select|--)/i.test(o));
     }
     out.push({ ref, label, kind, required, options, name: el.name || "" });
+  }
+  // Ashby uses a pair of pressed-state buttons and a hidden checkbox.
+  // Only expose the buttons as a single choice. Do not touch the backing input.
+  for (const group of root.querySelectorAll(".ashby-application-form-input-yesno")) {
+    if (!visible(group)) continue;
+    const wrapper = group.closest(".ashby-application-form-field-entry");
+    const heading = wrapper?.querySelector(".ashby-application-form-question-title");
+    const buttons = [...group.querySelectorAll("button[data-option][aria-pressed]")].filter(visible);
+    const label = textOf(heading);
+    const ref = "f" + (n++);
+    const required = !!heading?.matches('[class*="required"]') || !!group.querySelector("[required]");
+    const known = label && buttons.length === 2 && new Set(buttons.map(b => b.dataset.option)).size === 2 &&
+      buttons.every(b => ["yes", "no"].includes(b.dataset.option) && textOf(b).toLowerCase() === b.dataset.option);
+    if (known) buttons.forEach((b, i) => {
+      b.setAttribute("data-jg-ref", ref);
+      b.setAttribute("data-jg-opt", String(i));
+    });
+    out.push({ ref, label, kind: known ? "radio" : "unknown", required,
+      options: known ? buttons.map(textOf) : [], name: wrapper?.getAttribute("data-field-path") || "" });
   }
   for (const el of root.querySelectorAll('button[aria-haspopup="listbox"]')) {
     if (el.disabled || !visible(el)) continue;

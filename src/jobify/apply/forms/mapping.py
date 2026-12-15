@@ -16,9 +16,10 @@ from datetime import date
 
 from src.core.application_questions import normalize_question
 
-from .answers import AnswerMatcher
+from .answers import AnswerMatcher, _places
 from .fields import Fill, FormField
 from .options import match_meaning
+from .screening import PAY, incompatible_pay, screening
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Candidate:
     degree: str = ""                  # the highest degree on their resume, as they wrote it ("B.Tech")
     resume_path: str = ""
     answers: dict[str, str] = field(default_factory=dict)
+    details: dict = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Candidate":
@@ -152,6 +154,8 @@ def _similar_fill(question: str, matcher: AnswerMatcher | None) -> Fill | None:
         return None
     hit = matcher.find(question)
     if hit is not None:
+        if incompatible_pay(hit.question) or (PAY.search(question) and incompatible_pay("salary " + hit.answer)):
+            return Fill(None, "", "saved pay uses different units")
         return Fill(hit.answer, f"answers~{hit.method}", f"same question as '{hit.question}' ({hit.score})",
                     guessed=True, matched=hit.question)
     if matcher.last_rejected is not None:
@@ -160,15 +164,30 @@ def _similar_fill(question: str, matcher: AnswerMatcher | None) -> Fill | None:
     return None
 
 
-def _pick(label: str, f: FormField, c: Candidate, matcher: AnswerMatcher | None) -> Fill:
-    """The value before the field's type is considered (``value`` None = nothing usable)."""
-    answer = {normalize_question(q): a for q, a in c.answers.items()}.get(label)
-    if answer:
-        return Fill(answer, "answers")
+def _protected_field(label, f, c):
+    if incompatible_pay(f.label):
+        return Fill(None, "", "pay units differ from the annual INR profile")
     if COVER.search(label):
         return Fill(None, "", "cover letters are written by the candidate")
+    detail = screening(label, f, c)
+    if (not detail and PAY.search(f.label) and re.search(r"₹|\b(?:inr|rupees?)\b", f.label, re.I)
+            and c.salary and incompatible_pay("salary " + c.salary)):
+        return Fill(None, "", "check the currency and period of your salary expectation")
+    return detail
+
+
+def _pick(label: str, f: FormField, c: Candidate, matcher: AnswerMatcher | None, index) -> Fill:
+    """The value before the field's type is considered (``value`` None = nothing usable)."""
+    answer = index.get(_answer_key(f.label, label))
+    if answer:
+        return Fill(answer, "answers")
+    if detail := _protected_field(label, f, c):
+        return detail
     rule = _rule_fill(label, c)
     if rule is not None and rule.value is not None:
+        # Named locations require an exact saved answer. Residence alone cannot establish eligibility.
+        if rule.source in ("profile:sponsorship", "profile:work_auth") and _places(f.label):
+            return Fill(None, "", "confirm eligibility for the named location")
         return rule
     steps = (lambda: _similar_fill(f.label, matcher), lambda: rule, lambda: _eeo_fill(label, f))
     fill = next((x for x in (step() for step in steps) if x is not None), None)   # lazy: no model call after a hit
@@ -203,9 +222,22 @@ def _fit(f: FormField, pick: Fill) -> Fill:
     return pick
 
 
-def choose(f: FormField, c: Candidate, matcher: AnswerMatcher | None = None) -> Fill:
+def _answer_key(question, label):
+    # Punctuation removal merges e.g. ₹ and $. Keep unit-bearing questions distinct,
+    # including slashes such as /hr, without changing stored answer-bank keys.
+    if PAY.search(question):
+        return "pay:" + " ".join(question.casefold().strip(" ?*").split())
+    return label
+
+
+def answer_index(c: Candidate) -> dict[str, str]:
+    """Each form gets one snapshot, including any edits made since the last run."""
+    return {_answer_key(q, normalize_question(q)): a for q, a in c.answers.items()}
+
+
+def choose(f: FormField, c: Candidate, matcher: AnswerMatcher | None = None, *, index=None) -> Fill:
     label = normalize_question(f.label)
     if not label:
         return Fill(None, "", "the field has no label")
-    pick = _pick(label, f, c, matcher)
+    pick = _pick(label, f, c, matcher, answer_index(c) if index is None else index)
     return pick if pick.value is None else _fit(f, pick)

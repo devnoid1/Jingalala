@@ -145,3 +145,30 @@ def test_demographic_answers_need_consent_and_are_encrypted(workspace, monkeypat
     assert client.put(eeo, headers=alice, json=data).status_code == 409
     assert client.put(consent, headers=alice, json={"granted": True, "version": "1"}).status_code == 200
     assert client.get(eeo, headers=alice).json()["veteran_status"] == "Prefer not to say"
+
+
+def test_extended_profile_is_private_and_preserves_zero_and_false(workspace):
+    from src.core.models import User
+    from src.jobify.apply import candidate
+
+    client, db, headers = workspace
+    actor = headers("extended_alice", "extended@example.com")
+    other = headers("extended_bob", "second@example.com")
+    url = "/api/apply/profile"
+    details = {"application_email": "apply@example.com", "postal_code": "012345", "serving_notice": False,
+               "city": "Example City", "country": "India", "address": "Private Street", "notice_days": 0,
+               "graduation_year": 2022, "india_work_auth": True, "us_future_sponsorship": True,
+               "variable_ctc": 0, "current_company": "Example", "github": "https://github.com/example"}
+    assert client.put(url, headers=actor, json=details).status_code == 200
+    for invalid in ({"education_start": 2023}, {"current_ctc": -1}, {"application_email": "bad"},
+                    {"github": "https://github.com.evil.example/a"}, {"postal_code": "!"}):
+        assert client.put(url, headers=actor, json=invalid).status_code == 422
+    response = client.put(url, headers=actor, json={"phone": "555 0100"}).json()
+    assert all(response[k] == v for k, v in details.items())
+    assert client.get(url, headers=other).json()["application_email"] is None
+    user = db.query(User).filter_by(email="extended@example.com").one()
+    person = candidate.build(db, user)
+    assert person.location == "Example City, India" and person.current_company == "Example"
+    assert person.email == "apply@example.com" and person.github == details["github"]
+    assert person.details["variable_ctc"] == 0 and person.details["serving_notice"] is False
+    assert client.put(url, headers=actor, json={"postal_code": None}).json()["postal_code"] is None
