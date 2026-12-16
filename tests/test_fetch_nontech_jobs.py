@@ -64,6 +64,9 @@ async def test_specialty_board_is_scoped_to_its_occupation_and_india(monkeypatch
     from src.job_sources import nontech
 
     calls = []
+    monkeypatch.setattr(nontech, "SPECIALTY_BOARDS", (
+        nontech.SpecialtyBoard("greenhouse", "iterativehealth", "Iterative Health", "healthcare_pharma", ("IN",)),
+    ))
 
     async def provider(platform, slug, name):
         calls.append((platform, slug))
@@ -83,3 +86,29 @@ async def test_specialty_board_is_scoped_to_its_occupation_and_india(monkeypatch
     assert calls == [("greenhouse", "iterativehealth")]
     assert [row.title for row in board.records] == ["Clinical Research Coordinator"]
     assert board.listed_ids == {f"greenhouse:{n}" for n in range(4)}
+
+
+@pytest.mark.parametrize(("location", "markets", "market"), [
+    ("Bengaluru, India", ("IN", "US"), "IN"),
+    ("Bloomington, IN", ("IN", "US"), "US"),
+    ("Delhi, NY", ("IN",), None),
+    ("London, Ontario", ("GB",), None),
+    ("London", ("GB",), "GB"),
+    ("Remote, United States", ("US",), "US"),
+    ("Remote - US excluded", ("US",), None),
+    ("Remote", ("IN", "GB"), None),
+    ("Remote, Spain", ("ES",), "ES"),
+])
+def test_specialty_market_uses_source_location(location, markets, market):
+    from src.job_sources.nontech import specialty_market
+
+    assert specialty_market(location, markets) == market
+
+
+def test_job_browse_geo_does_not_infer_india_from_indiana():
+    from src.jobify.jobs.service import job_country
+    from src.models import Job
+
+    assert job_country(Job(location="Bloomington, Indiana, USA")) == "USA"
+    assert job_country(Job(location="Delhi, NY, USA")) == "USA"
+    assert job_country(Job(location="Mumbai, Maharashtra, India")) == "India"

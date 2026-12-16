@@ -66,11 +66,13 @@ def job_skill_keys(job: Job) -> list[str]:
 def job_country(job: Job) -> str:
     loc = (job.location or "").strip()
     low = loc.lower()
-    if any(h in low for h in INDIA_HINTS):
+    last = loc.split(",")[-1].strip() if loc else ""
+    if last.lower() in {"india", "australia", "spain", "portugal", *COUNTRY_ALIASES}:
+        return COUNTRY_ALIASES.get(last.lower(), last.title())
+    if any(re.search(rf"\b{re.escape(h)}\b", low) for h in INDIA_HINTS):
         return "India"
     if any(h in low for h in USA_HINTS):
         return "USA"
-    last = loc.split(",")[-1].strip() if loc else ""
     if not last or last.lower() in ("remote", "anywhere", "worldwide"):
         return "Remote"
     return COUNTRY_ALIASES.get(last.lower(), last)

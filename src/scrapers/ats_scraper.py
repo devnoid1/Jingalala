@@ -177,11 +177,16 @@ async def _fetch_greenhouse(
     except Exception as exc:
         log.debug("[Greenhouse] %s (%s): %s", slug, type(exc).__name__, exc)
         return []
-    if status is not None and isinstance(data, dict) and isinstance(data.get("jobs"), list):
-        status["ok"] = True
+    rows = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+    if status is not None:
+        meta = data.get("meta")
+        total = meta.get("total") if isinstance(meta, dict) else None
+        status["ok"] = (total is None or total == len(rows)) and all(isinstance(row, dict) and row.get("title") for row in rows)
 
     jobs = []
-    for j in data.get("jobs", []):
+    for j in rows:
         title       = j.get("title", "").strip()
         description = re.sub(r"<[^>]+>", " ", j.get("content") or "")
         location    = (j.get("location") or {}).get("name", "")
