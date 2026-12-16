@@ -110,3 +110,21 @@ def test_every_configured_board_slug_is_unique_per_platform():
     for platform in ats_sweep.PLATFORMS:
         slugs = list(ats_sweep.companies(platform))
         assert slugs and len(slugs) == len({s.lower() for s in slugs}), platform
+
+
+@pytest.mark.asyncio
+async def test_incomplete_greenhouse_response_cannot_expire_stored_roles(monkeypatch):
+    import httpx
+
+    from src.job_sources.sources import _http
+
+    def response(_request):
+        return httpx.Response(200, json={
+            "jobs": [{"title": "Nurse", "location": {"name": "Mumbai, India"}}],
+            "meta": {"total": 3},
+        })
+
+    monkeypatch.setattr(_http, "TRANSPORT", httpx.MockTransport(response))
+    complete, rows = await ats_sweep.fetch_board("greenhouse", "example", "Example")
+    assert not complete
+    assert len(rows) == 1

@@ -119,7 +119,8 @@ Output is written to `data/` (for example `data/agent_run_report.md`) for review
 python -m scripts.fetch_nontech_jobs --list-sources
 python -m scripts.fetch_nontech_jobs
 python -m scripts.fetch_nontech_jobs --sector healthcare
-python -m scripts.fetch_nontech_jobs --sector ai_governance --source specialty_greenhouse --max-age-days 45
+python -m scripts.fetch_nontech_jobs --sector ai_governance --source specialty_boards --market all --max-age-days 45
+python -m scripts.fetch_nontech_jobs --source specialty_boards --market US --sector healthcare_pharma
 python -m scripts.fetch_nontech_jobs --source jooble_in --query "staff nurse" --query "pharmacist"
 ```
 
@@ -129,12 +130,13 @@ Select the target database before applying. Select credentialed sources explicit
 that your account permits the intended use. An API dry run can still consume provider credits.
 
 The default run checks the reviewed India SmartRecruiters boards and sweeps the existing Greenhouse,
-Lever, and Ashby board adapters once each. It also checks Intuitive's SmartRecruiters feed for
-clinical roles and the Greenhouse boards of Iterative Health, Capco, and AlphaSense India for
-healthcare or AI governance roles. The SmartRecruiters crawler checks each posting's current
-visibility, location, and identity. Other feeds contribute provider listings. The job title must
-pass the shared occupation rules, and each listing must provide an India location, a usable URL,
-and a source date in the selected window. Greenhouse supplies an update date. Jooble supplies a
+Lever, and Ashby board adapters once each. The targeted India boards include Intuitive,
+Dr. Reddy's Laboratories, Iterative Health, Precision Medicine Group, Capco, and AlphaSense India.
+Use `--market all` for the reviewed specialty expansion into the US, UK, Australia, Spain, and
+Portugal. International listings must name an eligible location in the employer feed. The
+SmartRecruiters crawler checks each posting's current visibility, location, and identity. The job
+title must pass the shared occupation rules, and every listing must have a usable URL and a source
+date in the selected window. Greenhouse supplies an update date. Jooble supplies a
 listing update date. These timestamps describe source freshness.
 
 | Source | Existing adapter and access |
@@ -156,10 +158,133 @@ registry, the reviewed non-tech employer directory, and `src/job_sources/nontech
 
 The Google VM's existing `src.tasks.crawl_nontech_catalog` run picks up these feeds at
 10:15 and 22:15 IST (04:45 and 16:45 UTC). It uses a 45-day source-date window on the focused
-Greenhouse boards and the regular 30-day discovery window on SmartRecruiters. Accepted roles go
-into the shared catalog. The worker updates closures from successful nonempty Greenhouse board
-snapshots and explicit SmartRecruiters closure checks, then refreshes the catalog cache when
-records change.
+Greenhouse and Ashby boards and the regular 30-day discovery window on SmartRecruiters. The VM
+runs all approved specialty markets and records per-board listing, match, and insert counts. It
+updates closures from successful nonempty complete board snapshots and explicit SmartRecruiters
+closure checks, then refreshes the catalog cache when records change.
+
+## Non-tech catalog design
+
+The product target is **more than 10,000 distinct, active, verified non-tech listings**, with
+India and international counts visible separately. The first production run of the original feed
+set saw 64 listings and inserted seven. Three came from the targeted Greenhouse boards and four
+from the existing SmartRecruiters crawl. A repeat listing is an observation and should update
+freshness without creating a new job. The expanded dry run on December 16, 2026 found 122 distinct
+eligible listings, including 56 healthcare and five AI governance. Those figures describe one
+batch and exclude unrelated jobs already in the catalog.
+
+The read-only production audit on December 16 found **21,030** non-tech rows without an expiry
+flag. **18,501** had a source date within 45 days, including **2,723** with an India location
+match. The recent set included **2,618 distinct direct ATS URLs** across Greenhouse, Lever,
+Ashby and SmartRecruiters. These are database and URL counts. A public inventory claim needs
+confirmation that the postings are still open, eligible in the displayed market, and distinct
+across sources. The snapshot also exposes a practical acquisition gap in India.
+
+### Functional requirements
+
+1. Register employer ATS boards, permitted employer feeds, government and licensed partner
+   feeds. Record source owner, retrieval policy, content reuse rights, endpoints, markets,
+   expected freshness, request budget, credential reference, and evidence from an initial sample.
+   Keep source acceptance and live enablement separate so unverified sources cannot publish.
+2. Discover, intake, classify, and verify vacancies. Retain the original requisition ID and source
+   URL plus occupation and confidence, work location, work mode, publication date if supplied,
+   last successfully seen time, closure evidence, and any published eligibility restrictions.
+   Represent remote eligibility by market. Never infer visa sponsorship from the work location.
+3. Deduplicate before publication. Resolve employers against their corporate domains and ATS
+   identifiers. Deduplicate by employer requisition ID or canonical apply URL first. Use
+   normalized title, employer, location, and posting similarities only to propose cross-feed
+   merges. Preserve separate requisitions with similar titles and keep provenance for each source.
+4. Reconcile lifecycle. Apply provider closures immediately. Treat a missing role as a closure
+   only after a complete, healthy snapshot or a permitted posting-level check. Use feed-specific
+   verification TTLs so a stale source cannot indefinitely contribute to the verified total.
+   Record reposts, closures, source changes, and the reason for every rejection.
+5. Publish market and occupation filters, fresh verified postings, and an accurate catalog count.
+   Treat role classification separately from industry, so a healthcare employer's software job
+   stays in tech and an accountant at a software firm can be found in non-tech.
+6. Add decision-maker enrichment as a separate queue after job verification. Link verified
+   employer, business unit, function, geography, public professional title and source URL.
+   Record role relevance and evidence date. Distinguish a confirmed posting owner from a likely
+   functional leader. Use a shared organization/person model for founders, tech and non-tech
+   contacts, send ambiguous matches to review, and keep enrichment failures off the posting path.
+
+### Flow and data model
+
+```mermaid
+flowchart LR
+    A[Approved source registry] --> B[Celery crawl frontier]
+    B --> C[Per-source budget and fetch workers]
+    C --> D[Normalize and verify]
+    D --> E[Canonicalize vacancies and retain provenance]
+    E --> F[Shared catalog and search facets]
+    E --> G[Source and catalog metrics]
+    F --> H[Decision-maker enrichment queue]
+```
+
+Start with the Google VM's Celery beat and workers, Redis for leases and budgets, and PostgreSQL
+for durability. Add separate intake and verification queues when the existing worker shows queue
+lag. Run adapters in independent tasks keyed by source and snapshot so a bad feed cannot stall
+the refresh. Move worker pools independently to additional VMs only after profiling CPU,
+database writes and network time. Bulk write with conflict-safe keys and acknowledge work only
+after the resulting records and run statistics commit.
+
+| Proposed record | Durable identity and purpose |
+|---|---|
+| Source and crawl state | Source ID plus board ID, provider, rights, quota, cursor/checkpoint, lease and next due time |
+| Run and source report | Run ID plus source ID and market, with listed, accepted, new, duplicate, updated, reopened, expired, rejected and error counts |
+| Source posting and observation | Provider, board and external ID with parsed fields, evidence timestamps, status, canonical link and content checksum |
+| Canonical job and source links | Requisition identity plus posting provenance, market eligibility, occupation, last verified timestamp and publication state |
+| Organization and person evidence | Employer domain or registry ID, public professional source, function, market, evidence age and review status |
+
+### Efficiency, reliability and quality targets
+
+- Use a distributed **token bucket** and a crawl frontier partitioned by provider and host.
+  Deduplicate queued tasks by source and snapshot, fetch each board once across markets and
+  filter in memory, and use conditional requests and change feeds where supported. Prioritize
+  high-change sources by observed new jobs per request. Share provider budgets with detail checks.
+- Honor `Retry-After`, back off with jitter on transient failures, and pause a blocked or
+  unauthorized source for review. Add compliant source diversity, approved partner feeds, and
+  renewal of expiring credentials to reduce dependencies. Chai aur Code's video calls out
+  idempotency and global rate limits, the parts useful to this crawl design.
+  [Chai aur Code on idempotency and global rate limits](https://www.youtube.com/watch?v=Y9VrScEzsb8&t=1522s)
+- Initial service objectives are 95% of high-priority boards checked within six hours, 95% of
+  explicit closures removed within 24 hours, fewer than 1% confirmed duplicates in audited
+  samples, and at least 98% occupation precision in sampled published rows. Track precision by
+  market, sector and provider. Leave uncertain results unclassified while collecting review data.
+- Track request latency, queue lag, database cost, cost per new verified job, and alerts for
+  unexpected yield changes or a source exceeding 35% of published supply. Report numbers by
+  sector and market so a large international feed cannot obscure weak India coverage.
+- Apply bounded retries, dead-letter queues, replayable checkpoints, and idempotent writes.
+  Keep restricted source payloads out of logs, scope credentials to their adapter, and retain
+  raw data only where the source agreement permits. Store display fields separately from raw
+  evidence, and leave contact enrichment disabled for feeds with incompatible usage rights.
+
+### Supply strategy and launch gate
+
+| Track | Acquisition approach |
+|---|---|
+| India healthcare | Prioritize hospital chains, diagnostic groups, CROs, pharma and medical-device employers. Verify Dr. Reddy's and Precision Medicine Group through their ATS. Pursue employer or staffing agreements for Fortis, Manipal, Apollo, Narayana Health, pharmacy boards, and allied-health networks. [Fortis careers](https://fa-ermg-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs) |
+| International healthcare | Run verified employer sources first, then evaluate UK NHS publishing feeds with permission, licensed staffing feeds, and geography-specific public employment APIs. Separate location, local licensing requirements, and sponsor evidence. [NHS Jobs integration](https://www.nhsbsa.nhs.uk/cy/node/11608) |
+| AI governance | Target policy, assurance, responsible AI, compliance, model risk, standards and independent validation at banks, insurers, consultancies, public bodies, and research groups. Track governance seats separately from AI engineering and audit the boundary on mixed titles. |
+| Other non-tech | Build equally deliberate batches for hospitality, manufacturing, BFSI, construction, distribution, retail, education, trades, and NGOs. Seek employer/public partner feeds through National Career Service, staffing providers, and documented ATS APIs. [India Ministry of Labour on NCS partnerships](https://www.labour.gov.in/static/uploads/2025/06/9029d7a0a5ddd7e4e3f3028d97f92620.pdf#page=29) |
+| Discovery across markets | Discover official employer boards via verified employer registries, allowed search APIs, job sitemap and structured markup where permitted, and publisher outreach. Keep Google JobPosting markup and employer feed acquisition as distinct integrations. [Google JobPosting documentation](https://developers.google.com/search/docs/appearance/structured-data/job-posting) |
+
+One **planning scenario** is 600 India employer boards averaging 12 in-scope posts, 350
+international boards averaging 14, and 3,500 candidates from approved feeds. At 70% verified,
+distinct retention after closure cleanup and overlap, 15,600 candidate listings yield roughly
+10,900 active jobs. Measure these assumptions on batches of 25 to 50 boards. Start with
+underrepresented India sectors before adding volume from international boards. The durable store,
+provider-specific budgets and versioned taxonomy must support both bulk backfills and incremental
+updates. There is no assumption that any source currently has the projected yield.
+
+Roll out in order. First, expand and measure direct sources with closure checks. Second, add
+the durable frontier and per-market catalog metrics, then pilot licensed feeds and cross-provider
+deduplication. Third, backfill prioritized markets and validate freshness, coverage, duplication,
+and conversion. Run decision-maker enrichment behind the verified-job queue once intake is stable.
+
+Publish a **10,000+ active non-tech jobs** claim only after 14 consecutive days of current
+verification above the threshold, with country counts and a timestamp alongside it. Until then,
+market the jobs already verified in each sector. Track first relevant role found, apply-link clicks,
+and signup conversion per sector and market so catalog growth can be measured against its purpose.
 
 ## Deploy on GCP (one VM: nginx + PM2)
 

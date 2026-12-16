@@ -86,8 +86,11 @@ def _ats_scraper_fetch(fn_name: str) -> CompanyFetch:
 
 async def _ashby(slug: str, name: str, q: SearchQuery) -> Rows:
     data = await get_json(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", params={"includeCompensation": "true"})
+    jobs = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(jobs, list) or any(not isinstance(job, dict) or not job.get("title") for job in jobs):
+        raise ValueError("Ashby returned an invalid job list")
     rows = []
-    for j in data.get("jobs", []):
+    for j in jobs:
         text = j.get("descriptionPlain") or html_to_text(j.get("descriptionHtml"))
         if not j.get("isListed", True) or not matches(q.text, j.get("title"), j.get("team"), j.get("department"), text):
             continue

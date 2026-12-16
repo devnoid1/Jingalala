@@ -17,7 +17,7 @@ from src.core.models.jobs import Job
 from src.job_sources.models import JobRecord, parse_datetime
 from src.job_sources.service import store_jobs
 from src.job_sources.sources._http import html_to_text
-from src.jobify.jobs.sectors import job_sectors, normalize_sector
+from src.jobify.jobs.sectors import job_sectors, matches_sector, normalize_sector, occupation_kind
 
 log = logging.getLogger(__name__)
 
@@ -41,8 +41,12 @@ class HealthcareBoard:
     openings: tuple[OpeningEvidence, ...] = ()
 
 
-# Verified on the employer's public SmartRecruiters feed. No directory contact data is needed.
-HEALTHCARE_BOARD = HealthcareBoard("Intuitive", "intuitive", "intuitive.com")
+# Live India postings were verified through the public SmartRecruiters detail endpoint.
+HEALTHCARE_BOARDS = (
+    HealthcareBoard("Intuitive", "intuitive", "intuitive.com"),
+    HealthcareBoard("Dr. Reddy's Laboratories", "DrReddysLaboratoriesLimited", "drreddys.com",
+                    sub_sector="Pharmaceuticals"),
+)
 
 
 def _belongs_to(posting: dict, company: DirectoryCompany | HealthcareBoard) -> bool:
@@ -164,7 +168,7 @@ class NonTechCareerCrawler:
         """Check the reviewed boards and return observations without database access."""
         companies: list[DirectoryCompany | HealthcareBoard] = list(search_directory(sector=sector))
         if include_healthcare_board:
-            companies.insert(0, HEALTHCARE_BOARD)
+            companies = [*HEALTHCARE_BOARDS, *companies]
         companies = companies[:max(0, limit_companies)]
         concurrent = max(1, min(concurrency, 5))
         limits = httpx.Limits(max_connections=concurrent, max_keepalive_connections=concurrent)
@@ -195,10 +199,18 @@ class NonTechCareerCrawler:
     async def run_crawl(self, sector: str | None = None, limit_companies: int = 50, *, apply: bool = True,
                         concurrency: int = 2) -> dict:
         now = datetime.now(UTC).replace(tzinfo=None)
+        normalized = normalize_sector(sector or "")
+
+        def eligible(title: str) -> bool:
+            return matches_sector(title, normalized) if normalized else occupation_kind(title) == "non_tech"
+
         current, closed, stats = await self.scan_postings(
-            sector, limit_companies, now=now, concurrency=concurrency,
-            include_healthcare_board=normalize_sector(sector or "") in {"", "healthcare_pharma"},
+            sector, limit_companies, now=now, concurrency=concurrency, title_filter=eligible,
+            include_healthcare_board=normalized in {"", "healthcare_pharma"},
         )
+        current = [record for record in current if eligible(record.title)]
+        stats["jobs_discovered"] = len(current)
+        stats["sectors"] = dict(Counter(label for record in current for label in job_sectors(record.title)))
         saved, expired, reopened = _store_verified(current, closed, now) if apply and (current or closed) else (0, 0, 0)
         return {**stats, "jobs_saved": saved, "jobs_expired": expired, "jobs_reopened": reopened, "dry_run": not apply}
 

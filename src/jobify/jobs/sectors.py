@@ -53,6 +53,7 @@ SECTOR_TITLES = {
         r"(?:nurse|nursing|pharmacist|pharmacy technician|physician|surgeon|dentist|paramedic|physiotherapist|occupational therapist|medical assistant|medical officer|medical coder|radiographer|phlebotomist)",
         r"(?:clinical research|clinical trial|pharmacovigilance|drug safety|regulatory affairs|laboratory (?:technician|manager|scientist|assistant|specialist)|lab technician|hospital (?:administrator|operations|manager)|medical laboratory)",
         r"clinical (?:affairs (?:manager|specialist)|data (?:manager|coordinator|associate))",
+        r"(?:medical advis(?:or|er)|medical coding|pharmacovigilance physician|pv physician)",
         r"(?:biomedical (?:technician|scientist|engineer)|pathologist|patient care (?:coordinator|assistant)|healthcare assistant|quality control chemist|pharmaceutical production)",
     ),
     "ai_governance": _title_pattern(

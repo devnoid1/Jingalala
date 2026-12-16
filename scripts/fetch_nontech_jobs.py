@@ -1,4 +1,4 @@
-"""Fetch recent Indian non-tech roles through the existing job source adapters."""
+"""Fetch recent non-tech roles through the existing job source adapters."""
 
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ from datetime import UTC, datetime, timedelta
 from src.job_sources.base import JobSource
 from src.job_sources.models import JobRecord, SearchQuery
 from src.job_sources.nontech import (
-    GREENHOUSE_BOARDS,
+    LEGACY_SPECIALTY_SOURCE,
+    MARKET_LABELS,
+    SPECIALTY_BOARDS,
     SPECIALTY_MAX_AGE_DAYS,
     SPECIALTY_SOURCE,
     fetch_specialty_boards,
@@ -59,8 +61,9 @@ def source_inventory() -> list[dict]:
          "default": True, "available": True, "endpoint": BOARD_ENDPOINTS[REVIEWED],
          "description": "Reviewed India employer boards with posting-level verification"},
         {"name": SPECIALTY_SOURCE, "tier": "public_feed", "configured": True, "active": True,
-         "default": True, "available": True, "endpoint": BOARD_ENDPOINTS["greenhouse"],
-         "boards": [{"slug": slug, "company": company, "sector": sector} for slug, company, sector in GREENHOUSE_BOARDS],
+         "default": True, "available": True, "endpoints": [BOARD_ENDPOINTS["greenhouse"], BOARD_ENDPOINTS["ashby"]],
+         "boards": [{"slug": b.slug, "company": b.company, "sector": b.sector,
+                     "platform": b.platform, "markets": b.markets} for b in SPECIALTY_BOARDS],
          "description": "Targeted healthcare and AI governance employer feeds"},
         *[
             {**row, "default": row["name"] in defaults,
@@ -73,6 +76,7 @@ def source_inventory() -> list[dict]:
 
 async def fetch(
     args: argparse.Namespace, sources: list[JobSource], reviewed: bool, *, specialty: bool = False,
+    specialty_platform: str = "",
 ) -> tuple[list[JobRecord], dict]:
     now = datetime.now(UTC).replace(tzinfo=None)
     earliest = now - timedelta(days=args.max_age_days)
@@ -86,7 +90,7 @@ async def fetch(
         for record in records:
             reason = rejection_reason(
                 record, sector=args.sector, queries=args.query, earliest=earliest, now=collection_time,
-                verified_india=verified_india,
+                verified_location=verified_india,
             )
             if reason is None:
                 accepted.append(record)
@@ -104,8 +108,12 @@ async def fetch(
         collect(current, verified_india=True)
 
     if specialty:
-        for board in await fetch_specialty_boards(sector=args.sector, queries=args.query, max_age_days=args.max_age_days):
+        for board in await fetch_specialty_boards(
+            sector=args.sector, queries=args.query, max_age_days=args.max_age_days, market=args.market,
+            platform=specialty_platform,
+        ):
             statuses.append({"name": SPECIALTY_SOURCE, "board": board.slug, "sector": board.sector,
+                             "platform": board.platform, "markets": board.matching_markets or {},
                              "status": "ok" if board.answered else "failed", "returned": len(board.records)})
             accepted.extend(board.records)
 
@@ -145,6 +153,8 @@ def main() -> int:
     parser.add_argument("--sector", default="", type=normalize_sector, help="Require a named non-tech occupation sector.")
     parser.add_argument("--query", action="append", default=[], help="Limit by title keywords. Repeat for alternatives.")
     parser.add_argument("--max-age-days", type=int, default=30, choices=range(1, SPECIALTY_MAX_AGE_DAYS + 1), metavar="1-45")
+    parser.add_argument("--market", choices=[*MARKET_LABELS, "all"], default="IN",
+                        help="Select one market or all enabled specialty markets.")
     parser.add_argument("--limit", type=int, default=25, choices=range(1, 51), metavar="1-50",
                         help="Search API result cap per source and query.")
     parser.add_argument("--limit-companies", type=int, default=50, choices=range(1, 51), metavar="1-50",
@@ -154,6 +164,7 @@ def main() -> int:
     mode.add_argument("--dry-run", dest="apply", action="store_false", help="Fetch and report without writing (default).")
     parser.set_defaults(apply=False)
     args = parser.parse_args()
+    args.market = "" if args.market == "all" else args.market
     if args.list_sources:
         print(json.dumps(source_inventory(), indent=2))
         return 0
@@ -164,18 +175,24 @@ def main() -> int:
         parser.error("supply up to 18 distinct title queries of at least three characters each")
 
     requested = set(args.source or ())
-    allowed = BOARD_ENDPOINTS.keys() | SEARCH_ENDPOINTS.keys() | {SPECIALTY_SOURCE}
+    specialty_names = {SPECIALTY_SOURCE, LEGACY_SPECIALTY_SOURCE}
+    allowed = BOARD_ENDPOINTS.keys() | SEARCH_ENDPOINTS.keys() | specialty_names
+    if args.market not in {"", "IN"} and requested - specialty_names:
+        parser.error("international markets use the verified specialty boards")
     if unavailable := requested - allowed:
         parser.error("unavailable in this command: " + ", ".join(sorted(unavailable)))
     # Explicit source selection uses the registry's key/tier checks; defaults also respect JOB_SOURCES.
     sources = [source for source in enabled_sources(args.source, allow_scraping=False)
                if source.name in (requested or set(DEFAULT_BOARDS))]
-    reviewed = not requested or REVIEWED in requested
-    if unavailable := requested - {REVIEWED, SPECIALTY_SOURCE} - {source.name for source in sources}:
+    if args.market not in {"", "IN"}:
+        sources = []
+    reviewed = args.market in {"", "IN"} and (not requested or REVIEWED in requested)
+    if unavailable := requested - {REVIEWED} - specialty_names - {source.name for source in sources}:
         parser.error("sources need configuration: " + ", ".join(sorted(unavailable)))
 
-    specialty = not requested or SPECIALTY_SOURCE in requested
-    records, report = asyncio.run(fetch(args, sources, reviewed, specialty=specialty))
+    specialty = not requested or bool(requested & specialty_names)
+    specialty_platform = "greenhouse" if LEGACY_SPECIALTY_SOURCE in requested and SPECIALTY_SOURCE not in requested else ""
+    records, report = asyncio.run(fetch(args, sources, reviewed, specialty=specialty, specialty_platform=specialty_platform))
     stored = 0
     if args.apply and records:
         from src.core.database import SessionLocal
