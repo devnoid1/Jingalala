@@ -173,6 +173,13 @@ freshness without creating a new job. The expanded dry run on December 16, 2026 
 eligible listings, including 56 healthcare and five AI governance. Those figures describe one
 batch and exclude unrelated jobs already in the catalog.
 
+The read-only production audit on December 16 found **21,030** non-tech rows without an expiry
+flag. **18,501** had a source date within 45 days, including **2,723** with an India location
+match. The recent set included **2,618 distinct direct ATS URLs** across Greenhouse, Lever,
+Ashby and SmartRecruiters. These are database and URL counts. A public inventory claim needs
+confirmation that the postings are still open, eligible in the displayed market, and distinct
+across sources. The snapshot also exposes a practical acquisition gap in India.
+
 ### Functional requirements
 
 1. Register employer ATS boards, permitted employer feeds, government and licensed partner

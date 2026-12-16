@@ -32,6 +32,7 @@ from src.models import CandidateProfile, Job, User
 
 INDIA_HINTS = ("india", "bengaluru", "bangalore", "mumbai", "delhi", "hyderabad", "pune", "chennai",
                "noida", "gurgaon", "gurugram", "kolkata", "ahmedabad")
+_INDIA_LOCATION = re.compile(r"\b(?:" + "|".join(INDIA_HINTS) + r")\b", re.IGNORECASE)
 USA_HINTS = ("usa", "u.s.", "united states", "san francisco", "new york", "seattle", "austin", "boston")
 COUNTRY_ALIASES = {"us": "USA", "usa": "USA", "united states": "USA", "uk": "UK", "united kingdom": "UK"}
 
@@ -69,7 +70,7 @@ def job_country(job: Job) -> str:
     last = loc.split(",")[-1].strip() if loc else ""
     if last.lower() in {"india", "australia", "spain", "portugal", *COUNTRY_ALIASES}:
         return COUNTRY_ALIASES.get(last.lower(), last.title())
-    if any(re.search(rf"\b{re.escape(h)}\b", low) for h in INDIA_HINTS):
+    if _INDIA_LOCATION.search(loc):
         return "India"
     if any(h in low for h in USA_HINTS):
         return "USA"
