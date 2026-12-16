@@ -15,6 +15,7 @@ import logging
 import time
 from collections.abc import Iterable, Sequence
 
+import httpx
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -35,6 +36,14 @@ async def _run_one(source: JobSource, query: SearchQuery, limit_s: float) -> tup
         records = await asyncio.wait_for(source.fetch(query), timeout=limit_s)
     except TimeoutError:
         report = SourceReport(source.name, source.tier, "timeout", error=f"over {limit_s:.0f}s")
+        records = []
+    except httpx.HTTPError as exc:
+        # Jooble puts its key in the URL and Adzuna uses query parameters for credentials.
+        error = type(exc).__name__
+        if isinstance(exc, httpx.HTTPStatusError):
+            error = f"{error} ({exc.response.status_code})"
+        log.warning("job source %s failed: %s", source.name, error)
+        report = SourceReport(source.name, source.tier, "failed", error=error)
         records = []
     except Exception as exc:  # isolate every source; surfaced in the report
         log.warning("job source %s failed: %s", source.name, exc)

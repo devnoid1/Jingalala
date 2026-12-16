@@ -80,7 +80,7 @@ async def _fetch_all(platform: str, targets: Mapping[str, str]) -> list[tuple[st
     return await asyncio.gather(*(one(slug, name) for slug, name in targets.items()))
 
 
-def _records(rows: Iterable[Mapping[str, Any]], platform: str) -> list[JobRecord]:
+def board_records(rows: Iterable[Mapping[str, Any]], platform: str) -> list[JobRecord]:
     out: dict[str, JobRecord] = {}
     for row in rows:
         record = JobRecord.from_dict(row, platform)
@@ -89,12 +89,16 @@ def _records(rows: Iterable[Mapping[str, Any]], platform: str) -> list[JobRecord
     return list(out.values())
 
 
-def _open_state(db: Session, platform: str, company: str, seen: set[str], now: datetime | None) -> tuple[int, int]:
-    """Expire the company's open roles the board no longer lists and reopen listed ones; counts only when now is None."""
+def sync_board_state(
+    db: Session, platform: str, company: str, seen: set[str], now: datetime | None,
+    *, reopen_ids: set[str] | None = None,
+) -> tuple[int, int]:
+    """Expire missing roles and reopen eligible listed roles; counts only when now is None."""
     gone = db.query(Job).filter(Job.source == platform, Job.company == company, Job.expired_at.is_(None))
     if seen:
         gone = gone.filter(Job.job_id.notin_(seen))
-    back = db.query(Job).filter(Job.source == platform, Job.job_id.in_(seen), Job.expired_at.isnot(None)) if seen else None
+    active = seen if reopen_ids is None else reopen_ids
+    back = db.query(Job).filter(Job.source == platform, Job.job_id.in_(active), Job.expired_at.isnot(None)) if active else None
     if now is None:
         return gone.count(), (back.count() if back is not None else 0)
     expired = gone.update({Job.expired_at: now}, synchronize_session=False)
@@ -121,7 +125,7 @@ def sweep(db: Session, platforms: Iterable[str] = PLATFORMS, *, apply: bool = Tr
                 counts["failed"] += 1
                 continue
             counts["answered"] += 1
-            records = _records(rows, platform)
+            records = board_records(rows, platform)
             counts["listed"] += len(records)
             seen = {r.job_id for r in records}
             if not seen:
@@ -132,11 +136,11 @@ def sweep(db: Session, platforms: Iterable[str] = PLATFORMS, *, apply: bool = Tr
                     continue
             if apply:
                 counts["new"] += store_jobs(db, records)
-                expired, reopened = _open_state(db, platform, name, seen, now)
+                expired, reopened = sync_board_state(db, platform, name, seen, now)
             else:
                 existing = {jid for (jid,) in db.query(Job.job_id).filter(Job.job_id.in_(seen))} if seen else set()
                 counts["new"] += len(seen - existing)
-                expired, reopened = _open_state(db, platform, name, seen, None)
+                expired, reopened = sync_board_state(db, platform, name, seen, None)
             counts["expired"] += expired
             counts["reopened"] += reopened
         report[platform] = counts

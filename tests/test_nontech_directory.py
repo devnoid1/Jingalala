@@ -77,12 +77,16 @@ async def test_confirm_posting_requires_live_public_canonical_evidence(code, ove
     opening = company.openings[0]
     payload = {"id": opening.source_id, "name": opening.title, "company": {"identifier": company.ats_slug},
                "active": True, "visibility": "PUBLIC", "location": {"city": "Pune", "country": "in"},
-               "postingUrl": str(opening.url), "releasedDate": "2026-12-08T10:44:14.672Z", **overrides}
+               "postingUrl": str(opening.url), "releasedDate": "2026-12-08T10:44:14.672Z",
+               "jobAd": {"sections": {"jobDescription": {"text": "<p>Inspect materials.</p>"},
+                                      "qualifications": {"text": "<p>Training in quality control.</p>"}}},
+               **overrides}
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(code, json=payload))) as client:
         status, record = await recheck_posting(client, company, opening.source_id, opening.title)
     assert status == expected
     if expected == "active":
         assert record and record.job_id == f"smartrecruiters:{opening.source_id}"
         assert record.url == str(opening.url) and record.location == "Pune, India"
+        assert record.description == "Inspect materials.\n\nTraining in quality control."
     else:
         assert record is None

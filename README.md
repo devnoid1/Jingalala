@@ -113,6 +113,54 @@ python -m src.cli tracker | verify | drafts | scan "<query>"
 
 Output is written to `data/` (for example `data/agent_run_report.md`) for review. The full `/nexus` command list is in [`CLAUDE.md` §2](./CLAUDE.md).
 
+## Fetch India non-tech jobs
+
+```bash
+python -m scripts.fetch_nontech_jobs --list-sources
+python -m scripts.fetch_nontech_jobs
+python -m scripts.fetch_nontech_jobs --sector healthcare
+python -m scripts.fetch_nontech_jobs --sector ai_governance --source specialty_greenhouse --max-age-days 45
+python -m scripts.fetch_nontech_jobs --source jooble_in --query "staff nurse" --query "pharmacist"
+```
+
+Runs are read-only by default and print JSON with listings, source status, and rejection counts.
+`--apply` inserts accepted records through the existing catalog writer using the configured database.
+Select the target database before applying. Select credentialed sources explicitly after confirming
+that your account permits the intended use. An API dry run can still consume provider credits.
+
+The default run checks the reviewed India SmartRecruiters boards and sweeps the existing Greenhouse,
+Lever, and Ashby board adapters once each. It also checks Intuitive's SmartRecruiters feed for
+clinical roles and the Greenhouse boards of Iterative Health, Capco, and AlphaSense India for
+healthcare or AI governance roles. The SmartRecruiters crawler checks each posting's current
+visibility, location, and identity. Other feeds contribute provider listings. The job title must
+pass the shared occupation rules, and each listing must provide an India location, a usable URL,
+and a source date in the selected window. Greenhouse supplies an update date. Jooble supplies a
+listing update date. These timestamps describe source freshness.
+
+| Source | Existing adapter and access |
+|---|---|
+| Reviewed SmartRecruiters | `reviewed_smartrecruiters` uses the public employer list and detail endpoints. [Posting API](https://developers.smartrecruiters.com/docs/endpoints) |
+| Greenhouse, Lever, Ashby | `greenhouse`, `lever`, `ashby` use public employer-specific job board APIs. [Greenhouse](https://docs.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) |
+| Workable, Recruitee, Teamtailor | `workable`, `recruitee`, `teamtailor` are opt-in employer feeds. Recruitee has announced that the current JSON endpoint will require employer tokens from 10 February 2027. [Workable](https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page), [Recruitee](https://docs.recruitee.com/reference/authentication-1), [Teamtailor](https://support.teamtailor.com/en/articles/2492019/rss-feed) |
+| Jooble India | `jooble_in` uses the India search API with `JOOBLE_IN_API_KEY`. [Jooble India](https://in.jooble.org/api/about) |
+| JobDataAPI, Fantastic.jobs, TheirStack | `jobdataapi`, `fantastic_jobs`, `theirstack` are opt-in with the existing account settings and request quotas. [JobDataAPI](https://jobdataapi.com/c/jobs-api-endpoint-documentation/), [Fantastic.jobs](https://developer.fantastic.jobs/documentation/endpoints/new-jobs), [TheirStack](https://theirstack.com/en/docs/api-reference/jobs/search_jobs_v1) |
+| Personio, ReliefWeb, Careerjet | Additional candidates for employer feeds, humanitarian and NGO listings, and publisher search respectively. Personio requires an employer-enabled XML feed. ReliefWeb requires an approved app name. Careerjet's publisher API requires an account and user request context. [Personio](https://support.personio.de/hc/en-us/articles/207576365-Integrate-jobs-from-Personio-into-your-website-via-XML), [ReliefWeb](https://apidoc.reliefweb.int/), [Careerjet](https://www.careerjet.com/partners/api/) |
+| National Career Service, Foundit, TeamLease, Quikr | Government materials document partner integrations. Request a feed agreement for ingestion. [Ministry of Labour and Employment](https://www.dge.gov.in/sites/default/files/2025-05/420_e.pdf) |
+| Naukri, Apna, WorkIndia | Public job search ingestion access is unverified. Confirm partner feed availability directly. [Naukri](https://www.naukri.com/recruit/learning-center/guides/job-posting), [Apna](https://employer-help-centre.apna.co/support/solutions/articles/1060000120707-how-do-i-post-a-job-with-credits-), [WorkIndia](https://www.workindia.in/) |
+| LinkedIn, Indeed, Google for Jobs | LinkedIn Job Posting and Indeed Job Sync are publishing tools. Google JobPosting markup makes employer pages eligible for Google Search. [LinkedIn](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/sync-job-postings), [Indeed](https://docs.indeed.com/job-sync-api/), [Google](https://developers.google.com/search/docs/appearance/structured-data/job-posting) |
+
+`--list-sources` includes the rest of the installed registry, such as regional or tech-specific
+boards and scrape-tier adapters, with their availability for this command. Employer-specific
+board slugs live in `src/job_sources/ats_boards.yml`, the Greenhouse and Lever crawler
+registry, the reviewed non-tech employer directory, and `src/job_sources/nontech.py`.
+
+The Google VM's existing `src.tasks.crawl_nontech_catalog` run picks up these feeds at
+10:15 and 22:15 IST (04:45 and 16:45 UTC). It uses a 45-day source-date window on the focused
+Greenhouse boards and the regular 30-day discovery window on SmartRecruiters. Accepted roles go
+into the shared catalog. The worker updates closures from successful nonempty Greenhouse board
+snapshots and explicit SmartRecruiters closure checks, then refreshes the catalog cache when
+records change.
+
 ## Deploy on GCP (one VM: nginx + PM2)
 
 Production runs frontend and backend on one Compute Engine VM (Ubuntu 24.04): **nginx** serves the

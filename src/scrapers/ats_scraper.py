@@ -252,8 +252,9 @@ async def _fetch_lever(
         description = (p.get("descriptionPlain") or
                        re.sub(r"<[^>]+>", " ", p.get("description") or ""))
         categories  = p.get("categories") or {}
-        location    = categories.get("location") or categories.get("allLocations", [""])[0] \
-                      if isinstance(categories.get("allLocations"), list) else ""
+        locations = categories.get("allLocations")
+        fallback = locations[0] if isinstance(locations, list) and locations else ""
+        location = categories.get("location") or fallback
 
         if not title:
             continue
