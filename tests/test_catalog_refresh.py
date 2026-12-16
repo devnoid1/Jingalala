@@ -186,7 +186,6 @@ def test_status_flags_stale_and_stuck(run_db):
 
 
 def test_admin_endpoint_requires_superuser(run_db, supabase_auth):
-    from fastapi.testclient import TestClient
     from main import app
     from src.database import get_db
 
@@ -233,3 +232,52 @@ def test_send_outreach_follows_auto_send_setting(monkeypatch, flag):
     monkeypatch.setattr(settings, "auto_send_emails", flag)
     tasks.send_outreach()
     assert seen["auto_send"] is flag
+
+
+def test_vm_nontech_schedule_stores_specialty_roles_even_if_reviewed_feed_fails(monkeypatch, run_db):
+    from src.job_sources import nontech
+    from src.job_sources.models import JobRecord
+    from src.job_sources.service import store_jobs
+    from src.models import Job
+    from src.scrapers.nontech_career_crawler import nontech_crawler
+
+    entry = tasks.app.conf.beat_schedule["jobify-nontech-crawler-daily"]
+    assert entry["task"] == tasks.crawl_nontech_catalog.name
+    assert entry["schedule"].hour == {4, 16}
+    assert entry["schedule"].minute == {45}
+
+    def record(n, title, company="Capco"):
+        return JobRecord(f"greenhouse:{n}", title, company, "greenhouse", location="India",
+                         url=f"https://example.com/jobs/{n}")
+
+    with run_db() as db:
+        store_jobs(db, [record(1, "AI Governance Analyst"), record(2, "Developer"),
+                        record(3, "Clinical Research Coordinator", "Iterative Health")])
+
+    async def reviewed(**_kwargs):
+        raise RuntimeError("reviewed source unavailable")
+
+    async def focused(*, sector):
+        assert sector == ""
+        current = record(4, "AI Governance Specialist")
+        return [
+            nontech.SpecialtyBoardResult("capco", "Capco", "ai_governance", True,
+                                         {"greenhouse:2", current.job_id}, [current]),
+            nontech.SpecialtyBoardResult("iterativehealth", "Iterative Health", "healthcare_pharma", False, set(), []),
+        ]
+
+    calls = []
+    monkeypatch.setattr(nontech_crawler, "run_crawl", reviewed)
+    monkeypatch.setattr(nontech, "fetch_specialty_boards", focused)
+    monkeypatch.setattr(catalog_worker, "_refresh_catalog_facets", lambda limit, label: calls.append((limit, label)))
+    report = tasks.crawl_nontech_catalog()
+    assert report["status"] == "partial"
+    assert report["jobs_saved"] == 1
+    assert report["jobs_expired"] == 1
+    assert calls == [(2000, "nontech-crawler")]
+    retry = tasks.crawl_nontech_catalog()
+    assert retry["jobs_saved"] == retry["jobs_expired"] == 0
+    assert calls == [(2000, "nontech-crawler")]
+    with run_db() as db:
+        assert db.query(Job).filter(Job.expired_at.isnot(None)).one().job_id == "greenhouse:1"
+        assert db.query(Job).filter(Job.expired_at.is_(None)).count() == 3

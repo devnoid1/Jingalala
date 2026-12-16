@@ -251,17 +251,41 @@ def backfill_catalog_niches() -> str:
 
 @app.task(name="src.tasks.crawl_nontech_catalog", time_limit=1800, soft_time_limit=1700)
 def crawl_nontech_catalog(sector: str | None = None, limit_companies: int = 50) -> dict:
-    """Discover and confirm non-tech vacancies from the reviewed public employer feeds."""
+    """Refresh the VM's non-tech catalog from reviewed and sector-specific employer feeds."""
+    from src.core.database import SessionLocal
+    from src.job_sources.nontech import fetch_specialty_boards, store_specialty_boards
+    from src.jobify.jobs.sectors import normalize_sector
     from src.scrapers.nontech_career_crawler import nontech_crawler
 
+    sector = normalize_sector(sector or "")
     log.info("[nontech_crawler] starting crawl for sector=%s, limit=%d", sector or "All", limit_companies)
     try:
-        summary = run_async(nontech_crawler.run_crawl(sector=sector, limit_companies=limit_companies))
-        if any(summary[key] for key in ("jobs_saved", "jobs_expired", "jobs_reopened")):
-            _refresh_catalog_facets(2000, "nontech-crawler")
-        report = log.info if summary["status"] == "success" else log.warning
-        report("[nontech_crawler] crawl completed: %s", summary)
-        return summary
-    except Exception as exc:
-        log.error("[nontech_crawler] crawl failed: %s", exc, exc_info=True)
-        return {"status": "error", "error": str(exc)}
+        reviewed = run_async(nontech_crawler.run_crawl(sector=sector or None, limit_companies=limit_companies))
+    except Exception:
+        log.exception("[nontech_crawler] reviewed employer crawl failed")
+        reviewed = {"status": "error"}
+
+    try:
+        focused_boards = run_async(fetch_specialty_boards(sector=sector))
+        with SessionLocal() as db:
+            specialty = store_specialty_boards(db, focused_boards)
+    except Exception:
+        log.exception("[nontech_crawler] specialty employer refresh failed")
+        specialty = {"boards": [{"status": "failed"}]}
+
+    counts = {key: reviewed.get(key, 0) + specialty.get(key, 0)
+              for key in ("jobs_saved", "jobs_expired", "jobs_reopened")}
+    board_statuses = {board["status"] for board in specialty["boards"]}
+    if reviewed["status"] == "error" and board_statuses <= {"failed"}:
+        status = "error"
+    elif reviewed["status"] != "success" or "failed" in board_statuses:
+        status = "partial"
+    else:
+        status = "success"
+    discovered = reviewed.get("jobs_discovered", 0) + specialty.get("jobs_discovered", 0)
+    summary = {**reviewed, **counts, "status": status, "jobs_discovered": discovered, "specialty": specialty}
+    if any(counts.values()):
+        _refresh_catalog_facets(2000, "nontech-crawler")
+    report = log.info if status == "success" else log.warning
+    report("[nontech_crawler] crawl completed: %s", summary)
+    return summary
